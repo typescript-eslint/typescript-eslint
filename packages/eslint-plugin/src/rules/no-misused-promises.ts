@@ -655,7 +655,7 @@ export default createRule<Options, MessageId>({
         return;
       }
 
-      const symbols = getHeritageSymbols(checker, services, node).filter(
+      const symbols = getHeritageSymbols(node).filter(
         symbol => symbol != null,
       );
       const staticSymbolsMap = getSymbolsToStaticSymbols(
@@ -775,6 +775,36 @@ export default createRule<Options, MessageId>({
           messageId: 'spread',
         });
       }
+    }
+
+    function getHeritageSymbols(
+      node:
+        | TSESTree.ClassDeclaration
+        | TSESTree.ClassExpression
+        | TSESTree.TSInterfaceDeclaration,
+    ) {
+      const nodeToSymbols = (
+        node: TSESTree.TSClassImplements | TSESTree.TSInterfaceHeritage,
+      ) => {
+        const tsNode = services.esTreeNodeToTSNodeMap.get(node);
+        return checker.getSymbolAtLocation(tsNode.expression);
+      };
+
+      if (node.type === AST_NODE_TYPES.TSInterfaceDeclaration) {
+        return node.extends.map(nodeToSymbols);
+      }
+
+      const implementedSymbols = node.implements.map(nodeToSymbols);
+
+      if (node.superClass) {
+        const superClassSymbol = checker.getSymbolAtLocation(
+          services.esTreeNodeToTSNodeMap.get(node.superClass),
+        );
+
+        return [...implementedSymbols, superClassSymbol];
+      }
+
+      return implementedSymbols;
     }
 
     return {
@@ -1083,7 +1113,7 @@ function getMemberIfExists(
   type: ts.Type,
   staticAccessValue: string | symbol,
   checker: ts.TypeChecker,
-  staticSymbolsMap: Map<symbol, ts.Symbol>,
+  staticSymbolsMap: Map<ts.Symbol, Map<symbol, ts.Symbol>>,
 ): ts.Symbol | undefined {
   if (typeof staticAccessValue === 'string') {
     const escapedMemberName = ts.escapeLeadingUnderscores(staticAccessValue);
@@ -1107,9 +1137,19 @@ function getMemberIfExists(
     );
   }
 
-  const symbol = staticSymbolsMap.get(staticAccessValue);
-  staticSymbolsMap.delete(staticAccessValue);
-  return symbol;
+  const typeSymbol = type.getSymbol();
+
+  if(typeSymbol == null){
+    return undefined;
+  }
+
+  const staticSymbols = staticSymbolsMap.get(typeSymbol);
+
+  if(staticSymbols == null){
+    return undefined;
+  }
+
+  return staticSymbols.get(staticAccessValue);
 }
 
 function isStaticMember(node: TSESTree.Node): boolean {
@@ -1192,48 +1232,12 @@ function isValidSymbolDeclaration(
   | ts.ClassExpression
   | ts.InterfaceDeclaration
   | ts.TypeLiteralNode {
-  if (
+  return (
     ts.isClassDeclaration(declaration) ||
     ts.isClassExpression(declaration) ||
     ts.isTypeLiteralNode(declaration) ||
     ts.isInterfaceDeclaration(declaration)
-  ) {
-    return true;
-  }
-
-  return false;
-}
-
-function getHeritageSymbols(
-  checker: ts.TypeChecker,
-  services: ParserServicesWithTypeInformation,
-  node:
-    | TSESTree.ClassDeclaration
-    | TSESTree.ClassExpression
-    | TSESTree.TSInterfaceDeclaration,
-) {
-  const nodeToSymbols = (
-    node: TSESTree.TSClassImplements | TSESTree.TSInterfaceHeritage,
-  ) => {
-    const tsNode = services.esTreeNodeToTSNodeMap.get(node);
-    return checker.getSymbolAtLocation(tsNode.expression);
-  };
-
-  if (node.type === AST_NODE_TYPES.TSInterfaceDeclaration) {
-    return node.extends.map(nodeToSymbols);
-  }
-
-  const implementedSymbols = node.implements.map(nodeToSymbols);
-
-  if (node.superClass) {
-    const superClassSymbol = checker.getSymbolAtLocation(
-      services.esTreeNodeToTSNodeMap.get(node.superClass),
-    );
-
-    return [...implementedSymbols, superClassSymbol];
-  }
-
-  return implementedSymbols;
+  );
 }
 
 function getSymbolsToStaticSymbols(
@@ -1242,7 +1246,7 @@ function getSymbolsToStaticSymbols(
   context: TSESLint.RuleContext<MessageId, Options>,
   symbols: ts.Symbol[],
 ) {
-  const staticSymbolsMap = new Map<symbol, ts.Symbol>();
+  const staticSymbolsMap = new Map<ts.Symbol, Map<symbol, ts.Symbol>>();
   for (const symbol of symbols) {
     const declaration = symbol.getDeclarations()?.[0];
     if (declaration && isValidSymbolDeclaration(declaration)) {
@@ -1265,9 +1269,11 @@ function getSymbolsToStaticSymbols(
         );
 
         if (typeof staticAccessValue === 'symbol') {
-          const symbol = checker.getSymbolAtLocation(member.name);
-          if (symbol) {
-            staticSymbolsMap.set(staticAccessValue, symbol);
+          const memberSymbol = checker.getSymbolAtLocation(member.name);
+          if (memberSymbol) {
+            const staticSymbols = staticSymbolsMap.get(symbol) ?? new Map<symbol, ts.Symbol>();
+            staticSymbols.set(staticAccessValue, memberSymbol);
+            staticSymbolsMap.set(symbol, staticSymbols);
           }
         }
       }

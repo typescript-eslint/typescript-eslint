@@ -3121,7 +3121,6 @@ const obj: O = {
           messageId: 'voidReturnProperty',
         },
       ],
-      // only: true
     },
     {
       code: `
@@ -3139,8 +3138,8 @@ const obj: O = {
         {
           line: 9,
           messageId: 'voidReturnProperty',
-        },
-      ],
+        }
+      ]
     },
     {
       code: `
@@ -3154,6 +3153,7 @@ class MySubclass extends MyClass {
       `,
       errors: [
         {
+          data: { heritageTypeName: 'MyClass' },
           line: 7,
           messageId: 'voidReturnInheritedMethod',
         },
@@ -3171,6 +3171,7 @@ class MySubclass extends MyClass {
       `,
       errors: [
         {
+          data: { heritageTypeName: 'MyClass' },
           line: 7,
           messageId: 'voidReturnInheritedMethod',
         },
@@ -3188,6 +3189,7 @@ class MySubclass extends MyClass {
       `,
       errors: [
         {
+          data: { heritageTypeName: 'MyClass' },
           line: 7,
           messageId: 'voidReturnInheritedMethod',
         },
@@ -3205,6 +3207,7 @@ class MySubclass extends MyClass {
       `,
       errors: [
         {
+          data: { heritageTypeName: 'MyClass' },
           line: 7,
           messageId: 'voidReturnInheritedMethod',
         },
@@ -3222,6 +3225,7 @@ class MySubclass extends MyClass {
       `,
       errors: [
         {
+          data: { heritageTypeName: 'MyClass' },
           line: 7,
           messageId: 'voidReturnInheritedMethod',
         },
@@ -3239,6 +3243,7 @@ interface MySubinterface extends MyInterface {
       `,
       errors: [
         {
+          data: { heritageTypeName: 'MyInterface' },
           line: 7,
           messageId: 'voidReturnInheritedMethod',
         },
@@ -3256,6 +3261,7 @@ interface MySubinterface extends MyInterface {
       `,
       errors: [
         {
+          data: { heritageTypeName: 'MyInterface' },
           line: 7,
           messageId: 'voidReturnInheritedMethod',
         },
@@ -3273,6 +3279,7 @@ interface MySubinterface extends MyInterface {
       `,
       errors: [
         {
+          data: { heritageTypeName: 'MyInterface' },
           line: 7,
           messageId: 'voidReturnInheritedMethod',
         },
@@ -3290,6 +3297,7 @@ interface MySubinterface extends MyInterface {
       `,
       errors: [
         {
+          data: { heritageTypeName: 'MyInterface' },
           line: 7,
           messageId: 'voidReturnInheritedMethod',
         },
@@ -3307,6 +3315,7 @@ interface MySubinterface extends MyInterface {
       `,
       errors: [
         {
+          data: { heritageTypeName: 'MyInterface' },
           line: 7,
           messageId: 'voidReturnInheritedMethod',
         },
@@ -3324,6 +3333,7 @@ class MySubclass extends MyClass {
       `,
       errors: [
         {
+          data: { heritageTypeName: 'MyClass' },
           line: 7,
           messageId: 'voidReturnInheritedMethod',
         },
@@ -3342,6 +3352,7 @@ interface MySubinterface extends MyInterface {
       `,
       errors: [
         {
+          data: { heritageTypeName: 'MyInterface' },
           line: 8,
           messageId: 'voidReturnInheritedMethod',
         },
@@ -3361,6 +3372,7 @@ interface MySubinterface extends MyInterface {
       `,
       errors: [
         {
+          data: { heritageTypeName: 'MyInterface' },
           line: 9,
           messageId: 'voidReturnInheritedMethod',
         },
@@ -3385,9 +3397,91 @@ class MySubclass extends MyClass implements MyInterface {
       `,
       errors: [
         {
+          data: { heritageTypeName: 'MyClass' },
           line: 13,
           messageId: 'voidReturnInheritedMethod',
         },
+      ]
+    },
+    {
+      code: `
+const s = Symbol.for('test symbol');
+
+class A {
+  [s](): void {}
+}
+
+class B {
+  [s](): void {}
+}
+
+class C implements A, B {
+  async [s]() {}
+}
+      `,
+      errors: [
+        {
+          data: { heritageTypeName: 'A' },
+          line: 13,
+          messageId: 'voidReturnInheritedMethod',
+        },
+        {
+          data: { heritageTypeName: 'B' },
+          line: 13,
+          messageId: 'voidReturnInheritedMethod',
+        }
+      ]
+    },
+    {
+      code: `
+const interfaceKey = Symbol.for('test symbol');
+interface A {
+  [interfaceKey](): void;
+}
+
+interface B {
+  [interfaceKey](): void;
+}
+
+interface C extends A, B {
+  [interfaceKey](): Promise<void>;
+}
+      `,
+      errors: [
+        {
+          data: { heritageTypeName: 'A' },
+          line: 12,
+          messageId: 'voidReturnInheritedMethod',
+        },
+        {
+          data: { heritageTypeName: 'B' },
+          line: 12,
+          messageId: 'voidReturnInheritedMethod',
+        }
+      ],
+    },
+    {
+      code: `
+const interfaceKey = Symbol.for('test symbol');
+interface A {
+  test(): void;
+}
+
+interface B {
+  [interfaceKey](): void;
+}
+
+interface C extends A, B {
+  test(): void;
+  [interfaceKey](): Promise<void>;
+}
+      `,
+      errors: [
+        {
+          data: { heritageTypeName: 'B' },
+          line: 13,
+          messageId: 'voidReturnInheritedMethod',
+        }
       ],
     },
   ],
