@@ -315,10 +315,13 @@ export default createRule<Options, MessageIds>({
       return isNodeCalleeOfParent(callee) ? callee : undefined;
     }
 
-    function isMemberReceiver(node: TSESTree.Node): boolean {
+    function isMemberReceiver(
+      node: IdentifierLike | TSESTree.MemberExpression,
+    ): boolean {
+      const { parent } = node;
       return (
-        node.parent.type === AST_NODE_TYPES.MemberExpression &&
-        node.parent.object === node
+        parent.type === AST_NODE_TYPES.MemberExpression &&
+        parent.object === node
       );
     }
 
