@@ -267,6 +267,19 @@ export default createRule({
       }
     }
 
+    // A value destructured by a pattern without a type annotation has no
+    // declared target type: its contextual type is only implied by the
+    // pattern's defaults. Asking the checker for it checks those defaults
+    // before they are contextually typed, which caches `any` for the
+    // parameters of function defaults and leaks into other rules (#13274).
+    function isPatternWithoutTypeAnnotation(node: TSESTree.Node): boolean {
+      return (
+        (node.type === AST_NODE_TYPES.ArrayPattern ||
+          node.type === AST_NODE_TYPES.ObjectPattern) &&
+        !node.typeAnnotation
+      );
+    }
+
     function checkArguments(
       node: TSESTree.CallExpression | TSESTree.NewExpression,
     ): void {
@@ -296,7 +309,9 @@ export default createRule({
         }
       },
       AssignmentPattern(node) {
-        checkSite(node.right);
+        if (!isPatternWithoutTypeAnnotation(node.left)) {
+          checkSite(node.right);
+        }
       },
       CallExpression: checkArguments,
       ConditionalExpression(node) {
@@ -340,7 +355,7 @@ export default createRule({
         checkSite(node.expression);
       },
       VariableDeclarator(node) {
-        if (node.init) {
+        if (node.init && !isPatternWithoutTypeAnnotation(node.id)) {
           checkSite(node.init);
         }
       },

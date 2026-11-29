@@ -544,6 +544,20 @@ const marker = <Marker>{/* empty */}</Marker>;
       `,
       filename: 'react.tsx',
     },
+    `
+interface Options {
+  compare?: (a: string, b: string) => number;
+}
+declare const options: Options;
+const { compare = (a, b) => a.localeCompare(b) } = options;
+    `,
+    `
+type Pick = (value: string) => string;
+declare const picks: Pick[];
+function first([pick = value => value.trim()] = picks) {
+  return pick;
+}
+    `,
   ],
   invalid: [
     {
