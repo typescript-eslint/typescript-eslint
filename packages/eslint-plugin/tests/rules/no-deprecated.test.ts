@@ -291,6 +291,19 @@ function a(value: string | undefined): void {
 a('b');
     `,
     `
+declare namespace api {
+  function f(value: number): void;
+  /** @deprecated */
+  function f(): void;
+  namespace f {
+    function g(): number;
+  }
+}
+
+api.f.g();
+api['f'].g();
+    `,
+    `
 function a(value: 'b' | undefined): void;
 /** @deprecated */
 function a(value: 'c' | undefined): void;
@@ -809,6 +822,54 @@ new Foo().value;
     `,
   ],
   invalid: [
+    {
+      code: `
+declare function f(value: number): void;
+/** @deprecated Use f(0) instead. */
+declare function f(): void;
+declare namespace f {
+  export function g(): number;
+}
+
+f.g();
+f['g']();
+f(0);
+f();
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { name: 'f', reason: 'Use f(0) instead.' },
+          endColumn: 2,
+          endLine: 12,
+          line: 12,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+    },
+    {
+      code: `
+declare function f(value: number): void;
+/** @deprecated */
+declare function f(): void;
+/** @deprecated */
+declare namespace f {
+  export function g(): number;
+}
+
+f.g();
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { name: 'f' },
+          endColumn: 2,
+          endLine: 10,
+          line: 10,
+          messageId: 'deprecated',
+        },
+      ],
+    },
     {
       code: `
 interface AProps {
