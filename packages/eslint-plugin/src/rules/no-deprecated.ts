@@ -248,7 +248,16 @@ export default createRule<Options, MessageIds>({
       let hasDeprecatedOverload = false;
       let hasNonDeprecatedOverload = false;
       for (const declaration of declarations) {
-        const isDeprecated = ts.getJSDocDeprecatedTag(declaration) != null;
+        const { jsDoc } = declaration as ts.Declaration & {
+          jsDoc?: readonly ts.JSDoc[];
+        };
+        // The native backend exposes tag names but may not translate their
+        // SyntaxKind to the one used by getJSDocDeprecatedTag.
+        const isDeprecated =
+          ts.getJSDocDeprecatedTag(declaration) != null ||
+          jsDoc?.some(comment =>
+            comment.tags?.some(tag => tag.tagName.text === 'deprecated'),
+          ) === true;
         if (ts.isFunctionDeclaration(declaration) && !declaration.body) {
           hasDeprecatedOverload ||= isDeprecated;
           hasNonDeprecatedOverload ||= !isDeprecated;
