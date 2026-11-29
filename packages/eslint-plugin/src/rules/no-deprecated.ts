@@ -85,10 +85,11 @@ export default createRule<Options, MessageIds>({
     function searchForDeprecationInAliasesChain(
       symbol: ts.Symbol | undefined,
       checkDeprecationsOfAliasedSymbol: boolean,
+      ignorePartialOverloadDeprecation = false,
     ): string | undefined {
       if (!symbol || !tsutils.isSymbolFlagSet(symbol, ts.SymbolFlags.Alias)) {
         return checkDeprecationsOfAliasedSymbol
-          ? getJsDocDeprecation(symbol)
+          ? getJsDocDeprecation(symbol, ignorePartialOverloadDeprecation)
           : undefined;
       }
       const targetSymbol = checker.getAliasedSymbol(symbol);
@@ -111,7 +112,7 @@ export default createRule<Options, MessageIds>({
         }
         symbol = immediateAliasedSymbol;
         if (checkDeprecationsOfAliasedSymbol && symbol === targetSymbol) {
-          return getJsDocDeprecation(symbol);
+          return getJsDocDeprecation(symbol, ignorePartialOverloadDeprecation);
         }
       }
       return undefined;
@@ -206,6 +207,7 @@ export default createRule<Options, MessageIds>({
 
     function getJsDocDeprecation(
       symbol: ts.Signature | ts.Symbol | undefined,
+      ignorePartialOverloadDeprecation = false,
     ): string | undefined {
       let jsDocTags: ts.JSDocTagInfo[] | undefined;
       try {
@@ -220,18 +222,53 @@ export default createRule<Options, MessageIds>({
         return undefined;
       }
 
+      if (
+        ignorePartialOverloadDeprecation &&
+        symbol &&
+        'getDeclarations' in symbol &&
+        hasOnlyPartialOverloadDeprecation(symbol)
+      ) {
+        return undefined;
+      }
+
       const displayParts = tag.text;
 
       return displayParts ? ts.displayPartsToString(displayParts) : '';
     }
 
+    function hasOnlyPartialOverloadDeprecation(symbol: ts.Symbol): boolean {
+      const declarations = symbol.getDeclarations();
+      if (
+        !declarations ||
+        !tsutils.isSymbolFlagSet(symbol, ts.SymbolFlags.Function)
+      ) {
+        return false;
+      }
+
+      let hasDeprecatedOverload = false;
+      let hasNonDeprecatedOverload = false;
+      for (const declaration of declarations) {
+        const isDeprecated = ts.getJSDocDeprecatedTag(declaration) != null;
+        if (ts.isFunctionDeclaration(declaration) && !declaration.body) {
+          hasDeprecatedOverload ||= isDeprecated;
+          hasNonDeprecatedOverload ||= !isDeprecated;
+        } else if (isDeprecated) {
+          return false;
+        }
+      }
+
+      return hasDeprecatedOverload && hasNonDeprecatedOverload;
+    }
+
     function getPropertyDeprecation(
       type: ts.Type,
       propertyName: string,
+      ignorePartialOverloadDeprecation = false,
     ): { reason: string; type: ts.Type } | undefined {
       for (const constituent of tsutils.unionConstituents(type)) {
         const reason = getJsDocDeprecation(
           constituent.getProperty(propertyName),
+          ignorePartialOverloadDeprecation,
         );
 
         if (reason != null) {
@@ -276,6 +313,13 @@ export default createRule<Options, MessageIds>({
       }
 
       return isNodeCalleeOfParent(callee) ? callee : undefined;
+    }
+
+    function isMemberReceiver(node: TSESTree.Node): boolean {
+      return (
+        node.parent.type === AST_NODE_TYPES.MemberExpression &&
+        node.parent.object === node
+      );
     }
 
     function getCallLikeDeprecation(node: CallLikeNode): string | undefined {
@@ -389,9 +433,16 @@ export default createRule<Options, MessageIds>({
         );
       }
 
+      const value =
+        node.parent.type === AST_NODE_TYPES.MemberExpression &&
+        node.parent.property === node
+          ? node.parent
+          : node;
+      // A member access does not use any of the receiver's call overloads.
       return searchForDeprecationInAliasesChain(
         services.getSymbolAtLocation(node),
         true,
+        isMemberReceiver(value),
       );
     }
 
@@ -509,7 +560,11 @@ export default createRule<Options, MessageIds>({
           : // eslint-disable-next-line @typescript-eslint/no-base-to-string
             String(propertyType.value);
 
-        const deprecation = getPropertyDeprecation(objectType, propertyName);
+        const deprecation = getPropertyDeprecation(
+          objectType,
+          propertyName,
+          isMemberReceiver(node),
+        );
         if (!deprecation) {
           return;
         }
