@@ -4,6 +4,8 @@ import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
+import type * as NativeNoUnsafeArgument from './native/no-unsafe-argument';
+
 import {
   createRule,
   FunctionSignature,
@@ -37,6 +39,7 @@ export default createRule<[], MessageIds>({
   },
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
+
   create(context) {
     const services = getParserServices(context);
     const checker = services.program.getTypeChecker();
@@ -196,5 +199,13 @@ export default createRule<[], MessageIds>({
         checkUnsafeArguments(node.quasi.expressions, node.tag, node);
       },
     };
+  },
+
+  EXPERIMENTAL_createNative: createDefault => {
+    const native =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when tsgo is in use
+      require('./native/no-unsafe-argument') as typeof NativeNoUnsafeArgument;
+
+    return native.createNative(createDefault);
   },
 });

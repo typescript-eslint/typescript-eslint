@@ -4,6 +4,8 @@ import type * as ts from 'typescript';
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 
+import type * as NativeNoUnsafeAssignment from './native/no-unsafe-assignment';
+
 import {
   createRule,
   getConstrainedTypeAtLocation,
@@ -27,7 +29,16 @@ const enum ComparisonType {
   Contextual,
 }
 
-export default createRule({
+export type MessageIds =
+  | 'anyAssignment'
+  | 'anyAssignmentThis'
+  | 'unsafeArrayPattern'
+  | 'unsafeArrayPatternFromTuple'
+  | 'unsafeArraySpread'
+  | 'unsafeAssignment'
+  | 'unsafeObjectPattern';
+
+export default createRule<[], MessageIds>({
   name: 'no-unsafe-assignment',
   meta: {
     type: 'problem',
@@ -57,6 +68,7 @@ export default createRule({
   },
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
+
   create(context) {
     const services = getParserServices(context);
     const checker = services.program.getTypeChecker();
@@ -438,5 +450,13 @@ export default createRule({
         }
       },
     };
+  },
+
+  EXPERIMENTAL_createNative: createDefault => {
+    const native =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when tsgo is in use
+      require('./native/no-unsafe-assignment') as typeof NativeNoUnsafeAssignment;
+
+    return native.createNative(createDefault);
   },
 });

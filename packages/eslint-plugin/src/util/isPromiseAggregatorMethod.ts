@@ -12,7 +12,7 @@ import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
 import { getStaticMemberAccessValue } from './misc';
 
-const PROMISE_CONSTRUCTOR_ARRAY_METHODS = new Set<unknown>([
+export const PROMISE_CONSTRUCTOR_ARRAY_METHODS = new Set<unknown>([
   'all',
   'allSettled',
   'race',

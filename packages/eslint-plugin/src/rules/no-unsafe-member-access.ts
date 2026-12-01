@@ -3,6 +3,8 @@ import type { TSESTree } from '@typescript-eslint/utils';
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 
+import type * as NativeNoUnsafeMemberAccess from './native/no-unsafe-member-access';
+
 import {
   createRule,
   getConstrainedTypeAtLocation,
@@ -78,6 +80,7 @@ export default createRule<Options, MessageIds>({
       allowOptionalChaining: false,
     },
   ],
+
   create(context, [{ allowOptionalChaining }]) {
     const services = getParserServices(context);
     const compilerOptions = services.program.getCompilerOptions();
@@ -202,5 +205,13 @@ export default createRule<Options, MessageIds>({
         }
       },
     };
+  },
+
+  EXPERIMENTAL_createNative: createDefault => {
+    const native =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when tsgo is in use
+      require('./native/no-unsafe-member-access') as typeof NativeNoUnsafeMemberAccess;
+
+    return native.createNative(createDefault);
   },
 });

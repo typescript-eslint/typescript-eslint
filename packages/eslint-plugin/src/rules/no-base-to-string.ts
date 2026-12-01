@@ -4,6 +4,8 @@ import { AST_NODE_TYPES, ASTUtils } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
+import type * as NativeNoBaseToString from './native/no-base-to-string';
+
 import {
   createRule,
   getConstrainedTypeAtLocation,
@@ -78,6 +80,7 @@ export default createRule<Options, MessageIds>({
       ignoredTypeNames: ['Error', 'RegExp', 'URL', 'URLSearchParams'],
     },
   ],
+
   create(context, [option]) {
     const services = getParserServices(context);
     const { program } = services;
@@ -430,5 +433,13 @@ export default createRule<Options, MessageIds>({
         }
       },
     };
+  },
+
+  EXPERIMENTAL_createNative: createDefault => {
+    const native =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when tsgo is in use
+      require('./native/no-base-to-string') as typeof NativeNoBaseToString;
+
+    return native.createNative(createDefault);
   },
 });

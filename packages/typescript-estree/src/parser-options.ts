@@ -5,6 +5,11 @@ import type {
   ProjectServiceOptions,
   SourceType,
 } from '@typescript-eslint/types';
+import type {
+  API as NativeAPI,
+  Checker as NativeChecker,
+  Type as NativeType,
+} from '@typescript/native/sync';
 import type * as ts from 'typescript';
 
 import type { TSESTree, TSESTreeToTSNode, TSNode, TSToken } from './ts-estree';
@@ -245,6 +250,14 @@ export interface ParserWeakMapESTreeToTSNode<
 }
 
 export interface ParserServicesBase {
+  /**
+   * Which TypeScript implementation produced these services.
+   * Rules can read this to pick a backend-specific implementation.
+   *
+   * @experimental This is not part of the public API. It may change or be
+   * removed in any release, including a patch.
+   */
+  EXPERIMENTAL_backend: 'classic' | 'tsgo';
   emitDecoratorMetadata: boolean | undefined;
   experimentalDecorators: boolean | undefined;
   isolatedDeclarations: boolean | undefined;
@@ -268,6 +281,32 @@ export interface ParserServicesWithTypeInformation
   ) => ts.Type;
   program: ts.Program;
 }
+
+/**
+ * Direct access to tsgo's own API, skipping the classic adapters.
+ *
+ * @experimental This is not part of the public API. It may change or be
+ * removed in any release, including a patch.
+ */
+export interface NativeParserServices {
+  /** For `api.batch()`, to run several checker requests in one IPC call. */
+  api: NativeAPI;
+  checker: NativeChecker;
+  /** The nodes' types in one IPC call, sharing `getTypeAtLocation`'s cache. */
+  getTypesAtLocations: (nodes: readonly TSESTree.Node[]) => NativeType[];
+}
+
+/**
+ * Parser services from the tsgo backend, with direct access to tsgo's own API.
+ *
+ * @experimental This is not part of the public API. It may change or be
+ * removed in any release, including a patch.
+ */
+export interface EXPERIMENTAL_ParserServicesWithNativeTypeInformation extends ParserServicesWithTypeInformation {
+  EXPERIMENTAL_backend: 'tsgo';
+  native: NativeParserServices;
+}
+
 export interface ParserServicesWithoutTypeInformation
   extends ParserServicesNodeMaps, ParserServicesBase {
   program: null;
