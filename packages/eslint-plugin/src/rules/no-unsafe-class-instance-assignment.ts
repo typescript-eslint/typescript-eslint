@@ -267,16 +267,32 @@ export default createRule({
       }
     }
 
-    // A value destructured by a pattern without a type annotation has no
-    // declared target type: its contextual type is only implied by the
-    // pattern's defaults. Asking the checker for it checks those defaults
-    // before they are contextually typed, which caches `any` for the
-    // parameters of function defaults and leaks into other rules (#13274).
-    function isPatternWithoutTypeAnnotation(node: TSESTree.Node): boolean {
+    // A destructuring pattern has a declared target type when it, or a
+    // pattern that contains it, has a type annotation.
+    function hasDeclaredType(node: TSESTree.Node): boolean {
+      switch (node.type) {
+        case AST_NODE_TYPES.ArrayPattern:
+        case AST_NODE_TYPES.AssignmentPattern:
+        case AST_NODE_TYPES.ObjectPattern:
+        case AST_NODE_TYPES.RestElement:
+          return !!node.typeAnnotation || hasDeclaredType(node.parent);
+        case AST_NODE_TYPES.Property:
+          return hasDeclaredType(node.parent);
+        default:
+          return false;
+      }
+    }
+
+    // A value destructured by a pattern without a declared type has no
+    // target type: its contextual type is only implied by the pattern's
+    // defaults. Asking the checker for it checks those defaults before they
+    // are contextually typed, which caches `any` for the parameters of
+    // function defaults and leaks into other rules (#13274).
+    function isPatternWithoutDeclaredType(node: TSESTree.Node): boolean {
       return (
         (node.type === AST_NODE_TYPES.ArrayPattern ||
           node.type === AST_NODE_TYPES.ObjectPattern) &&
-        !node.typeAnnotation
+        !hasDeclaredType(node)
       );
     }
 
@@ -309,7 +325,7 @@ export default createRule({
         }
       },
       AssignmentPattern(node) {
-        if (!isPatternWithoutTypeAnnotation(node.left)) {
+        if (!isPatternWithoutDeclaredType(node.left)) {
           checkSite(node.right);
         }
       },
@@ -355,7 +371,7 @@ export default createRule({
         checkSite(node.expression);
       },
       VariableDeclarator(node) {
-        if (node.init && !isPatternWithoutTypeAnnotation(node.id)) {
+        if (node.init && !isPatternWithoutDeclaredType(node.id)) {
           checkSite(node.init);
         }
       },

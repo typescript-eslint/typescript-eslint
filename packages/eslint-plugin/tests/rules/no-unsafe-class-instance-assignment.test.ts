@@ -1107,6 +1107,48 @@ class Point {
     public y: number,
   ) {}
 }
+function draw({ point: { x } = { x: 0, y: 0 } }: { point?: Point }) {}
+      `,
+      errors: [
+        {
+          column: 32,
+          data: { type: 'Point' },
+          endColumn: 46,
+          endLine: 8,
+          line: 8,
+          messageId: 'objectLiteral',
+        },
+      ],
+    },
+    {
+      code: `
+class Point {
+  constructor(
+    public x: number,
+    public y: number,
+  ) {}
+}
+const { point: { x } = { x: 0, y: 0 } }: { point?: Point } = {};
+      `,
+      errors: [
+        {
+          column: 24,
+          data: { type: 'Point' },
+          endColumn: 38,
+          endLine: 8,
+          line: 8,
+          messageId: 'objectLiteral',
+        },
+      ],
+    },
+    {
+      code: `
+class Point {
+  constructor(
+    public x: number,
+    public y: number,
+  ) {}
+}
 declare function Marker(props: { point: Point }): null;
 const marker = <Marker point={{ x: 1, y: 2 }} />;
       `,
