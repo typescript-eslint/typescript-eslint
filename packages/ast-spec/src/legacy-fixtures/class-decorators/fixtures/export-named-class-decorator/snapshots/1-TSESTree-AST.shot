@@ -56,9 +56,9 @@ Program {
         implements: [],
         superClass: null,
 
-        range: [88, 100],
+        range: [73, 100],
         loc: {
-          start: { column: 7, line: 4 },
+          start: { column: 0, line: 3 },
           end: { column: 19, line: 4 },
         },
       },
@@ -66,9 +66,9 @@ Program {
       source: null,
       specifiers: [],
 
-      range: [81, 100],
+      range: [73, 100],
       loc: {
-        start: { column: 0, line: 4 },
+        start: { column: 0, line: 3 },
         end: { column: 19, line: 4 },
       },
     },
