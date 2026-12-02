@@ -25,6 +25,11 @@ const log = debug(
 
 const MINIMUM_PREFETCH_MISSES = 2;
 const PREFETCH_TYPES_AFTER_MISSES = 0.1;
+/**
+ * Below this share of prefetched types used, prefetching is delayed.
+ * Ranges from 0 to 1, e.g. 0.5 is half of them.
+ */
+const MINIMUM_PREFETCH_USAGE_RATE = 0.5;
 
 interface NativeCheckerAdapterContext {
   api: API;
@@ -167,6 +172,13 @@ export function createNativeChecker({
     object,
     { misses: number; nodes: readonly ts.Node[] }
   >();
+
+  /**
+   * How many types were prefetched, and how many of those rules used. Counted
+   * across files, as a heuristic for how to prefetch the next ones.
+   */
+  const prefetchUsage = { fetched: 0, used: 0 };
+
   const pendingCalls = new WeakMap<object, readonly ts.Node[]>();
   const pendingArguments = new WeakMap<object, readonly ts.Node[]>();
   const pendingContextual = new WeakMap<object, readonly ts.Node[]>();
@@ -202,9 +214,18 @@ export function createNativeChecker({
    * the file's types are fetched in the same call.
    */
   function fetchTypes(nodes: readonly ts.Node[]): void {
-    const uncachedNodes = [
-      ...new Set(nodes.filter(node => !getCachedTypeEntry(node).resolved)),
-    ];
+    const uncachedNodes: ts.Node[] = [];
+
+    for (const node of new Set(nodes)) {
+      const entry = getCachedTypeEntry(node);
+
+      if (!entry.resolved) {
+        uncachedNodes.push(node);
+      } else if (entry.unusedPrefetch) {
+        entry.unusedPrefetch = false;
+        prefetchUsage.used++;
+      }
+    }
 
     if (!uncachedNodes.length) {
       return;
@@ -219,8 +240,18 @@ export function createNativeChecker({
     const types = checker.getTypeAtLocation(nodesToFetch.map(unwrapLocation));
 
     nodesToFetch.forEach((node, index) => {
-      seed(memoRoots.getTypeAtLocation, [node], wrapType(types[index]));
+      const entry = seed(
+        memoRoots.getTypeAtLocation,
+        [node],
+        wrapType(types[index]),
+      );
+
+      // `nodesToFetch` lists the requested nodes first, so any node past them
+      // was prefetched, and no rule has used it yet.
+      entry.unusedPrefetch = index >= uncachedNodes.length;
     });
+
+    prefetchUsage.fetched += nodesToFetch.length - uncachedNodes.length;
   }
 
   /**
@@ -245,12 +276,21 @@ export function createNativeChecker({
     uncachedCount: number,
   ): readonly ts.Node[] {
     const pending = pendingTypes.get(sourceFile);
+
+    // Prefetching only pays off if rules end up using the types we prefetched.
+    // If they've used less than half so far, wait longer before prefetching.
+    // E.g. in a file with 300 types, we normally prefetch once rules have used
+    // 30 uncached types. But if they used only 10% of the prefetched types, we
+    // prefetch only once they've used 150.
+    const usageRate = (prefetchUsage.used + 1) / (prefetchUsage.fetched + 1);
+    const delay = Math.max(1, MINIMUM_PREFETCH_USAGE_RATE / usageRate);
+
     if (
       !pending ||
       (pending.misses += uncachedCount) <
         Math.max(
           MINIMUM_PREFETCH_MISSES,
-          pending.nodes.length * PREFETCH_TYPES_AFTER_MISSES,
+          pending.nodes.length * PREFETCH_TYPES_AFTER_MISSES * delay,
         )
     ) {
       return [];
@@ -667,6 +707,8 @@ class MemoEntry {
   primitives: Map<unknown, MemoEntry> | undefined = undefined;
   resolved = false;
   result: unknown = undefined;
+  /** Prefetched, but no rule has used it yet. */
+  unusedPrefetch = false;
 }
 
 function getMemoEntry(
@@ -716,8 +758,14 @@ function memoize<Args extends unknown[], Result>(
   };
 }
 
-function seed(root: MemoEntry, args: readonly unknown[], result: unknown) {
+function seed(
+  root: MemoEntry,
+  args: readonly unknown[],
+  result: unknown,
+): MemoEntry {
   const entry = getMemoEntry(root, args, args.length);
   entry.result = result;
   entry.resolved = true;
+
+  return entry;
 }
