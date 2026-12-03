@@ -1127,6 +1127,31 @@ declare const t1: T1;
 const t2 = t1 as T2;
 t2.nested = { a: 'x', b: 1 };
     `,
+    // https://github.com/typescript-eslint/typescript-eslint/issues/12270
+    // The assertion adds an index signature to a nested object type, so
+    // removing it would lose the index signature even though the two types
+    // are mutually assignable.
+    `
+type NestedPlain = { nested: { a: string } };
+type NestedIndexed = { nested: { a: string; [key: string]: string } };
+
+declare const plain: NestedPlain;
+const indexed = plain as NestedIndexed;
+indexed.nested['extra'] = 'x';
+    `,
+    // https://github.com/typescript-eslint/typescript-eslint/issues/12270
+    // The same nested type appears under two properties; the widening on
+    // the second property is still found even though the nested type was
+    // already visited through the first property.
+    `
+interface Inner {
+  x: number;
+}
+
+declare const v: { a: Inner; b: Inner };
+const w = v as { a: Inner; b: { x: number; y?: string } };
+w.b = { x: 1, y: 's' };
+    `,
   ],
 
   invalid: [
@@ -3767,6 +3792,63 @@ const value = get<string>() as string;
       output: `
 declare function get<T>(): T;
 const value = get<string>();
+      `,
+    },
+    {
+      // https://github.com/typescript-eslint/typescript-eslint/issues/12270
+      // The widening is 11 levels deep, past the recursion bound, so the
+      // rule does not see it and reports the assertion.
+      code: `
+declare const v: { a: { a: { a: { a: { a: { a: { a: { a: { a: { a: { a: { b: string } } } } } } } } } } } };
+const w = v as { a: { a: { a: { a: { a: { a: { a: { a: { a: { a: { a: { b: string; c?: string } } } } } } } } } } } };
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 118,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+declare const v: { a: { a: { a: { a: { a: { a: { a: { a: { a: { a: { a: { b: string } } } } } } } } } } } };
+const w = v;
+      `,
+    },
+    {
+      // https://github.com/typescript-eslint/typescript-eslint/issues/12270
+      // The two recursive types are structurally identical, so the
+      // assertion is unnecessary; the nested-property check terminates
+      // via its visited-pair guard instead of recursing forever.
+      code: `
+interface NodeA {
+  next: NodeA | null;
+}
+interface NodeB {
+  next: NodeB | null;
+}
+declare const node: NodeA;
+const same = node as NodeB;
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 27,
+          endLine: 9,
+          line: 9,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+interface NodeA {
+  next: NodeA | null;
+}
+interface NodeB {
+  next: NodeB | null;
+}
+declare const node: NodeA;
+const same = node;
       `,
     },
   ],

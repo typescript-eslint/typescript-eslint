@@ -298,12 +298,7 @@ export default createRule<Options, MessageIds>({
       const names = new Set<string>();
       for (const part of tsutils.unionConstituents(type)) {
         // `undefined`/`null` constituents have no properties.
-        if (
-          isTypeFlagSet(
-            part,
-            ts.TypeFlags.Undefined | ts.TypeFlags.Null,
-          )
-        ) {
+        if (isTypeFlagSet(part, ts.TypeFlags.Undefined | ts.TypeFlags.Null)) {
           continue;
         }
         for (const prop of part.getProperties()) {
@@ -318,12 +313,7 @@ export default createRule<Options, MessageIds>({
       propName: string,
     ): ts.Type | undefined {
       for (const part of tsutils.unionConstituents(type)) {
-        if (
-          isTypeFlagSet(
-            part,
-            ts.TypeFlags.Undefined | ts.TypeFlags.Null,
-          )
-        ) {
+        if (isTypeFlagSet(part, ts.TypeFlags.Undefined | ts.TypeFlags.Null)) {
           continue;
         }
         const prop = part.getProperty(propName);
