@@ -267,6 +267,21 @@ export default createRule({
       }
     }
 
+    /**
+     * The contextual type of a value assigned to an unannotated destructuring
+     * pattern is inferred from the pattern itself, which makes TypeScript
+     * check the pattern's default values without their contextual types.
+     * That caches `any` for the parameters of context-sensitive functions
+     * used as defaults, which breaks other rules, so we don't ask for it.
+     */
+    function isUnannotatedDestructuringPattern(node: TSESTree.Node): boolean {
+      return (
+        (node.type === AST_NODE_TYPES.ArrayPattern ||
+          node.type === AST_NODE_TYPES.ObjectPattern) &&
+        !node.typeAnnotation
+      );
+    }
+
     function checkArguments(
       node: TSESTree.CallExpression | TSESTree.NewExpression,
     ): void {
@@ -296,7 +311,9 @@ export default createRule({
         }
       },
       AssignmentPattern(node) {
-        checkSite(node.right);
+        if (!isUnannotatedDestructuringPattern(node.left)) {
+          checkSite(node.right);
+        }
       },
       CallExpression: checkArguments,
       ConditionalExpression(node) {
@@ -340,7 +357,7 @@ export default createRule({
         checkSite(node.expression);
       },
       VariableDeclarator(node) {
-        if (node.init) {
+        if (node.init && !isUnannotatedDestructuringPattern(node.id)) {
           checkSite(node.init);
         }
       },

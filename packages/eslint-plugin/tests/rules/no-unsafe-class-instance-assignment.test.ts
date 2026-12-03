@@ -544,6 +544,15 @@ const marker = <Marker>{/* empty */}</Marker>;
       `,
       filename: 'react.tsx',
     },
+    `
+interface Options {
+  compare?: (a: string, b: string) => number;
+}
+export function sortNames(names: string[], options: Options = {}): string[] {
+  const { compare = (a, b) => a.localeCompare(b) } = options;
+  return [...names].sort(compare);
+}
+    `,
   ],
   invalid: [
     {
@@ -1193,6 +1202,31 @@ const { point = { x: 0, y: 0 } } = value;
           endLine: 9,
           line: 9,
           messageId: 'objectLiteral',
+        },
+      ],
+    },
+    {
+      code: `
+class Point {
+  constructor(
+    public x: number,
+    public y: number,
+  ) {}
+}
+interface Options {
+  make?: (p: { x: number; y: number }) => Point;
+}
+declare const options: Options;
+const { make = p => p } = options;
+      `,
+      errors: [
+        {
+          column: 21,
+          data: { type: 'Point' },
+          endColumn: 22,
+          endLine: 12,
+          line: 12,
+          messageId: 'nonInstance',
         },
       ],
     },
