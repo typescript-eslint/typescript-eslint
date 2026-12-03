@@ -38,6 +38,7 @@ export type MessageIds =
   | 'unnecessaryAssertion';
 
 const MAX_TYPE_CONTAINS_DEPTH = 50;
+const MAX_NESTED_PROPERTY_DEPTH = 10;
 
 export default createRule<Options, MessageIds>({
   name: 'no-unnecessary-type-assertion',
@@ -282,7 +283,111 @@ export default createRule<Options, MessageIds>({
         return false;
       }
 
+      // Even when two types are mutually assignable, the assertion may widen
+      // a nested property (e.g. by adding an optional property), in which
+      // case removing it can break code that relies on the wider nested type.
+      // See: https://github.com/typescript-eslint/typescript-eslint/issues/12270
+      if (hasWidenedNestedProperty(uncast, cast)) {
+        return false;
+      }
+
       return areMutuallyAssignable(uncast, cast);
+    }
+
+    function getPropertyNames(type: ts.Type): Set<string> {
+      const names = new Set<string>();
+      for (const part of tsutils.unionConstituents(type)) {
+        // `undefined`/`null` constituents have no properties.
+        if (
+          isTypeFlagSet(
+            part,
+            ts.TypeFlags.Undefined | ts.TypeFlags.Null,
+          )
+        ) {
+          continue;
+        }
+        for (const prop of part.getProperties()) {
+          names.add(prop.getEscapedName() as string);
+        }
+      }
+      return names;
+    }
+
+    function getNestedPropertyType(
+      type: ts.Type,
+      propName: string,
+    ): ts.Type | undefined {
+      for (const part of tsutils.unionConstituents(type)) {
+        if (
+          isTypeFlagSet(
+            part,
+            ts.TypeFlags.Undefined | ts.TypeFlags.Null,
+          )
+        ) {
+          continue;
+        }
+        const prop = part.getProperty(propName);
+        if (prop) {
+          return checker.getTypeOfSymbol(prop);
+        }
+      }
+      return undefined;
+    }
+
+    // Returns true if the cast type has a property (at any depth) that the
+    // uncast type lacks, i.e. the assertion widens a nested object type.
+    // Such an assertion is not unnecessary: code may assign an object literal
+    // carrying the added property to the nested property, which excess
+    // property checking would reject without the assertion, even though the
+    // two types are mutually assignable.
+    function hasWidenedNestedProperty(
+      uncast: ts.Type,
+      cast: ts.Type,
+      seen = new Map<ts.Type, Set<ts.Type>>(),
+      depth = 0,
+    ): boolean {
+      // Bound the work: deep or cyclic types just stop being inspected.
+      if (depth > MAX_NESTED_PROPERTY_DEPTH || seen.size > 500) {
+        return false;
+      }
+      let seenCasts = seen.get(uncast);
+      if (seenCasts?.has(cast)) {
+        return false;
+      }
+      if (!seenCasts) {
+        seenCasts = new Set();
+        seen.set(uncast, seenCasts);
+      }
+      seenCasts.add(cast);
+
+      const uncastNames = getPropertyNames(uncast);
+      const castNames = getPropertyNames(cast);
+      for (const name of castNames) {
+        if (!uncastNames.has(name)) {
+          return true;
+        }
+      }
+      if (hasIndexSignature(cast) && !hasIndexSignature(uncast)) {
+        return true;
+      }
+
+      for (const name of castNames) {
+        const uncastPropType = getNestedPropertyType(uncast, name);
+        const castPropType = getNestedPropertyType(cast, name);
+        if (
+          uncastPropType &&
+          castPropType &&
+          hasWidenedNestedProperty(
+            uncastPropType,
+            castPropType,
+            seen,
+            depth + 1,
+          )
+        ) {
+          return true;
+        }
+      }
+      return false;
     }
 
     function isTypeLiteral(type: ts.Type): boolean {

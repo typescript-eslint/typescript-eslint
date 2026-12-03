@@ -1100,6 +1100,33 @@ enum Color {
 declare const value: Color | 5;
 const other = value as number;
     `,
+    // https://github.com/typescript-eslint/typescript-eslint/issues/12270
+    `
+type tDocUntypedUpdate = Record<string, unknown> & {
+  Document?: { Form?: string; unid: string };
+};
+type tDocUpdate = tDocUntypedUpdate & {
+  Document?: { className: string };
+};
+type tDocUpdateAction = { Document?: { action?: 'update' } };
+
+const orgDoc = {} as tDocUpdate;
+const diff = {} as tDocUpdate;
+const diffWithAction = diff as tDocUpdateAction & tDocUpdate;
+diffWithAction.Document = { action: 'update', ...orgDoc.Document! };
+    `,
+    // https://github.com/typescript-eslint/typescript-eslint/issues/12270
+    // The assertion adds an optional property to a nested object type, so
+    // removing it would make the assignment below a type error, even though
+    // the two types are mutually assignable.
+    `
+type T1 = { nested?: { a: string } };
+type T2 = { nested?: { a: string; b?: number } };
+
+declare const t1: T1;
+const t2 = t1 as T2;
+t2.nested = { a: 'x', b: 1 };
+    `,
   ],
 
   invalid: [
