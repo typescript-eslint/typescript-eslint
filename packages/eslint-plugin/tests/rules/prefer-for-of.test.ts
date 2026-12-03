@@ -1519,6 +1519,123 @@ for (let i = 0; i < obj.arr.length; i++) {
     },
     {
       code: `
+for (let i = 0; i < obj.arr.length; i++) {
+  console.log(obj.arr[i]);
+  obj['arr'] = [];
+}
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 2,
+          endLine: 5,
+          line: 2,
+          messageId: 'preferForOf',
+          suggestions: null,
+        },
+      ],
+    },
+    {
+      code: `
+for (let i = 0; i < obj.arr.length; i++) {
+  console.log(obj.arr[i]);
+  (obj as any).arr = [];
+}
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 2,
+          endLine: 5,
+          line: 2,
+          messageId: 'preferForOf',
+          suggestions: null,
+        },
+      ],
+    },
+    {
+      code: `
+for (let i = 0; i < obj.arr.length; i++) {
+  console.log(obj.arr[i]);
+  obj!.arr = [];
+}
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 2,
+          endLine: 5,
+          line: 2,
+          messageId: 'preferForOf',
+          suggestions: null,
+        },
+      ],
+    },
+    {
+      code: `
+for (let i = 0; i < obj.arr.length; i++) {
+  console.log(obj.arr[i]);
+  obj[\`arr\`] = [];
+}
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 2,
+          endLine: 5,
+          line: 2,
+          messageId: 'preferForOf',
+          suggestions: null,
+        },
+      ],
+    },
+    {
+      code: `
+for (let i = 0; i < foo().arr.length; i++) {
+  console.log(foo().arr[i]);
+}
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 2,
+          endLine: 4,
+          line: 2,
+          messageId: 'preferForOf',
+          suggestions: null,
+        },
+      ],
+    },
+    {
+      code: `
+for (let i = 0; i < obj.a.b.length; i++) {
+  console.log(obj.a.b[i]);
+  obj['a.b'] = [];
+}
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 2,
+          endLine: 5,
+          line: 2,
+          messageId: 'preferForOf',
+          suggestions: [
+            {
+              messageId: 'suggestForOf',
+              output: `
+for (const value of obj.a.b) {
+  console.log(value);
+  obj['a.b'] = [];
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
 for (let i = 0; i < this.items.length; i++) {
   console.log(this.items[i]);
   this.items = [];

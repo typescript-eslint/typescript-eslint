@@ -197,8 +197,54 @@ export default createRule({
       }
     }
 
+    // The property path of a chain link, like `a["b"]` for `(a).b`,
+    // `a['b']` or `a!.b`, so that links compare by meaning rather than text.
+    // Returns null for anything that isn't a plain chain, like a call.
+    function getLinkKey(node: TSESTree.Node): string | null {
+      switch (node.type) {
+        case AST_NODE_TYPES.TSAsExpression:
+        case AST_NODE_TYPES.TSNonNullExpression:
+        case AST_NODE_TYPES.TSSatisfiesExpression:
+        case AST_NODE_TYPES.TSTypeAssertion:
+          return getLinkKey(node.expression);
+        case AST_NODE_TYPES.Identifier:
+          return node.name;
+        case AST_NODE_TYPES.Super:
+          return 'super';
+        case AST_NODE_TYPES.ThisExpression:
+          return 'this';
+        case AST_NODE_TYPES.MemberExpression: {
+          const object = getLinkKey(node.object);
+          if (object == null) {
+            return null;
+          }
+          const { property } = node;
+          if (!node.computed) {
+            return property.type === AST_NODE_TYPES.PrivateIdentifier
+              ? `${object}.#${property.name}`
+              : `${object}[${JSON.stringify(property.name)}]`;
+          }
+          if (property.type === AST_NODE_TYPES.Literal) {
+            return `${object}[${JSON.stringify(String(property.value))}]`;
+          }
+          if (
+            property.type === AST_NODE_TYPES.TemplateLiteral &&
+            property.expressions.length === 0
+          ) {
+            return `${object}[${JSON.stringify(property.quasis[0].value.cooked)}]`;
+          }
+          // A variable key: `a[b]` and `a["b"]` are different properties.
+          return property.type === AST_NODE_TYPES.Identifier
+            ? `${object}[${property.name}]`
+            : null;
+        }
+        default:
+          return null;
+      }
+    }
+
     // If the array expression is a chain of property reads like `a.b[c]` on a
-    // name, `this` or `super`, returns its root and the text of each link.
+    // name, `this` or `super`, returns its root and the key of each link.
     // Anything else, like a call, may give a different array on each access.
     function getArrayChain(
       node: TSESTree.Expression,
@@ -213,27 +259,49 @@ export default createRule({
           case AST_NODE_TYPES.TSTypeAssertion:
             current = current.expression;
             continue;
-          case AST_NODE_TYPES.MemberExpression:
-            if (
-              current.computed &&
-              current.property.type !== AST_NODE_TYPES.Identifier &&
-              current.property.type !== AST_NODE_TYPES.Literal
-            ) {
+          case AST_NODE_TYPES.MemberExpression: {
+            // Null for keys like `a[f()]` and for objects like `f().a`.
+            const key = getLinkKey(current);
+            if (key == null) {
               return null;
             }
-            links.add(context.sourceCode.getText(current));
+            links.add(key);
             current = current.object;
             continue;
+          }
           case AST_NODE_TYPES.Super:
             // `for (const value of super)` isn't valid syntax.
             return current === node ? null : { links, root: current };
           case AST_NODE_TYPES.Identifier:
           case AST_NODE_TYPES.ThisExpression:
-            links.add(context.sourceCode.getText(current));
+            links.add(
+              current.type === AST_NODE_TYPES.Identifier
+                ? current.name
+                : 'this',
+            );
             return { links, root: current };
           default:
             return null;
         }
+      }
+    }
+
+    // Whether `parent` reads a property of `child`, or only wraps it in a type
+    // assertion, as in `(child as T).a` or `child!.a`.
+    function isChainParent(
+      parent: TSESTree.Node,
+      child: TSESTree.Node,
+    ): boolean {
+      switch (parent.type) {
+        case AST_NODE_TYPES.MemberExpression:
+          return parent.object === child;
+        case AST_NODE_TYPES.TSAsExpression:
+        case AST_NODE_TYPES.TSNonNullExpression:
+        case AST_NODE_TYPES.TSSatisfiesExpression:
+        case AST_NODE_TYPES.TSTypeAssertion:
+          return parent.expression === child;
+        default:
+          return false;
       }
     }
 
@@ -281,12 +349,13 @@ export default createRule({
         roots.some(occurrence => {
           for (
             let current: TSESTree.Node = occurrence;
-            current.parent?.type === AST_NODE_TYPES.MemberExpression &&
-            current.parent.object === current;
+            current.parent && isChainParent(current.parent, current);
             current = current.parent
           ) {
+            const key = getLinkKey(current.parent);
             if (
-              chain.links.has(context.sourceCode.getText(current.parent)) &&
+              key != null &&
+              chain.links.has(key) &&
               isAssignee(current.parent)
             ) {
               return true;
