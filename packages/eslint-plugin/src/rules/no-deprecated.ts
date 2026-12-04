@@ -225,11 +225,36 @@ export default createRule<Options, MessageIds>({
       return displayParts ? ts.displayPartsToString(displayParts) : '';
     }
 
+    /**
+     * Whether a type is a primitive, or an intersection that includes one
+     * (e.g. a branded `string & { __brand: 'x' }`). An object literal can never
+     * be assigned to such a type.
+     */
+    function isPrimitiveLike(type: ts.Type): boolean {
+      return tsutils
+        .intersectionConstituents(type)
+        .some(part =>
+          tsutils.isTypeFlagSet(
+            part,
+            ts.TypeFlags.BigIntLike |
+              ts.TypeFlags.BooleanLike |
+              ts.TypeFlags.ESSymbolLike |
+              ts.TypeFlags.NumberLike |
+              ts.TypeFlags.StringLike,
+          ),
+        );
+    }
+
     function getPropertyDeprecation(
       type: ts.Type,
       propertyName: string,
+      ignorePrimitives = false,
     ): { reason: string; type: ts.Type } | undefined {
       for (const constituent of tsutils.unionConstituents(type)) {
+        if (ignorePrimitives && isPrimitiveLike(constituent)) {
+          continue;
+        }
+
         const reason = getJsDocDeprecation(
           constituent.getProperty(propertyName),
         );
@@ -354,7 +379,7 @@ export default createRule<Options, MessageIds>({
         'Expected JSX opening element name to have contextualType',
       );
 
-      return getPropertyDeprecation(contextualType, propertyName)?.reason;
+      return getPropertyDeprecation(contextualType, propertyName, true)?.reason;
     }
 
     function getDeprecationReason(node: IdentifierLike): string | undefined {
@@ -470,7 +495,11 @@ export default createRule<Options, MessageIds>({
         return;
       }
 
-      const deprecation = getPropertyDeprecation(contextualType, propertyName);
+      const deprecation = getPropertyDeprecation(
+        contextualType,
+        propertyName,
+        true,
+      );
       if (!deprecation) {
         return;
       }
