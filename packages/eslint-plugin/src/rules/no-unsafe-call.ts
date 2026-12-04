@@ -2,6 +2,8 @@ import type { TSESTree } from '@typescript-eslint/utils';
 
 import * as tsutils from 'ts-api-utils';
 
+import type * as NativeNoUnsafeCall from './native/no-unsafe-call';
+
 import {
   createRule,
   getConstrainedTypeAtLocation,
@@ -48,6 +50,7 @@ export default createRule<[], MessageIds>({
   },
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
+
   create(context) {
     const services = getParserServices(context);
     const compilerOptions = services.program.getCompilerOptions();
@@ -147,5 +150,13 @@ export default createRule<[], MessageIds>({
         checkCall(node, node, 'unsafeTemplateTag', 'errorTemplateTag');
       },
     };
+  },
+
+  EXPERIMENTAL_createNative: createDefault => {
+    const native =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when tsgo is in use
+      require('./native/no-unsafe-call') as typeof NativeNoUnsafeCall;
+
+    return native.createNative(createDefault);
   },
 });

@@ -23,6 +23,17 @@ export interface RuleCreateAndOptions<
   Options extends readonly unknown[],
   MessageIds extends string,
 > {
+  /**
+   * Loads a native `create`, used instead of `create` on files parsed by tsgo.
+   * It's only called once tsgo is in use, and receives `create` to reuse its
+   * listeners. Both share `meta`, so they must report the same problems.
+   *
+   * @experimental This is not part of the public API. It may change or be
+   * removed in any release, including a patch.
+   */
+  EXPERIMENTAL_createNative?: (
+    createDefault: RuleCreateAndOptions<Options, MessageIds>['create'],
+  ) => RuleCreateAndOptions<Options, MessageIds>['create'];
   create: (
     context: Readonly<RuleContext<MessageIds, Options>>,
     optionsWithDefault: Readonly<Options>,
@@ -101,6 +112,7 @@ function createRule<
   PluginDocs = unknown,
 >({
   create,
+  EXPERIMENTAL_createNative,
   // Keep accepting deprecated defaultOptions for backward compatibility.
   // eslint-disable-next-line @typescript-eslint/no-deprecated
   defaultOptions,
@@ -114,18 +126,52 @@ function createRule<
   const resolvedDefaultOptions = (meta.defaultOptions ??
     defaultOptions ??
     []) as Readonly<Options>;
+  const selectCreate = createBackendSelector(create, EXPERIMENTAL_createNative);
+
   return {
     create(context: Readonly<RuleContext<MessageIds, Options>>): RuleListener {
       const optionsWithDefault = applyDefault(
         resolvedDefaultOptions,
         context.options,
       );
-      return create(context, optionsWithDefault);
+      return selectCreate(context)(context, optionsWithDefault);
     },
     // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
     defaultOptions,
     meta,
     name,
+  };
+}
+
+function createBackendSelector<
+  Options extends readonly unknown[],
+  MessageIds extends string,
+>(
+  create: RuleCreateAndOptions<Options, MessageIds>['create'],
+  loadNative: RuleCreateAndOptions<
+    Options,
+    MessageIds
+  >['EXPERIMENTAL_createNative'],
+): (
+  context: Readonly<RuleContext<MessageIds, Options>>,
+) => RuleCreateAndOptions<Options, MessageIds>['create'] {
+  if (!loadNative) {
+    return () => create;
+  }
+
+  let createNative:
+    RuleCreateAndOptions<Options, MessageIds>['create'] | undefined;
+
+  return context => {
+    // Accessing `parserServices` directly and not using `getParserServices`
+    // here because it throws for files without type information.
+    if (context.sourceCode.parserServices?.EXPERIMENTAL_backend !== 'tsgo') {
+      return create;
+    }
+
+    createNative ??= loadNative(create);
+
+    return createNative;
   };
 }
 

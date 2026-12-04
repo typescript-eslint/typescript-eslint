@@ -2,6 +2,8 @@ import { AST_NODE_TYPES, TSESTree } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
+import type * as NativeNoRedundantTypeConstituents from './native/no-redundant-type-constituents';
+
 import {
   arrayGroupByToMap,
   createRule,
@@ -191,7 +193,14 @@ function unionTypePartsUnlessBoolean(type: ts.Type): ts.Type[] {
     : tsutils.unionConstituents(type);
 }
 
-export default createRule({
+export type MessageIds =
+  | 'errorTypeOverrides'
+  | 'literalOverridden'
+  | 'overridden'
+  | 'overrides'
+  | 'primitiveOverridden';
+
+export default createRule<[], MessageIds>({
   name: 'no-redundant-type-constituents',
   meta: {
     type: 'suggestion',
@@ -212,6 +221,7 @@ export default createRule({
   },
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
+
   create(context) {
     const services = getParserServices(context);
     const typesCache = new Map<TSESTree.TypeNode, TypeFlagsWithName[]>();
@@ -533,5 +543,13 @@ export default createRule({
         }
       },
     };
+  },
+
+  EXPERIMENTAL_createNative: createDefault => {
+    const native =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when tsgo is in use
+      require('./native/no-redundant-type-constituents') as typeof NativeNoRedundantTypeConstituents;
+
+    return native.createNative(createDefault);
   },
 });

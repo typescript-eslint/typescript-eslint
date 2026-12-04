@@ -12,6 +12,7 @@ export {
 } from './parser';
 export type {
   ParserServices,
+  EXPERIMENTAL_ParserServicesWithNativeTypeInformation,
   ParserServicesWithoutTypeInformation,
   ParserServicesWithTypeInformation,
   TSESTreeOptions,
