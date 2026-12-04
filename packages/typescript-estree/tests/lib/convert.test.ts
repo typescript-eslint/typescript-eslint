@@ -98,6 +98,39 @@ describe('convert', () => {
   });
   /* eslint-enable @typescript-eslint/dot-notation */
 
+  it.each([
+    ['@dec\nexport class C {}', 0, 0],
+    ['@dec\nexport default class C {}', 0, 0],
+    ['export @dec\nclass C {}', 0, 7],
+    ['export default @dec\nclass C {}', 0, 15],
+  ])(
+    'includes decorators in both node ranges for %s',
+    (code, exportStart, declarationStart) => {
+      const instance = new Converter(convertCode(code));
+      const [node] = instance.convertProgram().body;
+
+      if (
+        node.type !== AST_NODE_TYPES.ExportDefaultDeclaration &&
+        node.type !== AST_NODE_TYPES.ExportNamedDeclaration
+      ) {
+        throw new Error(`Expected an export declaration, got ${node.type}`);
+      }
+
+      const { declaration } = node;
+      if (declaration?.type !== AST_NODE_TYPES.ClassDeclaration) {
+        throw new Error('Expected the export to contain a class declaration');
+      }
+
+      expect(node.range).toEqual([exportStart, code.length]);
+      expect(declaration.range).toEqual([declarationStart, code.length]);
+      expect(node.loc.start).toEqual({ column: exportStart, line: 1 });
+      expect(declaration.loc.start).toEqual({
+        column: declarationStart,
+        line: 1,
+      });
+    },
+  );
+
   it('nodeMaps should contain basic nodes', () => {
     const ast = convertCode(`
       'test';

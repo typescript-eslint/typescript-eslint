@@ -19,54 +19,74 @@
       end: { column: 7, line: 3 },
     },
   },
+  Punctuator {
+    type: "Punctuator",
+    value: "@",
+
+    range: [81, 82],
+    loc: {
+      start: { column: 0, line: 4 },
+      end: { column: 1, line: 4 },
+    },
+  },
+  Identifier {
+    type: "Identifier",
+    value: "registered",
+
+    range: [82, 92],
+    loc: {
+      start: { column: 1, line: 4 },
+      end: { column: 11, line: 4 },
+    },
+  },
   Keyword {
     type: "Keyword",
     value: "export",
 
-    range: [81, 87],
+    range: [93, 99],
     loc: {
-      start: { column: 0, line: 4 },
-      end: { column: 6, line: 4 },
+      start: { column: 0, line: 5 },
+      end: { column: 6, line: 5 },
     },
   },
   Keyword {
     type: "Keyword",
     value: "class",
 
-    range: [88, 93],
+    range: [100, 105],
     loc: {
-      start: { column: 7, line: 4 },
-      end: { column: 12, line: 4 },
+      start: { column: 7, line: 5 },
+      end: { column: 12, line: 5 },
     },
   },
   Identifier {
     type: "Identifier",
     value: "Qux",
 
-    range: [94, 97],
+    range: [106, 109],
     loc: {
-      start: { column: 13, line: 4 },
-      end: { column: 16, line: 4 },
+      start: { column: 13, line: 5 },
+      end: { column: 16, line: 5 },
     },
   },
   Punctuator {
     type: "Punctuator",
     value: "{",
 
-    range: [98, 99],
+    range: [110, 111],
     loc: {
-      start: { column: 17, line: 4 },
-      end: { column: 18, line: 4 },
+      start: { column: 17, line: 5 },
+      end: { column: 18, line: 5 },
     },
   },
   Punctuator {
     type: "Punctuator",
     value: "}",
 
-    range: [99, 100],
+    range: [111, 112],
     loc: {
-      start: { column: 18, line: 4 },
-      end: { column: 19, line: 4 },
+      start: { column: 18, line: 5 },
+      end: { column: 19, line: 5 },
     },
   },
 ]

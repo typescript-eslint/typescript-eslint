@@ -11,10 +11,10 @@ Program {
           type: "ClassBody",
           body: [],
 
-          range: [98, 100],
+          range: [110, 112],
           loc: {
-            start: { column: 17, line: 4 },
-            end: { column: 19, line: 4 },
+            start: { column: 17, line: 5 },
+            end: { column: 19, line: 5 },
           },
         },
         declare: false,
@@ -40,6 +40,27 @@ Program {
               end: { column: 7, line: 3 },
             },
           },
+          Decorator {
+            type: "Decorator",
+            expression: Identifier {
+              type: "Identifier",
+              decorators: [],
+              name: "registered",
+              optional: false,
+
+              range: [82, 92],
+              loc: {
+                start: { column: 1, line: 4 },
+                end: { column: 11, line: 4 },
+              },
+            },
+
+            range: [81, 92],
+            loc: {
+              start: { column: 0, line: 4 },
+              end: { column: 11, line: 4 },
+            },
+          },
         ],
         id: Identifier {
           type: "Identifier",
@@ -47,37 +68,37 @@ Program {
           name: "Qux",
           optional: false,
 
-          range: [94, 97],
+          range: [106, 109],
           loc: {
-            start: { column: 13, line: 4 },
-            end: { column: 16, line: 4 },
+            start: { column: 13, line: 5 },
+            end: { column: 16, line: 5 },
           },
         },
         implements: [],
         superClass: null,
 
-        range: [88, 100],
+        range: [73, 112],
         loc: {
-          start: { column: 7, line: 4 },
-          end: { column: 19, line: 4 },
+          start: { column: 0, line: 3 },
+          end: { column: 19, line: 5 },
         },
       },
       exportKind: "value",
       source: null,
       specifiers: [],
 
-      range: [81, 100],
+      range: [73, 112],
       loc: {
-        start: { column: 0, line: 4 },
-        end: { column: 19, line: 4 },
+        start: { column: 0, line: 3 },
+        end: { column: 19, line: 5 },
       },
     },
   ],
   sourceType: "module",
 
-  range: [0, 101],
+  range: [0, 113],
   loc: {
     start: { column: 0, line: 1 },
-    end: { column: 0, line: 5 },
+    end: { column: 0, line: 6 },
   },
 }

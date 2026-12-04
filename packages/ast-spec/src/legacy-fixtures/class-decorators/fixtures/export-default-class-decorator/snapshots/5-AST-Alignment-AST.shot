@@ -62,19 +62,19 @@ Snapshot Diff:
           implements: Array [],
           superClass: null,
 
--         range: [96, 108],
-+         range: [73, 108],
+          range: [73, 108],
           loc: {
--           start: { column: 15, line: 4 },
-+           start: { column: 0, line: 3 },
+            start: { column: 0, line: 3 },
             end: { column: 27, line: 4 },
           },
         },
         exportKind: 'value',
 
-        range: [81, 108],
+-       range: [73, 108],
++       range: [81, 108],
         loc: {
-          start: { column: 0, line: 4 },
+-         start: { column: 0, line: 3 },
++         start: { column: 0, line: 4 },
           end: { column: 27, line: 4 },
         },
       },
