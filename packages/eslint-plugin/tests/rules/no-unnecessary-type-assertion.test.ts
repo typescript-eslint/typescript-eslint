@@ -206,6 +206,17 @@ function bar<T extends any>(value: T | undefined): T {
   return value!;
 }
     `,
+    // https://github.com/typescript-eslint/typescript-eslint/issues/3310
+    `
+function nonNullish<T>(value: T): NonNullable<T> {
+  return value!;
+}
+    `,
+    `
+function get<T, K extends keyof T>(obj: T, key: K): NonNullable<T[K]> {
+  return obj[key]!;
+}
+    `,
     `
 declare function nonNull(s: string);
 let s: string | null = null;
@@ -1369,6 +1380,55 @@ function foo<T extends string>(bar: T) {
       output: `
 function foo<T extends string>(bar: T) {
   return bar;
+}
+      `,
+    },
+    {
+      code: `
+function foo<T extends {}>(bar: T) {
+  return bar!;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 14,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+function foo<T extends {}>(bar: T) {
+  return bar;
+}
+      `,
+    },
+    // https://github.com/typescript-eslint/typescript-eslint/issues/3310
+    {
+      code: `
+function nonNullish<T>(value: T): NonNullable<T> {
+  if (value == null) {
+    throw new TypeError();
+  }
+  return value!;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 16,
+          endLine: 6,
+          line: 6,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+function nonNullish<T>(value: T): NonNullable<T> {
+  if (value == null) {
+    throw new TypeError();
+  }
+  return value;
 }
       `,
     },
