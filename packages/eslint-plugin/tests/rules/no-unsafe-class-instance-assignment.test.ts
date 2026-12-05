@@ -544,6 +544,20 @@ const marker = <Marker>{/* empty */}</Marker>;
       `,
       filename: 'react.tsx',
     },
+    `
+interface Options {
+  compare?: (a: string, b: string) => number;
+}
+declare const options: Options;
+const { compare = (a, b) => a.localeCompare(b) } = options;
+    `,
+    `
+type Pick = (value: string) => string;
+declare const picks: Pick[];
+function first([pick = value => value.trim()] = picks) {
+  return pick;
+}
+    `,
   ],
   invalid: [
     {
@@ -1079,6 +1093,48 @@ function draw(point: Point = { x: 0, y: 0 }) {}
           column: 30,
           data: { type: 'Point' },
           endColumn: 44,
+          endLine: 8,
+          line: 8,
+          messageId: 'objectLiteral',
+        },
+      ],
+    },
+    {
+      code: `
+class Point {
+  constructor(
+    public x: number,
+    public y: number,
+  ) {}
+}
+function draw({ point: { x } = { x: 0, y: 0 } }: { point?: Point }) {}
+      `,
+      errors: [
+        {
+          column: 32,
+          data: { type: 'Point' },
+          endColumn: 46,
+          endLine: 8,
+          line: 8,
+          messageId: 'objectLiteral',
+        },
+      ],
+    },
+    {
+      code: `
+class Point {
+  constructor(
+    public x: number,
+    public y: number,
+  ) {}
+}
+const { point: { x } = { x: 0, y: 0 } }: { point?: Point } = {};
+      `,
+      errors: [
+        {
+          column: 24,
+          data: { type: 'Point' },
+          endColumn: 38,
           endLine: 8,
           line: 8,
           messageId: 'objectLiteral',
