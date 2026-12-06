@@ -1120,6 +1120,11 @@ export default createRule<Options, MessageIds>({
             return;
           }
 
+          // e.g. for an unconstrained `T`, `value!` is `NonNullable<T>`
+          if (checker.getNonNullableType(actualType) !== actualType) {
+            return;
+          }
+
           context.report({
             node,
             messageId: 'unnecessaryAssertion',
