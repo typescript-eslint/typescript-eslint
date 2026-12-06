@@ -3,6 +3,8 @@ import fs from 'node:fs/promises';
 import * as os from 'node:os';
 import path from 'node:path';
 
+import type { TSESTreeOptions } from '../../src/parser-options';
+
 import { clearCaches } from '../../src/clear-caches';
 import { parseAndGenerateServices } from '../../src/parser';
 
@@ -225,4 +227,74 @@ describe('symlinked directories', () => {
 
     expect(result.services.program).toBeDefined();
   });
+});
+
+/**
+ * Mimics pnpm: `node_modules/@scope/mid` links into `node_modules/.pnpm`, where
+ * `@scope/base`, a dependency of `@scope/mid` only, sits next to it.
+ */
+async function createProjectWithSymlinkedExtends(): Promise<string> {
+  const tmpDir = await fs.realpath(
+    await fs.mkdtemp(path.join(tmpDirsParentDirectory, 'extends-')),
+  );
+  const store = path.join(
+    tmpDir,
+    'node_modules',
+    '.pnpm',
+    '@scope+mid@1.0.0',
+    'node_modules',
+  );
+
+  await fs.mkdir(path.join(store, '@scope', 'base'), { recursive: true });
+  await fs.writeFile(
+    path.join(store, '@scope', 'base', 'tsconfig.json'),
+    JSON.stringify({ compilerOptions: { noUncheckedIndexedAccess: true } }),
+    'utf-8',
+  );
+  await fs.mkdir(path.join(store, '@scope', 'mid'), { recursive: true });
+  await fs.writeFile(
+    path.join(store, '@scope', 'mid', 'tsconfig.json'),
+    JSON.stringify({ extends: '@scope/base/tsconfig.json' }),
+    'utf-8',
+  );
+  await fs.mkdir(path.join(tmpDir, 'node_modules', '@scope'));
+  await fs.symlink(
+    path.join(store, '@scope', 'mid'),
+    path.join(tmpDir, 'node_modules', '@scope', 'mid'),
+    directoryLinkType,
+  );
+  await fs.writeFile(
+    path.join(tmpDir, 'tsconfig.json'),
+    JSON.stringify({ extends: '@scope/mid/tsconfig.json', include: ['src'] }),
+    'utf-8',
+  );
+  await fs.mkdir(path.join(tmpDir, 'src'));
+  await fs.writeFile(path.join(tmpDir, 'src', 'index.ts'), CODE, 'utf-8');
+
+  return tmpDir;
+}
+
+describe('tsconfig extends through a symlinked package', () => {
+  // https://github.com/typescript-eslint/typescript-eslint/issues/5223
+  it.each<[string, TSESTreeOptions]>([
+    ['project', { project: ['./tsconfig.json'], projectService: false }],
+    ['projectService', { projectService: true }],
+  ])(
+    'applies the extended compiler options with %s in single-run mode',
+    async (_, options) => {
+      vi.stubEnv('TSESTREE_SINGLE_RUN', 'true');
+      vi.stubEnv('TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND', 'classic');
+      const tmpDir = await createProjectWithSymlinkedExtends();
+
+      const result = parseAndGenerateServices(CODE, {
+        filePath: path.join(tmpDir, 'src', 'index.ts'),
+        tsconfigRootDir: tmpDir,
+        ...options,
+      });
+
+      expect(
+        result.services.program?.getCompilerOptions().noUncheckedIndexedAccess,
+      ).toBe(true);
+    },
+  );
 });
