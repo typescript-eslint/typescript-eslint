@@ -566,9 +566,8 @@ function collectTypeParameterUsageCounts(
       visitType(typeParameter, false);
     }
 
-    // The return type has to be resolved before the type predicate: for a
-    // function whose return type depends on calling itself, asking for the
-    // predicate first hits the cycle and the return type comes back as `any`.
+    // Get the return type first, otherwise TS infers a type predicate from the
+    // body, which turns a recursive function's return type into `any`.
     const returnType = signature.getReturnType();
     visitType(
       checker.getTypePredicateOfSignature(signature)?.type ?? returnType,

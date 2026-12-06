@@ -10,7 +10,6 @@ ruleTester.run('no-unnecessary-type-parameters', rule, {
     requireData: true,
   },
   valid: [
-    // https://github.com/typescript-eslint/typescript-eslint/issues/13188
     `
 type Tree<T> = { value: T; children: Tree<T>[] };
 declare function build<R>(make: () => R): R;
