@@ -276,7 +276,7 @@ var a = new Date();
       ],
     },
     // Multiple declarations
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 var a = 3;
@@ -302,7 +302,7 @@ var a = 15;
         },
       ],
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 var a;
@@ -557,7 +557,7 @@ namespace A {}
       options: [{ ignoreDeclarationMerge: false }],
     },
     // Multiple errors
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 interface A {}
@@ -584,7 +584,7 @@ namespace A {}
       ],
       options: [{ ignoreDeclarationMerge: false }],
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 interface A {}
@@ -691,7 +691,7 @@ enum A {}
       options: [{ ignoreDeclarationMerge: true }],
     },
     // Multiple errors
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 function A() {}
@@ -718,7 +718,7 @@ namespace A {}
       ],
       options: [{ ignoreDeclarationMerge: false }],
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 type something = string;

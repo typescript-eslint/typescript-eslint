@@ -4584,7 +4584,7 @@ if (!speech) {
       ],
     },
     // Unstrict
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 declare const x: string[] | null;
@@ -4613,7 +4613,7 @@ if (x) {
         },
       },
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 interface Foo {

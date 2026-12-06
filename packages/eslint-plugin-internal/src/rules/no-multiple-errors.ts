@@ -6,55 +6,56 @@ import { getRuleTesterCallObject } from '../util/getRuleTesterCallObject.js';
 import { createRule } from '../util/index.js';
 
 export default createRule({
-  name: 'no-multiple-lines-of-errors',
+  name: 'no-multiple-errors',
   meta: {
     type: 'problem',
     docs: {
       description:
-        'Disallow multiple errors across multiple lines in RuleTester test outputs',
+        'Disallow multiple errors at different positions in RuleTester test outputs',
     },
     messages: {
-      multipleLines:
-        'Prefer writing singular tests rather than asserting for multiple errors across multiple lines in one test.',
+      multipleErrors:
+        'Prefer writing singular tests rather than asserting for multiple errors at different positions in one test.',
     },
     schema: [],
   },
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
   create(context) {
-    function getTestCaseLine(element: TSESTree.ObjectExpression) {
-      for (const property of element.properties) {
-        if (
-          property.type === AST_NODE_TYPES.Property &&
-          !property.computed &&
-          property.key.type === AST_NODE_TYPES.Identifier &&
-          property.key.name === 'line' &&
-          property.value.type === AST_NODE_TYPES.Literal &&
-          typeof property.value.value === 'number'
-        ) {
-          return property.value.value;
-        }
-      }
-
-      return undefined;
+    function getErrorPosition(element: TSESTree.ObjectExpression) {
+      const positionKeys = ['line', 'column', 'endLine', 'endColumn'];
+      return positionKeys
+        .map((positionKey) => {
+          const property = element.properties.find(
+            (property): property is TSESTree.Property & { value: TSESTree.Literal } =>
+              property.type === AST_NODE_TYPES.Property &&
+              !property.computed &&
+              property.key.type === AST_NODE_TYPES.Identifier &&
+              property.key.name === positionKey &&
+              property.value.type === AST_NODE_TYPES.Literal &&
+              typeof property.value.value === 'number',
+          );
+          return property?.value.value ?? '';
+        })
+        .join(':');
     }
 
     function checkInvalidTestCaseErrors(node: TSESTree.ArrayExpression) {
-      let seenLine: number | undefined;
+      let seenPosition: string | undefined;
 
       for (const element of node.elements) {
         if (element?.type !== AST_NODE_TYPES.ObjectExpression) {
           continue;
         }
 
-        const line = getTestCaseLine(element);
+        const position = getErrorPosition(element);
 
-        if (seenLine == null) {
-          seenLine = line;
-        } else if (line !== seenLine) {
+        if (seenPosition === undefined) {
+          seenPosition = position;
+        } else if (position !== seenPosition) {
           context.report({
             node: element,
-            messageId: 'multipleLines',
+            messageId: 'multipleErrors',
           });
         }
       }

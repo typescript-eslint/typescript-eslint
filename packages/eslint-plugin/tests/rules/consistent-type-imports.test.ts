@@ -798,7 +798,7 @@ type T = B;
           `,
         },
         // Verifying multiple wrong imports
-        /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+        /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
         {
           code: noFormat`
 import { A, B, C } from 'foo';
@@ -999,7 +999,7 @@ import { Value4 } from 'default_and_named_import';
 type T = Type1 | Type2 | Type3 | Type4 | Type5;
           `,
         },
-        /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+        /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
         // type annotations
         {
           code: `
@@ -1699,7 +1699,7 @@ B();
           `,
         },
         // Verify multiple instances of error
-        /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+        /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
         {
           code: `
 import { A } from 'foo';
@@ -1766,7 +1766,7 @@ type T = A;
 type U = B;
           `,
         },
-        /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+        /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
         {
           code: `
 import A, { B, C } from 'foo';

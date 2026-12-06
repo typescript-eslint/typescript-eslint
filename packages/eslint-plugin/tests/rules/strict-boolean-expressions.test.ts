@@ -3218,7 +3218,7 @@ if (Boolean(x)) {
     },
 
     // noStrictNullCheck
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 declare const x: string[] | null;
@@ -3247,10 +3247,10 @@ if (x) {
       },
       output: null,
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
 
     // automatic semicolon insertion test
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: noFormat`
 declare const obj: { x: number } | null;
@@ -3344,7 +3344,7 @@ obj || 0
       options: [{ allowNullableObject: false }],
       output: null,
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 declare function assert(x: unknown): asserts x;

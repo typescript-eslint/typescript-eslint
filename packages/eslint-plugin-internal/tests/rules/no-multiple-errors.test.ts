@@ -1,12 +1,12 @@
 // Ironically, the rule itself needs to be tested for how it handles multiple errors.
-/* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+/* eslint-disable @typescript-eslint/internal/no-multiple-errors */
 import { RuleTester } from '@typescript-eslint/rule-tester';
 
-import rule from '../../src/rules/no-multiple-lines-of-errors.js';
+import rule from '../../src/rules/no-multiple-errors.js';
 
 const ruleTester = new RuleTester();
 
-ruleTester.run('no-multiple-lines-of-errors', rule, {
+ruleTester.run('no-multiple-errors', rule, {
   assertionOptions: {
     requireData: true,
   },
@@ -225,8 +225,8 @@ ruleTester.run('test', rule, {
   invalid: [
     {
       errors: [
-        { messageId: '...', line: 1 },
-        { messageId: '...', line: 2 },
+        { messageId: '...', line: 1, column: 1 },
+        { messageId: '...', line: 1, column: 2 },
       ],
     },
   ],
@@ -238,7 +238,7 @@ ruleTester.run('test', rule, {
           endColumn: 38,
           endLine: 7,
           line: 7,
-          messageId: 'multipleLines',
+          messageId: 'multipleErrors',
         },
       ],
     },
@@ -262,14 +262,14 @@ ruleTester.run('test', rule, {
           endColumn: 38,
           endLine: 7,
           line: 7,
-          messageId: 'multipleLines',
+          messageId: 'multipleErrors',
         },
         {
           column: 9,
           endColumn: 38,
           endLine: 8,
           line: 8,
-          messageId: 'multipleLines',
+          messageId: 'multipleErrors',
         },
       ],
     },
@@ -294,14 +294,14 @@ ruleTester.run('test', rule, {
           endColumn: 38,
           endLine: 8,
           line: 8,
-          messageId: 'multipleLines',
+          messageId: 'multipleErrors',
         },
         {
           column: 9,
           endColumn: 38,
           endLine: 9,
           line: 9,
-          messageId: 'multipleLines',
+          messageId: 'multipleErrors',
         },
       ],
     },
@@ -326,14 +326,14 @@ ruleTester.run('test', rule, {
           endColumn: 38,
           endLine: 7,
           line: 7,
-          messageId: 'multipleLines',
+          messageId: 'multipleErrors',
         },
         {
           column: 9,
           endColumn: 38,
           endLine: 8,
           line: 8,
-          messageId: 'multipleLines',
+          messageId: 'multipleErrors',
         },
       ],
     },

@@ -469,7 +469,7 @@ setTimeout(function () {
       ],
     },
     // Multiple errors
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 var a = 3;
@@ -500,7 +500,7 @@ setTimeout(function () {
         },
       ],
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 var x = 1;
@@ -1134,7 +1134,7 @@ class A {
       languageOptions: { parserOptions: { ecmaVersion: 6 } },
     },
     // Multiple errors
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 (function a() {
@@ -1162,7 +1162,7 @@ class A {
         },
       ],
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 function foo() {

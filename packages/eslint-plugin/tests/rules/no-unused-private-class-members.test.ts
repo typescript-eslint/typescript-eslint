@@ -854,7 +854,7 @@ class Second {}
       ],
     },
     // Verify multiple errors
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 class First {
@@ -907,7 +907,7 @@ class First {
         },
       ],
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 class Foo {
@@ -1436,7 +1436,7 @@ class Foo {
       ],
     },
     // Verify multiple errors
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 const foo = 'bar';
@@ -1468,6 +1468,6 @@ class Foo {
         },
       ],
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
   ],
 });

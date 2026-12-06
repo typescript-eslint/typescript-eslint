@@ -1803,7 +1803,7 @@ interface Foo {
     },
 
     // default option + interface + wrong order (multiple)
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 interface Foo {
@@ -1832,7 +1832,7 @@ interface Foo {
       ],
       options: [{ default: { memberTypes: 'never', order: 'alphabetically' } }],
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
 
     // default option + type literal + wrong order
     {
@@ -1919,7 +1919,7 @@ type Foo = {
     },
 
     // default option + type literal + wrong order (multiple)
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 type Foo = {
@@ -1948,7 +1948,7 @@ type Foo = {
       ],
       options: [{ default: { memberTypes: 'never', order: 'alphabetically' } }],
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
 
     // default option + class + wrong order
     {
@@ -1977,7 +1977,7 @@ class Foo {
     },
 
     // default option + class + wrong order (multiple)
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 class Foo {
@@ -2006,7 +2006,7 @@ class Foo {
       ],
       options: [{ default: { memberTypes: 'never', order: 'alphabetically' } }],
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
 
     // default option + class expression + wrong order
     {
@@ -2035,7 +2035,7 @@ const foo = class Foo {
     },
 
     // default option + class expression + wrong order (multiple)
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 const foo = class Foo {
@@ -2064,7 +2064,7 @@ const foo = class Foo {
       ],
       options: [{ default: { memberTypes: 'never', order: 'alphabetically' } }],
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
 
     // classes option + class + wrong order
     {
@@ -2093,7 +2093,7 @@ class Foo {
     },
 
     // classes option + class + wrong order (multiple)
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 class Foo {
@@ -2122,7 +2122,7 @@ class Foo {
       ],
       options: [{ classes: { memberTypes: 'never', order: 'alphabetically' } }],
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
 
     // classExpressions option + class expression + wrong order
     {
@@ -2153,7 +2153,7 @@ const foo = class Foo {
     },
 
     // classExpressions option + class expression + wrong order (multiple)
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 const foo = class Foo {
@@ -2184,7 +2184,7 @@ const foo = class Foo {
         { classExpressions: { memberTypes: 'never', order: 'alphabetically' } },
       ],
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
 
     // interfaces option + interface + wrong order
     {
@@ -2234,7 +2234,7 @@ interface Foo {
     },
 
     // interfaces option + interface + wrong order (multiple)
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 interface Foo {
@@ -2265,7 +2265,7 @@ interface Foo {
         { interfaces: { memberTypes: 'never', order: 'alphabetically' } },
       ],
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
 
     // typeLiterals option + type literal + wrong order
     {
@@ -2315,7 +2315,7 @@ type Foo = {
     },
 
     // typeLiterals option + type literal + wrong order (multiple)
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 type Foo = {
@@ -2346,7 +2346,7 @@ type Foo = {
         { typeLiterals: { memberTypes: 'never', order: 'alphabetically' } },
       ],
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
 
     // With grouping
 

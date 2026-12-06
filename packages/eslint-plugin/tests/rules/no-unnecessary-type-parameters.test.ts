@@ -1982,7 +1982,7 @@ interface StorageService {
       ],
     },
     // Multiple errors
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       // This isn't actually an important test case.
       // However, we use it as an example in the docs of code that is flagged,
@@ -2043,7 +2043,7 @@ type Equal<X, Y> =
         },
       ],
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 function f<T extends any>(x: T): void {

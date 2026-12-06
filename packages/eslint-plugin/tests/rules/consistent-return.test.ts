@@ -241,7 +241,7 @@ function foo(flag: boolean): undefined {
       ],
     },
     // Verifying nested function
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 declare function foo(): void;
@@ -273,7 +273,7 @@ function bar(flag: boolean): undefined {
         },
       ],
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 function foo(flag: boolean): Promise<void> {

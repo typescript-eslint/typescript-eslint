@@ -2790,7 +2790,7 @@ const foo = deprecatedVariable;
       ],
     },
     // Verify deprecation propagates
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 import { DeprecatedClass } from './deprecated';
@@ -2818,7 +2818,7 @@ const { foo } = x;
         },
       ],
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 import { deprecatedFunction } from './deprecated';

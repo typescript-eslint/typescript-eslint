@@ -424,7 +424,7 @@ a
       `,
     },
     // Verify multiple instances of error
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 getResource()
@@ -459,7 +459,7 @@ getResource()
   .catch(function () {});
       `,
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
     {
       code: noFormat`
 foo

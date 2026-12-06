@@ -760,7 +760,7 @@ interface Foo {
       `,
     },
     // It is normal that multiple errors are generated
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 interface Foo {
@@ -1030,7 +1030,7 @@ declare const Foo: {
 }
       `,
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
     // https://github.com/typescript-eslint/typescript-eslint/issues/2834
     {
       code: `
@@ -1070,7 +1070,7 @@ interface Test {
       ],
       output: null,
     },
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 interface Test {
@@ -1096,7 +1096,7 @@ interface Test {
       ],
       output: null,
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 interface Test {

@@ -650,7 +650,7 @@ function foo<T extends string>() {
       output: '`useless`;',
     },
     // Verify nested errors
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: noFormat`
 \`u\${
@@ -694,7 +694,7 @@ function foo<T extends string>() {
       `,
       ],
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
     {
       code: noFormat`
 \`use\${

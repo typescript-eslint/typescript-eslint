@@ -817,7 +817,7 @@ function f(
       output: null,
     },
     // noStrictNullCheck tests
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 function Bar({ foo = '' }: { foo: string }) {
@@ -890,7 +890,7 @@ function foo(a) {}
       },
       output: null,
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 function Bar({ foo = '' }: { foo: string }) {

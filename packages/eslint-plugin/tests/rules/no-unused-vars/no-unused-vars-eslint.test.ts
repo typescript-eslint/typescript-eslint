@@ -1590,7 +1590,7 @@ setTimeout(function () {
       options: ['all'],
     },
     // Multiple errors
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 var a = 10,
@@ -1608,7 +1608,7 @@ setTimeout(function () {
       ],
       options: ['all'],
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 function f() {
@@ -1668,7 +1668,7 @@ function foo() {
       ],
     },
     // Multiple errors
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 function f() {
@@ -1706,7 +1706,7 @@ function f() {
       ],
       options: ['all'],
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 function f(a) {}
@@ -1857,7 +1857,7 @@ gg();
       options: [{ args: 'all', vars: 'all' }],
     },
     // Multiple errors
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 (function z(foo) {
@@ -1882,7 +1882,7 @@ gg();
       ],
       options: [{ args: 'all', vars: 'all' }],
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 (function z(foo) {
@@ -1901,7 +1901,7 @@ gg();
       options: [{}],
     },
     // Multiple errors
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 function f() {
@@ -1923,7 +1923,7 @@ function f() {
       ],
       options: [{}],
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
     {
       code: "import x from 'y';",
       errors: [
@@ -2199,7 +2199,7 @@ const [a, _b, c] = array;
       options: [{ destructuredArrayIgnorePattern: '^_' }],
     },
     // Multiple errors
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 const array = ['a', 'b', 'c'];
@@ -2255,7 +2255,7 @@ const ignoreArray = ['ignore'];
         { destructuredArrayIgnorePattern: '^_', varsIgnorePattern: 'ignore' },
       ],
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 const array = [obj];
@@ -2470,7 +2470,7 @@ foobar;
       ],
     },
     // Multiple errors
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 /* global foobar,
@@ -2498,7 +2498,7 @@ foobar;
         },
       ],
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
 
     // Rest property sibling without ignoreRestSiblings
     {
@@ -2977,7 +2977,7 @@ try {
     },
 
     // multiple try catch both fail
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 try {
@@ -3009,7 +3009,7 @@ try {
       ],
       options: [{ caughtErrors: 'all', caughtErrorsIgnorePattern: '^ignore' }],
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
 
     // caughtErrors with other configs
     {
@@ -3862,7 +3862,7 @@ x = x.concat(x);
       languageOptions: { parserOptions: { ecmaVersion: 2015 } },
     },
     // Multiple errors
-    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-disable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 let a = 'a';
@@ -3892,7 +3892,7 @@ function foo() {
       ],
       languageOptions: { parserOptions: { ecmaVersion: 2020 } },
     },
-    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    /* eslint-enable @typescript-eslint/internal/no-multiple-errors */
     {
       code: `
 let foo;
