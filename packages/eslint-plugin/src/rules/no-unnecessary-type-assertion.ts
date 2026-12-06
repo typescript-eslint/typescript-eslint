@@ -1110,18 +1110,16 @@ export default createRule<Options, MessageIds>({
         // a type parameter that TypeScript treats nominally.
         // See: https://github.com/typescript-eslint/typescript-eslint/issues/11559
         const constrainedTypeIsNullable = isNullableType(constrainedType);
-        const actualTypeIsNullable = isNullableType(actualType);
+        // e.g. for an unconstrained `T`, `value!` is `NonNullable<T>`
+        const actualTypeIsNullable =
+          isNullableType(actualType) ||
+          checker.getNonNullableType(actualType) !== actualType;
 
         if (!constrainedTypeIsNullable && !actualTypeIsNullable) {
           if (
             node.expression.type === AST_NODE_TYPES.Identifier &&
             isPossiblyUsedBeforeAssigned(node.expression)
           ) {
-            return;
-          }
-
-          // e.g. for an unconstrained `T`, `value!` is `NonNullable<T>`
-          if (checker.getNonNullableType(actualType) !== actualType) {
             return;
           }
 

@@ -206,7 +206,6 @@ function bar<T extends any>(value: T | undefined): T {
   return value!;
 }
     `,
-    // https://github.com/typescript-eslint/typescript-eslint/issues/3310
     `
 function nonNullish<T>(value: T): NonNullable<T> {
   return value!;
@@ -1404,7 +1403,6 @@ function foo<T extends {}>(bar: T) {
 }
       `,
     },
-    // https://github.com/typescript-eslint/typescript-eslint/issues/3310
     {
       code: `
 function nonNullish<T>(value: T): NonNullable<T> {
