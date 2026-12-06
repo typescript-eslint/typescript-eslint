@@ -238,10 +238,10 @@ const NATIVE_ONLY_KEYS = new Set([
   'sourceFile',
 ]);
 
-function isHeritageTypeReference(node: NativeNode) {
+function isHeritageTypeReference(node: NativeNode | undefined) {
   return (
-    node.kind === NativeSyntaxKind.TypeReference &&
-    node.parent.kind === NativeSyntaxKind.HeritageClause
+    node?.kind === NativeSyntaxKind.TypeReference &&
+    node.parent?.kind === NativeSyntaxKind.HeritageClause
   );
 }
 
@@ -251,7 +251,7 @@ function isHeritageQualifiedName(node: NativeNode) {
     return false;
   }
   let typeName = node;
-  while (typeName.parent.kind === NativeSyntaxKind.QualifiedName) {
+  while (typeName.parent?.kind === NativeSyntaxKind.QualifiedName) {
     typeName = typeName.parent;
   }
   return isHeritageTypeReference(typeName.parent);

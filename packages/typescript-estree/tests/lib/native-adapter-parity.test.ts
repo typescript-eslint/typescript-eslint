@@ -493,6 +493,20 @@ describe('native adapter parity', () => {
     ).toBeTruthy();
   });
 
+  it('answers type nodes without a parent', () => {
+    const { classic, native } = onBothBackends(
+      "const value: Promise<string> = Promise.resolve('');",
+      ({ ast, checker, tsNode }) => {
+        const declaration = declarationOf(ast, 0);
+        const type = checker.getTypeAtLocation(tsNode(declaration.id));
+        const typeNode = checker.typeToTypeNode(type, undefined, undefined);
+        return typeNode && ts.SyntaxKind[typeNode.kind];
+      },
+    );
+
+    expect(native).toEqual(classic);
+  });
+
   it('refuses classic objects in native queries', () => {
     const classic = parseOnBackend('declare const value: string;', false);
     const native = parseOnBackend('declare const value: string;', true);
