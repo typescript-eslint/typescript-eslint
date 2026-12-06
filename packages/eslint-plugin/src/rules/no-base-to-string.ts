@@ -315,8 +315,6 @@ export default createRule<Options, MessageIds>({
     }
 
     function isSymbolToPrimitiveMethod(node: ts.Declaration) {
-      // an interface method, a class or object literal method, or a property
-      // holding a function: `[Symbol.toPrimitive]` can be declared as any of them
       return (
         (ts.isMethodSignature(node) ||
           ts.isMethodDeclaration(node) ||

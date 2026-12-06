@@ -141,7 +141,6 @@ declare const a: {
 
 \`\${a}\`;
     `,
-    // https://github.com/typescript-eslint/typescript-eslint/issues/13275
     `
 class Foo {
   [Symbol.toPrimitive](): string {
@@ -872,7 +871,6 @@ declare const x: any;
     `,
   ],
   invalid: [
-    // a class with another well-known symbol method is still reported (#13275)
     {
       code: `
 class Foo {
