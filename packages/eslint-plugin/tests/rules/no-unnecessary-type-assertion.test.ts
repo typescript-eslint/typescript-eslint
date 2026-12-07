@@ -3799,20 +3799,44 @@ const value = get<string>();
       // The widening is 11 levels deep, past the recursion bound, so the
       // rule does not see it and reports the assertion.
       code: `
-declare const v: { a: { a: { a: { a: { a: { a: { a: { a: { a: { a: { a: { b: string } } } } } } } } } } } };
-const w = v as { a: { a: { a: { a: { a: { a: { a: { a: { a: { a: { a: { b: string; c?: string } } } } } } } } } } } };
+declare const v: {
+  a: {
+    a: {
+      a: { a: { a: { a: { a: { a: { a: { a: { a: { b: string } } } } } } } } };
+    };
+  };
+};
+const w = v as {
+  a: {
+    a: {
+      a: {
+        a: {
+          a: {
+            a: { a: { a: { a: { a: { a: { b: string; c?: string } } } } } };
+          };
+        };
+      };
+    };
+  };
+};
       `,
       errors: [
         {
           column: 11,
-          endColumn: 118,
-          endLine: 3,
-          line: 3,
+          endColumn: 2,
+          endLine: 21,
+          line: 9,
           messageId: 'unnecessaryAssertion',
         },
       ],
       output: `
-declare const v: { a: { a: { a: { a: { a: { a: { a: { a: { a: { a: { a: { b: string } } } } } } } } } } } };
+declare const v: {
+  a: {
+    a: {
+      a: { a: { a: { a: { a: { a: { a: { a: { a: { b: string } } } } } } } } };
+    };
+  };
+};
 const w = v;
       `,
     },
