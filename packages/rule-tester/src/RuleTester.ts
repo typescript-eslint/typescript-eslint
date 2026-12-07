@@ -808,6 +808,15 @@ export class RuleTester extends TestFramework {
           );
         });
 
+        const configuredParser =
+          configWithoutCustomKeys.languageOptions?.parser;
+        const usesTypeScriptESLintParser =
+          configuredParser === defaultParser ||
+          (configuredParser != null &&
+            Reflect.get(
+              configuredParser,
+              Symbol.for('eslint.RuleTester.parser'),
+            ) === defaultParser);
         const actualConfig = merge(configWithoutCustomKeys, {
           languageOptions: {
             ...configWithoutCustomKeys.languageOptions,
@@ -815,6 +824,11 @@ export class RuleTester extends TestFramework {
               ecmaVersion: 'latest',
               sourceType: 'module',
               ...configWithoutCustomKeys.languageOptions?.parserOptions,
+              ...(usesTypeScriptESLintParser
+                ? {
+                    __typescriptEslintRuleTesterProjectServiceCacheKey: true,
+                  }
+                : {}),
             },
           },
           linterOptions: {

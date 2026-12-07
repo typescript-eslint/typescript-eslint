@@ -1769,6 +1769,25 @@ obj.f = async () => {
     {
       code: `
 type O = { f: () => void };
+const o: O = { f: async () => 'foo' };
+      `,
+      errors: [{ messageId: 'voidReturnProperty' }],
+    },
+    {
+      code: `
+type O = {
+  func: () => void;
+};
+const g = async () => 'foo';
+const Component = (obj: O) => null;
+<Component func={g} />;
+      `,
+      languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+      errors: [{ messageId: 'voidReturnAttribute' }],
+    },
+    {
+      code: `
+type O = { f: () => void };
 const obj: O = {
   f: async () => 'foo',
 };

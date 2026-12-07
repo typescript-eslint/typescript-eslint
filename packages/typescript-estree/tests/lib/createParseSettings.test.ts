@@ -53,6 +53,39 @@ describe(createParseSettings, () => {
       expect(parseSettings.projectService).toBe(projectService);
     });
 
+    it('creates separate project services for RuleTester files and source types', () => {
+      const services = [{ service: true }, { service: true }, { service: true }];
+      createProjectService
+        .mockImplementationOnce(() => services[0])
+        .mockImplementationOnce(() => services[1])
+        .mockImplementationOnce(() => services[2]);
+
+      const options = {
+        projectService: true,
+        __typescriptEslintRuleTesterProjectServiceCacheKey: true,
+        filePath: '/tmp/file.ts',
+        sourceType: 'script' as const,
+        tsconfigRootDir: '/tmp',
+      };
+
+      const first = createParseSettings('', options);
+      const sameFile = createParseSettings('', options);
+      const otherFile = createParseSettings('', {
+        ...options,
+        filePath: '/tmp/react.tsx',
+      });
+      const otherSourceType = createParseSettings('', {
+        ...options,
+        sourceType: 'module',
+      });
+
+      expect(first.projectService).toBe(services[0]);
+      expect(sameFile.projectService).toBe(services[0]);
+      expect(otherFile.projectService).toBe(services[1]);
+      expect(otherSourceType.projectService).toBe(services[2]);
+      expect(createProjectService).toHaveBeenCalledTimes(3);
+    });
+
     it('forwards classic options to the project service', () => {
       const options = {
         maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 9,

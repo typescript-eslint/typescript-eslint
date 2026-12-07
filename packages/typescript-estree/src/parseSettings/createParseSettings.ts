@@ -32,6 +32,7 @@ const log = debug(
 
 let TSCONFIG_MATCH_CACHE: ExpiringCache<string, string> | null;
 let TSSERVER_PROJECT_SERVICE: ProjectServiceAndMetadata | null = null;
+const TSSERVER_PROJECT_SERVICES = new Map<string, ProjectServiceAndMetadata>();
 let warnedAboutBackendFallback = false;
 
 // NOTE - we intentionally use "unnecessary" `?.` here because in TS<5.3 this enum doesn't exist
@@ -117,6 +118,17 @@ export function createParseSettings(
     }
   })();
 
+  const ruleTesterProjectServiceCacheKey =
+    tsestreeOptions.__typescriptEslintRuleTesterProjectServiceCacheKey === true
+      ? JSON.stringify([
+          filePath,
+          tsestreeOptions.sourceType ?? 'module',
+          tsconfigRootDir,
+          jsDocParsingMode,
+          tsestreeOptions.projectService,
+        ])
+      : undefined;
+
   const parseSettings: MutableParseSettings = {
     loc: tsestreeOptions.loc === true,
     range: tsestreeOptions.range === true,
@@ -159,10 +171,14 @@ export function createParseSettings(
         (tsestreeOptions.project &&
           tsestreeOptions.projectService !== false &&
           process.env.TYPESCRIPT_ESLINT_PROJECT_SERVICE === 'true'))
-        ? populateProjectService(tsestreeOptions.projectService, {
-            jsDocParsingMode,
-            tsconfigRootDir,
-          })
+        ? populateProjectService(
+            tsestreeOptions.projectService,
+            {
+              jsDocParsingMode,
+              tsconfigRootDir,
+            },
+            ruleTesterProjectServiceCacheKey,
+          )
         : undefined,
     setExternalModuleIndicator:
       tsestreeOptions.sourceType === 'module' ||
@@ -359,6 +375,7 @@ export function clearTSConfigMatchCache(): void {
 
 export function clearTSServerProjectService(): void {
   TSSERVER_PROJECT_SERVICE = null;
+  TSSERVER_PROJECT_SERVICES.clear();
 }
 
 export function clearBackendFallbackWarning(): void {
@@ -389,10 +406,23 @@ function getFileName(jsx?: boolean): string {
 function populateProjectService(
   optionsRaw: ProjectServiceOptions | true | undefined,
   settings: CreateProjectServiceSettings,
+  cacheKey?: string,
 ) {
   const options = typeof optionsRaw === 'object' ? optionsRaw : {};
 
   validateDefaultProjectForFilesGlob(options.allowDefaultProject);
+
+  if (cacheKey != null) {
+    let projectService = TSSERVER_PROJECT_SERVICES.get(cacheKey);
+    if (!projectService) {
+      projectService = createProjectService({
+        options,
+        ...settings,
+      });
+      TSSERVER_PROJECT_SERVICES.set(cacheKey, projectService);
+    }
+    return projectService;
+  }
 
   TSSERVER_PROJECT_SERVICE ??= createProjectService({
     options,
