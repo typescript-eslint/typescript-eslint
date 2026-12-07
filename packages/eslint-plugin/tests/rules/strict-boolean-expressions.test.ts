@@ -424,6 +424,54 @@ if (theEnum) {
     },
     {
       code: `
+enum ExampleEnum {
+  This = 'a',
+  That = 'b',
+}
+declare const theEnum: ExampleEnum;
+if (theEnum) {
+}
+      `,
+      options: [{ allowEnum: true, allowNumber: false, allowString: false }],
+    },
+    {
+      code: `
+enum ExampleEnum {
+  This = 1,
+  That = 'a',
+}
+declare const theEnum: ExampleEnum;
+if (theEnum) {
+}
+      `,
+      options: [{ allowEnum: true, allowNumber: false, allowString: false }],
+    },
+    {
+      code: `
+enum ExampleEnum {
+  This = 1,
+  That = '',
+}
+declare const theEnum: ExampleEnum;
+if (theEnum) {
+}
+      `,
+      options: [{ allowEnum: true, allowNumber: false, allowString: false }],
+    },
+    {
+      code: `
+enum ExampleEnum {
+  This = 0,
+  That = '',
+}
+declare const theEnum: ExampleEnum;
+if (theEnum) {
+}
+      `,
+      options: [{ allowEnum: true, allowNumber: false, allowString: false }],
+    },
+    {
+      code: `
 declare const x: string[] | null;
 // eslint-disable-next-line
 if (x) {
