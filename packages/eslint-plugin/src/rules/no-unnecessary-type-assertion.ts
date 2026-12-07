@@ -730,14 +730,6 @@ export default createRule<Options, MessageIds>({
         ) {
           // `fn(x as T)`: a generic call infers `T` from the value
           if (current.typeArguments == null) {
-            if (
-              current.type === AST_NODE_TYPES.CallExpression &&
-              current.callee.type === AST_NODE_TYPES.MemberExpression &&
-              current.arguments.includes(node)
-            ) {
-              continue;
-            }
-
             const calleeType = checker.getTypeAtLocation(
               services.esTreeNodeToTSNodeMap.get(current.callee),
             );

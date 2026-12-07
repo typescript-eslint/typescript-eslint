@@ -940,6 +940,17 @@ declare const b: B;
 mapDefined(() => (() => b as A)());
     `,
     `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare const o: { fn<T>(x: T): T };
+declare const b: B;
+o.fn(b as A);
+    `,
+    `
 interface Params {
   a?: string;
   b?: string;
@@ -1423,6 +1434,41 @@ interface B extends A {
 declare function run(fn: () => A): void;
 declare const b: B;
 run(() => (() => b)());
+      `,
+    },
+    {
+      code: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare const o: { fn(x: A): A };
+declare const b: B;
+mapDefined(() => o.fn(b as A));
+      `,
+      errors: [
+        {
+          column: 23,
+          endColumn: 29,
+          endLine: 11,
+          line: 11,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare const o: { fn(x: A): A };
+declare const b: B;
+mapDefined(() => o.fn(b));
       `,
     },
     {
