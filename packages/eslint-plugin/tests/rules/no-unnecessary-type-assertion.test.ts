@@ -929,6 +929,17 @@ mapDefined(() => {
 });
     `,
     `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare const b: B;
+mapDefined(() => (() => b as A)());
+    `,
+    `
 interface Params {
   a?: string;
   b?: string;
@@ -1379,6 +1390,39 @@ mapDefined(() => {
   };
   return f();
 });
+      `,
+    },
+    {
+      code: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function run(fn: () => A): void;
+declare const b: B;
+run(() => (() => b as A)());
+      `,
+      errors: [
+        {
+          column: 18,
+          endColumn: 24,
+          endLine: 10,
+          line: 10,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function run(fn: () => A): void;
+declare const b: B;
+run(() => (() => b)());
       `,
     },
     {
