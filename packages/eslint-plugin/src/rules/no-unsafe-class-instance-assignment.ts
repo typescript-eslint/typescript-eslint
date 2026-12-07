@@ -123,7 +123,6 @@ export default createRule({
     }
 
     const activeComparisons: {
-      shallow: boolean;
       source: ts.Type;
       target: ts.Type;
     }[] = [];
@@ -153,15 +152,13 @@ export default createRule({
         activeComparisons.some(
           comparison =>
             comparison.source === resolvedSource &&
-            comparison.target === resolvedTarget &&
-            comparison.shallow === shallow,
+            comparison.target === resolvedTarget,
         )
       ) {
         return undefined;
       }
 
       activeComparisons.push({
-        shallow,
         source: resolvedSource,
         target: resolvedTarget,
       });
