@@ -11,6 +11,12 @@ on:
   issues:
     types:
       - opened
+  workflow_dispatch:
+    inputs:
+      number:
+        description: PR or issue number
+        required: true
+        type: number
 
 permissions: {}
 
@@ -23,6 +29,19 @@ jobs:
       issues: write
       pull-requests: write
     steps:
+      # Both actions read the PR/issue from the event payload
+      - name: Load PR or issue
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ inputs.number }}
+        run: |
+          if pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER"); then
+            jq '{pull_request: ., repository: .base.repo}' <<< "$pr" > "$GITHUB_EVENT_PATH"
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER" | jq '{issue: .}' > "$GITHUB_EVENT_PATH"
+          fi
+
       - name: Cache AgentScan analysis
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
@@ -45,14 +64,29 @@ jobs:
 
   anti-slop:
     name: Anti Slop
-    if: github.event_name == 'pull_request_target'
+    if: github.event_name != 'issues'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       issues: read
       pull-requests: write
     steps:
+      - name: Load PR
+        id: load
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ inputs.number }}
+        run: |
+          if pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER"); then
+            jq '{pull_request: ., repository: .base.repo}' <<< "$pr" > "$GITHUB_EVENT_PATH"
+          else
+            echo "#$NUMBER is not a PR, skipping"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Anti Slop
+        if: steps.load.outputs.skip != 'true'
         uses: peakoss/anti-slop@57858eead489d08b255fab2af45a506c2ca6eab2 # v0.3.0
         with:
           close-pr: true
