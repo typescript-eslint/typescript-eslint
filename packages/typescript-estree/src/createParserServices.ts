@@ -1,15 +1,17 @@
 import type * as ts from 'typescript';
 
 import type { ASTMaps } from './convert';
-import type { ParserServices } from './parser-options';
+import type { NativeParserServices, ParserServices } from './parser-options';
 
 export function createParserServices(
   astMaps: ASTMaps,
   program: ts.Program | null,
+  native?: NativeParserServices,
 ): ParserServices {
   if (!program) {
     return {
       emitDecoratorMetadata: undefined,
+      EXPERIMENTAL_backend: 'classic',
       experimentalDecorators: undefined,
       isolatedDeclarations: undefined,
       program,
@@ -24,6 +26,9 @@ export function createParserServices(
   const compilerOptions = program.getCompilerOptions();
 
   return {
+    ...(native
+      ? { EXPERIMENTAL_backend: 'tsgo' as const, native }
+      : { EXPERIMENTAL_backend: 'classic' as const }),
     program,
     // not set in the config is the same as off
     emitDecoratorMetadata: compilerOptions.emitDecoratorMetadata ?? false,

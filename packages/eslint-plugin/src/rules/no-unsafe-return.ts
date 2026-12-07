@@ -3,6 +3,8 @@ import type { TSESTree } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
+import type * as NativeNoUnsafeReturn from './native/no-unsafe-return';
+
 import {
   AnyType,
   createRule,
@@ -19,7 +21,10 @@ import {
 } from '../util';
 import { getParentFunctionNode } from '../util/getParentFunctionNode';
 
-export default createRule({
+export type MessageIds =
+  'unsafeReturn' | 'unsafeReturnAssignment' | 'unsafeReturnThis';
+
+export default createRule<[], MessageIds>({
   name: 'no-unsafe-return',
   meta: {
     type: 'problem',
@@ -41,6 +46,7 @@ export default createRule({
   },
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
+
   create(context) {
     const services = getParserServices(context);
     const checker = services.program.getTypeChecker();
@@ -224,5 +230,13 @@ export default createRule({
         checkReturn(argument, node);
       },
     };
+  },
+
+  EXPERIMENTAL_createNative: createDefault => {
+    const native =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when tsgo is in use
+      require('./native/no-unsafe-return') as typeof NativeNoUnsafeReturn;
+
+    return native.createNative(createDefault);
   },
 });

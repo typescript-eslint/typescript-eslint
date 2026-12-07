@@ -4,6 +4,8 @@ import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
+import type * as NativeNoMisusedPromises from './native/no-misused-promises';
+
 import {
   createRule,
   getConstrainedTypeAtLocation,
@@ -785,6 +787,14 @@ export default createRule<Options, MessageId>({
       ...(checksVoidReturn ? voidReturnChecks : {}),
       ...(checksSpreads ? spreadChecks : {}),
     };
+  },
+
+  EXPERIMENTAL_createNative: createDefault => {
+    const native =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when tsgo is in use
+      require('./native/no-misused-promises') as typeof NativeNoMisusedPromises;
+
+    return native.createNative(createDefault);
   },
 });
 

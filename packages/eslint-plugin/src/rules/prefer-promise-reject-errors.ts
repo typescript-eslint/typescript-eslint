@@ -3,6 +3,7 @@ import type { TSESTree } from '@typescript-eslint/utils';
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
 import type { TypeOrValueSpecifier } from '../util';
+import type * as NativePreferPromiseRejectErrors from './native/prefer-promise-reject-errors';
 
 import {
   createRule,
@@ -83,6 +84,7 @@ export default createRule<Options, MessageIds>({
       allowThrowingUnknown: false,
     },
   ],
+
   create(context, [options]) {
     const services = getParserServices(context);
 
@@ -182,5 +184,13 @@ export default createRule<Options, MessageIds>({
         });
       },
     };
+  },
+
+  EXPERIMENTAL_createNative: createDefault => {
+    const native =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when tsgo is in use
+      require('./native/prefer-promise-reject-errors') as typeof NativePreferPromiseRejectErrors;
+
+    return native.createNative(createDefault);
   },
 });
