@@ -165,6 +165,11 @@ type U = T & string;
     'type T = string[] | readonly [];',
     'type T = string[] & [number];',
     'type T = string[] & readonly [];',
+    'type T = string[] | [string, number];',
+    `
+interface Strings extends Array<string> {}
+type T = string[] | Strings;
+    `,
   ],
 
   invalid: [
@@ -241,10 +246,91 @@ type T = string[] | Empty;
       errors: [
         {
           column: 21,
-          data: { container: 'union', typeName: 'Empty' },
+          data: { container: 'union', typeName: '[]' },
           endColumn: 26,
           endLine: 3,
           line: 3,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type T = Array<string> | [];',
+      errors: [
+        {
+          column: 26,
+          data: { container: 'union', typeName: '[]' },
+          endColumn: 28,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type T = string[] | [string, ...string[]];',
+      errors: [
+        {
+          column: 21,
+          data: { container: 'union', typeName: '[string, ...string[]]' },
+          endColumn: 42,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type T = readonly string[] | [];',
+      errors: [
+        {
+          column: 30,
+          data: { container: 'union', typeName: '[]' },
+          endColumn: 32,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type T = string[] | ([] | number);',
+      errors: [
+        {
+          column: 22,
+          data: { container: 'union', typeName: '[]' },
+          endColumn: 33,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: `
+type U = [] | number;
+type T = string[] | U;
+      `,
+      errors: [
+        {
+          column: 21,
+          data: { container: 'union', typeName: '[]' },
+          endColumn: 22,
+          endLine: 3,
+          line: 3,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type T = (string[] | []) | number;',
+      errors: [
+        {
+          column: 22,
+          data: { container: 'union', typeName: '[]' },
+          endColumn: 24,
+          endLine: 1,
+          line: 1,
           messageId: 'overridden',
         },
       ],

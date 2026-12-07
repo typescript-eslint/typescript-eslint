@@ -284,38 +284,52 @@ export default createRule({
     function checkArrayAndTupleTypes(
       node: TSESTree.TSIntersectionType | TSESTree.TSUnionType,
     ): void {
+      const isUnion = node.type === AST_NODE_TYPES.TSUnionType;
       const arrays: TypeNodeWithType[] = [];
       const tuples: TypeNodeWithType[] = [];
 
       for (const typeNode of node.types) {
-        const type = services.getTypeAtLocation(typeNode);
-        if (checker.isArrayType(type)) {
-          arrays.push({ type, typeNode });
-        } else if (checker.isTupleType(type)) {
-          tuples.push({ type, typeNode });
-        }
-      }
+        const nodeType = services.getTypeAtLocation(typeNode);
+        const typeParts = isUnion
+          ? tsutils.unionConstituents(nodeType)
+          : tsutils.intersectionConstituents(nodeType);
 
-      const isUnion = node.type === AST_NODE_TYPES.TSUnionType;
-      const overriddenTypeNodes = new Set<TSESTree.TypeNode>();
-
-      for (const tuple of tuples) {
-        for (const array of arrays) {
-          if (checker.isTypeAssignableTo(tuple.type, array.type)) {
-            overriddenTypeNodes.add(isUnion ? tuple.typeNode : array.typeNode);
+        for (const type of typeParts) {
+          if (checker.isArrayType(type)) {
+            arrays.push({ type, typeNode });
+          } else if (checker.isTupleType(type)) {
+            tuples.push({ type, typeNode });
           }
         }
       }
 
-      for (const typeNode of overriddenTypeNodes) {
-        context.report({
-          node: typeNode,
-          messageId: 'overridden',
-          data: {
-            container: isUnion ? 'union' : 'intersection',
-            typeName: context.sourceCode.getText(typeNode),
-          },
-        });
+      const overridden = new Map<TSESTree.TypeNode, Set<string>>();
+
+      for (const tuple of tuples) {
+        for (const array of arrays) {
+          if (
+            tuple.typeNode !== array.typeNode &&
+            checker.isTypeAssignableTo(tuple.type, array.type)
+          ) {
+            const { type, typeNode } = isUnion ? tuple : array;
+            const typeNames = overridden.get(typeNode) ?? new Set();
+            typeNames.add(checker.typeToString(type));
+            overridden.set(typeNode, typeNames);
+          }
+        }
+      }
+
+      for (const [typeNode, typeNames] of overridden) {
+        for (const typeName of typeNames) {
+          context.report({
+            node: typeNode,
+            messageId: 'overridden',
+            data: {
+              container: isUnion ? 'union' : 'intersection',
+              typeName,
+            },
+          });
+        }
       }
     }
 
