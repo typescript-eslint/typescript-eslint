@@ -1047,9 +1047,10 @@ export default createRule<Options, MessageIds>({
             !containsAny(uncastType) &&
             anyInvolvedInContextualCheck &&
             !hasPhantomTypeArgumentMismatch(node, uncastType, contextualType) &&
-            (castIsAny || !genericsMismatch(uncastType, contextualType)) &&
             (contextualTypeIsAny ||
               checker.isTypeAssignableTo(uncastType, contextualType)) &&
+            // Avoid walking every contextual property when assignability already fails.
+            (castIsAny || !genericsMismatch(uncastType, contextualType)) &&
             !isNullishLiteralToUnion;
 
           if (isContextuallyUnnecessary) {
