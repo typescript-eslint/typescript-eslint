@@ -158,6 +158,23 @@ describe('native preview API parity', () => {
     });
   });
 
+  it('adapts parentless nodes returned by typeToTypeNode', () => {
+    const results = onBothBackends(
+      'const value: Promise<string> = Promise.resolve("");',
+      ({ ast, checker, tsNode }) => {
+        const declaration = ast.body.at(-1) as TSESTree.VariableDeclaration;
+        const type = checker.getTypeAtLocation(
+          tsNode(declaration.declarations[0].id),
+        );
+        const typeNode = checker.typeToTypeNode(type, undefined, undefined);
+        return typeNode?.kind;
+      },
+    );
+
+    expect(results.native).toBe(results.classic);
+    expect(results.native).toBeDefined();
+  });
+
   it('orders union constituents by name where classic orders them by type id', () => {
     const results = onBothBackends(
       [
