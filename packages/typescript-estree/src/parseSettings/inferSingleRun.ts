@@ -56,7 +56,18 @@ export function inferSingleRun(options: TSESTreeOptions | undefined): boolean {
           process.argv[1].endsWith(path.normalize(binPath)),
       )
     ) {
-      return !process.argv.includes('--fix');
+      // https://github.com/typescript-eslint/typescript-eslint/issues/13289
+      // `--fix` normally opts out of single-run inference: after a fix pass, a
+      // single-run Program could hold stale type information (#9344, #9577).
+      // Since #12988, single-run with `projectService` leaves changed files to
+      // the project service, so a fix pass can't leave stale type information
+      // behind the way it could with a single-run Program.
+      return (
+        !process.argv.includes('--fix') ||
+        // `projectService: false` explicitly disables the service, so only a
+        // truthy value (true or an options object) counts as "in use".
+        !!options.projectService
+      );
     }
   }
 

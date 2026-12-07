@@ -95,6 +95,34 @@ describe(inferSingleRun, () => {
       expect(actual).toBe(false);
     });
 
+    it('returns true when singleRun is inferred from process.argv with --fix and projectService is true', () => {
+      vi.stubGlobal('process', {
+        ...process,
+        argv: ['', path.normalize(pathName), '', '--fix'],
+      });
+
+      const actual = inferSingleRun({
+        programs: null,
+        projectService: true,
+      });
+
+      expect(actual).toBe(true);
+    });
+
+    it('returns false when singleRun is inferred from process.argv with --fix and projectService is false', () => {
+      vi.stubGlobal('process', {
+        ...process,
+        argv: ['', path.normalize(pathName), '', '--fix'],
+      });
+
+      const actual = inferSingleRun({
+        programs: null,
+        projectService: false,
+      });
+
+      expect(actual).toBe(false);
+    });
+
     it('returns true when singleRun is inferred from process.argv without --fix', () => {
       vi.stubGlobal('process', {
         ...process,
