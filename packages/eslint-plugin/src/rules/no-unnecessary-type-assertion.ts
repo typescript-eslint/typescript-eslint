@@ -684,44 +684,51 @@ export default createRule<Options, MessageIds>({
     function isInGenericContext(
       node: TSESTree.TSAsExpression | TSESTree.TSTypeAssertion,
     ): boolean {
-      // Set to true on a `return`, to tell whether the value leaves a function with a block body
+      // Whether the value is returned from the function we're currently in
       let seenReturn = false;
-      // The child of `current`, to tell a call argument from the callee
+
+      // Tells whether we came up through a call's arguments or its callee
       let previous: TSESTree.Node = node;
+
       for (
         let current: TSESTree.Node | undefined = node.parent;
         current;
         previous = current, current = current.parent
       ) {
-        // `return x as T` leaves the function like an expression body does
+        // `() => { return x as T; }`
         if (current.type === AST_NODE_TYPES.ReturnStatement) {
           seenReturn = true;
           continue;
         }
-        // A declaration, like `function f() { return x as T; }`, is never passed to a call
+
+        // `function f() { return x as T; }`: we can't follow where `f` is used
         if (current.type === AST_NODE_TYPES.FunctionDeclaration) {
           return false;
         }
+
         if (
           current.type === AST_NODE_TYPES.FunctionExpression ||
           current.type === AST_NODE_TYPES.ArrowFunctionExpression
         ) {
-          // A block body without a `return`, like `function () { fn(x as T); }`, keeps the value inside
+          // `() => { fn(x as T); }`: the value isn't returned
           if (
             current.body.type === AST_NODE_TYPES.BlockStatement &&
             !seenReturn
           ) {
             return false;
           }
-          // The value leaves `function () { return x as T; }` or `() => x as T`
+
+          // `() => x as T` or `() => { return x as T; }`: the value is returned
+          // Reset it, so this `return` doesn't count for the outer function
           seenReturn = false;
           continue;
         }
+
         if (
           current.type === AST_NODE_TYPES.CallExpression ||
           current.type === AST_NODE_TYPES.NewExpression
         ) {
-          // A generic call without explicit type arguments, like `fn(x as T)`, infers from the value
+          // `fn(x as T)`: a generic call infers `T` from the value
           if (current.typeArguments == null) {
             if (
               current.type === AST_NODE_TYPES.CallExpression &&
@@ -730,19 +737,23 @@ export default createRule<Options, MessageIds>({
             ) {
               continue;
             }
+
             const calleeType = checker.getTypeAtLocation(
               services.esTreeNodeToTSNodeMap.get(current.callee),
             );
+
             if (hasGenericCallSignature(calleeType)) {
               return true;
             }
           }
-          // Any other call takes the argument as is, so the value goes no further
+
+          // `fn<A>(x as T)` or a non-generic `fn(x as T)`: the value isn't used for inference
           if (current.arguments.some(argument => argument === previous)) {
             return false;
           }
         }
       }
+
       return false;
     }
 
