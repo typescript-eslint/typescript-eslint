@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lint-task: ['typecheck', 'typecheck:tsc6']
+        lint-task: ['typecheck', 'typecheck:tsc6', 'typecheck:tsrs']
     env:
       NX_CI_EXECUTION_ENV: 'ubuntu-latest'
 
