@@ -205,16 +205,62 @@ export default createRule<Options, MessageIds>({
     }
 
     function getJsDocDeprecation(
-      symbol: ts.Signature | ts.Symbol | undefined,
+      symbol: ts.Symbol | undefined,
+    ): string | undefined {
+      if (!symbol) {
+        return undefined;
+      }
+
+      /**
+       * A reference to a function or method that isn't a call doesn't pick an
+       * overload, so it's deprecated only when every overload is deprecated:
+       *
+       * ```ts
+       * declare function f(a: number): void;
+       * declare function f(): void; // marked as deprecated
+       * declare namespace f { const g: number }
+       *
+       * f.g; // <- not deprecated, therefore not reported.
+       * ```
+       *
+       * This is how TS decides whether to strike it through. It mirrors the
+       * logic in the checker's internal `isUncalledFunctionReference`.
+       *
+       * @see https://github.dev/microsoft/TypeScript/blob/v6.0.3/src/compiler/checker.ts#L19219-L19228
+       */
+      if (isFunctionOrMethod(symbol) && !areAllOverloadsDeprecated(symbol)) {
+        return undefined;
+      }
+
+      return getDeprecationTagText(symbol);
+    }
+
+    function isFunctionOrMethod(symbol: ts.Symbol): boolean {
+      return tsutils.isSymbolFlagSet(
+        symbol,
+        ts.SymbolFlags.Function | ts.SymbolFlags.Method,
+      );
+    }
+
+    function areAllOverloadsDeprecated(symbol: ts.Symbol): boolean {
+      return (symbol.getDeclarations() ?? []).every(
+        declaration =>
+          !ts.isFunctionLike(declaration) ||
+          ts.getJSDocDeprecatedTag(declaration) != null,
+      );
+    }
+
+    function getDeprecationTagText(
+      symbol: ts.Signature | ts.Symbol,
     ): string | undefined {
       let jsDocTags: ts.JSDocTagInfo[] | undefined;
       try {
-        jsDocTags = symbol?.getJsDocTags(checker);
+        jsDocTags = symbol.getJsDocTags(checker);
       } catch {
         // workaround for https://github.com/microsoft/TypeScript/issues/60024
         return;
       }
-      const tag = jsDocTags?.find(tag => tag.name === 'deprecated');
+      const tag = jsDocTags.find(tag => tag.name === 'deprecated');
 
       if (!tag) {
         return undefined;
@@ -308,7 +354,7 @@ export default createRule<Options, MessageIds>({
       ) {
         return (
           searchForDeprecationInAliasesChain(symbol, true) ??
-          getJsDocDeprecation(signature) ??
+          getDeprecationTagText(signature) ??
           getJsDocDeprecation(aliasedSymbol)
         );
       }
@@ -337,9 +383,9 @@ export default createRule<Options, MessageIds>({
           // declaration is deprecated or not.
           //
           // So, in case of function and method declarations, we don't check original
-          // aliased symbol, but rely on the getJsDocDeprecation(signature) call below.
+          // aliased symbol, but rely on the getDeprecationTagText(signature) call below.
           false,
-        ) ?? getJsDocDeprecation(signature)
+        ) ?? getDeprecationTagText(signature)
       );
     }
 
