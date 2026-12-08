@@ -243,7 +243,12 @@ export default createRule<Options, MessageIds>({
     }
 
     function areAllOverloadsDeprecated(symbol: ts.Symbol): boolean {
-      return (symbol.getDeclarations() ?? []).every(
+      const declarations = nullThrows(
+        symbol.getDeclarations(),
+        'Expected function or method symbol to have declarations',
+      );
+
+      return declarations.every(
         declaration =>
           !ts.isFunctionLike(declaration) ||
           getDeprecationTagText(
