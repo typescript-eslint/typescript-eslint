@@ -1,10 +1,9 @@
 import type { ESLintPluginRuleModule } from '@typescript-eslint/eslint-plugin/use-at-your-own-risk/rules';
-import type * as mdast from 'mdast';
 
 import * as tseslintParser from '@typescript-eslint/parser';
 import { Linter } from '@typescript-eslint/utils/ts-eslint';
 
-import { parseRuleOptionsFromMeta } from './ruleOptions';
+import { parseRuleOptionsFromMeta } from './codeBlockUtils';
 
 export interface LintRuleCodeBlockOptions {
   code: string;
@@ -13,12 +12,6 @@ export interface LintRuleCodeBlockOptions {
   rule: Readonly<ESLintPluginRuleModule>;
   ruleName: string;
   tsconfigRootDir: string;
-}
-
-export function isTypeScriptCodeBlock(
-  node: mdast.Code,
-): node is mdast.Code & { lang: string } {
-  return /^tsx?\b/i.test(node.lang?.trim() ?? '');
 }
 
 export function lintRuleCodeBlock({

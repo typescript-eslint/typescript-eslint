@@ -11,8 +11,11 @@ import {
   nodeIsMdxJsxFlowElement,
   nodeIsParent,
 } from '../utils/nodes';
-import { lintMessagesToDiagnostics } from './codeDiagnostics';
-import { isTypeScriptCodeBlock, lintRuleCodeBlock } from './lintRuleCodeBlock';
+import {
+  isTypeScriptCodeBlock,
+  lintMessagesToDiagnostics,
+} from './codeBlockUtils';
+import { lintRuleCodeBlock } from './lintRuleCodeBlock';
 
 const tsconfigRootDir = path.resolve(
   __dirname,
@@ -35,7 +38,7 @@ function isIncorrectTabItem(node: unist.Node): node is MdxJsxFlowElement {
   );
 }
 
-export function addCodeDiagnostics(page: RuleDocsPage): void {
+export function addCodeBlockDiagnostics(page: RuleDocsPage): void {
   visitIncorrectTabs(page.children);
 
   function visitIncorrectTabs(nodes: readonly unist.Node[]): void {
