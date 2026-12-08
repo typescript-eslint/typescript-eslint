@@ -1,0 +1,3 @@
+export function loadCount(): Promise<number> {
+  return Promise.resolve(1);
+}

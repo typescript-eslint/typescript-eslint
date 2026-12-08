@@ -181,6 +181,12 @@ export function parseAndGenerateNativeServices<
   const context = getNativeProjectService(
     parseSettings.tsconfigRootDir,
   ).openFile(parseSettings.filePath, parseSettings.codeFullText);
+  /** The AST of a content-mapped file has positions in the mapper's output, not in the linted text. */
+  if (context.sourceFile.spanMap) {
+    throw new Error(
+      `${parseSettings.filePath} is transformed by a TSConfig content mapper. The tsgo backend cannot lint content-mapped files.`,
+    );
+  }
   currentAdapters = getAdapters(context);
   const { prefetch, prefetchedSourceFiles, program } = currentAdapters;
   const sourceFile = nodeAdapter.wrapNode(context.sourceFile) as ts.SourceFile;

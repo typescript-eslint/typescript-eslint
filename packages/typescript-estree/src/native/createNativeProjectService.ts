@@ -53,7 +53,12 @@ export function createNativeProjectService(
 
   function startAPI() {
     try {
-      return new API({ cwd });
+      /**
+       * TSConfig `contentMappers` are external programs, so tsgo runs them
+       * only on request. ESLint already runs the project's own code from its
+       * config, so the project's TSConfig gets the same trust.
+       */
+      return new API({ cwd, runExternalCode: true });
     } catch (error) {
       throw startupError(error);
     }

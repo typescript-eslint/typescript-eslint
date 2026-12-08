@@ -1,5 +1,6 @@
 import type { TSESTree } from '@typescript-eslint/types';
 
+import fs from 'node:fs';
 import v8 from 'node:v8';
 import vm from 'node:vm';
 import * as ts from 'typescript';
@@ -365,4 +366,34 @@ describe('native parser services', () => {
       ).toBeUndefined();
     },
   );
+});
+
+describe('TSConfig content mappers', () => {
+  const contentMapperFixtures = nativePath(nativeFixtures, 'contentMapper');
+
+  it('gives types to imports of content-mapped files', () => {
+    const importerPath = nativePath(contentMapperFixtures, 'file.ts');
+    const { ast, checker, tsNode } = parseOnBackend(
+      fs.readFileSync(importerPath, 'utf8'),
+      true,
+      importerPath,
+    );
+    const statement = ast.body[1] as TSESTree.ExpressionStatement;
+
+    expect(
+      checker.typeToString(
+        checker.getTypeAtLocation(tsNode(statement.expression)),
+      ),
+    ).toBe('Promise<number>');
+  });
+
+  it('refuses to lint a content-mapped file', () => {
+    const mappedPath = nativePath(contentMapperFixtures, 'count.foo');
+
+    expect(() =>
+      parseOnBackend(fs.readFileSync(mappedPath, 'utf8'), true, mappedPath),
+    ).toThrow(
+      `${mappedPath} is transformed by a TSConfig content mapper. The tsgo backend cannot lint content-mapped files.`,
+    );
+  });
 });

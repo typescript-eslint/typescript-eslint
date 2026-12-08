@@ -388,6 +388,10 @@ The tsgo backend does not support the legacy `parserOptions.project` and `parser
 Use `projectService` instead.
 It also does not yet support `parserOptions.extraFileExtensions` or the `allowDefaultProject`, `defaultProject`, `loadTypeScriptPlugins`, and `maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING` project service options.
 
+The tsgo backend runs the `contentMappers` of your TSConfig, the same as `tsc --runExternalCode`.
+Files that import content-mapped files, such as Ember's `.gts` files, get the types of those imports.
+The tsgo backend cannot lint a content-mapped file itself.
+
 The tsgo backend also differs from classic TypeScript in a few known ways:
 
 - A file that a project only includes through a symlinked path is not found by its real path.
