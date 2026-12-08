@@ -404,6 +404,7 @@ function test({ [Key.Used]: used }: { 0: string; }) {}
 describe('index signatures', () => {
   ruleTester.run('no-unused-destructure-type-properties', rule, {
     valid: [
+      'function test({ ab }: { [i: `${string}${string}`]: 1; [j: string]: 2 }) {}',
       'function test({ used }: { [i: string]: number }) {}',
       'function test({ 1: renamed }: { [i: number]: number }) {}',
       'function test({ included, used }: { used: boolean; [i: string]: boolean }) {}',
@@ -454,6 +455,134 @@ function test({ used }: { used: string; [key]: number }) {}
       `,
     ],
     invalid: [
+      {
+        code: "function test({ '1a': x }: { [i: `${number}${string}`]: 1; [j: string]: 2 }) {}",
+        errors: [
+          {
+            column: 60,
+            data: { key: '[string]', type: 'index signature' },
+            endColumn: 74,
+            endLine: 1,
+            line: 1,
+            messageId: 'unused',
+            suggestions: [
+              {
+                data: { key: '[string]', type: 'index signature' },
+                messageId: 'remove',
+                output:
+                  "function test({ '1a': x }: { [i: `${number}${string}`]: 1; }) {}",
+              },
+            ],
+          },
+        ],
+      },
+      {
+        code: 'function test({ _: x }: { [i: `_${number}${string}`]: 1; [j: string]: 2 }) {}',
+        errors: [
+          {
+            column: 27,
+            data: { key: '[`_${number}${string}`]', type: 'index signature' },
+            endColumn: 57,
+            endLine: 1,
+            line: 1,
+            messageId: 'unused',
+            suggestions: [
+              {
+                data: {
+                  key: '[`_${number}${string}`]',
+                  type: 'index signature',
+                },
+                messageId: 'remove',
+                output: 'function test({ _: x }: { [j: string]: 2 }) {}',
+              },
+            ],
+          },
+        ],
+      },
+      {
+        code: 'function test({ _x }: { [i: `_${bigint}`]: 1; [j: string]: 2 }) {}',
+        errors: [
+          {
+            column: 25,
+            data: { key: '[`_${bigint}`]', type: 'index signature' },
+            endColumn: 46,
+            endLine: 1,
+            line: 1,
+            messageId: 'unused',
+            suggestions: [
+              {
+                data: { key: '[`_${bigint}`]', type: 'index signature' },
+                messageId: 'remove',
+                output: 'function test({ _x }: { [j: string]: 2 }) {}',
+              },
+            ],
+          },
+        ],
+      },
+      {
+        code: 'function test({ _12 }: { [i: `_${bigint}`]: 1; [j: string]: 2 }) {}',
+        errors: [
+          {
+            column: 48,
+            data: { key: '[string]', type: 'index signature' },
+            endColumn: 62,
+            endLine: 1,
+            line: 1,
+            messageId: 'unused',
+            suggestions: [
+              {
+                data: { key: '[string]', type: 'index signature' },
+                messageId: 'remove',
+                output: 'function test({ _12 }: { [i: `_${bigint}`]: 1; }) {}',
+              },
+            ],
+          },
+        ],
+      },
+      {
+        code: 'function test({ ab }: { [i: `${string}_${string}`]: 1; [j: string]: 2 }) {}',
+        errors: [
+          {
+            column: 25,
+            data: { key: '[`${string}_${string}`]', type: 'index signature' },
+            endColumn: 55,
+            endLine: 1,
+            line: 1,
+            messageId: 'unused',
+            suggestions: [
+              {
+                data: {
+                  key: '[`${string}_${string}`]',
+                  type: 'index signature',
+                },
+                messageId: 'remove',
+                output: 'function test({ ab }: { [j: string]: 2 }) {}',
+              },
+            ],
+          },
+        ],
+      },
+      {
+        code: 'function test({ a_b }: { [i: `${string}_${string}`]: 1; [j: string]: 2 }) {}',
+        errors: [
+          {
+            column: 57,
+            data: { key: '[string]', type: 'index signature' },
+            endColumn: 71,
+            endLine: 1,
+            line: 1,
+            messageId: 'unused',
+            suggestions: [
+              {
+                data: { key: '[string]', type: 'index signature' },
+                messageId: 'remove',
+                output:
+                  'function test({ a_b }: { [i: `${string}_${string}`]: 1; }) {}',
+              },
+            ],
+          },
+        ],
+      },
       {
         code: "function test({ '5': x }: { [n: number]: string; [k: string]: unknown }) {}",
         errors: [
@@ -811,6 +940,11 @@ function test({ 1: used }: { [i: number]: string; }) {}
 describe('dynamic keys', () => {
   ruleTester.run('no-unused-destructure-type-properties', rule, {
     valid: [
+      `
+declare const key: any;
+
+function test({ [key]: value }: { a: 1; b: 2 }) {}
+      `,
       `
 declare const s: 'bar' | 'foo';
 
@@ -1440,6 +1574,26 @@ function test({ [key]: value }: Record<'a' | string, boolean>) {}
     ],
     invalid: [
       {
+        code: 'function test({ 1: a }: Record<1 | -1, string>) {}',
+        errors: [
+          {
+            column: 36,
+            data: { key: '-1', type: 'key' },
+            endColumn: 38,
+            endLine: 1,
+            line: 1,
+            messageId: 'unused',
+            suggestions: [
+              {
+                data: { key: '-1', type: 'key' },
+                messageId: 'remove',
+                output: 'function test({ 1: a }: Record<1, string>) {}',
+              },
+            ],
+          },
+        ],
+      },
+      {
         code: "function test({}: Record<'a', string>) {}",
         errors: [
           {
@@ -1670,6 +1824,129 @@ function test({
       'function test([{ used } = { used: 1 }]: [{ used: number }?]) {}',
     ],
     invalid: [
+      {
+        code: `
+declare const items: [{ x: 1; y: 2 }];
+
+const [{ x }]: [{ x: 1; y: 2 }] = [...items];
+        `,
+        errors: [
+          {
+            column: 25,
+            data: { key: 'y', type: 'property' },
+            endColumn: 29,
+            endLine: 4,
+            line: 4,
+            messageId: 'unused',
+            suggestions: [
+              {
+                data: { key: 'y', type: 'property' },
+                messageId: 'remove',
+                output: `
+declare const items: [{ x: 1; y: 2 }];
+
+const [{ x }]: [{ x: 1; }] = [...items];
+        `,
+              },
+            ],
+          },
+        ],
+      },
+      {
+        code: `
+declare const condition: boolean;
+declare const value: { x: 1; y: 2 };
+
+const { x }: { x: 1; y: 2 } = condition ? value : { x: 1, y: 2 };
+        `,
+        errors: [
+          {
+            column: 22,
+            data: { key: 'y', type: 'property' },
+            endColumn: 26,
+            endLine: 5,
+            line: 5,
+            messageId: 'unused',
+          },
+        ],
+      },
+      {
+        code: 'const [{ x }]: [{ x: 1; y: 2 }] = [...[{ x: 1, y: 2 }]] as const;',
+        errors: [
+          {
+            column: 25,
+            data: { key: 'y', type: 'property' },
+            endColumn: 29,
+            endLine: 1,
+            line: 1,
+            messageId: 'unused',
+          },
+        ],
+      },
+      {
+        code: `
+async function test() {
+  const { x }: { x: 1; y: 2 } = await { x: 1, y: 2 };
+}
+        `,
+        errors: [
+          {
+            column: 24,
+            data: { key: 'y', type: 'property' },
+            endColumn: 28,
+            endLine: 3,
+            line: 3,
+            messageId: 'unused',
+          },
+        ],
+      },
+      {
+        code: `
+let target: unknown;
+
+const { x }: { x: 1; y: 2 } = (target = { x: 1, y: 2 });
+        `,
+        errors: [
+          {
+            column: 22,
+            data: { key: 'y', type: 'property' },
+            endColumn: 26,
+            endLine: 4,
+            line: 4,
+            messageId: 'unused',
+          },
+        ],
+      },
+      {
+        code: 'const { x }: { x: 1; y: 2 } = (0, { x: 1, y: 2 });',
+        errors: [
+          {
+            column: 22,
+            data: { key: 'y', type: 'property' },
+            endColumn: 26,
+            endLine: 1,
+            line: 1,
+            messageId: 'unused',
+          },
+        ],
+      },
+      {
+        code: `
+declare const value: { x: 1; y: 2 } | undefined;
+
+const { x }: { x: 1; y: 2 } = value || { x: 1, y: 2 };
+        `,
+        errors: [
+          {
+            column: 22,
+            data: { key: 'y', type: 'property' },
+            endColumn: 26,
+            endLine: 4,
+            line: 4,
+            messageId: 'unused',
+          },
+        ],
+      },
       {
         code: `
 declare const x: { b: number };

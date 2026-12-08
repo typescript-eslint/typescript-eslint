@@ -136,16 +136,12 @@ export default createRule({
 
       for (const member of typeNode.members) {
         if (member.type === AST_NODE_TYPES.TSIndexSignature) {
-          const parameter = member.parameters[0];
           indexSignatures.set(
             member,
             tsutils.unionConstituents(
               getConstrainedTypeAtLocation(
                 services,
-                parameter.type === AST_NODE_TYPES.Identifier &&
-                  parameter.typeAnnotation
-                  ? parameter.typeAnnotation.typeAnnotation
-                  : parameter,
+                getIndexSignatureKeyNode(member),
               ),
             ),
           );
@@ -326,6 +322,7 @@ export default createRule({
             : undefined;
       if (
         !keyConstituents ||
+        !valueNode ||
         !isBuiltinTypeAliasLike(
           services.program,
           services.getTypeAtLocation(typeNode),
@@ -373,13 +370,11 @@ export default createRule({
         }
       }
 
-      if (valueNode) {
-        const nested: NestedPatterns = new Map();
-        for (const property of keys.keys()) {
-          addNestedPattern(nested, valueNode, property.value);
-        }
-        yield* checkNestedPatterns(nested);
+      const nested: NestedPatterns = new Map();
+      for (const property of keys.keys()) {
+        addNestedPattern(nested, valueNode, property.value);
       }
+      yield* checkNestedPatterns(nested);
     }
 
     function* checkArrayPatternOnTuple(
@@ -509,12 +504,7 @@ export default createRule({
     }
 
     function getIndexSignatureKeyText(member: TSESTree.TSIndexSignature) {
-      const parameter = member.parameters[0];
-      return `[${
-        parameter.type === AST_NODE_TYPES.Identifier && parameter.typeAnnotation
-          ? sourceCode.getText(parameter.typeAnnotation.typeAnnotation)
-          : ''
-      }]`;
+      return `[${sourceCode.getText(getIndexSignatureKeyNode(member))}]`;
     }
 
     function getConstituentRemoval(
@@ -748,6 +738,14 @@ function containsObjectLiteral(
   }
 }
 
+function getIndexSignatureKeyNode(member: TSESTree.TSIndexSignature) {
+  const [parameter] = member.parameters as [TSESTree.Identifier];
+  return nullThrows(
+    parameter.typeAnnotation,
+    'Expected an index signature parameter type.',
+  ).typeAnnotation;
+}
+
 function getStaticKey(key: TSESTree.Identifier | TSESTree.Literal): Key {
   return key.type === AST_NODE_TYPES.Identifier
     ? { name: key.name, type: undefined, numeric: false }
@@ -772,17 +770,13 @@ function isNumericLiteralName(name: string) {
 
 /**
  * Whether a string or number literal key with this name is assignable to a
- * type, following TypeScript's assignability rules for literal keys.
+ * non-literal, non-union key type, following TypeScript's assignability rules.
  */
 function nameMatchesType(
   name: string,
   numeric: boolean,
   type: ts.Type,
 ): boolean {
-  if (type.isUnion()) {
-    return type.types.some(part => nameMatchesType(name, numeric, part));
-  }
-
   if (type.isIntersection()) {
     return type.types.every(part => nameMatchesType(name, numeric, part));
   }
@@ -792,14 +786,6 @@ function nameMatchesType(
     tsutils.isIntrinsicUnknownType(type)
   ) {
     return true;
-  }
-
-  if (tsutils.isStringLiteralType(type)) {
-    return !numeric && type.value === name;
-  }
-
-  if (tsutils.isNumberLiteralType(type)) {
-    return numeric && String(type.value) === name;
   }
 
   if (tsutils.isIntrinsicNumberType(type)) {
@@ -860,38 +846,15 @@ function matchesTemplateLiteral(
   return parts.every((part, index) => matchesPlaceholder(part, types[index]));
 }
 
+// TypeScript distributes unions and folds literals into the surrounding text,
+// so a placeholder is always a non-literal type such as `string` or `number`.
 function matchesPlaceholder(text: string, type: ts.Type): boolean {
-  if (type.isUnion()) {
-    return type.types.some(part => matchesPlaceholder(text, part));
-  }
-
-  if (type.isIntersection()) {
-    return type.types.every(part => matchesPlaceholder(text, part));
-  }
-
   if (tsutils.isIntrinsicNumberType(type)) {
     return text !== '' && Number.isFinite(Number(text));
   }
 
   if (tsutils.isIntrinsicBigIntType(type)) {
     return /^-?(?:\d+|0[bB][01]+|0[oO][0-7]+|0[xX][\da-fA-F]+)$/.test(text);
-  }
-
-  if (tsutils.isTemplateLiteralType(type)) {
-    return matchesTemplateLiteral(text, type);
-  }
-
-  const keywordText = tsutils.isTrueLiteralType(type)
-    ? 'true'
-    : tsutils.isFalseLiteralType(type)
-      ? 'false'
-      : tsutils.isIntrinsicNullType(type)
-        ? 'null'
-        : tsutils.isIntrinsicUndefinedType(type)
-          ? 'undefined'
-          : undefined;
-  if (keywordText) {
-    return text === keywordText;
   }
 
   return nameMatchesType(text, false, type);
