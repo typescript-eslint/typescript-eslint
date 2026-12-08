@@ -239,9 +239,11 @@ const NATIVE_ONLY_KEYS = new Set([
 ]);
 
 function isHeritageTypeReference(node: NativeNode) {
+  // Synthesized nodes, such as those typeToTypeNode returns, have no parent.
+  const parent = node.parent as NativeNode | undefined;
   return (
     node.kind === NativeSyntaxKind.TypeReference &&
-    node.parent.kind === NativeSyntaxKind.HeritageClause
+    parent?.kind === NativeSyntaxKind.HeritageClause
   );
 }
 
