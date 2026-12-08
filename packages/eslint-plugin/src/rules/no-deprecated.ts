@@ -225,36 +225,19 @@ export default createRule<Options, MessageIds>({
       return displayParts ? ts.displayPartsToString(displayParts) : '';
     }
 
-    /**
-     * Whether a type is a primitive, or an intersection that includes one
-     * (e.g. a branded `string & { __brand: 'x' }`). An object literal can never
-     * be assigned to such a type.
-     */
-    function isPrimitiveLike(type: ts.Type): boolean {
-      return tsutils
-        .intersectionConstituents(type)
-        .some(part =>
-          tsutils.isTypeFlagSet(
-            part,
-            ts.TypeFlags.BigIntLike |
-              ts.TypeFlags.BooleanLike |
-              ts.TypeFlags.ESSymbolLike |
-              ts.TypeFlags.NumberLike |
-              ts.TypeFlags.StringLike,
-          ),
-        );
-    }
-
     function getPropertyDeprecation(
       type: ts.Type,
       propertyName: string,
-      ignorePrimitives = false,
+      skipNonObjectTypes = false,
     ): { reason: string; type: ts.Type } | undefined {
-      for (const constituent of tsutils.unionConstituents(type)) {
-        if (ignorePrimitives && isPrimitiveLike(constituent)) {
-          continue;
-        }
+      const constituents = skipNonObjectTypes
+        ? tsutils
+            .unionConstituents(type)
+            .flatMap(t => tsutils.intersectionConstituents(t))
+            .filter(t => tsutils.isObjectType(t))
+        : tsutils.unionConstituents(type);
 
+      for (const constituent of constituents) {
         const reason = getJsDocDeprecation(
           constituent.getProperty(propertyName),
         );

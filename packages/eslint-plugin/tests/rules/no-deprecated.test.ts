@@ -836,6 +836,26 @@ new Foo().value;
   invalid: [
     {
       code: `
+interface Brand {
+  /** @deprecated */
+  legacy: number;
+}
+declare function f(value: (string & Brand) | { legacy: number }): void;
+f({ legacy: 1 });
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { name: 'legacy' },
+          endColumn: 11,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
 interface Options {
   /** @deprecated */
   anchor?: number;
