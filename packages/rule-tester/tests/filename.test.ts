@@ -7,6 +7,11 @@ import path from 'node:path';
 
 import { RuleTester } from '../src/RuleTester';
 
+const relativeTsconfigRootDir = path.relative(
+  process.cwd(),
+  path.join(__dirname, 'fixtures/relative-tsconfig-root'),
+);
+
 const rule = ESLintUtils.RuleCreator.withoutDocs({
   meta: {
     docs: {
@@ -189,11 +194,6 @@ describe('rule tester filename', () => {
 });
 
 describe('rule tester type-aware filename', () => {
-  const relativeTsconfigRootDir = path.relative(
-    process.cwd(),
-    path.join(__dirname, 'fixtures/relative-tsconfig-root'),
-  );
-
   new RuleTester({
     languageOptions: {
       parser,
@@ -233,10 +233,6 @@ const fixture = <div />;
 });
 
 describe('rule tester per-test relative tsconfigRootDir', () => {
-  const constructorTsconfigRootDir = path.relative(
-    process.cwd(),
-    path.join(__dirname, 'fixtures/relative-tsconfig-root'),
-  );
   const testTsconfigRootDir = path.relative(
     process.cwd(),
     path.join(__dirname, 'fixtures/relative-tsconfig-root/fixture'),
@@ -247,7 +243,7 @@ describe('rule tester per-test relative tsconfigRootDir', () => {
       parser,
       parserOptions: {
         project: './tsconfig.json',
-        tsconfigRootDir: constructorTsconfigRootDir,
+        tsconfigRootDir: relativeTsconfigRootDir,
       },
     },
   }).run('per-test relative tsconfigRootDir', typeAwareRule, {
@@ -268,11 +264,6 @@ describe('rule tester per-test relative tsconfigRootDir', () => {
 });
 
 describe('rule tester nested type-aware filenames', () => {
-  const relativeTsconfigRootDir = path.relative(
-    process.cwd(),
-    path.join(__dirname, 'fixtures/relative-tsconfig-root'),
-  );
-
   new RuleTester({
     defaultFilenames: {
       ts: 'fixture/file.ts',
