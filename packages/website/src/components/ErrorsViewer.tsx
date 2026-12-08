@@ -6,7 +6,7 @@ import clsx from 'clsx';
 import React, { useEffect, useState } from 'react';
 
 import type { AlertBlockProps } from './layout/AlertBlock';
-import type { ErrorGroup, ErrorItem } from './types';
+import type { ErrorFix, ErrorGroup, ErrorItem } from './types';
 
 import styles from './ErrorsViewer.module.css';
 import AlertBlock from './layout/AlertBlock';
@@ -30,8 +30,13 @@ export interface ErrorBlockProps {
 export interface FixButtonProps {
   readonly children?: React.ReactNode;
   readonly disabled: boolean;
-  readonly fix: () => void;
+  readonly fix: () => boolean;
   readonly setIsLocked: (value: boolean) => void;
+}
+
+interface FixPreviewProps {
+  readonly label: string;
+  readonly preview: ErrorFix['preview'];
 }
 
 function severityClass(
@@ -56,12 +61,31 @@ function FixButton(props: FixButtonProps): React.JSX.Element {
       className="button button--primary button--sm"
       disabled={props.disabled}
       onClick={(): void => {
-        props.fix();
-        props.setIsLocked(true);
+        if (props.fix()) {
+          props.setIsLocked(true);
+        }
       }}
     >
       {props.children}
     </button>
+  );
+}
+
+function FixPreview({ label, preview }: FixPreviewProps): React.JSX.Element {
+  return (
+    <details className={styles.fixPreview}>
+      <summary>{label}</summary>
+      <dl>
+        <dt>Before</dt>
+        <dd>
+          <pre>{preview.before || <em>(empty)</em>}</pre>
+        </dd>
+        <dt>After</dt>
+        <dd>
+          <pre>{preview.after || <em>(empty)</em>}</pre>
+        </dd>
+      </dl>
+    </details>
   );
 }
 
@@ -87,21 +111,24 @@ function ErrorBlock({
           </FixButton>
         )}
       </div>
+      {item.fixer && (
+        <FixPreview label="preview fix" preview={item.fixer.preview} />
+      )}
       {item.suggestions && item.suggestions.length > 0 && (
         <div>
           {item.suggestions.map((fixer, index) => (
-            <div
-              className={clsx(styles.fixerContainer, styles.fixer)}
-              key={index}
-            >
-              <span>&gt; {fixer.message}</span>
-              <FixButton
-                disabled={isLocked}
-                fix={fixer.fix}
-                setIsLocked={setIsLocked}
-              >
-                apply suggestion
-              </FixButton>
+            <div className={styles.fixer} key={index}>
+              <div className={styles.fixerContainer}>
+                <span>&gt; {fixer.message}</span>
+                <FixButton
+                  disabled={isLocked}
+                  fix={fixer.fix}
+                  setIsLocked={setIsLocked}
+                >
+                  apply suggestion
+                </FixButton>
+              </div>
+              <FixPreview label="preview suggestion" preview={fixer.preview} />
             </div>
           ))}
         </div>

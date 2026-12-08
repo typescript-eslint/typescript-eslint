@@ -66,25 +66,36 @@ function normalizeCode(code: Monaco.editor.IMarker['code']): {
 
 export function parseMarkers(
   markers: Monaco.editor.IMarker[],
-  fixes: Map<string, LintCodeAction[]>,
+  fixes: ReadonlyMap<string, LintCodeAction[]> | undefined,
   editor: Monaco.editor.IStandaloneCodeEditor,
 ): ErrorGroup[] {
   const result: Record<string, ErrorGroup> = {};
+  const model = editor.getModel();
+  const version = model?.getVersionId();
   for (const marker of markers) {
     const code = normalizeCode(marker.code);
     const uri = createURI(marker);
 
-    const fixers =
-      fixes.get(uri)?.map(item => ({
-        fix(): void {
-          const model = editor.getModel();
-          if (model) {
-            editor.executeEdits('eslint', [createEditOperation(model, item)]);
-          }
-        },
-        isPreferred: item.isPreferred,
-        message: item.message,
-      })) ?? [];
+    const fixers = model
+      ? (fixes?.get(uri) ?? []).map(item => {
+          const edit = createEditOperation(model, item);
+          return {
+            fix(): boolean {
+              return (
+                editor.getModel() === model &&
+                model.getVersionId() === version &&
+                editor.executeEdits('eslint', [edit])
+              );
+            },
+            isPreferred: item.isPreferred,
+            message: item.message,
+            preview: {
+              after: edit.text,
+              before: model.getValueInRange(edit.range),
+            },
+          };
+        })
+      : [];
 
     const group =
       marker.owner === 'eslint'
