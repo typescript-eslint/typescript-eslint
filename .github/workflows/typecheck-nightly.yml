@@ -1,0 +1,44 @@
+name: Typecheck Nightly
+
+on:
+  schedule:
+    - cron: '0 3 * * *' # Every day at 3am UTC
+  workflow_dispatch:
+
+env:
+  PRIMARY_NODE_VERSION: 24
+  NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
+
+defaults:
+  run:
+    shell: bash
+
+permissions:
+  contents: read # to fetch code (actions/checkout)
+
+jobs:
+  typecheck:
+    name: Typecheck
+    if: github.repository == 'typescript-eslint/typescript-eslint'
+    environment: ${{ github.ref == 'refs/heads/main' && 'main' || '' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        lint-task: ['typecheck', 'typecheck:tsc6']
+    env:
+      NX_CI_EXECUTION_ENV: 'ubuntu-latest'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Install
+        uses: ./.github/actions/prepare-install
+        with:
+          node-version: ${{ env.PRIMARY_NODE_VERSION }}
+
+      - name: Run Check
+        run: pnpm ${{ matrix.lint-task }}
