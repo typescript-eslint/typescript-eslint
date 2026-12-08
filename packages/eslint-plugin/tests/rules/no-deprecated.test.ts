@@ -26,8 +26,20 @@ declare function f(sel: { anchor: number } | string): void;
 f({ anchor: 1 });
     `,
     `
-declare function f(sel: { big: number; link: string } | string): void;
-f({ big: 1, link: '' });
+declare function f(sel: { anchor: number } | \`a\${string}\`): void;
+f({ anchor: 1 });
+    `,
+    `
+enum E {
+  A = 'a',
+}
+declare function f(sel: { anchor: number } | E): void;
+f({ anchor: 1 });
+    `,
+    `
+function g<T extends string>() {
+  const x: { anchor: number } | T = { anchor: 1 };
+}
     `,
     `
 const x: { anchor: number } | string | number = { anchor: 1 };
@@ -863,6 +875,28 @@ interface Options {
 declare function f(sel: Options | string): void;
 f({ anchor: 1 });
       `,
+      errors: [
+        {
+          column: 5,
+          data: { name: 'anchor' },
+          endColumn: 11,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+interface Options {
+  /** @deprecated */
+  anchor?: number;
+}
+declare function f(x: NoInfer<Options>): void;
+f({ anchor: 1 });
+      `,
+      // NoInfer requires TS 5.4
+      dependencyConstraints: { typescript: '5.4' },
       errors: [
         {
           column: 5,

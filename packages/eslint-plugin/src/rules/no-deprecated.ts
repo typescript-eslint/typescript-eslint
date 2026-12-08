@@ -232,7 +232,7 @@ export default createRule<Options, MessageIds>({
     ): { reason: string; type: ts.Type } | undefined {
       const constituents = skipNonObjectTypes
         ? tsutils
-            .unionConstituents(type)
+            .unionConstituents(checker.getBaseConstraintOfType(type) ?? type)
             .flatMap(t => tsutils.intersectionConstituents(t))
             .filter(t => tsutils.isObjectType(t))
         : tsutils.unionConstituents(type);
