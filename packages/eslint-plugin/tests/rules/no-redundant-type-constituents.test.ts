@@ -170,6 +170,12 @@ type U = T & string;
 interface Strings extends Array<string> {}
 type T = string[] | Strings;
     `,
+    'type T = string[] | [string, any];',
+    'type T = string[] | [string, ...any[]];',
+    'type T = string[] & [any];',
+    'declare const a: string[] | [any];',
+    'type T = string[] | [unknown];',
+    'type T = never[] | [string];',
   ],
 
   invalid: [
@@ -357,6 +363,107 @@ type T = string[] | U;
           endColumn: 18,
           endLine: 1,
           line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type T = string[] & ([] & { a: 1 });',
+      errors: [
+        {
+          column: 10,
+          data: { container: 'intersection', typeName: 'string[]' },
+          endColumn: 18,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: `
+type A = string[] & number[];
+type T = A & [];
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { container: 'intersection', typeName: 'string[] & number[]' },
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: `
+type U = [] | [string];
+type T = string[] | U;
+      `,
+      errors: [
+        {
+          column: 21,
+          data: { container: 'union', typeName: '[] | [string]' },
+          endColumn: 22,
+          endLine: 3,
+          line: 3,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type T = unknown[] | [string];',
+      errors: [
+        {
+          column: 22,
+          data: { container: 'union', typeName: '[string]' },
+          endColumn: 30,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type T = string[] | [never];',
+      errors: [
+        {
+          column: 21,
+          data: { container: 'union', typeName: '[never]' },
+          endColumn: 28,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type T = string[] | ((([] | number) | boolean) | null);',
+      errors: [
+        {
+          column: 22,
+          data: { container: 'union', typeName: '[]' },
+          endColumn: 54,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: `
+type A = [] | number;
+type B = A | boolean;
+type T = string[] | B;
+      `,
+      errors: [
+        {
+          column: 21,
+          data: { container: 'union', typeName: '[]' },
+          endColumn: 22,
+          endLine: 4,
+          line: 4,
           messageId: 'overridden',
         },
       ],

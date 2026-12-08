@@ -75,7 +75,7 @@ interface TypeNodeWithValue {
 }
 
 interface TypeNodeWithType {
-  type: ts.Type;
+  type: ts.TypeReference;
   typeNode: TSESTree.TypeNode;
 }
 
@@ -309,7 +309,8 @@ export default createRule({
         for (const array of arrays) {
           if (
             tuple.typeNode !== array.typeNode &&
-            checker.isTypeAssignableTo(tuple.type, array.type)
+            checker.isTypeAssignableTo(tuple.type, array.type) &&
+            !checker.getTypeArguments(tuple.type).some(isTypeAnyType)
           ) {
             const { type, typeNode } = isUnion ? tuple : array;
             const typeNames = overridden.get(typeNode) ?? new Set();
@@ -320,16 +321,14 @@ export default createRule({
       }
 
       for (const [typeNode, typeNames] of overridden) {
-        for (const typeName of typeNames) {
-          context.report({
-            node: typeNode,
-            messageId: 'overridden',
-            data: {
-              container: isUnion ? 'union' : 'intersection',
-              typeName,
-            },
-          });
-        }
+        context.report({
+          node: typeNode,
+          messageId: 'overridden',
+          data: {
+            container: isUnion ? 'union' : 'intersection',
+            typeName: [...typeNames].join(isUnion ? ' | ' : ' & '),
+          },
+        });
       }
     }
 
