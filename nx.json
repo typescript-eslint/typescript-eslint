@@ -42,6 +42,11 @@
     }
   },
   "targetDefaults": {
+    "build": {
+      "options": {
+        "args": ["--noCheck"]
+      }
+    },
     "typecheck:tsc6": {
       "cache": true,
       "executor": "nx:run-commands",
@@ -90,6 +95,7 @@
       },
       "inputs": [
         "default",
+        "^production",
         "{workspaceRoot}/vitest.config.base.mts",
         { "env": "TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND" },
         { "env": "TYPESCRIPT_ESLINT_PROJECT_SERVICE" }
