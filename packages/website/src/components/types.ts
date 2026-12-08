@@ -38,12 +38,21 @@ export interface ConfigModel {
 
 export type SelectedRange = [number, number];
 
+export interface ErrorFix {
+  fix(): boolean;
+  message: string;
+  preview: {
+    after: string;
+    before: string;
+  };
+}
+
 export interface ErrorItem {
-  fixer?: { fix(): void; message: string };
+  fixer?: ErrorFix;
   location?: string;
   message: string;
   severity: number;
-  suggestions?: { fix(): void; message: string }[];
+  suggestions?: ErrorFix[];
 }
 
 export interface ErrorGroup {

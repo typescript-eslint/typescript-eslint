@@ -25,6 +25,22 @@
   margin: 0.5rem 0 0.5rem 1.5rem;
 }
 
+.fixPreview {
+  margin-top: 0.5rem;
+}
+
+.fixPreview summary {
+  cursor: pointer;
+}
+
+.fixPreview dl {
+  margin: 0.5rem 0 0;
+}
+
+.fixPreview dd {
+  margin: 0;
+}
+
 .errorPre {
   background: transparent;
   margin: 0;
