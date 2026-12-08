@@ -122,11 +122,7 @@ describe(RuleTester, () => {
       messages: Linter.LintMessage[];
       outputs: string[];
     }
-  > = vi.spyOn(
-    RuleTester.prototype,
-    // @ts-expect-error -- method is private
-    'runRuleForItem',
-  );
+  > = vi.spyOn(RuleTester.prototype, 'runRuleForItem');
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -290,6 +286,67 @@ describe(RuleTester, () => {
           },
         ]
       `);
+    });
+
+    it('resolves relative tsconfigRootDir paths from the current working directory', () => {
+      const ruleTester = new RuleTester({
+        languageOptions: {
+          parser,
+          parserOptions: {
+            project: 'tsconfig.json',
+            tsconfigRootDir: './fixture',
+          },
+        },
+      });
+
+      ruleTester.run('my-rule', NOOP_RULE, {
+        invalid: [],
+        valid: [
+          'uses the default filename',
+          {
+            code: 'uses the JSX filename',
+            languageOptions: {
+              parserOptions: {
+                ecmaFeatures: { jsx: true },
+              },
+            },
+          },
+          {
+            code: 'keeps an explicit filename under tsconfigRootDir',
+            filename: 'nested/custom.ts',
+          },
+        ],
+      });
+
+      expect(getTestConfigFromCall()).toMatchObject([
+        { filename: windowsToPosixPath(path.resolve('./fixture/file.ts')) },
+        { filename: windowsToPosixPath(path.resolve('./fixture/react.tsx')) },
+        {
+          filename: windowsToPosixPath(
+            path.resolve('./fixture/nested/custom.ts'),
+          ),
+        },
+      ]);
+    });
+
+    it('resolves filenames from the current working directory when tsconfigRootDir is omitted', () => {
+      const ruleTester = new RuleTester({
+        languageOptions: {
+          parser,
+          parserOptions: {
+            project: 'tsconfig.json',
+          },
+        },
+      });
+
+      ruleTester.run('my-rule', NOOP_RULE, {
+        invalid: [],
+        valid: ['uses the default filename'],
+      });
+
+      expect(getTestConfigFromCall()).toMatchObject([
+        { filename: windowsToPosixPath(path.resolve('file.ts')) },
+      ]);
     });
 
     it('allows the automated filenames to be overridden in the constructor', () => {
@@ -961,6 +1018,44 @@ describe(RuleTester, () => {
           },
         ]
       `);
+    });
+
+    it('keeps an explicit skip when other tests have dependency constraints', () => {
+      satisfiesAllDependencyConstraintsMock.mockReturnValueOnce(true);
+      const ruleTester = new RuleTester({
+        languageOptions: { parser },
+      });
+
+      ruleTester.run('my-rule', NOOP_RULE, {
+        invalid: [
+          {
+            code: 'explicitly skipped with passing constraint',
+            dependencyConstraints: {
+              'totally-real-dependency': '10',
+            },
+            errors: [{ messageId: 'error' }],
+            skip: true,
+          },
+        ],
+        valid: [
+          {
+            code: 'explicitly skipped',
+            skip: true,
+          },
+          {
+            code: 'passing constraint',
+            dependencyConstraints: {
+              'totally-real-dependency': '10',
+            },
+          },
+        ],
+      });
+
+      expect(getTestConfigFromCall()).toMatchObject([
+        { code: 'explicitly skipped', skip: true },
+        { code: 'passing constraint', skip: false },
+        { code: 'explicitly skipped with passing constraint', skip: true },
+      ]);
     });
 
     describe('constructor constraints', () => {
