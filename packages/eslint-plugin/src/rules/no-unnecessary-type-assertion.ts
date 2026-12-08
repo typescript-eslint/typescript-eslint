@@ -276,8 +276,8 @@ export default createRule<Options, MessageIds>({
       }
 
       if (
-        !hasSameProperties(uncast, cast) ||
-        !haveSameTypeArguments(uncast, cast)
+        !haveSameTypeArguments(uncast, cast) ||
+        !hasSameProperties(uncast, cast)
       ) {
         return false;
       }
@@ -1047,9 +1047,9 @@ export default createRule<Options, MessageIds>({
             !containsAny(uncastType) &&
             anyInvolvedInContextualCheck &&
             !hasPhantomTypeArgumentMismatch(node, uncastType, contextualType) &&
-            (castIsAny || !genericsMismatch(uncastType, contextualType)) &&
             (contextualTypeIsAny ||
               checker.isTypeAssignableTo(uncastType, contextualType)) &&
+            (castIsAny || !genericsMismatch(uncastType, contextualType)) &&
             !isNullishLiteralToUnion;
 
           if (isContextuallyUnnecessary) {
