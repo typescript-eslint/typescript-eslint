@@ -1,8 +1,8 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
-import type * as ts from 'typescript';
 
 import { AST_NODE_TYPES, AST_TOKEN_TYPES } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
+import * as ts from 'typescript';
 
 import {
   createRule,
@@ -24,6 +24,17 @@ type PatternOwner =
   | TSESTree.VariableDeclarator;
 
 type PropertyName = string | ts.Type;
+
+/**
+ * A property key: either a name written in the source, or the type of a
+ * computed key. Names are kept as text because not every TypeScript API can
+ * create literal types.
+ */
+interface Key {
+  name: PropertyName | undefined;
+  numeric: boolean;
+  type: ts.Type | undefined;
+}
 
 type NestedPatterns = Map<TSESTree.TypeNode, Set<TSESTree.Node>>;
 
@@ -56,7 +67,7 @@ export default createRule({
     },
     schema: [],
   },
-
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
   create(context) {
     if (isDefinitionFile(context.filename)) {
@@ -115,35 +126,38 @@ export default createRule({
       pattern: TSESTree.ObjectPattern,
       typeNode: TSESTree.TSTypeLiteral,
     ): Generator<UnusedMember> {
-      const keyTypes = getDestructuredKeyTypes(pattern);
-      if (!keyTypes) {
+      const keys = getDestructuredKeys(pattern);
+      if (!keys) {
         return;
       }
 
-      const propertyMembers = new Map<
-        PropertyMember,
-        { keyType: ts.Type; name: PropertyName }
-      >();
+      const propertyMembers = new Map<PropertyMember, Key>();
       const indexSignatures = new Map<TSESTree.TSIndexSignature, ts.Type[]>();
 
       for (const member of typeNode.members) {
         if (member.type === AST_NODE_TYPES.TSIndexSignature) {
+          const parameter = member.parameters[0];
           indexSignatures.set(
             member,
             tsutils.unionConstituents(
-              getConstrainedTypeAtLocation(services, member.parameters[0]),
+              getConstrainedTypeAtLocation(
+                services,
+                parameter.type === AST_NODE_TYPES.Identifier &&
+                  parameter.typeAnnotation
+                  ? parameter.typeAnnotation.typeAnnotation
+                  : parameter,
+              ),
             ),
           );
         } else if (
           member.type === AST_NODE_TYPES.TSMethodSignature ||
           member.type === AST_NODE_TYPES.TSPropertySignature
         ) {
-          const keyType = member.computed
-            ? services.getTypeAtLocation(member.key)
-            : getStaticKeyType(member.key);
-          const name = getPropertyName(keyType);
-          if (name != null) {
-            propertyMembers.set(member, { name, keyType });
+          const key = member.computed
+            ? getTypeKey(services.getTypeAtLocation(member.key))
+            : getStaticKey(member.key);
+          if (key.name != null) {
+            propertyMembers.set(member, key);
           }
         }
       }
@@ -170,10 +184,7 @@ export default createRule({
 
       function markPropertiesUsed(
         property: TSESTree.Property,
-        predicate: (memberKey: {
-          keyType: ts.Type;
-          name: PropertyName;
-        }) => boolean,
+        predicate: (memberKey: Key) => boolean,
       ) {
         let matched = false;
         for (const [member, memberKey] of propertyMembers) {
@@ -199,13 +210,17 @@ export default createRule({
         return matched;
       }
 
-      for (const [property, propertyKeyTypes] of keyTypes) {
-        for (const keyType of propertyKeyTypes) {
-          const name = getPropertyName(keyType);
+      for (const [property, propertyKeys] of keys) {
+        for (const key of propertyKeys) {
+          const { name } = key;
 
           if (name == null) {
+            const keyType = nullThrows(
+              key.type,
+              'Expected a dynamic key type.',
+            );
             markPropertiesUsed(property, memberKey =>
-              mightBeKey(memberKey.keyType, keyType),
+              mightBeKey(memberKey, keyType),
             );
             markIndexSignaturesUsed(property, indexKeyType =>
               typesOverlap(keyType, indexKeyType),
@@ -219,10 +234,11 @@ export default createRule({
             [
               (indexKeyType: ts.Type) =>
                 !tsutils.isIntrinsicStringType(indexKeyType) &&
-                (checker.isTypeAssignableTo(keyType, indexKeyType) ||
+                (keyMatchesType(key, indexKeyType) ||
                   (tsutils.isIntrinsicNumberType(indexKeyType) &&
-                    tsutils.isStringLiteralType(keyType) &&
-                    String(Number(keyType.value)) === keyType.value)),
+                    !key.numeric &&
+                    typeof name === 'string' &&
+                    isNumericLiteralName(name))),
               tsutils.isIntrinsicStringType,
             ].some(predicate => markIndexSignaturesUsed(property, predicate));
           }
@@ -260,8 +276,8 @@ export default createRule({
       pattern: TSESTree.ObjectPattern,
       typeNode: TSESTree.TSTupleType,
     ): Generator<UnusedMember> {
-      const keyTypes = getDestructuredKeyTypes(pattern);
-      if (!keyTypes) {
+      const keys = getDestructuredKeys(pattern);
+      if (!keys) {
         return;
       }
 
@@ -274,14 +290,18 @@ export default createRule({
           : typeNode.elementTypes.slice(0, restIndex);
       const nested: NestedPatterns = new Map();
 
-      for (const [property, propertyKeyTypes] of keyTypes) {
-        for (const keyType of propertyKeyTypes) {
-          const name = getPropertyName(keyType);
+      for (const [property, propertyKeys] of keys) {
+        for (const { name, type } of propertyKeys) {
           for (const [index, element] of elements.entries()) {
+            const elementKey = {
+              name: String(index),
+              type: undefined,
+              numeric: true,
+            };
             if (
               name == null
-                ? mightBeKey(checker.getNumberLiteralType(index), keyType)
-                : name === String(index)
+                ? type && mightBeKey(elementKey, type)
+                : name === elementKey.name
             ) {
               addNestedPattern(nested, element, property.value);
             }
@@ -315,28 +335,28 @@ export default createRule({
         return;
       }
 
-      const keyTypes = getDestructuredKeyTypes(pattern);
-      if (!keyTypes) {
+      const keys = getDestructuredKeys(pattern);
+      if (!keys) {
         return;
       }
 
-      const destructuredKeyTypes = [...keyTypes.values()].flat();
+      const destructuredKeys = [...keys.values()].flat();
 
       for (const constituent of keyConstituents) {
         if (constituent.type !== AST_NODE_TYPES.TSLiteralType) {
           continue;
         }
 
-        const constituentType = services.getTypeAtLocation(constituent);
-        const name = getPropertyName(constituentType);
+        const constituentKey = getTypeKey(
+          services.getTypeAtLocation(constituent),
+        );
         if (
-          typeof name === 'string' &&
-          !destructuredKeyTypes.some(keyType => {
-            const keyName = getPropertyName(keyType);
-            return keyName == null
-              ? mightBeKey(constituentType, keyType)
-              : keyName === name;
-          })
+          typeof constituentKey.name === 'string' &&
+          !destructuredKeys.some(({ name, type }) =>
+            name == null
+              ? type && mightBeKey(constituentKey, type)
+              : name === constituentKey.name,
+          )
         ) {
           yield {
             node: constituent,
@@ -355,7 +375,7 @@ export default createRule({
 
       if (valueNode) {
         const nested: NestedPatterns = new Map();
-        for (const property of keyTypes.keys()) {
+        for (const property of keys.keys()) {
           addNestedPattern(nested, valueNode, property.value);
         }
         yield* checkNestedPatterns(nested);
@@ -382,8 +402,8 @@ export default createRule({
       }
     }
 
-    function getDestructuredKeyTypes(pattern: TSESTree.ObjectPattern) {
-      const keyTypes = new Map<TSESTree.Property, ts.Type[]>();
+    function getDestructuredKeys(pattern: TSESTree.ObjectPattern) {
+      const keys = new Map<TSESTree.Property, Key[]>();
 
       for (const property of pattern.properties) {
         // A rest element reads every member, and an error type means the key
@@ -391,23 +411,29 @@ export default createRule({
         if (
           property.type === AST_NODE_TYPES.RestElement ||
           tsutils.isIntrinsicErrorType(
-            services.getTypeAtLocation(property.value),
+            services.getTypeAtLocation(
+              property.value.type === AST_NODE_TYPES.AssignmentPattern
+                ? property.value.left
+                : property.value,
+            ),
           )
         ) {
           return undefined;
         }
 
-        keyTypes.set(
+        keys.set(
           property,
           property.computed
-            ? tsutils.unionConstituents(
-                getConstrainedTypeAtLocation(services, property.key),
-              )
-            : [getStaticKeyType(property.key)],
+            ? tsutils
+                .unionConstituents(
+                  getConstrainedTypeAtLocation(services, property.key),
+                )
+                .map(getTypeKey)
+            : [getStaticKey(property.key)],
         );
       }
 
-      return keyTypes;
+      return keys;
     }
 
     function* checkNestedPatterns(
@@ -422,31 +448,24 @@ export default createRule({
       }
     }
 
-    function getStaticKeyType(key: TSESTree.Identifier | TSESTree.Literal) {
-      if (key.type === AST_NODE_TYPES.Identifier) {
-        return checker.getStringLiteralType(key.name);
-      }
-
-      return typeof key.value === 'number'
-        ? checker.getNumberLiteralType(key.value)
-        : checker.getStringLiteralType(String(key.value));
+    function keyMatchesType(key: Key, target: ts.Type) {
+      return key.type
+        ? checker.isTypeAssignableTo(key.type, target)
+        : typeof key.name === 'string' &&
+            nameMatchesType(key.name, key.numeric, target);
     }
 
-    function mightBeKey(memberKeyType: ts.Type, keyType: ts.Type) {
-      if (checker.isTypeAssignableTo(memberKeyType, keyType)) {
+    function mightBeKey(memberKey: Key, keyType: ts.Type) {
+      if (keyMatchesType(memberKey, keyType)) {
         return true;
       }
 
-      const name = getPropertyName(memberKeyType);
-      if (typeof name !== 'string') {
+      if (typeof memberKey.name !== 'string') {
         return false;
       }
 
       return (
-        checker.isTypeAssignableTo(
-          checker.getStringLiteralType(name),
-          keyType,
-        ) ||
+        nameMatchesType(memberKey.name, false, keyType) ||
         (!tsutils.isTemplateLiteralType(keyType) &&
           (checker.isTypeAssignableTo(keyType, checker.getStringType()) ||
             checker.isTypeAssignableTo(keyType, checker.getNumberType())))
@@ -727,6 +746,155 @@ function containsObjectLiteral(
     default:
       return false;
   }
+}
+
+function getStaticKey(key: TSESTree.Identifier | TSESTree.Literal): Key {
+  return key.type === AST_NODE_TYPES.Identifier
+    ? { name: key.name, type: undefined, numeric: false }
+    : {
+        name: String(key.value),
+        type: undefined,
+        numeric: typeof key.value === 'number',
+      };
+}
+
+function getTypeKey(type: ts.Type): Key {
+  return {
+    name: getPropertyName(type),
+    type,
+    numeric: tsutils.isNumberLiteralType(type),
+  };
+}
+
+function isNumericLiteralName(name: string) {
+  return String(Number(name)) === name;
+}
+
+/**
+ * Whether a string or number literal key with this name is assignable to a
+ * type, following TypeScript's assignability rules for literal keys.
+ */
+function nameMatchesType(
+  name: string,
+  numeric: boolean,
+  type: ts.Type,
+): boolean {
+  if (type.isUnion()) {
+    return type.types.some(part => nameMatchesType(name, numeric, part));
+  }
+
+  if (type.isIntersection()) {
+    return type.types.every(part => nameMatchesType(name, numeric, part));
+  }
+
+  if (
+    tsutils.isIntrinsicAnyType(type) ||
+    tsutils.isIntrinsicUnknownType(type)
+  ) {
+    return true;
+  }
+
+  if (tsutils.isStringLiteralType(type)) {
+    return !numeric && type.value === name;
+  }
+
+  if (tsutils.isNumberLiteralType(type)) {
+    return numeric && String(type.value) === name;
+  }
+
+  if (tsutils.isIntrinsicNumberType(type)) {
+    return numeric;
+  }
+
+  if (tsutils.isTemplateLiteralType(type)) {
+    return !numeric && matchesTemplateLiteral(name, type);
+  }
+
+  return (
+    !numeric &&
+    (tsutils.isIntrinsicStringType(type) ||
+      tsutils.isTypeFlagSet(type, ts.TypeFlags.StringMapping))
+  );
+}
+
+/**
+ * Matches text against a template literal type the way TypeScript does: each
+ * placeholder takes text up to the next occurrence of the following delimiter,
+ * or a single character when two placeholders are adjacent.
+ */
+function matchesTemplateLiteral(
+  text: string,
+  type: ts.TemplateLiteralType,
+): boolean {
+  const { texts, types } = type;
+  const start = texts[0];
+  const end = texts[texts.length - 1];
+  if (
+    text.length < start.length + end.length ||
+    !text.startsWith(start) ||
+    !text.endsWith(end)
+  ) {
+    return false;
+  }
+
+  const inner = text.slice(start.length, text.length - end.length);
+  const parts: string[] = [];
+  let position = 0;
+
+  for (const delimiter of texts.slice(1, -1)) {
+    const index = delimiter
+      ? inner.indexOf(delimiter, position)
+      : position < inner.length
+        ? position + 1
+        : -1;
+    if (index === -1) {
+      return false;
+    }
+
+    parts.push(inner.slice(position, index));
+    position = index + delimiter.length;
+  }
+
+  parts.push(inner.slice(position));
+
+  return parts.every((part, index) => matchesPlaceholder(part, types[index]));
+}
+
+function matchesPlaceholder(text: string, type: ts.Type): boolean {
+  if (type.isUnion()) {
+    return type.types.some(part => matchesPlaceholder(text, part));
+  }
+
+  if (type.isIntersection()) {
+    return type.types.every(part => matchesPlaceholder(text, part));
+  }
+
+  if (tsutils.isIntrinsicNumberType(type)) {
+    return text !== '' && Number.isFinite(Number(text));
+  }
+
+  if (tsutils.isIntrinsicBigIntType(type)) {
+    return /^-?(?:\d+|0[bB][01]+|0[oO][0-7]+|0[xX][\da-fA-F]+)$/.test(text);
+  }
+
+  if (tsutils.isTemplateLiteralType(type)) {
+    return matchesTemplateLiteral(text, type);
+  }
+
+  const keywordText = tsutils.isTrueLiteralType(type)
+    ? 'true'
+    : tsutils.isFalseLiteralType(type)
+      ? 'false'
+      : tsutils.isIntrinsicNullType(type)
+        ? 'null'
+        : tsutils.isIntrinsicUndefinedType(type)
+          ? 'undefined'
+          : undefined;
+  if (keywordText) {
+    return text === keywordText;
+  }
+
+  return nameMatchesType(text, false, type);
 }
 
 function addNestedPattern(
