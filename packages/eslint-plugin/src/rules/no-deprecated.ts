@@ -246,21 +246,23 @@ export default createRule<Options, MessageIds>({
       return (symbol.getDeclarations() ?? []).every(
         declaration =>
           !ts.isFunctionLike(declaration) ||
-          ts.getJSDocDeprecatedTag(declaration) != null,
+          getDeprecationTagText(
+            checker.getSignatureFromDeclaration(declaration),
+          ) != null,
       );
     }
 
     function getDeprecationTagText(
-      symbol: ts.Signature | ts.Symbol,
+      symbol: ts.Signature | ts.Symbol | undefined,
     ): string | undefined {
       let jsDocTags: ts.JSDocTagInfo[] | undefined;
       try {
-        jsDocTags = symbol.getJsDocTags(checker);
+        jsDocTags = symbol?.getJsDocTags(checker);
       } catch {
         // workaround for https://github.com/microsoft/TypeScript/issues/60024
         return;
       }
-      const tag = jsDocTags.find(tag => tag.name === 'deprecated');
+      const tag = jsDocTags?.find(tag => tag.name === 'deprecated');
 
       if (!tag) {
         return undefined;
