@@ -62,8 +62,7 @@ export function createNativeProgram({
 
   const nativeProgram = {
     getCompilerOptions: () =>
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
-      program.getCompilerOptions() as ts.CompilerOptions,
+      program.getCompilerOptions() as unknown as ts.CompilerOptions,
     getConfigFileParsingDiagnostics: () =>
       program.getConfigFileParsingDiagnostics().map(wrapDiagnostic),
     getCurrentDirectory: () => program.getCurrentDirectory(),
@@ -83,7 +82,9 @@ export function createNativeProgram({
       ) as ts.ResolutionMode | undefined,
     getOptionsDiagnostics: () =>
       program.getProgramDiagnostics().map(wrapDiagnostic),
-    getProjectReferences: () => project.parsedCommandLine.projectReferences,
+    getProjectReferences: () =>
+      project.parsedCommandLine.projectReferences as
+        readonly ts.ProjectReference[] | undefined,
     getRootFileNames: () => project.parsedCommandLine.fileNames,
 
     getSemanticDiagnostics: file =>
