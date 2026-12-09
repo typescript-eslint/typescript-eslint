@@ -970,6 +970,39 @@ o.fn('s');
       `,
       options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
     },
+    {
+      code: `
+interface C {
+  /** @deprecated reason C */
+  fn(x: string): void;
+}
+interface D {
+  /** @deprecated reason D */
+  fn?(x: number): void;
+  fn?(x: string): void;
+}
+declare const cd: C | D;
+cd.fn?.('s');
+      `,
+      options: [{ allow: [{ from: 'file', name: 'C', properties: 'fn' }] }],
+    },
+    {
+      code: `
+namespace LibA {
+  /** @deprecated reason A */
+  export class Ctor {}
+  export namespace Ctor {}
+}
+namespace LibB {
+  export class Ctor {}
+}
+declare const lib: typeof LibA | typeof LibB;
+new lib.Ctor();
+      `,
+      options: [
+        { allow: [{ from: 'file', name: 'LibA', properties: 'Ctor' }] },
+      ],
+    },
   ],
   invalid: [
     {
@@ -1221,6 +1254,62 @@ new lib.Ctor();
           endColumn: 13,
           endLine: 15,
           line: 15,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'LibA', properties: 'Ctor' }] },
+      ],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated reason A */
+  fn(x: number): void;
+}
+interface B {
+  fn?: {
+    /** @deprecated reason B */
+    (x: number): void;
+    (x: string): void;
+  };
+}
+declare const o: A | B;
+o.fn?.(1);
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'fn', reason: 'reason B' },
+          endColumn: 5,
+          endLine: 14,
+          line: 14,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
+    },
+    {
+      code: `
+namespace LibA {
+  /** @deprecated reason A */
+  export class Ctor {}
+}
+namespace LibB {
+  /** @deprecated reason B */
+  export class Ctor {}
+  export namespace Ctor {}
+}
+declare const lib: typeof LibA | typeof LibB;
+new lib.Ctor();
+      `,
+      errors: [
+        {
+          column: 9,
+          data: { name: 'Ctor', reason: 'reason B' },
+          endColumn: 13,
+          endLine: 12,
+          line: 12,
           messageId: 'deprecatedWithReason',
         },
       ],

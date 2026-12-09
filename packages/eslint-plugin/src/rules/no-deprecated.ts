@@ -250,16 +250,25 @@ export default createRule<Options, MessageIds>({
       }
 
       const tsNode = services.esTreeNodeToTSNodeMap.get(callLikeNode);
-      const propType = checker.getTypeOfSymbolAtLocation(propSymbol, tsNode);
+      const propType = checker.getNonNullableType(
+        checker.getTypeOfSymbolAtLocation(propSymbol, tsNode),
+      );
       const signatures = checker.getSignaturesOfType(propType, signatureKind);
       if (signatures.length === 0) {
         return getJsDocDeprecation(propSymbol);
       }
 
-      const singleDeclDeprecation =
-        propSymbol.getDeclarations()?.length === 1
-          ? getJsDocDeprecation(propSymbol)
-          : undefined;
+      const declarations = propSymbol.getDeclarations() ?? [];
+      const hasOverloadDeclarations =
+        declarations.filter(
+          declaration =>
+            ts.isMethodSignature(declaration) ||
+            ts.isMethodDeclaration(declaration) ||
+            ts.isFunctionDeclaration(declaration),
+        ).length > 1;
+      const singleDeclDeprecation = !hasOverloadDeclarations
+        ? getJsDocDeprecation(propSymbol)
+        : undefined;
 
       if (signatures.length === 1) {
         return singleDeclDeprecation ?? getJsDocDeprecation(signatures[0]);
