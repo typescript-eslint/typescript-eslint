@@ -894,27 +894,26 @@ const el = <Comp oldProp="x" />;
     {
       code: `
 interface A {
-  a?: string;
+  a?: () => any;
 }
 interface B {
   /** @deprecated */
-  a?: string;
+  a?: () => any;
 }
-const x: A | B = { a: 'x' };
-      `,
-      options: [{ allow: [{ from: 'file', name: 'B', properties: 'a' }] }],
-    },
-    {
-      code: `
-interface A {
-  a?: string;
-}
-interface B {
-  /** @deprecated */
-  a?: string;
-}
+const x: A | B = { a: () => <div /> };
 declare const o: A | B;
 o['a'];
+o.a;
+<o.a />;
+declare const ob: B | undefined;
+ob?.a;
+const { a } = o;
+function fn({ a: p1 }: A | B, { a: p2 }: B | undefined = {}) {
+  return [p1, p2];
+}
+function gen<T extends B>(g: T) {
+  return [g['a'], g.a];
+}
       `,
       options: [{ allow: [{ from: 'file', name: 'B', properties: 'a' }] }],
     },
@@ -933,6 +932,181 @@ const el = <A b="x" />;
     },
   ],
   invalid: [
+    {
+      code: `
+interface A {
+  /** @deprecated use other */
+  $1?: string;
+}
+const obj: RegExpConstructor | A = { $1: 'x' };
+      `,
+      errors: [
+        {
+          column: 38,
+          data: { name: '$1', reason: 'use other' },
+          endColumn: 40,
+          endLine: 6,
+          line: 6,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+      options: [
+        {
+          allow: [{ from: 'lib', name: 'RegExpConstructor', properties: '$1' }],
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated use other */
+  $1?: string;
+}
+const obj: A | RegExpConstructor = { $1: 'x' };
+      `,
+      errors: [
+        {
+          column: 38,
+          data: { name: '$1', reason: 'use other' },
+          endColumn: 40,
+          endLine: 6,
+          line: 6,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+      options: [
+        {
+          allow: [{ from: 'lib', name: 'RegExpConstructor', properties: '$1' }],
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated use other */
+  $1?: string;
+}
+declare const v: RegExpConstructor | A;
+v.$1;
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: '$1', reason: 'use other' },
+          endColumn: 5,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+      options: [
+        {
+          allow: [{ from: 'lib', name: 'RegExpConstructor', properties: '$1' }],
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated use other */
+  $1?: string;
+}
+declare const v: A | RegExpConstructor;
+v.$1;
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: '$1', reason: 'use other' },
+          endColumn: 5,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+      options: [
+        {
+          allow: [{ from: 'lib', name: 'RegExpConstructor', properties: '$1' }],
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated use other */
+  $1?: string;
+}
+declare const v: RegExpConstructor | A;
+v['$1'];
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: '$1', reason: 'use other' },
+          endColumn: 7,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+      options: [
+        {
+          allow: [{ from: 'lib', name: 'RegExpConstructor', properties: '$1' }],
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated use other */
+  $1?: string;
+}
+declare const v: RegExpConstructor | A;
+const { $1 } = v;
+      `,
+      errors: [
+        {
+          column: 9,
+          data: { name: '$1', reason: 'use other' },
+          endColumn: 11,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+      options: [
+        {
+          allow: [{ from: 'lib', name: 'RegExpConstructor', properties: '$1' }],
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated use other */
+  $1?: string;
+}
+function Comp(props: RegExpConstructor | A) {
+  return <div />;
+}
+const el = <Comp $1="x" />;
+      `,
+      errors: [
+        {
+          column: 18,
+          data: { name: '$1', reason: 'use other' },
+          endColumn: 20,
+          endLine: 9,
+          line: 9,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+      options: [
+        {
+          allow: [{ from: 'lib', name: 'RegExpConstructor', properties: '$1' }],
+        },
+      ],
+    },
     {
       code: `
 interface AProps {

@@ -44,6 +44,47 @@ function getMemberExpressionPropertyName(
     : undefined;
 }
 
+function matchesSpecifierOrBaseType(
+  services: ParserServicesWithTypeInformation,
+  specifiers: TypeOrValueSpecifier[],
+  propertyName: string,
+  type: ts.Type,
+): boolean {
+  if (type.isUnion()) {
+    return type.types.every(constituent =>
+      matchesSpecifierOrBaseType(
+        services,
+        specifiers,
+        propertyName,
+        constituent,
+      ),
+    );
+  }
+
+  if (type.isIntersection()) {
+    return type.types.some(constituent =>
+      matchesSpecifierOrBaseType(
+        services,
+        specifiers,
+        propertyName,
+        constituent,
+      ),
+    );
+  }
+
+  return matchesTypeOrBaseType(
+    services,
+    baseOrSelf =>
+      typeMatchesSomeSpecifier(
+        baseOrSelf,
+        specifiers,
+        services.program,
+        propertyName,
+      ),
+    type,
+  );
+}
+
 export function objectMatchesSomePropertySpecifier(
   objectNode: TSESTree.Node,
   propertyName: string,
@@ -65,17 +106,7 @@ export function objectMatchesSomePropertySpecifier(
     .getNonNullableType(rawType);
 
   const typeMatches = checkBaseTypes
-    ? matchesTypeOrBaseType(
-        services,
-        type =>
-          typeMatchesSomeSpecifier(
-            type,
-            specifiers,
-            services.program,
-            propertyName,
-          ),
-        objectType,
-      )
+    ? matchesSpecifierOrBaseType(services, specifiers, propertyName, objectType)
     : typeMatchesSomeSpecifier(
         objectType,
         specifiers,

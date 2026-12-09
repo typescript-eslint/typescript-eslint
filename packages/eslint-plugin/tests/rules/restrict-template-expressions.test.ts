@@ -483,7 +483,9 @@ interface Derived extends Base {
   extra: string;
 }
 declare const obj: Derived;
-\`\${obj.meta}\`;
+declare const unionObj: Derived | Base;
+declare const intersectedObj: Derived & { tag: string };
+\`\${obj.meta} \${unionObj.meta} \${intersectedObj.meta}\`;
       `,
       options: [
         { allow: [{ from: 'file', name: 'Base', properties: 'meta' }] },
@@ -981,6 +983,34 @@ declare const box: Box;
         },
       ],
       options: [{ allow: [{ from: 'file', name: 'Box', properties: 'meta' }] }],
+    },
+    {
+      code: `
+interface Base {
+  meta: { id: number };
+}
+interface Derived extends Base {
+  extra: string;
+}
+interface Other {
+  meta: { id: number };
+}
+declare const unionObj: Derived | Other;
+\`\${unionObj.meta}\`;
+      `,
+      errors: [
+        {
+          column: 4,
+          data: { type: '{ id: number; } | { id: number; }' },
+          endColumn: 17,
+          endLine: 12,
+          line: 12,
+          messageId: 'invalidType',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'Base', properties: 'meta' }] },
+      ],
     },
   ],
 });
