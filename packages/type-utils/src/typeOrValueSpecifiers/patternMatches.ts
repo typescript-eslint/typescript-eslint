@@ -18,6 +18,7 @@ export function patternMatches(
   });
 }
 
+// cspell:ignore dgimsuvy
 const regexLiteral = /^\/(.+)\/([dgimsuvy]*)$/;
 const parsedPatterns = new Map<string, Pattern>();
 

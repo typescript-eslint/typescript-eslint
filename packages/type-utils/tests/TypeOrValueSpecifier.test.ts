@@ -593,16 +593,6 @@ describe('TypeOrValueSpecifier', () => {
       ],
       [
         `
-          declare module "re-exporter" {
-            export { Local as Renamed };
-          }
-          interface Local {}
-          type Test = Local;
-        `,
-        { from: 'package', name: 'Local', package: /^re-/ },
-      ],
-      [
-        `
           declare module "global-declarer" {
             global {
               interface GlobalType {}

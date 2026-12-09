@@ -43,43 +43,35 @@ function typeExportedFromDeclareModule(
   symbol: ts.Symbol | undefined,
   program: ts.Program,
 ): boolean {
-  if (!symbol) {
+  // TODO: match regexes too, using `checker.getAmbientModules()`.
+  // tsgo only offers it from TypeScript 7.1.1-rc.
+  if (!symbol || typeof packageName !== 'string') {
     return false;
   }
 
   const checker = program.getTypeChecker();
 
-  const moduleSymbols =
-    typeof packageName === 'string'
-      ? [
-          checker.resolveName(
-            `"${packageName}"`,
-            undefined,
-            ts.SymbolFlags.ValueModule,
-            false,
-          ),
-        ]
-      : checker
-          .getAmbientModules()
-          // Ambient module symbols are named with their quotes, e.g. `"node:test"`
-          .filter(moduleSymbol =>
-            patternMatches(packageName, moduleSymbol.name.slice(1, -1)),
-          );
-
-  return moduleSymbols.some(
-    moduleSymbol =>
-      moduleSymbol != null &&
-      checker.getExportsOfModule(moduleSymbol).some(exportedSymbol => {
-        const resolvedSymbol = tsutils.isSymbolFlagSet(
-          exportedSymbol,
-          ts.SymbolFlags.Alias,
-        )
-          ? checker.getAliasedSymbol(exportedSymbol)
-          : exportedSymbol;
-
-        return resolvedSymbol === symbol;
-      }),
+  const moduleSymbol = checker.resolveName(
+    `"${packageName}"`,
+    undefined,
+    ts.SymbolFlags.ValueModule,
+    false,
   );
+
+  if (!moduleSymbol) {
+    return false;
+  }
+
+  return checker.getExportsOfModule(moduleSymbol).some(exportedSymbol => {
+    const resolvedSymbol = tsutils.isSymbolFlagSet(
+      exportedSymbol,
+      ts.SymbolFlags.Alias,
+    )
+      ? checker.getAliasedSymbol(exportedSymbol)
+      : exportedSymbol;
+
+    return resolvedSymbol === symbol;
+  });
 }
 
 /**
