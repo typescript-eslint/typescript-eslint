@@ -117,6 +117,8 @@ const rules = lazyRules({
   'no-unsafe-return': () => require('./no-unsafe-return'),
   'no-unsafe-type-assertion': () => require('./no-unsafe-type-assertion'),
   'no-unsafe-unary-minus': () => require('./no-unsafe-unary-minus'),
+  'no-unused-destructure-type-properties': () =>
+    require('./no-unused-destructure-type-properties'),
   'no-unused-expressions': () => require('./no-unused-expressions'),
   'no-unused-private-class-members': () =>
     require('./no-unused-private-class-members'),
