@@ -187,6 +187,98 @@ function isNodeInsideReturnType(node: TSESTree.TSUnionType): boolean {
 /**
  * @remarks TypeScript stores boolean types as the union false | true, always.
  */
+const MAX_UNSAFE_ANY_DEPTH = 10;
+
+/**
+ * Whether replacing `source` with `target` would turn an `any` somewhere inside it
+ * into a non-`any` type, e.g. `[{ value: any }]` checked against `{ value: string }[]`.
+ */
+function hasUnsafeAny(
+  checker: ts.TypeChecker,
+  source: ts.Type,
+  target: ts.Type,
+  depth = 0,
+): boolean {
+  if (
+    source === target ||
+    depth > MAX_UNSAFE_ANY_DEPTH ||
+    isTypeAnyType(target) ||
+    isTypeUnknownType(target)
+  ) {
+    return false;
+  }
+  if (isTypeAnyType(source)) {
+    return true;
+  }
+
+  const recurse = (nestedSource: ts.Type, nestedTarget: ts.Type): boolean =>
+    hasUnsafeAny(checker, nestedSource, nestedTarget, depth + 1);
+
+  if (source.isUnion()) {
+    return source.types.some(type => recurse(type, target));
+  }
+  if (target.isUnion()) {
+    const matches = target.types.filter(type =>
+      checker.isTypeAssignableTo(source, type),
+    );
+    return matches.length > 0 && matches.every(type => recurse(source, type));
+  }
+
+  if (checker.isArrayType(target)) {
+    if (checker.isArrayType(source) || checker.isTupleType(source)) {
+      const [targetElement] = checker.getTypeArguments(target);
+      return checker
+        .getTypeArguments(source)
+        .some(sourceElement => recurse(sourceElement, targetElement));
+    }
+  } else if (
+    tsutils.isTypeReference(source) &&
+    tsutils.isTypeReference(target) &&
+    source.target === target.target
+  ) {
+    const targetArguments = checker.getTypeArguments(target);
+    return checker
+      .getTypeArguments(source)
+      .some((type, index) => recurse(type, targetArguments[index]));
+  }
+
+  for (const targetProperty of checker.getPropertiesOfType(target)) {
+    const sourceProperty = checker.getPropertyOfType(
+      source,
+      targetProperty.getName(),
+    );
+    if (
+      sourceProperty &&
+      recurse(
+        checker.getTypeOfSymbol(sourceProperty),
+        checker.getTypeOfSymbol(targetProperty),
+      )
+    ) {
+      return true;
+    }
+  }
+
+  for (const targetIndex of checker.getIndexInfosOfType(target)) {
+    const sourceIndex = checker
+      .getIndexInfosOfType(source)
+      .find(info => info.keyType === targetIndex.keyType);
+    if (sourceIndex && recurse(sourceIndex.type, targetIndex.type)) {
+      return true;
+    }
+  }
+
+  const sourceSignatures = source.getCallSignatures();
+  const targetSignatures = target.getCallSignatures();
+  return (
+    sourceSignatures.length > 0 &&
+    targetSignatures.length > 0 &&
+    recurse(
+      sourceSignatures[0].getReturnType(),
+      targetSignatures[0].getReturnType(),
+    )
+  );
+}
+
 function unionTypePartsUnlessBoolean(type: ts.Type): ts.Type[] {
   return type.isUnion() &&
     type.types.length === 2 &&
@@ -310,7 +402,7 @@ export default createRule({
           if (
             tuple.typeNode !== array.typeNode &&
             checker.isTypeAssignableTo(tuple.type, array.type) &&
-            !checker.getTypeArguments(tuple.type).some(isTypeAnyType)
+            !hasUnsafeAny(checker, tuple.type, array.type)
           ) {
             const { type, typeNode } = isUnion ? tuple : array;
             const typeNames = overridden.get(typeNode) ?? new Set();

@@ -174,11 +174,56 @@ type T = string[] | Strings;
     'type T = string[] | [string, ...any[]];',
     'type T = string[] & [any];',
     'declare const a: string[] | [any];',
+    'declare const a: string[][] | [any[]];',
+    'declare const a: { value: string }[] | [{ value: any }];',
+    'type T = Promise<string>[] | [Promise<any>];',
+    'type T = Record<string, string>[] | [Record<string, any>];',
+    'type T = (() => string)[] | [() => any];',
+    'type T = (string | undefined)[] | [any];',
     'type T = string[] | [unknown];',
     'type T = never[] | [string];',
   ],
 
   invalid: [
+    {
+      code: 'type T = string[][] | [string[]];',
+      errors: [
+        {
+          column: 23,
+          data: { container: 'union', typeName: '[string[]]' },
+          endColumn: 33,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type T = { value: string }[] | [{ value: string }];',
+      errors: [
+        {
+          column: 32,
+          data: { container: 'union', typeName: '[{ value: string; }]' },
+          endColumn: 51,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type T = any[][] | [any[]];',
+      errors: [
+        {
+          column: 20,
+          data: { container: 'union', typeName: '[any[]]' },
+          endColumn: 27,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
     {
       code: 'type T = string[] | [];',
       errors: [
