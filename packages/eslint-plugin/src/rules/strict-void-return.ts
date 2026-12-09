@@ -401,6 +401,24 @@ export default util.createRule<Options, MessageId>({
         if (funcNode.body.type !== AST_NODE_TYPES.BlockStatement) {
           // This async function is an arrow function shorthand without braces.
 
+          if (
+            containsAwait(parserServices.esTreeNodeToTSNodeMap.get(funcNode))
+          ) {
+            // The body uses `await`, e.g. `async () => await doSomething()`.
+            // Removing the async keyword would leave an `await` outside of an
+            // async function, so suggest wrapping the body in an async IIFE.
+            return context.report({
+              loc: util.getFunctionHeadLoc(funcNode, sourceCode),
+              messageId: 'asyncFunc',
+              suggest: [
+                {
+                  messageId: 'suggestWrapInAsyncIIFE',
+                  fix: fixer => wrapInAsyncIIFEFix(fixer, funcNode),
+                },
+              ],
+            });
+          }
+
           return context.report({
             loc: util.getFunctionHeadLoc(funcNode, sourceCode),
             messageId: 'asyncFunc',
@@ -510,6 +528,23 @@ export default util.createRule<Options, MessageId>({
     }
 
     /**
+     * Checks whether a function uses `await` directly in its own body,
+     * ignoring any `await` that belongs to a nested function.
+     */
+    function containsAwait(funcNode: ts.Node): boolean {
+      function visit(node: ts.Node): boolean {
+        if (ts.isAwaitExpression(node)) {
+          return true;
+        }
+        if (ts.isFunctionLike(node)) {
+          return false;
+        }
+        return ts.forEachChild(node, visit) ?? false;
+      }
+      return ts.forEachChild(funcNode, visit) ?? false;
+    }
+
+    /**
      * Removes the async keyword and replaces the return type with void.
      */
     function* makeSyncFuncFix(
@@ -523,10 +558,18 @@ export default util.createRule<Options, MessageId>({
           funcNode.parent.type === AST_NODE_TYPES.MethodDefinition
             ? funcNode.parent
             : funcNode;
+        // Skip over decorators, which may contain their own `async` tokens,
+        // e.g. `@dec(async () => {}) async method() {}`.
+        const lastDecorator =
+          funcHeadNode.type === AST_NODE_TYPES.MethodDefinition
+            ? funcHeadNode.decorators.at(-1)
+            : undefined;
+        const isAsyncToken = (token: TSESTree.Token): boolean =>
+          token.value === 'async';
         const asyncToken = util.nullThrows(
-          sourceCode.getFirstToken(funcHeadNode, {
-            filter: token => token.value === 'async',
-          }),
+          lastDecorator
+            ? sourceCode.getTokenAfter(lastDecorator, { filter: isAsyncToken })
+            : sourceCode.getFirstToken(funcHeadNode, { filter: isAsyncToken }),
           util.NullThrowsReasons.MissingToken('async keyword', funcNode.type),
         );
         yield fixer.remove(asyncToken);
