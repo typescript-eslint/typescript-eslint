@@ -268,6 +268,7 @@ export default createRule<Options, MessageId>({
           allowForKnownSafeCalls,
           context,
           services,
+          { allowNullable: true },
         )
       ) {
         return true;
@@ -469,6 +470,7 @@ export default createRule<Options, MessageId>({
             allowForKnownSafePromises,
             context,
             services,
+            { allowNullable: true },
           ))
       ) {
         return false;

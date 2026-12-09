@@ -251,15 +251,27 @@ export default createRule<Options, MessageIds>({
       type: ts.Type,
       propertyName: string,
       matcher: (constituent: ts.Type) => boolean,
+      reportedReason?: string,
     ): { disallowedReason?: string; matched: boolean } {
       const deprecations = getPropertyDeprecations(type, propertyName);
       if (deprecations.length > 0) {
         const disallowed = deprecations.find(
           deprecation => !matcher(deprecation.type),
         );
-        return disallowed
+        if (!disallowed) {
+          return { matched: true };
+        }
+
+        const shouldOverrideReason =
+          reportedReason == null ||
+          deprecations.some(
+            deprecation =>
+              matcher(deprecation.type) &&
+              deprecation.reason === reportedReason,
+          );
+        return shouldOverrideReason
           ? { disallowedReason: disallowed.reason, matched: false }
-          : { matched: true };
+          : { matched: false };
       }
 
       return { matched: matcher(type) };
@@ -426,7 +438,10 @@ export default createRule<Options, MessageIds>({
       );
     }
 
-    function identifierPropertyMatchesSomeSpecifier(node: IdentifierLike): {
+    function identifierPropertyMatchesSomeSpecifier(
+      node: IdentifierLike,
+      reportedReason?: string,
+    ): {
       disallowedReason?: string;
       matched: boolean;
     } {
@@ -447,14 +462,18 @@ export default createRule<Options, MessageIds>({
             skipChainExpression(parent.object),
           ),
         );
-        return findDisallowedPropertyDeprecation(objectType, node.name, type =>
-          objectMatchesSomePropertySpecifier(
-            parent.object,
-            node.name,
-            allow,
-            services,
-            type,
-          ),
+        return findDisallowedPropertyDeprecation(
+          objectType,
+          node.name,
+          type =>
+            objectMatchesSomePropertySpecifier(
+              parent.object,
+              node.name,
+              allow,
+              services,
+              type,
+            ),
+          reportedReason,
         );
       }
 
@@ -489,6 +508,7 @@ export default createRule<Options, MessageIds>({
                   services.program,
                   node.name,
                 ),
+          reportedReason,
         );
       }
 
@@ -504,6 +524,7 @@ export default createRule<Options, MessageIds>({
           node.name,
           type =>
             typeMatchesSomeSpecifier(type, allow, services.program, node.name),
+          reportedReason,
         );
       }
 
@@ -529,15 +550,15 @@ export default createRule<Options, MessageIds>({
         return;
       }
 
-      const propertyMatch = identifierPropertyMatchesSomeSpecifier(node);
+      const propertyMatch = identifierPropertyMatchesSomeSpecifier(
+        node,
+        getCallLikeNode(node) != null ? reason : undefined,
+      );
       if (propertyMatch.matched) {
         return;
       }
 
-      if (
-        propertyMatch.disallowedReason != null &&
-        getCallLikeNode(node) == null
-      ) {
+      if (propertyMatch.disallowedReason != null) {
         reason = propertyMatch.disallowedReason;
       }
 

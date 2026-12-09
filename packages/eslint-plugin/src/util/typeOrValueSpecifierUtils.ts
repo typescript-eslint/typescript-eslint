@@ -51,24 +51,40 @@ function matchesSpecifierOrBaseType(
   type: ts.Type,
 ): boolean {
   if (type.isUnion()) {
-    return type.types.every(constituent =>
-      matchesSpecifierOrBaseType(
-        services,
+    return (
+      typeMatchesSomeSpecifier(
+        type,
         specifiers,
+        services.program,
         propertyName,
-        constituent,
-      ),
+      ) ||
+      type.types.every(constituent =>
+        matchesSpecifierOrBaseType(
+          services,
+          specifiers,
+          propertyName,
+          constituent,
+        ),
+      )
     );
   }
 
   if (type.isIntersection()) {
-    return type.types.some(constituent =>
-      matchesSpecifierOrBaseType(
-        services,
+    return (
+      typeMatchesSomeSpecifier(
+        type,
         specifiers,
+        services.program,
         propertyName,
-        constituent,
-      ),
+      ) ||
+      type.types.some(constituent =>
+        matchesSpecifierOrBaseType(
+          services,
+          specifiers,
+          propertyName,
+          constituent,
+        ),
+      )
     );
   }
 
@@ -92,6 +108,7 @@ export function objectMatchesSomePropertySpecifier(
   services: ParserServicesWithTypeInformation,
   providedObjectType?: ts.Type,
   checkBaseTypes = false,
+  allowNullable = false,
 ): boolean {
   if (!hasPropertySpecifiers(specifiers)) {
     return false;
@@ -101,9 +118,14 @@ export function objectMatchesSomePropertySpecifier(
   const rawType =
     providedObjectType ??
     getConstrainedTypeAtLocation(services, unwrappedObject);
-  const objectType = services.program
+  const nonNullableType = services.program
     .getTypeChecker()
     .getNonNullableType(rawType);
+  if (!allowNullable && nonNullableType !== rawType) {
+    return false;
+  }
+
+  const objectType = allowNullable ? nonNullableType : rawType;
 
   const typeMatches = checkBaseTypes
     ? matchesSpecifierOrBaseType(services, specifiers, propertyName, objectType)
@@ -131,7 +153,10 @@ export function memberExpressionMatchesSomeSpecifier(
   specifiers: TypeOrValueSpecifier[] | undefined,
   context: RuleContext<string, unknown[]>,
   services: ParserServicesWithTypeInformation,
-  options?: { checkBaseTypes?: boolean },
+  options?: {
+    allowNullable?: boolean | undefined;
+    checkBaseTypes?: boolean | undefined;
+  },
 ): boolean {
   if (!hasPropertySpecifiers(specifiers)) {
     return false;
@@ -158,5 +183,6 @@ export function memberExpressionMatchesSomeSpecifier(
     services,
     undefined,
     options?.checkBaseTypes,
+    options?.allowNullable,
   );
 }

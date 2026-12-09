@@ -491,6 +491,34 @@ declare const intersectedObj: Derived & { tag: string };
         { allow: [{ from: 'file', name: 'Base', properties: 'meta' }] },
       ],
     },
+    {
+      code: `
+interface Base {
+  meta: { id: number };
+}
+type Combined = Base & { extra: string };
+declare const combined: Combined;
+\`\${combined.meta}\`;
+      `,
+      options: [
+        { allow: [{ from: 'file', name: 'Combined', properties: 'meta' }] },
+      ],
+    },
+    {
+      code: `
+interface Box {
+  meta: { id: number };
+}
+declare const box: Box | undefined;
+\`\${box?.meta}\`;
+      `,
+      options: [
+        {
+          allow: [{ from: 'file', name: 'Box', properties: 'meta' }],
+          allowNullish: true,
+        },
+      ],
+    },
   ],
 
   invalid: [
@@ -1010,6 +1038,31 @@ declare const unionObj: Derived | Other;
       ],
       options: [
         { allow: [{ from: 'file', name: 'Base', properties: 'meta' }] },
+      ],
+    },
+    {
+      code: `
+interface Box {
+  meta: { id: number };
+}
+declare const box: Box | undefined;
+\`\${box?.meta}\`;
+      `,
+      errors: [
+        {
+          column: 4,
+          data: { type: '{ id: number; } | undefined' },
+          endColumn: 13,
+          endLine: 6,
+          line: 6,
+          messageId: 'invalidType',
+        },
+      ],
+      options: [
+        {
+          allow: [{ from: 'file', name: 'Box', properties: 'meta' }],
+          allowNullish: false,
+        },
       ],
     },
   ],

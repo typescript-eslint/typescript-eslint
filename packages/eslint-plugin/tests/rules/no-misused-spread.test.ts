@@ -2157,5 +2157,26 @@ const copy = { ...box.other };
       ],
       options: [{ allow: [{ from: 'file', name: 'Box', properties: 'fn' }] }],
     },
+    {
+      code: `
+interface User {
+  name: string;
+}
+declare const user: User | undefined;
+const chars = [...user?.name];
+      `,
+      errors: [
+        {
+          column: 16,
+          endColumn: 29,
+          endLine: 6,
+          line: 6,
+          messageId: 'noStringSpread',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'User', properties: 'name' }] },
+      ],
+    },
   ],
 });

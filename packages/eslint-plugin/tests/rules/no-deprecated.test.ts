@@ -1109,6 +1109,56 @@ const el = <Comp $1="x" />;
     },
     {
       code: `
+interface A {
+  /** @deprecated reason A */
+  fn(): void;
+}
+interface B {
+  /** @deprecated reason B */
+  fn(): void;
+}
+declare const v: A | B;
+v.fn();
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'fn', reason: 'reason B' },
+          endColumn: 5,
+          endLine: 11,
+          line: 11,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated reason A */
+  fn(): void;
+}
+interface B {
+  /** @deprecated reason B */
+  fn(): void;
+}
+declare const v: (A | B) | undefined;
+v?.fn();
+      `,
+      errors: [
+        {
+          column: 4,
+          data: { name: 'fn', reason: 'reason B' },
+          endColumn: 6,
+          endLine: 11,
+          line: 11,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
+    },
+    {
+      code: `
 interface AProps {
   /** @deprecated */
   b: number | string;
