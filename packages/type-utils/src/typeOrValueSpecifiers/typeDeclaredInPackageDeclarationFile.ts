@@ -44,7 +44,7 @@ function typeExportedFromDeclareModule(
   program: ts.Program,
 ): boolean {
   // TODO: match regexes too, using `checker.getAmbientModules()`.
-  // tsgo only offers it from TypeScript 7.1.1-rc.
+  // tsgo added it only in >= 7.1.1-rc.
   if (!symbol || typeof packageName !== 'string') {
     return false;
   }
