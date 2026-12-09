@@ -1003,6 +1003,120 @@ new lib.Ctor();
         { allow: [{ from: 'file', name: 'LibA', properties: 'Ctor' }] },
       ],
     },
+    {
+      code: `
+interface A {
+  /** @deprecated reason A */
+  fn(x: string, y?: boolean, ...rest: number[]): void;
+}
+interface B {
+  /** @deprecated reason B */
+  fn(x: number): void;
+  fn(x: string, y?: boolean, ...rest: number[]): void;
+}
+declare const o: A | B;
+o.fn('s');
+o.fn('s', true, 1, 2);
+      `,
+      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated reason A */
+  fn<T extends string>(x: T): void;
+}
+interface B {
+  fn<T extends string>(x: T): void;
+  /** @deprecated reason B */
+  fn(x: any): void;
+}
+declare const o: A | B;
+o.fn('hello');
+      `,
+      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated reason A */
+  fn(x: string): void;
+}
+interface B {
+  /** @deprecated reason B */
+  fn(...args: [number, string]): void;
+  fn(x: string): void;
+}
+declare const o: A | B;
+o.fn('hello');
+      `,
+      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated reason A */
+  fn(x?: string): void;
+}
+interface B {
+  fn(x?: string): void;
+  /** @deprecated reason B */
+  fn(x?: unknown): void;
+}
+declare const o: A | B;
+declare const s: string | undefined;
+o.fn(s);
+      `,
+      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated reason A */
+  fn(...args: unknown[]): void;
+}
+interface B {
+  /** @deprecated reason B */
+  fn(...args: [string, ...number[]]): void;
+  fn(...args: [string, number, string]): void;
+}
+declare const o: A | B;
+o.fn('a', 1, 'bad');
+      `,
+      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated reason A */
+  fn(...args: [string, ...number[], boolean]): void;
+}
+interface B {
+  fn(...args: [string, ...number[], boolean]): void;
+  /** @deprecated reason B */
+  fn(...args: unknown[]): void;
+}
+declare const o: A | B;
+o.fn('a', true);
+      `,
+      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated reason A */
+  fn<T extends unknown[]>(...args: T): void;
+}
+interface B {
+  fn<T extends unknown[]>(...args: [string, ...T, boolean]): void;
+  /** @deprecated reason B */
+  fn(...args: unknown[]): void;
+}
+declare const o: A | B;
+o.fn('a', true);
+      `,
+      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
+    },
   ],
   invalid: [
     {
@@ -1284,6 +1398,139 @@ o.fn?.(1);
           endColumn: 5,
           endLine: 14,
           line: 14,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated reason A */
+  fn(x: string): void;
+}
+interface B {
+  /** @deprecated reason B */
+  fn<T>(x: T): void;
+  fn(x: number): void;
+}
+declare const o: A | B;
+o.fn('hello');
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'fn', reason: 'reason B' },
+          endColumn: 5,
+          endLine: 12,
+          line: 12,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated reason A */
+  fn(...args: [string]): void;
+}
+interface B {
+  /** @deprecated reason B1 */
+  fn(x: string): void;
+  /** @deprecated reason B2 */
+  fn(x: number): void;
+}
+declare const o: A | B;
+declare const args: [string];
+o.fn(...args);
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'fn', reason: 'reason B1' },
+          endColumn: 5,
+          endLine: 14,
+          line: 14,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated reason A */
+  fn(x: string): void;
+}
+interface B {
+  /** @deprecated reason B */
+  fn(x: string): void;
+  fn(x: number): void;
+}
+declare const o: A | B;
+declare const args: [string];
+o.fn(...args);
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'fn', reason: 'reason B' },
+          endColumn: 5,
+          endLine: 13,
+          line: 13,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated reason A */
+  fn<T extends unknown[]>(...args: T): void;
+}
+interface B {
+  fn<T extends unknown[]>(...args: [number, ...T]): void;
+  /** @deprecated reason B */
+  fn(x: string, y: string): void;
+}
+declare const o: A | B;
+o.fn('a', 'b');
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'fn', reason: 'reason B' },
+          endColumn: 5,
+          endLine: 12,
+          line: 12,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated reason A */
+  fn(x: number): void;
+}
+interface B {
+  fn<T extends unknown[]>(...args: [...T, string, ...boolean[]]): void;
+  /** @deprecated reason B */
+  fn(x: number): void;
+}
+declare const o: A | B;
+o.fn(123);
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'fn', reason: 'reason B' },
+          endColumn: 5,
+          endLine: 12,
+          line: 12,
           messageId: 'deprecatedWithReason',
         },
       ],

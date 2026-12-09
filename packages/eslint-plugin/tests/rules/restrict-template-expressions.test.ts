@@ -1105,5 +1105,31 @@ declare const box: Box;
         },
       ],
     },
+    {
+      code: `
+interface Box {
+  meta: any;
+}
+declare const box: Box | undefined;
+\`\${box?.meta}\`;
+      `,
+      errors: [
+        {
+          column: 4,
+          data: { type: 'any' },
+          endColumn: 13,
+          endLine: 6,
+          line: 6,
+          messageId: 'invalidType',
+        },
+      ],
+      options: [
+        {
+          allow: [{ from: 'file', name: 'Box', properties: 'meta' }],
+          allowAny: false,
+          allowNullish: false,
+        },
+      ],
+    },
   ],
 });
