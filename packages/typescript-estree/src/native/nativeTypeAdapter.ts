@@ -232,8 +232,11 @@ export function createNativeTypeAdapter({
     return types.length ? types.map(toType) : undefined;
   }
 
-  function toJSDocTagInfo(name: string, text: string | undefined) {
-    return { name, text: text ? [{ kind: 'text', text }] : undefined };
+  function toJSDocTagInfo(
+    name: string,
+    text: string | undefined,
+  ): ts.JSDocTagInfo {
+    return text ? { name, text: [{ kind: 'text', text }] } : { name };
   }
 
   const propertiesByName = new WeakMap<
