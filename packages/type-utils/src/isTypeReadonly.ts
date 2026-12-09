@@ -11,6 +11,7 @@ import {
   typeMatchesSomeSpecifier,
   typeOrValueSpecifiersSchema,
 } from './TypeOrValueSpecifier';
+import { patternMatches } from './typeOrValueSpecifiers/patternMatches';
 import { specifierSourceMatches } from './typeOrValueSpecifiers/specifierSourceMatches';
 
 const enum Readonlyness {
@@ -342,13 +343,10 @@ function isTypeReadonlyRecurser(
     const aliasSymbol = type.aliasSymbol;
     const aliasMatches = options.allow.some(specifier => {
       if (typeof specifier === 'string') {
-        return specifier === aliasSymbol.getName();
+        return patternMatches(specifier, aliasSymbol.getName());
       }
-      const names = Array.isArray(specifier.name)
-        ? specifier.name
-        : [specifier.name];
       return (
-        names.includes(aliasSymbol.getName()) &&
+        patternMatches(specifier.name, aliasSymbol.getName()) &&
         specifierSourceMatches(specifier, aliasSymbol, program)
       );
     });

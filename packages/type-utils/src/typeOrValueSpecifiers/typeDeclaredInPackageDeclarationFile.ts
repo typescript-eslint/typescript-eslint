@@ -2,6 +2,10 @@ import path from 'node:path';
 import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
+import type { Pattern } from './patternMatches';
+
+import { parsePattern, patternMatches } from './patternMatches';
+
 function findParentModuleDeclaration(
   node: ts.Node,
 ): ts.ModuleDeclaration | undefined {
@@ -24,17 +28,18 @@ function findParentModuleDeclaration(
 }
 
 function typeDeclaredInDeclareModule(
-  packageName: string,
+  packageName: Pattern,
   declarations: ts.Node[],
 ): boolean {
-  return declarations.some(
-    declaration =>
-      findParentModuleDeclaration(declaration)?.name.text === packageName,
-  );
+  return declarations.some(declaration => {
+    const moduleName = findParentModuleDeclaration(declaration)?.name.text;
+
+    return moduleName != null && patternMatches(packageName, moduleName);
+  });
 }
 
 function typeExportedFromDeclareModule(
-  packageName: string,
+  packageName: Pattern,
   symbol: ts.Symbol | undefined,
   program: ts.Program,
 ): boolean {
@@ -44,27 +49,37 @@ function typeExportedFromDeclareModule(
 
   const checker = program.getTypeChecker();
 
-  const moduleSymbol = checker.resolveName(
-    `"${packageName}"`,
-    undefined,
-    ts.SymbolFlags.ValueModule,
-    false,
+  const moduleSymbols =
+    typeof packageName === 'string'
+      ? [
+          checker.resolveName(
+            `"${packageName}"`,
+            undefined,
+            ts.SymbolFlags.ValueModule,
+            false,
+          ),
+        ]
+      : checker
+          .getAmbientModules()
+          // Ambient module symbols are named with their quotes, e.g. `"node:test"`
+          .filter(moduleSymbol =>
+            patternMatches(packageName, moduleSymbol.name.slice(1, -1)),
+          );
+
+  return moduleSymbols.some(
+    moduleSymbol =>
+      moduleSymbol != null &&
+      checker.getExportsOfModule(moduleSymbol).some(exportedSymbol => {
+        const resolvedSymbol = tsutils.isSymbolFlagSet(
+          exportedSymbol,
+          ts.SymbolFlags.Alias,
+        )
+          ? checker.getAliasedSymbol(exportedSymbol)
+          : exportedSymbol;
+
+        return resolvedSymbol === symbol;
+      }),
   );
-
-  if (!moduleSymbol) {
-    return false;
-  }
-
-  return checker.getExportsOfModule(moduleSymbol).some(exportedSymbol => {
-    const resolvedSymbol = tsutils.isSymbolFlagSet(
-      exportedSymbol,
-      ts.SymbolFlags.Alias,
-    )
-      ? checker.getAliasedSymbol(exportedSymbol)
-      : exportedSymbol;
-
-    return resolvedSymbol === symbol;
-  });
 }
 
 /**
@@ -79,13 +94,10 @@ function pathIsInPackage(packagePath: string, packageName: string): boolean {
 }
 
 function typeDeclaredInDeclarationFile(
-  packageName: string,
+  packageName: Pattern,
   declarationFiles: ts.SourceFile[],
   program: ts.Program,
 ): boolean {
-  // Handle scoped packages: if the name starts with @, remove it and replace / with __
-  const typesPackageName = packageName.replace(/^@([^/]+)\//, '$1__');
-
   return declarationFiles.some(declaration => {
     if (!program.isSourceFileFromExternalLibrary(declaration)) {
       return false;
@@ -100,6 +112,15 @@ function typeDeclaredInDeclarationFile(
     if (packageIdName == null) {
       return false;
     }
+
+    if (typeof packageName !== 'string') {
+      return getPackageNamesFromPath(packageIdName).some(name =>
+        patternMatches(packageName, name),
+      );
+    }
+
+    // Handle scoped packages: if the name starts with @, remove it and replace / with __
+    const typesPackageName = packageName.replace(/^@([^/]+)\//, '$1__');
 
     return (
       pathIsInPackage(packageIdName, packageName) ||
@@ -165,13 +186,40 @@ function getPackageName(directory: string): string | undefined {
   return typeof config?.name === 'string' ? config.name : undefined;
 }
 
+/**
+ * Gets the name of the package a file is in, so a regex can be tested against it.
+ * For an `@types` package, also gets the name of the package it adds types for.
+ *
+ * - `semver/classes/semver.d.ts` → `semver`
+ * - `@types/babel__code-frame/index.d.ts` → `@types/babel__code-frame`, `@babel/code-frame`
+ */
+function getPackageNamesFromPath(packageIdName: string): string[] {
+  const [scopeOrName, name] = packageIdName.split('/');
+
+  const packageName = scopeOrName.startsWith('@')
+    ? `${scopeOrName}/${name}`
+    : scopeOrName;
+
+  if (!packageName.startsWith('@types/')) {
+    return [packageName];
+  }
+
+  const typedPackageName = packageName
+    .slice('@types/'.length)
+    .replace(/^([^/]+)__/, '@$1/');
+
+  return [packageName, typedPackageName];
+}
+
 export function typeDeclaredInPackageDeclarationFile(
-  packageName: string,
+  packageName: Pattern,
   symbol: ts.Symbol | undefined,
   declarations: ts.Node[],
   declarationFiles: ts.SourceFile[],
   program: ts.Program,
 ): boolean {
+  packageName = parsePattern(packageName);
+
   return (
     typeDeclaredInDeclareModule(packageName, declarations) ||
     typeDeclaredInDeclarationFile(packageName, declarationFiles, program) ||

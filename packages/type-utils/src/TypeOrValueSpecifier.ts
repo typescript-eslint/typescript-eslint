@@ -5,6 +5,9 @@ import type * as ts from 'typescript';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 import * as tsutils from 'ts-api-utils';
 
+import type { Pattern } from './typeOrValueSpecifiers/patternMatches';
+
+import { patternMatches } from './typeOrValueSpecifiers/patternMatches';
 import { specifierNameMatches } from './typeOrValueSpecifiers/specifierNameMatches';
 import { specifierSourceMatches } from './typeOrValueSpecifiers/specifierSourceMatches';
 import { typeDeclaredInPackageDeclarationFile } from './typeOrValueSpecifiers/typeDeclaredInPackageDeclarationFile';
@@ -17,9 +20,9 @@ export interface FileSpecifier {
   from: 'file';
 
   /**
-   * Type or value name(s) to match on.
+   * Type or value name(s) to match on, as exact strings or regular expressions.
    */
-  name: string | string[];
+  name: Pattern | Pattern[];
 
   /**
    * A specific file the types or values must be declared in.
@@ -35,9 +38,9 @@ export interface LibSpecifier {
   from: 'lib';
 
   /**
-   * Type or value name(s) to match on.
+   * Type or value name(s) to match on, as exact strings or regular expressions.
    */
-  name: string | string[];
+  name: Pattern | Pattern[];
 }
 
 /**
@@ -48,14 +51,14 @@ export interface PackageSpecifier {
   from: 'package';
 
   /**
-   * Type or value name(s) to match on.
+   * Type or value name(s) to match on, as exact strings or regular expressions.
    */
-  name: string | string[];
+  name: Pattern | Pattern[];
 
   /**
-   * Package name the type or value must be declared in.
+   * Package name the type or value must be declared in, or a regular expression tested against package names.
    */
-  package: string;
+  package: Pattern;
 }
 
 /**
@@ -209,10 +212,6 @@ export const typeMatchesSomeSpecifier = (
 ): boolean =>
   specifiers.some(specifier => typeMatchesSpecifier(type, specifier, program));
 
-const getSpecifierNames = (specifierName: string | string[]): string[] => {
-  return typeof specifierName === 'string' ? [specifierName] : specifierName;
-};
-
 const getStaticName = (node: TSESTree.Node): string | undefined => {
   if (
     node.type === AST_NODE_TYPES.Identifier ||
@@ -241,10 +240,10 @@ export function valueMatchesSpecifier(
   }
 
   if (typeof specifier === 'string') {
-    return specifier === staticName;
+    return patternMatches(specifier, staticName);
   }
 
-  if (!getSpecifierNames(specifier.name).includes(staticName)) {
+  if (!patternMatches(specifier.name, staticName)) {
     return false;
   }
 
