@@ -53,8 +53,11 @@ export default createRule({
       const methodPairs = methodPairsStack[methodPairsStack.length - 1];
       const { name } = getNameFromMember(member, context.sourceCode);
 
-      methodPairs.set(name, {
-        ...methodPairs.get(name),
+      // static and instance accessors with the same name are distinct members
+      const key = member.static ? `static ${name}` : name;
+
+      methodPairs.set(key, {
+        ...methodPairs.get(key),
         [kind]: inner,
       });
     }

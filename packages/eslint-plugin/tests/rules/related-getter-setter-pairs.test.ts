@@ -9,6 +9,17 @@ ruleTester.run('related-getter-setter-pairs', rule, {
   },
   valid: [
     `
+class Example {
+  get value(): number {
+    return 1;
+  }
+  set value(v: number) {}
+  static get value(): string {
+    return 'default';
+  }
+}
+    `,
+    `
 interface Example {
   get value(): string;
   set value(newValue: string);
@@ -108,6 +119,21 @@ type Example = {
   ],
 
   invalid: [
+    {
+      code: `
+class Example {
+  static get value(): string {
+    return 'default';
+  }
+  static set value(v: number) {}
+  get value(): number {
+    return 1;
+  }
+  set value(v: number) {}
+}
+      `,
+      errors: [{ line: 3, messageId: 'mismatch' }],
+    },
     {
       code: `
 interface Example {
