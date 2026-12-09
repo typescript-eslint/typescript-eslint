@@ -132,7 +132,15 @@ class Example {
   set value(v: number) {}
 }
       `,
-      errors: [{ line: 3, messageId: 'mismatch' }],
+      errors: [
+        {
+          column: 23,
+          endColumn: 29,
+          endLine: 3,
+          line: 3,
+          messageId: 'mismatch',
+        },
+      ],
     },
     {
       code: `
