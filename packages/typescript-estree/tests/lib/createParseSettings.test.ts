@@ -342,10 +342,6 @@ describe(createParseSettings, () => {
       clearCandidateTSConfigRootDirs();
     });
 
-    afterEach(() => {
-      clearCandidateTSConfigRootDirs();
-    });
-
     it('errors on non-absolute path', () => {
       expect(() =>
         createParseSettings('', { tsconfigRootDir: 'a/b/c' }),
