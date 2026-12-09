@@ -1,3 +1,25 @@
+## 8.75.0 (2026-12-07)
+
+### 🚀 Features
+
+- **eslint-plugin:** [no-unused-vars] suggest removing unused type aliases and interfaces ([#13205](https://github.com/typescript-eslint/typescript-eslint/pull/13205))
+
+### 🩹 Fixes
+
+- **rule-tester:** preserve explicit skip when dependencyConstraints are present ([#13273](https://github.com/typescript-eslint/typescript-eslint/pull/13273))
+- **typescript-estree:** match TypeScript's file name lowercasing ([#13198](https://github.com/typescript-eslint/typescript-eslint/pull/13198))
+
+### ❤️ Thank You
+
+- Dip Pansuriya @DipPansuriya
+- Emir Turhan @suspect-otw
+- Evyatar Daud @StyleShit
+- YosefHayim @YosefHayim
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.75.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning/) and [releases](https://typescript-eslint.io/users/releases/) on our website.
+
 ## 8.74.0 (2026-11-23)
 
 ### 🚀 Features

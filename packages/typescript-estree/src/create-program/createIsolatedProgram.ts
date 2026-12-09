@@ -67,6 +67,8 @@ export function createIsolatedProgram(
   const program = ts.createProgram(
     [parseSettings.filePath],
     {
+      allowJs: true,
+      checkJs: true,
       jsDocParsingMode: parseSettings.jsDocParsingMode,
       ...(parseSettings.jsx ? { jsx: ts.JsxEmit.Preserve } : {}),
       noResolve: true,
