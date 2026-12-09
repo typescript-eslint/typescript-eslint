@@ -285,7 +285,7 @@ describe('parser', () => {
       const spy = vi.spyOn(scopeManager, 'analyze');
       const config: ParserOptions = {
         filePath: 'isolated-file.src.ts',
-        jsxPragma: providedJsxPragma,
+        ...(providedJsxPragma && { jsxPragma: providedJsxPragma }),
         project: 'tsconfig.json',
         tsconfigRootDir: FIXTURES_DIR,
       };
