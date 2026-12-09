@@ -531,17 +531,18 @@ export default util.createRule<Options, MessageId>({
      * Checks whether a function uses `await` directly in its own body,
      * ignoring any `await` that belongs to a nested function.
      */
-    function containsAwait(funcNode: ts.Node): boolean {
-      function visit(node: ts.Node): boolean {
-        if (ts.isAwaitExpression(node)) {
-          return true;
-        }
-        if (ts.isFunctionLike(node)) {
-          return false;
-        }
-        return ts.forEachChild(node, visit) ?? false;
-      }
-      return ts.forEachChild(funcNode, visit) ?? false;
+    function containsAwait(node: ts.Node): boolean {
+      return (
+        ts.forEachChild(node, child => {
+          if (ts.isAwaitExpression(child)) {
+            return true;
+          }
+          if (ts.isFunctionLike(child)) {
+            return false;
+          }
+          return containsAwait(child);
+        }) === true
+      );
     }
 
     /**
