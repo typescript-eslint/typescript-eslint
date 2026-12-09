@@ -1037,6 +1037,80 @@ foo( () => /* before */ void Promise.resolve(true) /* after */);
     {
       code: `
 declare function foo(cb: () => void): void;
+foo(async () => await Promise.resolve('foo'));
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 16,
+          endLine: 3,
+          line: 3,
+          messageId: 'asyncFunc',
+          suggestions: [
+            {
+              messageId: 'suggestWrapInAsyncIIFE',
+              output: `
+declare function foo(cb: () => void): void;
+foo( () => void (async () => await Promise.resolve('foo'))());
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare function foo(cb: () => void): void;
+foo(async () => console.log(await Promise.resolve('foo')));
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 16,
+          endLine: 3,
+          line: 3,
+          messageId: 'asyncFunc',
+          suggestions: [
+            {
+              messageId: 'suggestWrapInAsyncIIFE',
+              output: `
+declare function foo(cb: () => void): void;
+foo( () => void (async () => console.log(await Promise.resolve('foo')))());
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare function foo(cb: () => void): void;
+declare function bar(cb: () => Promise<void>): Promise<void>;
+foo(async () => bar(async () => await Promise.resolve()));
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 16,
+          endLine: 4,
+          line: 4,
+          messageId: 'asyncFunc',
+          suggestions: [
+            {
+              messageId: 'suggestAddVoidOp',
+              output: `
+declare function foo(cb: () => void): void;
+declare function bar(cb: () => Promise<void>): Promise<void>;
+foo( () => void bar(async () => await Promise.resolve()));
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare function foo(cb: () => void): void;
 foo(
   async () => /* before */ {
     /* inside */
@@ -4123,6 +4197,80 @@ async function* cb() {
           endLine: 5,
           line: 5,
           messageId: 'nonVoidFunc',
+        },
+      ],
+    },
+    {
+      code: `
+declare function dec(x: unknown): any;
+interface Foo {
+  cb(): void;
+}
+class Bar implements Foo {
+  @dec(async () => {})
+  async cb() {}
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 11,
+          endLine: 8,
+          line: 8,
+          messageId: 'asyncFunc',
+          suggestions: [
+            {
+              messageId: 'suggestWrapInAsyncIIFE',
+              output: `
+declare function dec(x: unknown): any;
+interface Foo {
+  cb(): void;
+}
+class Bar implements Foo {
+  @dec(async () => {})
+   cb() { (async () => {})(); }
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare function dec(x: unknown): any;
+interface Foo {
+  cb(): void;
+}
+class Bar implements Foo {
+  @dec(async () => {})
+  @dec(async function () {})
+  static async cb() {}
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 18,
+          endLine: 9,
+          line: 9,
+          messageId: 'asyncFunc',
+          suggestions: [
+            {
+              messageId: 'suggestWrapInAsyncIIFE',
+              output: `
+declare function dec(x: unknown): any;
+interface Foo {
+  cb(): void;
+}
+class Bar implements Foo {
+  @dec(async () => {})
+  @dec(async function () {})
+  static  cb() { (async () => {})(); }
+}
+      `,
+            },
+          ],
         },
       ],
     },
