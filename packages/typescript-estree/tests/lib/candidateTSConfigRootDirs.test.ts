@@ -9,6 +9,10 @@ describe(getInferredTSConfigRootDir, () => {
     clearCandidateTSConfigRootDirs();
   });
 
+  afterEach(() => {
+    clearCandidateTSConfigRootDirs();
+  });
+
   it('returns process.cwd() when there are no candidates', () => {
     const actual = getInferredTSConfigRootDir();
 
