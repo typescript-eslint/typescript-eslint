@@ -38,12 +38,18 @@ export function toClassicDiagnostic(
     messageText: diagnostic.messageChain?.length
       ? toMessageChain(diagnostic)
       : diagnostic.text,
-    relatedInformation: diagnostic.relatedInformation?.map(related =>
-      toClassicDiagnostic(related, getFile),
-    ),
-    reportsDeprecated: diagnostic.reportsDeprecated,
-    reportsUnnecessary: diagnostic.reportsUnnecessary,
-    source: diagnostic.source,
+    ...(diagnostic.relatedInformation && {
+      relatedInformation: diagnostic.relatedInformation.map(related =>
+        toClassicDiagnostic(related, getFile),
+      ),
+    }),
+    ...(diagnostic.reportsDeprecated != null && {
+      reportsDeprecated: diagnostic.reportsDeprecated,
+    }),
+    ...(diagnostic.reportsUnnecessary != null && {
+      reportsUnnecessary: diagnostic.reportsUnnecessary,
+    }),
+    ...(diagnostic.source != null && { source: diagnostic.source }),
     start: diagnostic.pos,
   };
 }
@@ -56,7 +62,9 @@ function toMessageChain(
     category: diagnostic.category,
     code: diagnostic.code,
     messageText: diagnostic.text,
-    next: diagnostic.messageChain?.map(toMessageChain),
+    ...(diagnostic.messageChain && {
+      next: diagnostic.messageChain.map(toMessageChain),
+    }),
   };
 }
 

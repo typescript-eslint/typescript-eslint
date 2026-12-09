@@ -1,6 +1,6 @@
 {
   "name": "@typescript-eslint/visitor-keys",
-  "version": "8.74.0",
+  "version": "8.75.0",
   "description": "Visitor keys used to help traverse the TypeScript-ESTree AST",
   "files": [
     "dist",
@@ -42,6 +42,7 @@
     "test": "pnpm -w exec nx test",
     "typecheck": "pnpm -w exec nx typecheck",
     "typecheck:tsc6": "pnpm -w exec nx typecheck:tsc6",
+    "typecheck:tsrs": "pnpm -w exec nx typecheck:tsrs",
     "attw-check": "pnpm -w exec nx attw-check"
   },
   "dependencies": {
@@ -50,7 +51,6 @@
   },
   "devDependencies": {
     "@typescript/native": "catalog:",
-    "@vitest/coverage-v8": "catalog:",
     "eslint": "catalog:",
     "rimraf": "catalog:",
     "typescript": "catalog:",
@@ -70,6 +70,7 @@
         "command": "eslint"
       },
       "typecheck:tsc6": {},
+      "typecheck:tsrs": {},
       "attw-check": {}
     }
   }

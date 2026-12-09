@@ -1,6 +1,6 @@
 {
   "name": "@typescript-eslint/typescript-estree",
-  "version": "8.74.0",
+  "version": "8.75.0",
   "description": "A parser that converts TypeScript source code into an ESTree compatible form",
   "files": [
     "dist",
@@ -50,6 +50,7 @@
     "test": "pnpm -w exec nx test",
     "typecheck": "pnpm -w exec nx typecheck",
     "typecheck:tsc6": "pnpm -w exec nx typecheck:tsc6",
+    "typecheck:tsrs": "pnpm -w exec nx typecheck:tsrs",
     "attw-check": "pnpm -w exec nx attw-check"
   },
   "dependencies": {
@@ -65,7 +66,6 @@
   },
   "devDependencies": {
     "@typescript/native": "catalog:",
-    "@vitest/coverage-v8": "catalog:",
     "eslint": "catalog:",
     "glob": "catalog:",
     "rimraf": "catalog:",
@@ -96,6 +96,7 @@
         "command": "eslint"
       },
       "typecheck:tsc6": {},
+      "typecheck:tsrs": {},
       "attw-check": {}
     }
   }

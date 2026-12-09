@@ -25,7 +25,8 @@
     "start": "pnpm -w run start",
     "swizzle": "docusaurus swizzle",
     "typecheck": "pnpm -w exec nx typecheck",
-    "typecheck:tsc6": "pnpm -w exec nx typecheck:tsc6"
+    "typecheck:tsc6": "pnpm -w exec nx typecheck:tsc6",
+    "typecheck:tsrs": "pnpm -w exec nx typecheck:tsrs"
   },
   "dependencies": {
     "@babel/runtime": "^7.28.4",
@@ -85,7 +86,7 @@
     "monaco-editor": "0.54.0",
     "prismjs": "1.30.0",
     "rimraf": "catalog:",
-    "satori": "^0.63.0",
+    "satori": "^0.64.2",
     "stylelint": "^16.26.1",
     "stylelint-config-recommended": "^16.0.0",
     "stylelint-config-standard": "^38.0.0",
@@ -126,7 +127,8 @@
           "{projectRoot}/static/img/og"
         ],
         "options": {
-          "cwd": "{projectRoot}"
+          "cwd": "{projectRoot}",
+          "args": []
         }
       },
       "lint": {
@@ -162,6 +164,12 @@
         "dependsOn": [
           "generate-recent-blog-posts",
           "^typecheck:tsc6"
+        ]
+      },
+      "typecheck:tsrs": {
+        "dependsOn": [
+          "generate-recent-blog-posts",
+          "^typecheck:tsrs"
         ]
       }
     }
