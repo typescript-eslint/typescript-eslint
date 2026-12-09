@@ -49,7 +49,8 @@
     "test-coverage": "pnpm run test --coverage",
     "test-integration": "nx run integration-tests:test",
     "typecheck": "nx run-many -t typecheck",
-    "typecheck:tsc6": "nx run-many -t typecheck:tsc6"
+    "typecheck:tsc6": "nx run-many -t typecheck:tsc6",
+    "typecheck:tsrs": "nx run-many -t typecheck:tsrs"
   },
   "engines": {
     "node": "^18.18.0 || ^20.9.0 || >=21.1.0"
@@ -77,17 +78,18 @@
     "@typescript-eslint/typescript-estree": "workspace:^",
     "@typescript-eslint/utils": "workspace:^",
     "@typescript/native": "catalog:",
+    "@vitest/coverage-istanbul": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "@vitest/eslint-plugin": "1.6.16",
     "console-fail-test": "^0.10.0",
-    "cspell": "^10.4.0",
+    "cspell": "^10.6.0",
     "eslint": "catalog:",
     "eslint-plugin-eslint-plugin": "^7.6.2",
     "eslint-plugin-import": "^2.32.0",
     "eslint-plugin-jsdoc": "^50.8.0",
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-n": "^17.23.1",
-    "eslint-plugin-perfectionist": "^5.13.0",
+    "eslint-plugin-perfectionist": "^5.14.0",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-regexp": "^2.10.0",
@@ -96,20 +98,21 @@
     "get-github-auth-token": "^0.2.0",
     "globals": "catalog:",
     "husky": "^9.1.7",
-    "knip": "6.44.1",
+    "knip": "6.49.0",
     "lint-staged": "^15.5.2",
     "markdownlint-cli": "^0.50.0",
     "nx": "23.3.0",
     "prettier": "catalog:",
     "rimraf": "catalog:",
     "semver": "7.8.0",
+    "tsrs": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",
     "typescript-eslint": "workspace:^",
     "vite": "catalog:",
     "vitest": "catalog:"
   },
-  "packageManager": "pnpm@12.17.0+sha512.b8d223ebec04b580a89ed206daa71d1bccb6a1ee1d52efa95cc3b0db75271561df8f0d8e2c43add39c5ec08018af7a8a95108e7090f95a29f88727b7a40fd53d",
+  "packageManager": "pnpm@12.25.1+sha512.a6c677d7034d3d79af136f33db33cd6d4133d73fa565a06bd64a8f096d2537dd87a08d68e18ff377771ff51c18e2ec31be03b44670eb19e241890eae3aed016a",
   "nx": {
     "name": "repo",
     "includedScripts": [
@@ -146,6 +149,17 @@
         "dependsOn": [
           "^typecheck:tsc6",
           "website:typecheck:tsc6"
+        ],
+        "outputs": [
+          "{workspaceRoot}/dist"
+        ],
+        "cache": true
+      },
+      "typecheck:tsrs": {
+        "command": "tsrs -b tsconfig.repo-config-files.json",
+        "dependsOn": [
+          "^typecheck:tsrs",
+          "website:typecheck:tsrs"
         ],
         "outputs": [
           "{workspaceRoot}/dist"

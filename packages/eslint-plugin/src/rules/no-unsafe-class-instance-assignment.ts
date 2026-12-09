@@ -122,6 +122,11 @@ export default createRule({
       return undefined;
     }
 
+    const activeComparisons: {
+      source: ts.Type;
+      target: ts.Type;
+    }[] = [];
+
     function findViolation(
       source: ts.Type,
       target: ts.Type,
@@ -143,6 +148,32 @@ export default createRule({
         return undefined;
       }
 
+      if (
+        activeComparisons.some(
+          comparison =>
+            comparison.source === resolvedSource &&
+            comparison.target === resolvedTarget,
+        )
+      ) {
+        return undefined;
+      }
+
+      activeComparisons.push({
+        source: resolvedSource,
+        target: resolvedTarget,
+      });
+      try {
+        return findResolvedViolation(resolvedSource, resolvedTarget, shallow);
+      } finally {
+        activeComparisons.pop();
+      }
+    }
+
+    function findResolvedViolation(
+      resolvedSource: ts.Type,
+      resolvedTarget: ts.Type,
+      shallow: boolean,
+    ): ts.Type | undefined {
       if (resolvedSource.isUnion()) {
         return findFirstViolation(
           resolvedSource.types.filter(part =>
@@ -313,8 +344,8 @@ export default createRule({
         checkSite(node.right);
       },
       NewExpression: checkArguments,
-      'Property[parent.type="ObjectExpression"]'(node: TSESTree.Property) {
-        checkSite(node.value as TSESTree.Expression);
+      'ObjectExpression > Property'(node: TSESTree.ObjectExpressionProperty) {
+        checkSite(node.value);
       },
       'PropertyDefinition, AccessorProperty'(
         node: TSESTree.AccessorProperty | TSESTree.PropertyDefinition,

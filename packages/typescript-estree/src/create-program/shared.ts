@@ -17,13 +17,15 @@ export interface ASTAndDefiniteProgram {
 export type ASTAndProgram = ASTAndDefiniteProgram | ASTAndNoProgram;
 
 /**
- * Default compiler options for program generation
+ * Default compiler options for program generation.
+ *
+ * These are passed as `optionsToExtend` to watch programs, so they override
+ * the user's tsconfig; don't add options here that change type information
+ * (such as `allowJs`, which would allow resolving imports of JS files).
  */
 const DEFAULT_COMPILER_OPTIONS: ts.CompilerOptions = {
   ...CORE_COMPILER_OPTIONS,
-  allowJs: true,
   allowNonTsExtensions: true,
-  checkJs: true,
 };
 
 export const DEFAULT_EXTRA_FILE_EXTENSIONS = new Set<string>([
@@ -57,9 +59,18 @@ export type CanonicalPath = { __brand: unknown } & string;
 const useCaseSensitiveFileNames =
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition, @typescript-eslint/internal/eqeq-nullish
   ts.sys !== undefined ? ts.sys.useCaseSensitiveFileNames : true;
+// Same as TypeScript's internal `toFileNameLowerCase`, which leaves characters
+// alone whose lowercase form would point to a different file on disk, e.g.
+// "\u0130".toLowerCase() is "i" followed by a combining dot above.
+// https://github.com/microsoft/TypeScript/blob/v6.0.3/src/compiler/core.ts#L1839-L1879
+const FILE_NAME_LOWER_CASE_REGEXP = /[^\u0130\u0131\u00DFa-z0-9\\/:\-_. ]+/g;
+
 const correctPathCasing = useCaseSensitiveFileNames
   ? (filePath: string): string => filePath
-  : (filePath: string): string => filePath.toLowerCase();
+  : (filePath: string): string =>
+      filePath.replaceAll(FILE_NAME_LOWER_CASE_REGEXP, match =>
+        match.toLowerCase(),
+      );
 
 export function getCanonicalFileName(filePath: string): CanonicalPath {
   let normalized = path.normalize(filePath);
