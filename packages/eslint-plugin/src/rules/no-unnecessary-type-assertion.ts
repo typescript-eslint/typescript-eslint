@@ -714,49 +714,68 @@ export default createRule<Options, MessageIds>({
     function isInGenericContext(
       node: TSESTree.TSAsExpression | TSESTree.TSTypeAssertion,
     ): boolean {
-      let seenFunction = false;
+      // Whether the value is returned from the function we're currently in
+      let seenReturn = false;
+
+      // Tells whether we came up through a call's arguments or its callee
+      let previous: TSESTree.Node = node;
+
       for (
         let current: TSESTree.Node | undefined = node.parent;
         current;
-        current = current.parent
+        previous = current, current = current.parent
       ) {
+        // `() => { return x as T; }`
+        if (current.type === AST_NODE_TYPES.ReturnStatement) {
+          seenReturn = true;
+          continue;
+        }
+
+        // `function f() { return x as T; }`: we can't follow where `f` is used
         if (current.type === AST_NODE_TYPES.FunctionDeclaration) {
           return false;
         }
+
         if (
           current.type === AST_NODE_TYPES.FunctionExpression ||
           current.type === AST_NODE_TYPES.ArrowFunctionExpression
         ) {
-          if (current.body.type === AST_NODE_TYPES.BlockStatement) {
+          // `() => { fn(x as T); }`: the value isn't returned
+          if (
+            current.body.type === AST_NODE_TYPES.BlockStatement &&
+            !seenReturn
+          ) {
             return false;
           }
-          if (seenFunction) {
-            return false;
-          }
-          seenFunction = true;
+
+          // `() => x as T` or `() => { return x as T; }`: the value is returned
+          // Reset it, so this `return` doesn't count for the outer function
+          seenReturn = false;
+          continue;
         }
+
         if (
           current.type === AST_NODE_TYPES.CallExpression ||
           current.type === AST_NODE_TYPES.NewExpression
         ) {
-          if (current.typeArguments != null) {
-            continue;
+          // `fn(x as T)`: a generic call infers `T` from the value
+          if (current.typeArguments == null) {
+            const calleeType = checker.getTypeAtLocation(
+              services.esTreeNodeToTSNodeMap.get(current.callee),
+            );
+
+            if (hasGenericCallSignature(calleeType)) {
+              return true;
+            }
           }
-          if (
-            current.type === AST_NODE_TYPES.CallExpression &&
-            current.callee.type === AST_NODE_TYPES.MemberExpression &&
-            current.arguments.includes(node)
-          ) {
-            continue;
-          }
-          const calleeType = checker.getTypeAtLocation(
-            services.esTreeNodeToTSNodeMap.get(current.callee),
-          );
-          if (hasGenericCallSignature(calleeType)) {
-            return true;
+
+          // `fn<A>(x as T)` or a non-generic `fn(x as T)`: the value isn't used for inference
+          if (current.arguments.some(argument => argument === previous)) {
+            return false;
           }
         }
       }
+
       return false;
     }
 
