@@ -229,15 +229,90 @@ export default createRule<Options, MessageIds>({
       return displayParts ? ts.displayPartsToString(displayParts) : '';
     }
 
+    function getCallLikePropertyDeprecation(
+      propSymbol: ts.Symbol | undefined,
+      callLikeNode: CallLikeNode,
+    ): string | undefined {
+      if (!propSymbol) {
+        return undefined;
+      }
+
+      const callParent = callLikeNode.parent;
+      const signatureKind =
+        callParent.type === AST_NODE_TYPES.NewExpression
+          ? ts.SignatureKind.Construct
+          : callParent.type === AST_NODE_TYPES.CallExpression ||
+              callParent.type === AST_NODE_TYPES.TaggedTemplateExpression
+            ? ts.SignatureKind.Call
+            : undefined;
+      if (signatureKind == null) {
+        return getJsDocDeprecation(propSymbol);
+      }
+
+      const tsNode = services.esTreeNodeToTSNodeMap.get(callLikeNode);
+      const propType = checker.getTypeOfSymbolAtLocation(propSymbol, tsNode);
+      const signatures = checker.getSignaturesOfType(propType, signatureKind);
+      if (signatures.length === 0) {
+        return getJsDocDeprecation(propSymbol);
+      }
+
+      const singleDeclDeprecation =
+        propSymbol.getDeclarations()?.length === 1
+          ? getJsDocDeprecation(propSymbol)
+          : undefined;
+
+      if (signatures.length === 1) {
+        return singleDeclDeprecation ?? getJsDocDeprecation(signatures[0]);
+      }
+
+      const resolvedSig = checker.getResolvedSignature(
+        services.esTreeNodeToTSNodeMap.get(callParent) as ts.CallLikeExpression,
+      );
+      const compositeSigs = (
+        resolvedSig as
+          | (ts.Signature & { compositeSignatures?: readonly ts.Signature[] })
+          | undefined
+      )?.compositeSignatures;
+      const matchedSig =
+        compositeSigs?.find(
+          cs =>
+            cs.declaration != null &&
+            signatures.some(s => s.declaration === cs.declaration),
+        ) ??
+        signatures.find(
+          s =>
+            resolvedSig?.declaration != null &&
+            s.declaration === resolvedSig.declaration,
+        );
+      if (matchedSig) {
+        return singleDeclDeprecation ?? getJsDocDeprecation(matchedSig);
+      }
+
+      const sigDeprecations = signatures.map(sig => getJsDocDeprecation(sig));
+      if (sigDeprecations.every(dep => dep != null)) {
+        return singleDeclDeprecation ?? sigDeprecations[0];
+      }
+      if (sigDeprecations.every(dep => dep == null)) {
+        return singleDeclDeprecation;
+      }
+
+      return (
+        singleDeclDeprecation ??
+        sigDeprecations.find((dep): dep is string => dep != null)
+      );
+    }
+
     function getPropertyDeprecations(
       type: ts.Type,
       propertyName: string,
+      callLikeNode?: CallLikeNode,
     ): { reason: string; type: ts.Type }[] {
       const deprecations: { reason: string; type: ts.Type }[] = [];
       for (const constituent of tsutils.unionConstituents(type)) {
-        const reason = getJsDocDeprecation(
-          constituent.getProperty(propertyName),
-        );
+        const propSymbol = constituent.getProperty(propertyName);
+        const reason = callLikeNode
+          ? getCallLikePropertyDeprecation(propSymbol, callLikeNode)
+          : getJsDocDeprecation(propSymbol);
 
         if (reason != null) {
           deprecations.push({ type: constituent, reason });
@@ -252,8 +327,13 @@ export default createRule<Options, MessageIds>({
       propertyName: string,
       matcher: (constituent: ts.Type) => boolean,
       reportedReason?: string,
+      callLikeNode?: CallLikeNode,
     ): { disallowedReason?: string; matched: boolean } {
-      const deprecations = getPropertyDeprecations(type, propertyName);
+      const deprecations = getPropertyDeprecations(
+        type,
+        propertyName,
+        callLikeNode,
+      );
       if (deprecations.length > 0) {
         const disallowed = deprecations.find(
           deprecation => !matcher(deprecation.type),
@@ -441,6 +521,7 @@ export default createRule<Options, MessageIds>({
     function identifierPropertyMatchesSomeSpecifier(
       node: IdentifierLike,
       reportedReason?: string,
+      callLikeNode?: CallLikeNode,
     ): {
       disallowedReason?: string;
       matched: boolean;
@@ -474,6 +555,7 @@ export default createRule<Options, MessageIds>({
               type,
             ),
           reportedReason,
+          callLikeNode,
         );
       }
 
@@ -550,9 +632,11 @@ export default createRule<Options, MessageIds>({
         return;
       }
 
+      const callLikeNode = getCallLikeNode(node);
       const propertyMatch = identifierPropertyMatchesSomeSpecifier(
         node,
-        getCallLikeNode(node) != null ? reason : undefined,
+        callLikeNode != null ? reason : undefined,
+        callLikeNode,
       );
       if (propertyMatch.matched) {
         return;

@@ -176,6 +176,16 @@ export function memberExpressionMatchesSomeSpecifier(
     return false;
   }
 
+  if (!options?.allowNullable) {
+    const valueType = getConstrainedTypeAtLocation(services, node);
+    if (
+      services.program.getTypeChecker().getNonNullableType(valueType) !==
+      valueType
+    ) {
+      return false;
+    }
+  }
+
   return objectMatchesSomePropertySpecifier(
     unwrapped.object,
     propertyName,

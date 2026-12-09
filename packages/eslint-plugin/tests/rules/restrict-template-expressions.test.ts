@@ -519,6 +519,21 @@ declare const box: Box | undefined;
         },
       ],
     },
+    {
+      code: `
+interface Box {
+  meta?: { id: number };
+}
+declare const box: Box;
+\`\${box.meta}\`;
+      `,
+      options: [
+        {
+          allow: [{ from: 'file', name: 'Box', properties: 'meta' }],
+          allowNullish: true,
+        },
+      ],
+    },
   ],
 
   invalid: [
@@ -1053,6 +1068,31 @@ declare const box: Box | undefined;
           column: 4,
           data: { type: '{ id: number; } | undefined' },
           endColumn: 13,
+          endLine: 6,
+          line: 6,
+          messageId: 'invalidType',
+        },
+      ],
+      options: [
+        {
+          allow: [{ from: 'file', name: 'Box', properties: 'meta' }],
+          allowNullish: false,
+        },
+      ],
+    },
+    {
+      code: `
+interface Box {
+  meta?: { id: number };
+}
+declare const box: Box;
+\`\${box.meta}\`;
+      `,
+      errors: [
+        {
+          column: 4,
+          data: { type: '{ id: number; } | undefined' },
+          endColumn: 12,
           endLine: 6,
           line: 6,
           messageId: 'invalidType',

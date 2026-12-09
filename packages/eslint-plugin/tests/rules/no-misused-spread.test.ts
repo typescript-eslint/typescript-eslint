@@ -2178,5 +2178,26 @@ const chars = [...user?.name];
         { allow: [{ from: 'file', name: 'User', properties: 'name' }] },
       ],
     },
+    {
+      code: `
+interface User {
+  name?: string;
+}
+declare const user: User;
+const chars = [...user.name];
+      `,
+      errors: [
+        {
+          column: 16,
+          endColumn: 28,
+          endLine: 6,
+          line: 6,
+          messageId: 'noStringSpread',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'User', properties: 'name' }] },
+      ],
+    },
   ],
 });

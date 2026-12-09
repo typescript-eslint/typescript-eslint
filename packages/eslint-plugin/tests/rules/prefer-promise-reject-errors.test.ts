@@ -1635,5 +1635,26 @@ Promise.reject(errors?.bad);
         { allow: [{ from: 'file', name: 'Errors', properties: 'bad' }] },
       ],
     },
+    {
+      code: `
+interface Errors {
+  bad?: string;
+}
+declare const errors: Errors;
+Promise.reject(errors.bad);
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 27,
+          endLine: 6,
+          line: 6,
+          messageId: 'rejectAnError',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'Errors', properties: 'bad' }] },
+      ],
+    },
   ],
 });

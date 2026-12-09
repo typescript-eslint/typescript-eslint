@@ -1063,5 +1063,26 @@ throw errors?.bad;
         { allow: [{ from: 'file', name: 'Errors', properties: 'bad' }] },
       ],
     },
+    {
+      code: `
+interface Errors {
+  bad?: string;
+}
+declare const errors: Errors;
+throw errors.bad;
+      `,
+      errors: [
+        {
+          column: 7,
+          endColumn: 17,
+          endLine: 6,
+          line: 6,
+          messageId: 'object',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'Errors', properties: 'bad' }] },
+      ],
+    },
   ],
 });

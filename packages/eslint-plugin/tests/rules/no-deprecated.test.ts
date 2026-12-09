@@ -930,6 +930,46 @@ const el = <A b="x" />;
       `,
       options: [{ allow: [{ from: 'file', name: 'AProps', properties: 'b' }] }],
     },
+    {
+      code: `
+namespace LibA {
+  export class Ctor {
+    /** @deprecated reason A */
+    constructor() {}
+  }
+}
+namespace LibB {
+  export class Ctor {
+    constructor() {}
+  }
+}
+declare const lib: typeof LibA | typeof LibB;
+new lib.Ctor();
+      `,
+      options: [
+        { allow: [{ from: 'file', name: 'LibA', properties: 'Ctor' }] },
+      ],
+    },
+    {
+      code: `
+interface A {
+  fn: {
+    /** @deprecated reason A */
+    (x: string): void;
+  };
+}
+interface B {
+  fn: {
+    /** @deprecated reason B */
+    (x: number): void;
+    (x: string): void;
+  };
+}
+declare const o: A | B;
+o.fn('s');
+      `,
+      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
+    },
   ],
   invalid: [
     {
@@ -1156,6 +1196,37 @@ v?.fn();
         },
       ],
       options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
+    },
+    {
+      code: `
+namespace LibA {
+  export class Ctor {
+    /** @deprecated reason A */
+    constructor() {}
+  }
+}
+namespace LibB {
+  export class Ctor {
+    /** @deprecated reason B */
+    constructor() {}
+  }
+}
+declare const lib: typeof LibA | typeof LibB;
+new lib.Ctor();
+      `,
+      errors: [
+        {
+          column: 9,
+          data: { name: 'Ctor', reason: 'reason B' },
+          endColumn: 13,
+          endLine: 15,
+          line: 15,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'LibA', properties: 'Ctor' }] },
+      ],
     },
     {
       code: `
