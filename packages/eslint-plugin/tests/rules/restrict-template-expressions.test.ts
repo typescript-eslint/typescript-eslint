@@ -464,6 +464,76 @@ declare const obj: Custom;
       `,
       options: [{ allow: [{ from: 'file', name: 'Custom' }] }],
     },
+    {
+      code: `
+interface Box {
+  meta: { id: number };
+}
+declare const box: Box;
+\`\${box.meta}\`;
+      `,
+      options: [{ allow: [{ from: 'file', name: 'Box', properties: 'meta' }] }],
+    },
+    {
+      code: `
+interface Base {
+  meta: { id: number };
+}
+interface Derived extends Base {
+  extra: string;
+}
+declare const obj: Derived;
+declare const unionObj: Derived | Base;
+declare const intersectedObj: Derived & { tag: string };
+\`\${obj.meta} \${unionObj.meta} \${intersectedObj.meta}\`;
+      `,
+      options: [
+        { allow: [{ from: 'file', name: 'Base', properties: 'meta' }] },
+      ],
+    },
+    {
+      code: `
+interface Base {
+  meta: { id: number };
+}
+type Combined = Base & { extra: string };
+declare const combined: Combined;
+\`\${combined.meta}\`;
+      `,
+      options: [
+        { allow: [{ from: 'file', name: 'Combined', properties: 'meta' }] },
+      ],
+    },
+    {
+      code: `
+interface Box {
+  meta: { id: number };
+}
+declare const box: Box | undefined;
+\`\${box?.meta}\`;
+      `,
+      options: [
+        {
+          allow: [{ from: 'file', name: 'Box', properties: 'meta' }],
+          allowNullish: true,
+        },
+      ],
+    },
+    {
+      code: `
+interface Box {
+  meta?: { id: number };
+}
+declare const box: Box;
+\`\${box.meta}\`;
+      `,
+      options: [
+        {
+          allow: [{ from: 'file', name: 'Box', properties: 'meta' }],
+          allowNullish: true,
+        },
+      ],
+    },
   ],
 
   invalid: [
@@ -932,6 +1002,134 @@ declare const obj: Derived;
         },
       ],
       options: [{ allow: [] }],
+    },
+    {
+      code: `
+interface Meta {
+  id: number;
+}
+interface Box {
+  meta: Meta;
+  other: Meta;
+}
+declare const box: Box;
+\`\${box.other}\`;
+      `,
+      errors: [
+        {
+          column: 4,
+          data: { type: 'Meta' },
+          endColumn: 13,
+          endLine: 10,
+          line: 10,
+          messageId: 'invalidType',
+        },
+      ],
+      options: [{ allow: [{ from: 'file', name: 'Box', properties: 'meta' }] }],
+    },
+    {
+      code: `
+interface Base {
+  meta: { id: number };
+}
+interface Derived extends Base {
+  extra: string;
+}
+interface Other {
+  meta: { id: number };
+}
+declare const unionObj: Derived | Other;
+\`\${unionObj.meta}\`;
+      `,
+      errors: [
+        {
+          column: 4,
+          data: { type: '{ id: number; } | { id: number; }' },
+          endColumn: 17,
+          endLine: 12,
+          line: 12,
+          messageId: 'invalidType',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'Base', properties: 'meta' }] },
+      ],
+    },
+    {
+      code: `
+interface Box {
+  meta: { id: number };
+}
+declare const box: Box | undefined;
+\`\${box?.meta}\`;
+      `,
+      errors: [
+        {
+          column: 4,
+          data: { type: '{ id: number; } | undefined' },
+          endColumn: 13,
+          endLine: 6,
+          line: 6,
+          messageId: 'invalidType',
+        },
+      ],
+      options: [
+        {
+          allow: [{ from: 'file', name: 'Box', properties: 'meta' }],
+          allowNullish: false,
+        },
+      ],
+    },
+    {
+      code: `
+interface Box {
+  meta?: { id: number };
+}
+declare const box: Box;
+\`\${box.meta}\`;
+      `,
+      errors: [
+        {
+          column: 4,
+          data: { type: '{ id: number; } | undefined' },
+          endColumn: 12,
+          endLine: 6,
+          line: 6,
+          messageId: 'invalidType',
+        },
+      ],
+      options: [
+        {
+          allow: [{ from: 'file', name: 'Box', properties: 'meta' }],
+          allowNullish: false,
+        },
+      ],
+    },
+    {
+      code: `
+interface Box {
+  meta: any;
+}
+declare const box: Box | undefined;
+\`\${box?.meta}\`;
+      `,
+      errors: [
+        {
+          column: 4,
+          data: { type: 'any' },
+          endColumn: 13,
+          endLine: 6,
+          line: 6,
+          messageId: 'invalidType',
+        },
+      ],
+      options: [
+        {
+          allow: [{ from: 'file', name: 'Box', properties: 'meta' }],
+          allowAny: false,
+          allowNullish: false,
+        },
+      ],
     },
   ],
 });
