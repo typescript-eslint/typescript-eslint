@@ -31,6 +31,45 @@ Correct
 const url2 = new URL('/foo', 'http://www.example.com');
 
 Incorrect
+
+declare function fn(a: number): void;
+/** @deprecated */
+declare function fn(): void;
+
+fn();
+~~ `fn` is deprecated.
+
+Incorrect
+
+/** @deprecated */
+declare function fn(): void;
+declare namespace fn {
+  const foo: number;
+}
+
+fn.foo;
+~~ `fn` is deprecated.
+
+Correct
+
+declare function fn(a: number): void;
+/** @deprecated */
+declare function fn(): void;
+
+fn(1);
+
+Correct
+
+declare function fn(a: number): void;
+/** @deprecated */
+declare function fn(): void;
+declare namespace fn {
+  const foo: number;
+}
+
+fn.foo;
+
+Incorrect
 Options: {"allow":[{"from":"file","name":"apiV1"},{"from":"lib","name":"escape"}]}
 
 /** @deprecated */

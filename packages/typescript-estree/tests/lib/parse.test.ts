@@ -44,7 +44,6 @@ vi.mock('tinyglobby', async importOriginal => {
 
   return {
     ...tinyglobby,
-    // eslint-disable-next-line @typescript-eslint/no-deprecated -- see #10215
     globSync: vi.fn(tinyglobby.globSync),
   };
 });
@@ -52,7 +51,6 @@ vi.mock('tinyglobby', async importOriginal => {
 const createDefaultCompilerOptionsFromExtra = vi.mocked(
   sharedParserUtilsModule.createDefaultCompilerOptionsFromExtra,
 );
-// eslint-disable-next-line @typescript-eslint/no-deprecated -- see #10215
 const globSyncMock = vi.mocked(tinyGlobbyModule.globSync);
 
 /**

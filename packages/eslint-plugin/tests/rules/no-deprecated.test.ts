@@ -807,8 +807,104 @@ class Foo implements Foo {
 }
 new Foo().value;
     `,
+    `
+declare function f(a: number): void;
+/** @deprecated */
+declare function f(): void;
+declare namespace f {
+  function g(): number;
+}
+
+f.g();
+    `,
+    `
+declare function f(a: number): void;
+/** @deprecated */
+declare function f(): void;
+
+const g = f;
+    `,
+    `
+interface Api {
+  send(options: string): void;
+  /** @deprecated */
+  send(options: string, flag: true): void;
+}
+declare const api: Api;
+
+const send = api.send;
+    `,
+    `
+declare class Api {
+  send(options: string): void;
+  /** @deprecated */
+  send(options: string, flag: true): void;
+}
+declare const api: Api;
+
+const send = api.send;
+    `,
+    `
+declare function f(): void;
+/** @deprecated */
+declare namespace f {
+  const g: string;
+}
+
+f.g;
+    `,
+    `
+/** @deprecated */
+declare namespace f {
+  const g: string;
+}
+declare function f(): void;
+
+f.g;
+    `,
   ],
   invalid: [
+    {
+      code: `
+/** @deprecated */
+declare function f(a: number): void;
+/** @deprecated */
+declare function f(): void;
+
+const g = f;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { name: 'f' },
+          endColumn: 12,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+/** @deprecated */
+declare function f(): void;
+declare namespace f {
+  const g: number;
+}
+
+f.g;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { name: 'f' },
+          endColumn: 2,
+          endLine: 8,
+          line: 8,
+          messageId: 'deprecated',
+        },
+      ],
+    },
     {
       code: `
 interface AProps {
