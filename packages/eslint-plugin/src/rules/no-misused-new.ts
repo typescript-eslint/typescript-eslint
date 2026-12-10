@@ -2,7 +2,7 @@ import type { TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule } from '../util';
+import { createRule, defineRuleListener } from '../util';
 
 export default createRule({
   name: 'no-misused-new',
@@ -72,10 +72,8 @@ export default createRule({
       return false;
     }
 
-    return {
-      "ClassBody > MethodDefinition[key.name='new']"(
-        node: TSESTree.MethodDefinition,
-      ): void {
+    return defineRuleListener({
+      "ClassBody > MethodDefinition[key.name='new']"(node): void {
         if (
           node.value.type === AST_NODE_TYPES.TSEmptyBodyFunctionExpression &&
           isMatchingParentType(node.parent.parent, node.value.returnType)
@@ -86,9 +84,7 @@ export default createRule({
           });
         }
       },
-      'TSInterfaceBody > TSConstructSignatureDeclaration'(
-        node: TSESTree.TSConstructSignatureDeclaration,
-      ): void {
+      'TSInterfaceBody > TSConstructSignatureDeclaration'(node): void {
         if (
           isMatchingParentType(
             node.parent.parent as TSESTree.TSInterfaceDeclaration,
@@ -102,14 +98,12 @@ export default createRule({
           });
         }
       },
-      "TSMethodSignature[key.name='constructor']"(
-        node: TSESTree.TSMethodSignature,
-      ): void {
+      "TSMethodSignature[key.name='constructor']"(node): void {
         context.report({
           node,
           messageId: 'errorMessageInterface',
         });
       },
-    };
+    });
   },
 });

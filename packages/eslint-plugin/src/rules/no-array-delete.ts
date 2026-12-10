@@ -1,4 +1,4 @@
-import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
+import type { TSESLint } from '@typescript-eslint/utils';
 import type * as ts from 'typescript';
 
 import { AST_NODE_TYPES, AST_TOKEN_TYPES } from '@typescript-eslint/utils';
@@ -7,6 +7,7 @@ import {
   createRule,
   getConstrainedTypeAtLocation,
   getParserServices,
+  defineRuleListener,
 } from '../util';
 
 export type MessageId = 'noArrayDelete' | 'useSplice';
@@ -49,10 +50,8 @@ export default createRule<[], MessageId>({
       return predicate(type);
     }
 
-    return {
-      'UnaryExpression[operator="delete"]'(
-        node: TSESTree.UnaryExpression,
-      ): void {
+    return defineRuleListener({
+      'UnaryExpression[operator="delete"]'(node): void {
         const { argument } = node;
 
         if (argument.type !== AST_NODE_TYPES.MemberExpression) {
@@ -107,6 +106,6 @@ export default createRule<[], MessageId>({
           ],
         });
       },
-    };
+    });
   },
 });

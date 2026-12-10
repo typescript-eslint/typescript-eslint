@@ -14,6 +14,7 @@ import {
   isTypeUnknownType,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 
 type MessageId =
@@ -544,8 +545,8 @@ export default createRule<Options, MessageId>({
       );
     }
 
-    return {
+    return defineRuleListener({
       AssignmentPattern: checkAssignmentPattern,
-    };
+    });
   },
 });

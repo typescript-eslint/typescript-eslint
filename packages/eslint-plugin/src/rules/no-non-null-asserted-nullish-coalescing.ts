@@ -4,7 +4,12 @@ import type { TSESLint } from '@typescript-eslint/utils';
 import { DefinitionType } from '@typescript-eslint/scope-manager';
 import { ASTUtils, TSESTree } from '@typescript-eslint/utils';
 
-import { createRule, nullThrows, NullThrowsReasons } from '../util';
+import {
+  createRule,
+  nullThrows,
+  NullThrowsReasons,
+  defineRuleListener,
+} from '../util';
 
 function hasAssignmentBeforeNode(
   variable: TSESLint.Scope.Variable,
@@ -50,9 +55,9 @@ export default createRule({
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
   create(context) {
-    return {
+    return defineRuleListener({
       'LogicalExpression[operator = "??"] > TSNonNullExpression.left'(
-        node: TSESTree.TSNonNullExpression,
+        node,
       ): void {
         if (node.expression.type === TSESTree.AST_NODE_TYPES.Identifier) {
           const scope = context.sourceCode.getScope(node);
@@ -96,6 +101,6 @@ export default createRule({
           ],
         });
       },
-    };
+    });
   },
 });

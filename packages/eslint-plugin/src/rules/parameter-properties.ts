@@ -2,7 +2,7 @@ import type { TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule, nullThrows } from '../util';
+import { createRule, nullThrows, defineRuleListener } from '../util';
 
 type Modifier =
   | 'private'
@@ -103,7 +103,7 @@ export default createRule<Options, MessageIds>({
     }
 
     if (prefer === 'class-property') {
-      return {
+      return defineRuleListener({
         TSParameterProperty(node): void {
           const modifiers = getModifiers(node);
 
@@ -122,7 +122,7 @@ export default createRule<Options, MessageIds>({
             });
           }
         },
-      };
+      });
     }
 
     interface PropertyNodes {
@@ -165,7 +165,7 @@ export default createRule<Options, MessageIds>({
       );
     }
 
-    return {
+    return defineRuleListener({
       ':matches(ClassDeclaration, ClassExpression):exit'(): void {
         const propertyNodesByName = nullThrows(
           propertyNodesByNameStack.pop(),
@@ -210,9 +210,7 @@ export default createRule<Options, MessageIds>({
         propertyNodesByNameStack.push(new Map());
       },
 
-      'MethodDefinition[kind="constructor"]'(
-        node: TSESTree.MethodDefinition,
-      ): void {
+      'MethodDefinition[kind="constructor"]'(node): void {
         for (const parameter of node.value.params) {
           if (parameter.type === AST_NODE_TYPES.Identifier) {
             getNodesByName(parameter.name).constructorParameter = parameter;
@@ -239,6 +237,6 @@ export default createRule<Options, MessageIds>({
           ).constructorAssignment = statement.expression;
         }
       },
-    };
+    });
   },
 });

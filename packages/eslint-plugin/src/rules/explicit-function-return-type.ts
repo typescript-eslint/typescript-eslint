@@ -4,7 +4,7 @@ import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
 import type { FunctionInfo } from '../util/explicitReturnTypeUtils';
 
-import { createRule, nullThrows } from '../util';
+import { createRule, nullThrows, defineRuleListener } from '../util';
 import {
   ancestorHasReturnType,
   checkFunctionReturnType,
@@ -229,7 +229,7 @@ export default createRule<Options, MessageIds>({
       );
     }
 
-    return {
+    return defineRuleListener({
       'ArrowFunctionExpression, FunctionExpression, FunctionDeclaration':
         enterFunction,
       'ArrowFunctionExpression:exit': exitFunctionExpression,
@@ -254,6 +254,6 @@ export default createRule<Options, MessageIds>({
       ReturnStatement(node): void {
         functionInfoStack.at(-1)?.returns.push(node);
       },
-    };
+    });
   },
 });

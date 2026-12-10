@@ -25,6 +25,7 @@ import {
   isFunction,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 import { isTypeOnlyReference } from '../util/isTypeOnlyReference';
 
@@ -1147,7 +1148,7 @@ export default createRule<Options, MessageIds>({
       return unusedVariablesReturn;
     }
 
-    return {
+    return defineRuleListener({
       // top-level declaration file handling
       [ambientDeclarationSelector(AST_NODE_TYPES.Program)](
         node: DeclarationSelectorNode,
@@ -1267,7 +1268,7 @@ export default createRule<Options, MessageIds>({
           }
         }
       },
-    };
+    });
 
     function checkForOverridingExportStatements(
       node: ModuleDeclarationWithBody | TSESTree.Program,

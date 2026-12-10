@@ -13,6 +13,7 @@ import {
   isStaticMemberAccessOfValue,
   nullThrows,
   skipChainExpression,
+  defineRuleListener,
 } from '../util';
 
 export default createRule({
@@ -238,7 +239,7 @@ export default createRule({
       );
     }
 
-    return {
+    return defineRuleListener({
       // This query will be used to find things like `filteredResults.at(0)`.
       CallExpression(node): void {
         const object = getObjectIfArrayAtZeroExpression(node);
@@ -313,6 +314,6 @@ export default createRule({
           }
         }
       },
-    };
+    });
   },
 });

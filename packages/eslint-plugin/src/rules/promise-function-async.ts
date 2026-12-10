@@ -11,6 +11,7 @@ import {
   isTypeFlagSet,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 
 export type Options = [
@@ -244,24 +245,20 @@ export default createRule<Options, MessageIds>({
       }
     }
 
-    return {
-      ...(checkArrowFunctions && {
-        'ArrowFunctionExpression[async = false]'(
-          node: TSESTree.ArrowFunctionExpression,
-        ): void {
-          validateNode(node);
-        },
-      }),
-      ...(checkFunctionDeclarations && {
-        'FunctionDeclaration[async = false]'(
-          node: TSESTree.FunctionDeclaration,
-        ): void {
-          validateNode(node);
-        },
-      }),
-      'FunctionExpression[async = false]'(
-        node: TSESTree.FunctionExpression,
-      ): void {
+    return defineRuleListener({
+      ...(checkArrowFunctions &&
+        defineRuleListener({
+          'ArrowFunctionExpression[async = false]'(node): void {
+            validateNode(node);
+          },
+        })),
+      ...(checkFunctionDeclarations &&
+        defineRuleListener({
+          'FunctionDeclaration[async = false]'(node): void {
+            validateNode(node);
+          },
+        })),
+      'FunctionExpression[async = false]'(node): void {
         if (
           node.parent.type === AST_NODE_TYPES.MethodDefinition &&
           node.parent.kind === 'method'
@@ -275,6 +272,6 @@ export default createRule<Options, MessageIds>({
           validateNode(node);
         }
       },
-    };
+    });
   },
 });

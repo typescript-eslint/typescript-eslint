@@ -17,6 +17,7 @@ import {
   typeMatchesSomeSpecifier,
   typeOrValueSpecifiersSchema,
   nullThrows,
+  defineRuleListener,
 } from '../util';
 import { parseCatchCall, parseThenCall } from '../util/promiseUtils';
 
@@ -175,10 +176,10 @@ export default createRule<Options, MessageIds>({
       context.report({ node, messageId: 'object' });
     }
 
-    return {
+    return defineRuleListener({
       ThrowStatement(node): void {
         checkThrowArgument(node.argument);
       },
-    };
+    });
   },
 });

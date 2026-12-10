@@ -1,6 +1,6 @@
 import { ESLintUtils } from '@typescript-eslint/utils';
 
-import { createRule } from '../util';
+import { createRule, defineRuleListener } from '../util';
 import { analyzeClassMemberUsage } from '../util/class-scope-analyzer/classScopeAnalyzer';
 
 type Options = [];
@@ -26,7 +26,7 @@ export default createRule<Options, MessageIds>({
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
   create(context) {
-    return {
+    return defineRuleListener({
       'Program:exit'(node) {
         const result = analyzeClassMemberUsage(
           node,
@@ -56,6 +56,6 @@ export default createRule<Options, MessageIds>({
           }
         }
       },
-    };
+    });
   },
 });

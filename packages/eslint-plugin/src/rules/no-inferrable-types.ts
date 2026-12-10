@@ -8,6 +8,7 @@ import {
   nullThrows,
   NullThrowsReasons,
   skipChainExpression,
+  defineRuleListener,
 } from '../util';
 
 export type Options = [
@@ -282,13 +283,13 @@ export default createRule<Options, MessageIds>({
       reportInferrableType(node, node.typeAnnotation, node.value);
     }
 
-    return {
+    return defineRuleListener({
       AccessorProperty: inferrablePropertyVisitor,
       ArrowFunctionExpression: inferrableParameterVisitor,
       FunctionDeclaration: inferrableParameterVisitor,
       FunctionExpression: inferrableParameterVisitor,
       PropertyDefinition: inferrablePropertyVisitor,
       VariableDeclarator: inferrableVariableVisitor,
-    };
+    });
   },
 });

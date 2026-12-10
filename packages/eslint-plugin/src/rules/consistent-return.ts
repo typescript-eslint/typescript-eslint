@@ -8,7 +8,12 @@ import type {
   InferOptionsTypeFromRule,
 } from '../util';
 
-import { createRule, getParserServices, isTypeFlagSet } from '../util';
+import {
+  createRule,
+  getParserServices,
+  isTypeFlagSet,
+  defineRuleListener,
+} from '../util';
 import { getESLintCoreRule } from '../util/getESLintCoreRule';
 
 const baseRule = getESLintCoreRule('consistent-return');
@@ -89,7 +94,7 @@ export default createRule<Options, MessageIds>({
       });
     }
 
-    return {
+    return defineRuleListener({
       ...rules,
       ArrowFunctionExpression: enterFunction,
       'ArrowFunctionExpression:exit'(node): void {
@@ -128,6 +133,6 @@ export default createRule<Options, MessageIds>({
 
         rules.ReturnStatement(node);
       },
-    };
+    });
   },
 });

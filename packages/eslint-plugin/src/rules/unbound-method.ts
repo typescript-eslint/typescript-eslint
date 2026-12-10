@@ -10,6 +10,7 @@ import {
   getParserServices,
   isBuiltinSymbolLike,
   isSymbolFromDefaultLibrary,
+  defineRuleListener,
 } from '../util';
 
 //------------------------------------------------------------------------------
@@ -291,8 +292,8 @@ export default createRule<Options, MessageIds>({
       );
     }
 
-    return {
-      MemberExpression(node: TSESTree.MemberExpression): void {
+    return defineRuleListener({
+      MemberExpression(node): void {
         if (isSafeUse(node) || isNativelyBound(node.object, node.property)) {
           return;
         }
@@ -358,7 +359,7 @@ export default createRule<Options, MessageIds>({
           );
         }
       },
-    };
+    });
   },
 });
 
