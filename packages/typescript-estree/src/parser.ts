@@ -1,5 +1,6 @@
+import type * as ts from 'typescript';
+
 import debug from 'debug';
-import * as ts from 'typescript';
 
 import type {
   ASTAndDefiniteProgram,
@@ -38,6 +39,10 @@ import {
 } from './nativeParserRegistry';
 import { createParseSettings } from './parseSettings/createParseSettings';
 import { getProjectConfigFiles } from './parseSettings/getProjectConfigFiles';
+import {
+  clearProjectReferenceCache,
+  usesProjectReferences,
+} from './parseSettings/projectServiceReferences';
 import { getFirstSemanticOrSyntacticError } from './semantic-or-syntactic-errors';
 import { useProgramFromProjectService } from './useProgramFromProjectService';
 
@@ -51,11 +56,6 @@ const log = debug('typescript-eslint:typescript-estree:parser');
 const existingPrograms = new Map<CanonicalPath, ts.Program>();
 
 /**
- * Tsconfigs with project references, which single runs leave to the project service.
- */
-const configFilesWithReferences = new Set<CanonicalPath>();
-
-/**
  * Directories' config files as the project service finds them, which unlike
  * `parserOptions.project: true` includes jsconfig.json files.
  */
@@ -63,7 +63,7 @@ const projectServiceConfigFileMatches = new Map<string, string>();
 
 export function clearProgramCache(): void {
   existingPrograms.clear();
-  configFilesWithReferences.clear();
+  clearProjectReferenceCache();
   projectServiceConfigFileMatches.clear();
 }
 
@@ -105,22 +105,12 @@ function useSingleRunProgramForProjectService(
   }
 
   const canonicalConfigFile = getCanonicalFileName(configFile);
-  if (configFilesWithReferences.has(canonicalConfigFile)) {
+  if (usesProjectReferences(configFile, parseSettings.tsconfigRootDir)) {
     return undefined;
   }
 
   let program = existingPrograms.get(canonicalConfigFile);
   if (!program) {
-    // The project service loads referenced projects from their source files,
-    // while a Program would use their built declaration files.
-    // References aren't inherited through extends, so the raw file is enough.
-    const rawConfig = ts.readConfigFile(configFile, ts.sys.readFile).config as
-      { references?: unknown[] } | undefined;
-    if (rawConfig?.references?.length) {
-      configFilesWithReferences.add(canonicalConfigFile);
-      return undefined;
-    }
-
     log('Creating single-run Program for project service: %s', configFile);
     program = createProgramFromConfigFile(
       configFile,

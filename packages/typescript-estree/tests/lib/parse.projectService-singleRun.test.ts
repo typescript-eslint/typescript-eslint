@@ -4,7 +4,10 @@ import * as path from 'node:path';
 import type { TSESTreeOptions } from '../../src/parser-options';
 
 import { clearCaches } from '../../src/clear-caches';
-import { parseAndGenerateServices } from '../../src/parser';
+import {
+  clearParseAndGenerateServicesCalls,
+  parseAndGenerateServices,
+} from '../../src/parser';
 import { useProgramFromProjectService } from '../../src/useProgramFromProjectService';
 
 vi.mock(
@@ -44,6 +47,7 @@ describe('parseAndGenerateServices with projectService in single-run mode', () =
     // Single-run Programs are a classic project service optimization.
     vi.stubEnv('TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND', 'classic');
     clearCaches();
+    clearParseAndGenerateServicesCalls();
   });
 
   afterEach(() => {
@@ -57,6 +61,47 @@ describe('parseAndGenerateServices with projectService in single-run mode', () =
 
     expect(second.services.program).toBe(first.services.program);
     expect(useProgramFromProjectService).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['colocated.test.ts', 'test/local.ts'],
+    ['test/local.ts', 'colocated.test.ts'],
+  ])('reuses the referenced test project for %s and %s', (first, second) => {
+    const firstProgram = parse('overlappingProjects', first).services.program;
+    const secondProgram = parse('overlappingProjects', second).services.program;
+
+    expect(firstProgram?.getCompilerOptions().configFilePath).toMatch(
+      /\/overlappingProjects\/test\/tsconfig\.json$/,
+    );
+    expect(secondProgram).toBe(firstProgram);
+  });
+
+  it.each([true, false])(
+    'shares an ordinary project with projectService first: %s',
+    serviceFirst => {
+      const explicit = { project: './tsconfig.json', projectService: false };
+      const first = parse(
+        'simpleProject',
+        'file.ts',
+        serviceFirst ? {} : explicit,
+      );
+      const second = parse(
+        'simpleProject',
+        'file-jsx.tsx',
+        serviceFirst ? explicit : {},
+      );
+
+      expect(second.services.program).toBe(first.services.program);
+      expect(useProgramFromProjectService).not.toHaveBeenCalled();
+    },
+  );
+
+  it('checks ancestors only as far as the current tsconfigRootDir', () => {
+    parse('overlappingProjects/test', 'local.ts');
+    expect(useProgramFromProjectService).not.toHaveBeenCalled();
+
+    parse('overlappingProjects', 'test/local.ts');
+    expect(useProgramFromProjectService).toHaveBeenCalledOnce();
   });
 
   it('prefers a nearer jsconfig.json over a farther tsconfig.json', () => {
