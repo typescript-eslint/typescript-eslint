@@ -657,7 +657,12 @@ export function checkSyntaxError(
 
       if (node.parent.kind === SyntaxKind.ObjectLiteralExpression) {
         if (allowPattern) {
-          throw createError(node.name, 'Property assignment expected.');
+          throw createError(
+            node.name,
+            node.kind === SyntaxKind.MethodDeclaration
+              ? 'Object patterns cannot contain method shorthand.'
+              : 'Object patterns cannot contain getters or setters.',
+          );
         }
 
         if (node.questionToken) {

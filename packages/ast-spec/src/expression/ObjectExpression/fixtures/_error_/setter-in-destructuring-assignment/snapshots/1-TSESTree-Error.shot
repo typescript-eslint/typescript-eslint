@@ -1,0 +1,7 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`AST Fixtures > expression > ObjectExpression > _error_ > setter-in-destructuring-assignment > TSESTree - Error`]
+TSError
+> 1 | ({ set m(v) {} } = object);
+    |        ^ Object patterns cannot contain getters or setters.
+  2 |

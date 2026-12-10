@@ -3,5 +3,5 @@
 exports[`AST Fixtures > parameter > ObjectPattern > _error_ > getter > TSESTree - Error`]
 TSError
 > 1 | ({ get a() {} } = x);
-    |        ^ Property assignment expected.
+    |        ^ Object patterns cannot contain getters or setters.
   2 |
