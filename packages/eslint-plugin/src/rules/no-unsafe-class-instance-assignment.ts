@@ -109,6 +109,56 @@ export default createRule({
         );
     }
 
+    function parameterNeedsContextualTyping(
+      param: TSESTree.Parameter,
+    ): boolean {
+      switch (param.type) {
+        case AST_NODE_TYPES.AssignmentPattern:
+          return parameterNeedsContextualTyping(
+            param.left as TSESTree.Parameter,
+          );
+        case AST_NODE_TYPES.Identifier:
+          return !param.typeAnnotation;
+        case AST_NODE_TYPES.RestElement:
+          return (
+            param.argument.type === AST_NODE_TYPES.Identifier &&
+            !param.argument.typeAnnotation
+          );
+        default:
+          return false;
+      }
+    }
+
+    function isContextSensitiveDefaultFunction(
+      node: TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression,
+    ): boolean {
+      return (
+        node.parent.type === AST_NODE_TYPES.AssignmentPattern &&
+        node.parent.right === node &&
+        node.params.some(parameterNeedsContextualTyping)
+      );
+    }
+
+    function isInsideContextSensitiveDefaultFunction(
+      node: TSESTree.Node,
+    ): boolean {
+      for (
+        let current: TSESTree.Node | undefined = node;
+        current;
+        current = current.parent
+      ) {
+        if (
+          current.type === AST_NODE_TYPES.ArrowFunctionExpression ||
+          current.type === AST_NODE_TYPES.FunctionExpression
+        ) {
+          if (isContextSensitiveDefaultFunction(current)) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
     function findFirstViolation<T>(
       items: readonly T[],
       find: (item: T, index: number) => ts.Type | undefined,
@@ -261,6 +311,10 @@ export default createRule({
     }
 
     function checkSite(node: TSESTree.Expression): void {
+      if (isInsideContextSensitiveDefaultFunction(node)) {
+        return;
+      }
+
       switch (node.type) {
         case AST_NODE_TYPES.ArrowFunctionExpression:
         case AST_NODE_TYPES.ConditionalExpression:
