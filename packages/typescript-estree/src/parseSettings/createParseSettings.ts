@@ -117,6 +117,12 @@ export function createParseSettings(
     }
   })();
 
+  const extraFileExtensions =
+    Array.isArray(tsestreeOptions.extraFileExtensions) &&
+    tsestreeOptions.extraFileExtensions.every(ext => typeof ext === 'string')
+      ? tsestreeOptions.extraFileExtensions
+      : [];
+
   const parseSettings: MutableParseSettings = {
     loc: tsestreeOptions.loc === true,
     range: tsestreeOptions.range === true,
@@ -134,11 +140,7 @@ export function createParseSettings(
           : new Set(),
     errorOnTypeScriptSyntacticAndSemanticIssues: false,
     errorOnUnknownASTType: tsestreeOptions.errorOnUnknownASTType === true,
-    extraFileExtensions:
-      Array.isArray(tsestreeOptions.extraFileExtensions) &&
-      tsestreeOptions.extraFileExtensions.every(ext => typeof ext === 'string')
-        ? tsestreeOptions.extraFileExtensions
-        : [],
+    extraFileExtensions,
     filePath,
     jsDocParsingMode,
     jsx: tsestreeOptions.jsx === true,
@@ -164,14 +166,15 @@ export function createParseSettings(
             tsconfigRootDir,
           })
         : undefined,
-    setExternalModuleIndicator:
-      tsestreeOptions.sourceType === 'module' ||
-      (tsestreeOptions.sourceType == null && extension === ts.Extension.Mjs) ||
-      (tsestreeOptions.sourceType == null && extension === ts.Extension.Mts)
-        ? (file): void => {
-            file.externalModuleIndicator = true;
-          }
-        : undefined,
+    setExternalModuleIndicator: shouldTreatFileAsModule(
+      tsestreeOptions.sourceType,
+      extension,
+      extraFileExtensions,
+    )
+      ? (file): void => {
+          file.externalModuleIndicator = true;
+        }
+      : undefined,
     singleRun,
     suppressDeprecatedPropertyWarnings:
       tsestreeOptions.suppressDeprecatedPropertyWarnings ??
@@ -368,6 +371,23 @@ export function clearBackendFallbackWarning(): void {
 /**
  * Ensures source code is a string.
  */
+function shouldTreatFileAsModule(
+  sourceType: TSESTreeOptions['sourceType'],
+  extension: string,
+  extraFileExtensions: string[],
+): boolean {
+  if (sourceType === 'module') {
+    return true;
+  }
+  if (sourceType === 'script') {
+    return false;
+  }
+  if (extension === ts.Extension.Mjs || extension === ts.Extension.Mts) {
+    return true;
+  }
+  return extraFileExtensions.includes(extension);
+}
+
 function enforceCodeString(code: unknown): string {
   return isSourceFile(code)
     ? code.getFullText(code)

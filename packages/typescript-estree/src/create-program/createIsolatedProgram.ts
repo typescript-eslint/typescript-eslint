@@ -4,7 +4,7 @@ import * as ts from 'typescript';
 import type { ParseSettings } from '../parseSettings';
 import type { ASTAndDefiniteProgram } from './shared';
 
-import { getScriptKind } from './getScriptKind';
+import { createSourceFile } from './createSourceFile';
 import { createDefaultCompilerOptionsFromExtra } from './shared';
 
 const log = debug(
@@ -45,13 +45,9 @@ export function createIsolatedProgram(
       return '\n';
     },
     getSourceFile(filename: string) {
-      return ts.createSourceFile(
-        filename,
-        parseSettings.codeFullText,
-        ts.ScriptTarget.Latest,
-        /* setParentNodes */ true,
-        getScriptKind(parseSettings.filePath, parseSettings.jsx),
-      );
+      return filename === parseSettings.filePath
+        ? createSourceFile(parseSettings)
+        : undefined;
     },
     readFile() {
       return undefined;

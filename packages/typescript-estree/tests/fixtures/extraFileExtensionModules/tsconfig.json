@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "target": "es2015",
+    "module": "commonjs"
+  },
+  "include": ["./ComponentOne.vue", "./ComponentTwo.vue"]
+}

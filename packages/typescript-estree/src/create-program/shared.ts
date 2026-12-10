@@ -5,6 +5,7 @@ import path from 'node:path';
 import * as ts from 'typescript';
 
 import type { ParseSettings } from '../parseSettings';
+import { typescriptVersionIsAtLeast } from '../version-check';
 
 export interface ASTAndNoProgram {
   ast: ts.SourceFile;
@@ -42,14 +43,23 @@ export const DEFAULT_EXTRA_FILE_EXTENSIONS = new Set<string>([
 export function createDefaultCompilerOptionsFromExtra(
   parseSettings: ParseSettings,
 ): ts.CompilerOptions {
-  if (parseSettings.debugLevel.has('typescript')) {
-    return {
-      ...DEFAULT_COMPILER_OPTIONS,
-      extendedDiagnostics: true,
-    };
+  const options: ts.CompilerOptions = parseSettings.debugLevel.has('typescript')
+    ? {
+        ...DEFAULT_COMPILER_OPTIONS,
+        extendedDiagnostics: true,
+      }
+    : { ...DEFAULT_COMPILER_OPTIONS };
+
+  if (
+    typescriptVersionIsAtLeast['4.7'] &&
+    parseSettings.extraFileExtensions.includes(
+      path.extname(parseSettings.filePath).toLowerCase(),
+    )
+  ) {
+    options.moduleDetection = ts.ModuleDetectionKind.Force;
   }
 
-  return DEFAULT_COMPILER_OPTIONS;
+  return options;
 }
 
 // This narrows the type so we can be sure we're passing canonical names in the correct places
