@@ -427,7 +427,12 @@ const config: Config = {
         out: `../../docs/packages/${packageName}/generated`,
         outputFileStrategy: 'modules',
         parametersFormat: 'table',
-        plugin: [require.resolve('./tools/typedoc-plugin-no-inherit-fork.mjs')],
+        plugin: [
+          require.resolve('./tools/typedoc-plugin-no-inherit-fork.mjs'),
+          ...(packageName === 'ast-spec'
+            ? [require.resolve('./tools/typedoc-plugin-ast-spec-fixtures.mjs')]
+            : []),
+        ],
         propertiesFormat: 'table',
         readme: 'none',
         tsconfig: `../${packageName}/tsconfig.json`,
