@@ -232,6 +232,42 @@ describe('native adapter parity', () => {
     expect(native).toEqual(classic);
   });
 
+  it('answers type nodes built without a parent', () => {
+    const { classic, native } = onBothBackends(
+      [
+        'declare namespace Outer.Inner { interface Box<T> { value: T } }',
+        'declare const promise: Promise<string>;',
+        'declare const box: Outer.Inner.Box<string>;',
+      ].join('\n'),
+      ({ ast, checker, tsNode }) =>
+        [1, 2].map(index => {
+          const typeNode = checker.typeToTypeNode(
+            checker.getTypeAtLocation(tsNode(declarationOf(ast, index).id)),
+            undefined,
+            ts.NodeBuilderFlags.UseFullyQualifiedType,
+          ) as ts.TypeReferenceNode;
+          const names: string[] = [];
+          let name: ts.EntityName = typeNode.typeName;
+          while (ts.isQualifiedName(name)) {
+            names.unshift(name.right.text);
+            name = name.left;
+          }
+          names.unshift(name.text);
+
+          return {
+            name: names.join('.'),
+            typeNodeKind: ts.SyntaxKind[typeNode.kind],
+          };
+        }),
+    );
+
+    expect(native).toEqual([
+      { name: 'Promise', typeNodeKind: 'TypeReference' },
+      { name: 'Outer.Inner.Box', typeNodeKind: 'TypeReference' },
+    ]);
+    expect(native).toEqual(classic);
+  });
+
   it('answers program diagnostics and files', () => {
     const { classic, native } = onBothBackends(
       "import { dependency } from './dependency';\nconst value: string = dependency;",
