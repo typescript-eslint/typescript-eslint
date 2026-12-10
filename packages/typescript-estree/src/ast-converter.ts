@@ -20,22 +20,70 @@ export function astConverter(
    */
   const { parseDiagnostics } = ast;
   if (parseDiagnostics.length) {
+    const identChar = /[\w$\u0080-￿]/;
     const fatalDiagnostic = parseDiagnostics.find(diag => {
       if (diag.code !== 1003) {
         return true;
       }
       const text = ast.text;
       let pos = diag.start;
-      while (pos > 0 && /\w/.test(text[pos - 1])) {
+
+      while (pos > 0 && identChar.test(text[pos - 1])) {
         pos--;
       }
-      if (pos >= 2 && text[pos - 1] === '#' && text[pos - 2] === '.') {
-        return false;
+
+      const hashPos =
+        pos >= 1 && text[pos - 1] === '#'
+          ? pos - 1
+          : text[pos] === '#'
+            ? pos
+            : -1;
+      if (hashPos === -1) {
+        return true;
       }
-      if (pos >= 1 && text[pos] === '#' && text[pos - 1] === '.') {
-        return false;
+
+      let dotCheck = hashPos - 1;
+      while (dotCheck >= 0 && /\s/.test(text[dotCheck])) {
+        dotCheck--;
       }
-      return true;
+      if (dotCheck < 0 || text[dotCheck] !== '.') {
+        return true;
+      }
+
+      let scanPos = dotCheck;
+      for (;;) {
+        let p = scanPos - 1;
+        while (p >= 0 && /\s/.test(text[p])) {
+          p--;
+        }
+        const identEnd = p + 1;
+        while (p >= 0 && identChar.test(text[p])) {
+          p--;
+        }
+        if (p + 1 === identEnd) {
+          return true;
+        }
+        let prevP = p;
+        while (prevP >= 0 && /\s/.test(text[prevP])) {
+          prevP--;
+        }
+        if (prevP >= 0 && text[prevP] === '.') {
+          scanPos = prevP;
+          continue;
+        }
+        let kwEnd = p + 1;
+        while (kwEnd > 0 && /\s/.test(text[kwEnd - 1])) {
+          kwEnd--;
+        }
+        if (
+          kwEnd >= 6 &&
+          text.slice(kwEnd - 6, kwEnd) === 'typeof' &&
+          (kwEnd - 6 === 0 || !identChar.test(text[kwEnd - 7]))
+        ) {
+          return false;
+        }
+        return true;
+      }
     });
     if (fatalDiagnostic) {
       throw convertError(fatalDiagnostic);
