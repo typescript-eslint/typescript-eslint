@@ -95,4 +95,9 @@ describe('astConverter - typeof private identifier diagnostic filter', () => {
     const ast = createSourceFile('type T = typeof x.y.#field;');
     expect(() => astConverter(ast, parseSettings, false)).not.toThrow();
   });
+
+  it('should not throw for chained private fields in typeof', () => {
+    const ast = createSourceFile('type T = typeof a.#b.#c;');
+    expect(() => astConverter(ast, parseSettings, false)).not.toThrow();
+  });
 });

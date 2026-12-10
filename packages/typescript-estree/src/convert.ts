@@ -2202,7 +2202,7 @@ export class Converter {
             let nameEnd = hashPos + 1;
             while (
               nameEnd < this.ast.text.length &&
-              /[\w$\u0080-￿]/.test(this.ast.text[nameEnd])
+              /[\w$]/.test(this.ast.text[nameEnd])
             ) {
               nameEnd++;
             }
