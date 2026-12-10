@@ -20,7 +20,19 @@ export function astConverter(
    */
   const { parseDiagnostics } = ast;
   if (parseDiagnostics.length) {
-    throw convertError(parseDiagnostics[0]);
+    const typeofPrivateField = /\btypeof\s+(?:#?[\w$]+\s*\.\s*)*#[\w$]*$/;
+    const fatalDiagnostic = parseDiagnostics.find(diag => {
+      if (diag.code === 1003) {
+        const textBefore = ast.text.slice(0, diag.start);
+        if (typeofPrivateField.test(textBefore)) {
+          return false;
+        }
+      }
+      return true;
+    });
+    if (fatalDiagnostic) {
+      throw convertError(fatalDiagnostic);
+    }
   }
 
   /**
