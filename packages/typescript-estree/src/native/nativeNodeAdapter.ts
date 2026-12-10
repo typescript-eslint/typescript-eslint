@@ -249,7 +249,9 @@ const NATIVE_ONLY_KEYS = new Set([
 function isHeritageTypeReference(node: NativeNode) {
   return (
     node.kind === NativeSyntaxKind.TypeReference &&
-    node.parent.kind === NativeSyntaxKind.HeritageClause
+    // A type node built by the checker, such as typeToTypeNode's, has no parent.
+    (node.parent as NativeNode | undefined)?.kind ===
+      NativeSyntaxKind.HeritageClause
   );
 }
 
