@@ -71,8 +71,28 @@ describe('astConverter - typeof private identifier diagnostic filter', () => {
     expect(() => astConverter(ast, parseSettings, false)).toThrow();
   });
 
+  it('should not throw for typeof with extra whitespace before identifier', () => {
+    const ast = createSourceFile('type T = typeof  obj.#field;');
+    expect(() => astConverter(ast, parseSettings, false)).not.toThrow();
+  });
+
+  it('should throw for typeof obj.# with no name after hash', () => {
+    const ast = createSourceFile('type T = typeof obj.#;');
+    expect(() => astConverter(ast, parseSettings, false)).toThrow();
+  });
+
+  it('should still throw for 1003 diagnostic not near a hash', () => {
+    const ast = createSourceFile('function ({})');
+    expect(() => astConverter(ast, parseSettings, false)).toThrow();
+  });
+
   it('should still throw for non-1003 diagnostics', () => {
     const ast = createSourceFile('const = ;');
     expect(() => astConverter(ast, parseSettings, false)).toThrow();
+  });
+
+  it('should not throw when typeof is at the start of the type position', () => {
+    const ast = createSourceFile('type T = typeof x.y.#field;');
+    expect(() => astConverter(ast, parseSettings, false)).not.toThrow();
   });
 });
