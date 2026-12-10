@@ -34,6 +34,11 @@ export type ConstraintTypeInfo =
  * If the type is a generic, but it is not constrained, `constraintType` will be
  * `undefined` (rather than an `unknown` type), due to https://github.com/microsoft/TypeScript/issues/60475
  *
+ * Only direct type parameters are unwrapped. Composite types that contain a
+ * type parameter - such as unions, intersections, `keyof` types, and indexed
+ * access types (`T[K]`) - are returned as-is: `isTypeParameter` will be
+ * `false`, and `constraintType` will be the input type itself.
+ *
  * Successor to {@link getConstrainedTypeAtLocation} due to https://github.com/typescript-eslint/typescript-eslint/issues/10438
  *
  * This is considered internal since it is unstable for now and may have breaking changes at any time.

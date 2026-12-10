@@ -1,5 +1,6 @@
 import type { ParserOptions } from '@typescript-eslint/parser';
 import type { TSESTree } from '@typescript-eslint/utils';
+import type * as ts from 'typescript';
 
 import { parseForESLint } from '@typescript-eslint/parser';
 import * as path from 'node:path';
@@ -238,5 +239,55 @@ function foo<T>() {
     expect(isTypeParameter).toBe(true);
 
     assert.isUndefined(constraintType);
+  });
+
+  describe('composite types', () => {
+    function getInfoForFirstParameter(sourceCode: string): {
+      constraintInfo: ReturnType<typeof getConstraintInfo>;
+      parameterType: ts.Type;
+    } {
+      const { ast, services } = parseForESLint(
+        sourceCode,
+        DEFAULT_PARSER_OPTIONS,
+      );
+
+      assert.isNotNull(services.program);
+
+      const checker = services.program.getTypeChecker();
+
+      const functionNode = ast.body[0] as TSESTree.FunctionDeclaration;
+      const parameterNode = functionNode.params[0];
+      const parameterType = services.getTypeAtLocation(parameterNode);
+
+      return {
+        constraintInfo: getConstraintInfo(checker, parameterType),
+        parameterType,
+      };
+    }
+
+    it.each([
+      {
+        code: 'function foo<T>(x: T | []) {}',
+        name: 'a union containing a type parameter',
+      },
+      {
+        code: 'function foo<T>(x: T & { a: 1 }) {}',
+        name: 'an intersection containing a type parameter',
+      },
+      {
+        code: 'function foo<T, K extends keyof T>(x: T[K]) {}',
+        name: 'an indexed access type',
+      },
+      {
+        code: 'function foo<T>(x: keyof T) {}',
+        name: 'a keyof type',
+      },
+    ])('$name is not treated as a type parameter', ({ code }) => {
+      const { constraintInfo, parameterType } = getInfoForFirstParameter(code);
+
+      expect(constraintInfo.isTypeParameter).toBe(false);
+      assert.isDefined(constraintInfo.constraintType);
+      expect(constraintInfo.constraintType).toBe(parameterType);
+    });
   });
 });
