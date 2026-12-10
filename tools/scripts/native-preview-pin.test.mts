@@ -35,7 +35,8 @@ it('documents the pinned @typescript/native preview as the minimum', () => {
       'utf8',
     ),
   ) as { peerDependencies: Record<string, string> };
-  expect(peerDependencies['@typescript/native']).toBe(
-    `npm:typescript@>=${version} || >=7.1.0-beta <7.1.0-dev`,
-  );
+  // The supported tsgo range is enforced at runtime in checkNativeVersion.ts so
+  // unrelated @typescript/native aliases (e.g. stable TypeScript 7.0.2) do not
+  // fail strict pnpm installs when using the classic backend.
+  expect(peerDependencies['@typescript/native']).toBe('*');
 });
