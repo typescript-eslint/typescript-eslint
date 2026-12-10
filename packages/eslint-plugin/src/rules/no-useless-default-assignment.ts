@@ -257,6 +257,16 @@ export default createRule<Options, MessageId>({
         return null;
       }
 
+      if (node.computed) {
+        const computedTypes = getComputedPropertyTypes(sourceType, node);
+        if (!computedTypes) {
+          return null;
+        }
+        return computedTypes.every(type => !canBeUndefined(type))
+          ? computedTypes[0]
+          : null;
+      }
+
       const propertyName = getPropertyName(node.key);
       if (!propertyName) {
         return null;
@@ -275,6 +285,39 @@ export default createRule<Options, MessageId>({
       }
 
       return checker.getTypeOfSymbol(symbol);
+    }
+
+    function getComputedPropertyTypes(
+      sourceType: ts.Type,
+      node: TSESTree.Property,
+    ): ts.Type[] | null {
+      const keyType = checker.getTypeAtLocation(
+        services.esTreeNodeToTSNodeMap.get(node.key),
+      );
+      const keyConstituents = tsutils.unionConstituents(keyType);
+      const propertyNames: string[] = [];
+      for (const constituent of keyConstituents) {
+        if (constituent.isStringLiteral() || constituent.isNumberLiteral()) {
+          propertyNames.push(String(constituent.value));
+        } else {
+          return null;
+        }
+      }
+      if (propertyNames.length === 0) {
+        return null;
+      }
+      const propertyTypes: ts.Type[] = [];
+      for (const propertyName of propertyNames) {
+        const symbol = sourceType.getProperty(propertyName);
+        if (!symbol) {
+          return null;
+        }
+        if (tsutils.isSymbolFlagSet(symbol, ts.SymbolFlags.Optional)) {
+          return null;
+        }
+        propertyTypes.push(checker.getTypeOfSymbol(symbol));
+      }
+      return propertyTypes;
     }
 
     function hasConditionalPropertyInAllBranches(

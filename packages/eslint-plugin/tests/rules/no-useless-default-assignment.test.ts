@@ -405,6 +405,16 @@ function foo({ c = 'default' } = Math.random() > 0.5 && { c: 'Hello' }) {
   return c;
 }
     `,
+    // https://github.com/typescript-eslint/typescript-eslint/issues/13331
+    `
+function getValue(
+  obj: { key: string; other?: string },
+  key: 'key' | 'other',
+): string {
+  const { [key]: value = 'default' } = obj;
+  return value;
+}
+    `,
   ],
   invalid: [
     {
@@ -1174,6 +1184,43 @@ function foo(
   { c } = Math.random() > 0.5 ? { c: 'Hello' } : { c: 'World' },
 ) {
   return c;
+}
+      `,
+            },
+          ],
+        },
+      ],
+      output: null,
+    },
+    // https://github.com/typescript-eslint/typescript-eslint/issues/13331
+    {
+      code: `
+function getValue(
+  obj: { key: string; other: string },
+  key: 'key' | 'other',
+): string {
+  const { [key]: value = 'default' } = obj;
+  return value;
+}
+      `,
+      errors: [
+        {
+          column: 26,
+          data: { type: 'property' },
+          endColumn: 35,
+          endLine: 6,
+          line: 6,
+          messageId: 'uselessDefaultAssignment',
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
+function getValue(
+  obj: { key: string; other: string },
+  key: 'key' | 'other',
+): string {
+  const { [key]: value } = obj;
+  return value;
 }
       `,
             },
