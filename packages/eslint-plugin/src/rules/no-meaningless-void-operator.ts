@@ -4,7 +4,7 @@ import { AST_NODE_TYPES, ESLintUtils } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
-import { createRule, nullThrows } from '../util';
+import { createRule, nullThrows, defineRuleListener } from '../util';
 
 export type Options = [
   {
@@ -55,8 +55,8 @@ export default createRule<
     const services = ESLintUtils.getParserServices(context);
     const checker = services.program.getTypeChecker();
 
-    return {
-      'UnaryExpression[operator="void"]'(node: TSESTree.UnaryExpression): void {
+    return defineRuleListener({
+      'UnaryExpression[operator="void"]'(node): void {
         const fix = (fixer: TSESLint.RuleFixer): TSESLint.RuleFix => {
           return fixer.removeRange([
             context.sourceCode.getTokens(node)[0].range[0],
@@ -128,7 +128,7 @@ export default createRule<
           });
         }
       },
-    };
+    });
   },
 });
 

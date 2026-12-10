@@ -19,7 +19,7 @@ import type {
   InferOptionsTypeFromRule,
 } from '../util';
 
-import { createRule } from '../util';
+import { createRule, defineRuleListener } from '../util';
 import { getESLintCoreRule } from '../util/getESLintCoreRule';
 
 const baseRule = getESLintCoreRule('no-restricted-imports');
@@ -261,7 +261,7 @@ export default createRule<Options, MessageIds>({
     const { options } = context;
 
     if (!shouldCreateRule(rules, options)) {
-      return {};
+      return defineRuleListener({});
     }
 
     const restrictedPaths = getRestrictedPaths(options);
@@ -337,13 +337,9 @@ export default createRule<Options, MessageIds>({
       }
     }
 
-    return {
+    return defineRuleListener({
       ExportAllDeclaration: rules.ExportAllDeclaration,
-      'ExportNamedDeclaration[source]'(
-        node: {
-          source: NonNullable<TSESTree.ExportNamedDeclaration['source']>;
-        } & TSESTree.ExportNamedDeclaration,
-      ): void {
+      'ExportNamedDeclaration[source]'(node): void {
         if (
           node.exportKind === 'type' ||
           (node.specifiers.length > 0 &&
@@ -387,6 +383,6 @@ export default createRule<Options, MessageIds>({
           return checkImportNode(synthesizedImport);
         }
       },
-    };
+    });
   },
 });

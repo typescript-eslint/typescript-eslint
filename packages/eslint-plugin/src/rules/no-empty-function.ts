@@ -8,7 +8,7 @@ import type {
   InferOptionsTypeFromRule,
 } from '../util';
 
-import { createRule, deepMerge } from '../util';
+import { createRule, deepMerge, defineRuleListener } from '../util';
 import { getESLintCoreRule } from '../util/getESLintCoreRule';
 
 const baseRule = getESLintCoreRule('no-empty-function');
@@ -167,7 +167,7 @@ export default createRule<Options, MessageIds>({
       );
     }
 
-    return {
+    return defineRuleListener({
       ...rules,
       FunctionExpression(node): void {
         if (
@@ -180,6 +180,6 @@ export default createRule<Options, MessageIds>({
 
         rules.FunctionExpression(node);
       },
-    };
+    });
   },
 });

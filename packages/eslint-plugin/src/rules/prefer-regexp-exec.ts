@@ -11,6 +11,7 @@ import {
   getTypeName,
   getWrappingFixer,
   isStaticMemberAccessOfValue,
+  defineRuleListener,
 } from '../util';
 
 enum ArgumentType {
@@ -107,9 +108,9 @@ export default createRule({
       return false;
     }
 
-    return {
+    return defineRuleListener({
       'CallExpression[arguments.length=1] > MemberExpression'(
-        memberNode: TSESTree.MemberExpression,
+        memberNode,
       ): void {
         if (!isStaticMemberAccessOfValue(memberNode, context, 'match')) {
           return;
@@ -188,6 +189,6 @@ export default createRule({
             });
         }
       },
-    };
+    });
   },
 });

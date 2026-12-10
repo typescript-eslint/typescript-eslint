@@ -3,7 +3,7 @@ import type { TSESLint } from '@typescript-eslint/utils';
 import { ScopeType } from '@typescript-eslint/scope-manager';
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule, isDefinitionFile } from '../util';
+import { createRule, isDefinitionFile, defineRuleListener } from '../util';
 
 export type Options = [
   {
@@ -61,7 +61,7 @@ export default createRule<Options, MessageIds>({
     },
   ],
   create(context, [{ allowSingleExtends }]) {
-    return {
+    return defineRuleListener({
       TSInterfaceDeclaration(node): void {
         if (node.body.body.length !== 0) {
           // interface contains members --> Nothing to report
@@ -126,6 +126,6 @@ export default createRule<Options, MessageIds>({
           });
         }
       },
-    };
+    });
   },
 });

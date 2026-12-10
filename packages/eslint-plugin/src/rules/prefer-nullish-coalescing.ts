@@ -26,6 +26,7 @@ import {
   isParenthesized,
   getOperatorPrecedenceForNode,
   OperatorPrecedence,
+  defineRuleListener,
 } from '../util';
 import { getWrappedCode } from '../util/getWrappedCode';
 
@@ -499,13 +500,11 @@ export default createRule<Options, MessageIds>({
         : { isFixable: false };
     }
 
-    return {
-      'AssignmentExpression[operator = "||="]'(
-        node: TSESTree.AssignmentExpression,
-      ): void {
+    return defineRuleListener({
+      'AssignmentExpression[operator = "||="]'(node): void {
         checkAndFixWithPreferNullishOverOr(node, 'assignment', '=');
       },
-      ConditionalExpression(node: TSESTree.ConditionalExpression): void {
+      ConditionalExpression(node): void {
         if (ignoreTernaryTests) {
           return;
         }
@@ -568,7 +567,7 @@ export default createRule<Options, MessageIds>({
           });
         }
       },
-      IfStatement(node: TSESTree.IfStatement): void {
+      IfStatement(node): void {
         if (ignoreIfStatements || node.alternate != null) {
           return;
         }
@@ -672,12 +671,10 @@ export default createRule<Options, MessageIds>({
           });
         }
       },
-      'LogicalExpression[operator = "||"]'(
-        node: TSESTree.LogicalExpression,
-      ): void {
+      'LogicalExpression[operator = "||"]'(node): void {
         checkAndFixWithPreferNullishOverOr(node, 'or', '');
       },
-    };
+    });
   },
 });
 

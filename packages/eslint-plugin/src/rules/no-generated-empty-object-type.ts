@@ -4,7 +4,7 @@ import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
-import { createRule, getParserServices } from '../util';
+import { createRule, getParserServices, defineRuleListener } from '../util';
 
 export default createRule({
   name: 'no-generated-empty-object-type',
@@ -65,7 +65,7 @@ export default createRule({
       }
     }
 
-    return {
+    return defineRuleListener({
       TSIntersectionType: checkNode,
       TSTypeReference(node) {
         if (
@@ -75,6 +75,6 @@ export default createRule({
           checkNode(node);
         }
       },
-    };
+    });
   },
 });

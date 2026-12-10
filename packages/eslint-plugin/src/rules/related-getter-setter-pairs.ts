@@ -2,7 +2,12 @@ import type { TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule, getNameFromMember, getParserServices } from '../util';
+import {
+  createRule,
+  getNameFromMember,
+  getParserServices,
+  defineRuleListener,
+} from '../util';
 
 type Method = TSESTree.MethodDefinition | TSESTree.TSMethodSignature;
 
@@ -59,7 +64,7 @@ export default createRule({
       });
     }
 
-    return {
+    return defineRuleListener({
       ':matches(ClassBody, TSInterfaceBody, TSTypeLiteral):exit'(): void {
         const methodPairs = methodPairsStack[methodPairsStack.length - 1];
 
@@ -83,18 +88,14 @@ export default createRule({
 
         methodPairsStack.pop();
       },
-      ':matches(MethodDefinition, TSMethodSignature)[kind=get]'(
-        node: GetMethodRaw,
-      ): void {
+      ':matches(MethodDefinition, TSMethodSignature)[kind=get]'(node): void {
         const getter = getMethodFromNode(node);
 
         if (getter.returnType) {
           addPropertyNode(node, getter, 'get');
         }
       },
-      ':matches(MethodDefinition, TSMethodSignature)[kind=set]'(
-        node: SetMethod,
-      ): void {
+      ':matches(MethodDefinition, TSMethodSignature)[kind=set]'(node): void {
         const setter = getMethodFromNode(node);
 
         if (setter.params.length === 1) {
@@ -105,7 +106,7 @@ export default createRule({
       'ClassBody, TSInterfaceBody, TSTypeLiteral'(): void {
         methodPairsStack.push(new Map());
       },
-    };
+    });
   },
 });
 

@@ -1,6 +1,6 @@
 import type { TSESTree } from '@typescript-eslint/utils';
 
-import { createRule } from '../util';
+import { createRule, defineRuleListener } from '../util';
 
 export default createRule({
   name: 'no-extra-non-null-assertion',
@@ -31,12 +31,12 @@ export default createRule({
       });
     }
 
-    return {
+    return defineRuleListener({
       'CallExpression[optional = true] > TSNonNullExpression.callee':
         checkExtraNonNullAssertion,
       'MemberExpression[optional = true] > TSNonNullExpression.object':
         checkExtraNonNullAssertion,
       'TSNonNullExpression > TSNonNullExpression': checkExtraNonNullAssertion,
-    };
+    });
   },
 });

@@ -3,7 +3,7 @@ import type { TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule } from '../util';
+import { createRule, defineRuleListener } from '../util';
 
 export default createRule({
   name: 'no-unsafe-declaration-merging',
@@ -46,7 +46,7 @@ export default createRule({
       }
     }
 
-    return {
+    return defineRuleListener({
       ClassDeclaration(node): void {
         if (node.id) {
           // by default eslint returns the inner class scope for the ClassDeclaration node
@@ -70,6 +70,6 @@ export default createRule({
           AST_NODE_TYPES.ClassDeclaration,
         );
       },
-    };
+    });
   },
 });

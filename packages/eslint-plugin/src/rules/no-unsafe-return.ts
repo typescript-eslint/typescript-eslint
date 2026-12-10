@@ -16,6 +16,7 @@ import {
   isTypeUnknownArrayType,
   isTypeUnknownType,
   isUnsafeAssignment,
+  defineRuleListener,
 } from '../util';
 import { getParentFunctionNode } from '../util/getParentFunctionNode';
 
@@ -213,7 +214,7 @@ export default createRule({
       }
     }
 
-    return {
+    return defineRuleListener({
       'ArrowFunctionExpression > :not(BlockStatement).body': checkReturn,
       ReturnStatement(node): void {
         const argument = node.argument;
@@ -223,6 +224,6 @@ export default createRule({
 
         checkReturn(argument, node);
       },
-    };
+    });
   },
 });

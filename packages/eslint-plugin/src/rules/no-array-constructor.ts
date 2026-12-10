@@ -6,7 +6,7 @@ import {
   isClosingParenToken,
 } from '@typescript-eslint/utils/ast-utils';
 
-import { createRule } from '../util';
+import { createRule, defineRuleListener } from '../util';
 
 export default createRule({
   name: 'no-array-constructor',
@@ -74,9 +74,9 @@ export default createRule({
       }
     }
 
-    return {
+    return defineRuleListener({
       CallExpression: check,
       NewExpression: check,
-    };
+    });
   },
 });

@@ -2,7 +2,11 @@ import type { TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule, isReferenceToGlobalFunction } from '../util';
+import {
+  createRule,
+  isReferenceToGlobalFunction,
+  defineRuleListener,
+} from '../util';
 
 export default createRule({
   name: 'no-unsafe-function-type',
@@ -36,7 +40,7 @@ export default createRule({
       }
     }
 
-    return {
+    return defineRuleListener({
       TSClassImplements(node): void {
         checkBannedTypes(node.expression);
       },
@@ -46,6 +50,6 @@ export default createRule({
       TSTypeReference(node): void {
         checkBannedTypes(node.typeName);
       },
-    };
+    });
   },
 });

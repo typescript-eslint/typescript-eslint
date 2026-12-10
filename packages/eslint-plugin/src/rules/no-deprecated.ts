@@ -14,6 +14,7 @@ import {
   typeOrValueSpecifiersSchema,
   typeMatchesSomeSpecifier,
   valueMatchesSomeSpecifier,
+  defineRuleListener,
 } from '../util';
 
 type IdentifierLike =
@@ -534,7 +535,7 @@ export default createRule<Options, MessageIds>({
       }
     }
 
-    return {
+    return defineRuleListener({
       Identifier(node): void {
         const { parent } = node;
 
@@ -580,7 +581,7 @@ export default createRule<Options, MessageIds>({
       PrivateIdentifier: checkIdentifier,
       Property: checkObjectLiteralProperty,
       Super: checkIdentifier,
-    };
+    });
   },
 });
 

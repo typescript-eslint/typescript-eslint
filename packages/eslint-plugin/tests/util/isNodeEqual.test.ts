@@ -1,11 +1,11 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
-import { createRule, isNodeEqual } from '../../src/util';
+import { createRule, isNodeEqual, defineRuleListener } from '../../src/util';
 import { createRuleTesterWithTypes } from '../RuleTester';
 
 const rule = createRule({
   create(context) {
-    return {
+    return defineRuleListener({
       LogicalExpression: (node: TSESTree.LogicalExpression): void => {
         if (isNodeEqual(node.left, node.right)) {
           context.report({
@@ -23,7 +23,7 @@ const rule = createRule({
           });
         }
       },
-    };
+    });
   },
   meta: {
     docs: {

@@ -12,6 +12,7 @@ import {
   getParserServices,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 
 type NodeWithTypeParameters = MakeRequired<
@@ -214,7 +215,7 @@ export default createRule({
       }
     }
 
-    return {
+    return defineRuleListener({
       [[
         'ArrowFunctionExpression[typeParameters]',
         'FunctionDeclaration[typeParameters]',
@@ -234,7 +235,7 @@ export default createRule({
       ].join(', ')](node: TSESTree.FunctionLike): void {
         checkNode(node, 'class');
       },
-    };
+    });
   },
 });
 

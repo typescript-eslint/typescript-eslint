@@ -6,6 +6,7 @@ import {
   createRule,
   getOperatorPrecedence,
   getParserServices,
+  defineRuleListener,
 } from '../../src/util';
 import { getWrappedCode } from '../../src/util/getWrappedCode';
 import { createRuleTesterWithTypes } from '../RuleTester';
@@ -46,9 +47,9 @@ const removeFunctionRule = createRule({
       });
     };
 
-    return {
+    return defineRuleListener({
       'CallExpression[callee.name="fn"]': report,
-    };
+    });
   },
   meta: {
     docs: {
