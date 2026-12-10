@@ -244,6 +244,43 @@ describe('Validating rule docs', () => {
 
     const headings = tokens.filter(tokenIsHeading);
 
+    function headingSlug(text: string): string {
+      return text
+        .trim()
+        .toLowerCase()
+        .replaceAll(/<[^>]*>/g, '')
+        .replaceAll(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+        .replaceAll(/[^\p{L}\p{N}\p{M}\p{Pc}\s-]/gu, '')
+        .replaceAll(/\s+/g, '-');
+    }
+
+    const headingSlugs = (() => {
+      const occurrences = new Map<string, number>();
+      return new Set(
+        headings.map(heading => {
+          const base = headingSlug(heading.text);
+          const count = occurrences.get(base) ?? 0;
+          occurrences.set(base, count + 1);
+          return count === 0 ? base : `${base}-${count}`;
+        }),
+      );
+    })();
+
+    // Anchors are matched against heading slugs by Docusaurus. Links inside
+    // code samples are ignored.
+    const anchorLinks = [...fullText.matchAll(/\]\(#([^)\s]+)\)/g)]
+      .filter(match => {
+        const before = fullText.slice(0, match.index ?? 0);
+        return (before.match(/^```/gm) ?? []).length % 2 === 0;
+      })
+      .map(match => match[1]);
+
+    test('in-page links must match a heading', () => {
+      expect(anchorLinks.filter(anchor => !headingSlugs.has(anchor))).toEqual(
+        [],
+      );
+    });
+
     // Get all H2 headings objects as the other levels are variable by design.
     const h2headings = headings.filter(tokenIsH2);
 
