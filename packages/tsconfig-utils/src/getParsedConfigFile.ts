@@ -38,6 +38,14 @@ export function getParsedConfigFile(
           path.isAbsolute(file) ? file : path.join(getCurrentDirectory(), file),
           'utf-8',
         ),
+      realpath: file => {
+        try {
+          // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+          return tsserver.sys.realpath?.(file) ?? fs.realpathSync(file);
+        } catch {
+          return file;
+        }
+      },
       useCaseSensitiveFileNames: tsserver.sys.useCaseSensitiveFileNames,
     },
   );

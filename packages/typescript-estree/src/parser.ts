@@ -315,7 +315,11 @@ export function parseAndGenerateServices<
               'Detected single-run/CLI usage, creating Program once ahead of time for project: %s',
               configFile,
             );
-            const newProgram = createProgramFromConfigFile(configFile[1]);
+            const newProgram = createProgramFromConfigFile(
+              configFile[1],
+              parseSettings.tsconfigRootDir,
+              parseSettings.jsDocParsingMode,
+            );
             existingPrograms.set(configFile[0], newProgram);
             yield newProgram;
           }
