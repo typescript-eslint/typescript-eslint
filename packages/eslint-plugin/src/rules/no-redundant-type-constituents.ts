@@ -74,6 +74,11 @@ interface TypeNodeWithValue {
   typeNode: TSESTree.TypeNode;
 }
 
+interface TypeNodeWithType {
+  type: ts.TypeReference;
+  typeNode: TSESTree.TypeNode;
+}
+
 function addToMapGroup<Key, Value>(
   map: Map<Key, Value[]>,
   key: Key,
@@ -182,6 +187,98 @@ function isNodeInsideReturnType(node: TSESTree.TSUnionType): boolean {
 /**
  * @remarks TypeScript stores boolean types as the union false | true, always.
  */
+const MAX_UNSAFE_ANY_DEPTH = 10;
+
+/**
+ * Whether replacing `source` with `target` would turn an `any` somewhere inside it
+ * into a non-`any` type, e.g. `[{ value: any }]` checked against `{ value: string }[]`.
+ */
+function hasUnsafeAny(
+  checker: ts.TypeChecker,
+  source: ts.Type,
+  target: ts.Type,
+  depth = 0,
+): boolean {
+  if (
+    source === target ||
+    depth > MAX_UNSAFE_ANY_DEPTH ||
+    isTypeAnyType(target) ||
+    isTypeUnknownType(target)
+  ) {
+    return false;
+  }
+  if (isTypeAnyType(source)) {
+    return true;
+  }
+
+  const recurse = (nestedSource: ts.Type, nestedTarget: ts.Type): boolean =>
+    hasUnsafeAny(checker, nestedSource, nestedTarget, depth + 1);
+
+  if (source.isUnion()) {
+    return source.types.some(type => recurse(type, target));
+  }
+  if (target.isUnion()) {
+    const matches = target.types.filter(type =>
+      checker.isTypeAssignableTo(source, type),
+    );
+    return matches.length > 0 && matches.every(type => recurse(source, type));
+  }
+
+  if (checker.isArrayType(target)) {
+    if (checker.isArrayType(source) || checker.isTupleType(source)) {
+      const [targetElement] = checker.getTypeArguments(target);
+      return checker
+        .getTypeArguments(source)
+        .some(sourceElement => recurse(sourceElement, targetElement));
+    }
+  } else if (
+    tsutils.isTypeReference(source) &&
+    tsutils.isTypeReference(target) &&
+    source.target === target.target
+  ) {
+    const targetArguments = checker.getTypeArguments(target);
+    return checker
+      .getTypeArguments(source)
+      .some((type, index) => recurse(type, targetArguments[index]));
+  }
+
+  for (const targetProperty of checker.getPropertiesOfType(target)) {
+    const sourceProperty = checker.getPropertyOfType(
+      source,
+      targetProperty.getName(),
+    );
+    if (
+      sourceProperty &&
+      recurse(
+        checker.getTypeOfSymbol(sourceProperty),
+        checker.getTypeOfSymbol(targetProperty),
+      )
+    ) {
+      return true;
+    }
+  }
+
+  for (const targetIndex of checker.getIndexInfosOfType(target)) {
+    const sourceIndex = checker
+      .getIndexInfosOfType(source)
+      .find(info => info.keyType === targetIndex.keyType);
+    if (sourceIndex && recurse(sourceIndex.type, targetIndex.type)) {
+      return true;
+    }
+  }
+
+  const sourceSignatures = source.getCallSignatures();
+  const targetSignatures = target.getCallSignatures();
+  return (
+    sourceSignatures.length > 0 &&
+    targetSignatures.length > 0 &&
+    recurse(
+      sourceSignatures[0].getReturnType(),
+      targetSignatures[0].getReturnType(),
+    )
+  );
+}
+
 function unionTypePartsUnlessBoolean(type: ts.Type): ts.Type[] {
   return type.isUnion() &&
     type.types.length === 2 &&
@@ -214,6 +311,7 @@ export default createRule({
   defaultOptions: [],
   create(context) {
     const services = getParserServices(context);
+    const checker = services.program.getTypeChecker();
     const typesCache = new Map<TSESTree.TypeNode, TypeFlagsWithName[]>();
 
     function getTypeNodeTypePartFlags(
@@ -271,8 +369,65 @@ export default createRule({
       return created;
     }
 
+    /**
+     * A tuple assignable to an array type is overridden by it in a union (`string[] | []`),
+     * and overrides it in an intersection (`string[] & []`).
+     */
+    function checkArrayAndTupleTypes(
+      node: TSESTree.TSIntersectionType | TSESTree.TSUnionType,
+    ): void {
+      const isUnion = node.type === AST_NODE_TYPES.TSUnionType;
+      const arrays: TypeNodeWithType[] = [];
+      const tuples: TypeNodeWithType[] = [];
+
+      for (const typeNode of node.types) {
+        const nodeType = services.getTypeAtLocation(typeNode);
+        const typeParts = isUnion
+          ? tsutils.unionConstituents(nodeType)
+          : tsutils.intersectionConstituents(nodeType);
+
+        for (const type of typeParts) {
+          if (checker.isArrayType(type)) {
+            arrays.push({ type, typeNode });
+          } else if (checker.isTupleType(type)) {
+            tuples.push({ type, typeNode });
+          }
+        }
+      }
+
+      const overridden = new Map<TSESTree.TypeNode, Set<string>>();
+
+      for (const tuple of tuples) {
+        for (const array of arrays) {
+          if (
+            tuple.typeNode !== array.typeNode &&
+            checker.isTypeAssignableTo(tuple.type, array.type) &&
+            !hasUnsafeAny(checker, tuple.type, array.type)
+          ) {
+            const { type, typeNode } = isUnion ? tuple : array;
+            const typeNames = overridden.get(typeNode) ?? new Set();
+            typeNames.add(checker.typeToString(type));
+            overridden.set(typeNode, typeNames);
+          }
+        }
+      }
+
+      for (const [typeNode, typeNames] of overridden) {
+        context.report({
+          node: typeNode,
+          messageId: 'overridden',
+          data: {
+            container: isUnion ? 'union' : 'intersection',
+            typeName: [...typeNames].join(isUnion ? ' | ' : ' & '),
+          },
+        });
+      }
+    }
+
     return {
       'TSIntersectionType:exit'(node: TSESTree.TSIntersectionType): void {
+        checkArrayAndTupleTypes(node);
+
         const seenLiteralTypes = new Map<PrimitiveTypeFlag, string[]>();
         const seenPrimitiveTypes = new Map<
           PrimitiveTypeFlag,
@@ -409,6 +564,8 @@ export default createRule({
         }
       },
       'TSUnionType:exit'(node: TSESTree.TSUnionType): void {
+        checkArrayAndTupleTypes(node);
+
         const seenLiteralTypes = new Map<
           PrimitiveTypeFlag,
           TypeNodeWithValue[]
