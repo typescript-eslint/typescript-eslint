@@ -180,6 +180,8 @@ type T = string[] | Strings;
     'type T = Record<string, string>[] | [Record<string, any>];',
     'type T = (() => string)[] | [() => any];',
     'type T = (string | undefined)[] | [any];',
+    'type T = { value: string[] }[] | [{ value: string[] | any[] }];',
+    'type T = ({ value: string } | number)[] | [{ value: any }];',
     'type T = string[] | [unknown];',
     'type T = never[] | [string];',
   ],
@@ -205,6 +207,32 @@ type T = string[] | Strings;
           column: 32,
           data: { container: 'union', typeName: '[{ value: string; }]' },
           endColumn: 51,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type T = (string | number)[] | [string];',
+      errors: [
+        {
+          column: 32,
+          data: { container: 'union', typeName: '[string]' },
+          endColumn: 40,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type T = (string | number)[] | [string | number];',
+      errors: [
+        {
+          column: 32,
+          data: { container: 'union', typeName: '[string | number]' },
+          endColumn: 49,
           endLine: 1,
           line: 1,
           messageId: 'overridden',
