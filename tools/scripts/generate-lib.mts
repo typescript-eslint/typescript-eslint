@@ -50,6 +50,8 @@ for (const [lib] of tsLibMap) {
     libMap.set(`${lib}.full`, `lib.${lib}.full.d.ts`);
   }
 }
+// removed in TS 5.7, but older TS versions we support still accept it
+libMap.set('es2022.sharedmemory', 'lib.es2024.sharedmemory.d.ts');
 // the base lib used when the target is unknown
 libMap.set('lib', 'lib.d.ts');
 

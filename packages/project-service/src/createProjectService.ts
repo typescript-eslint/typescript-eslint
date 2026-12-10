@@ -4,6 +4,7 @@ import type * as ts from 'typescript/lib/tsserverlibrary';
 import debug from 'debug';
 
 import { getParsedConfigFileFromTSServer } from './getParsedConfigFileFromTSServer.js';
+import { reuseDeclarationFiles } from './reuseDeclarationFiles.js';
 import { throttleOpenedFileCleanup } from './throttleOpenedFileCleanup.js';
 
 const DEFAULT_PROJECT_MATCHED_FILES_THRESHOLD = 8;
@@ -180,13 +181,15 @@ export function createProjectService({
 
   const service = new tsserver.server.ProjectService({
     cancellationToken: { isCancellationRequested: (): boolean => false },
-    eventHandler: logTsserverEvent.enabled
-      ? (e): void => {
-          logTsserverEvent(e);
+    ...(logTsserverEvent.enabled
+      ? {
+          eventHandler: (e): void => {
+            logTsserverEvent(e);
+          },
         }
-      : undefined,
+      : {}),
     host: system,
-    jsDocParsingMode,
+    ...(jsDocParsingMode != null ? { jsDocParsingMode } : {}),
     logger,
     session: undefined,
     useInferredProjectPerProjectRoot: false,
@@ -194,6 +197,13 @@ export function createProjectService({
   });
 
   throttleOpenedFileCleanup(service);
+
+  // Internal. Used for testing.
+  if (
+    process.env.TYPESCRIPT_ESLINT_INTERNAL_REUSE_DECLARATION_FILES === 'true'
+  ) {
+    reuseDeclarationFiles(service, jsDocParsingMode);
+  }
 
   service.setHostConfiguration({
     preferences: {
