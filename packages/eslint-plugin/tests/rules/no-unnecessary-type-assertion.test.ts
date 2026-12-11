@@ -677,6 +677,30 @@ declare const propsB: PropsB;
 const propsA = propsB as PropsA;
     `,
     `
+type Doc = Record<string, unknown> & { document?: { name: string } };
+type Action = { document?: { action?: 'update' } };
+declare const input: Doc;
+const update = input as Action & Doc;
+update.document = { name: 'test', action: 'update' };
+    `,
+    `
+declare const input: { data?: { id: number } };
+const update = input as { data?: { id: number; extra?: string } };
+update.data = { id: 1, extra: 'test' };
+    `,
+    `
+declare const input: { id: number } | undefined;
+const update = input as { id: number; extra?: string } | undefined;
+update?.extra;
+    `,
+    `
+type A = { next?: A; data: { id: number } };
+type B = { next?: B; data: { id: number; extra?: string } };
+declare const input: A;
+const update = input as B;
+update.data = { id: 1, extra: 'test' };
+    `,
+    `
 interface PropsA {
   a?: number;
 }
@@ -1241,6 +1265,29 @@ const other = value as number;
   ],
 
   invalid: [
+    {
+      code: `
+type A = { next?: A; data: { id: number } };
+type B = { next?: B; data: { id: number } };
+declare const input: A;
+const result = input as B;
+      `,
+      errors: [
+        {
+          column: 16,
+          endColumn: 26,
+          endLine: 5,
+          line: 5,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+type A = { next?: A; data: { id: number } };
+type B = { next?: B; data: { id: number } };
+declare const input: A;
+const result = input;
+      `,
+    },
     {
       code: `
 interface A {

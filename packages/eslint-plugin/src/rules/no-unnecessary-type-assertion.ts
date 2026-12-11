@@ -38,6 +38,7 @@ export type MessageIds =
   | 'unnecessaryAssertion';
 
 const MAX_TYPE_CONTAINS_DEPTH = 50;
+const MAX_PROPERTY_COMPARISONS = 50;
 
 export default createRule<Options, MessageIds>({
   name: 'no-unnecessary-type-assertion',
@@ -399,7 +400,27 @@ export default createRule<Options, MessageIds>({
       });
     }
 
-    function hasSameProperties(uncast: ts.Type, cast: ts.Type): boolean {
+    function hasSameProperties(
+      uncast: ts.Type,
+      cast: ts.Type,
+      compared: [ts.Type, ts.Type][] = [],
+    ): boolean {
+      if (
+        uncast === cast ||
+        compared.some(([a, b]) => a === uncast && b === cast)
+      ) {
+        return true;
+      }
+
+      // Recursive generics may produce a fresh pair at every step.
+      if (compared.length >= MAX_PROPERTY_COMPARISONS) {
+        return false;
+      }
+      compared.push([uncast, cast]);
+
+      // Optional properties include undefined, which hides their members.
+      uncast = uncast.getNonNullableType();
+      cast = cast.getNonNullableType();
       const uncastProps = uncast.getProperties();
       const castProps = cast.getProperties();
       if (uncastProps.length !== castProps.length) {
@@ -413,7 +434,12 @@ export default createRule<Options, MessageIds>({
         return (
           castProp != null &&
           isPropertyReadonlyInType(uncast, prop, checker) ===
-            isPropertyReadonlyInType(cast, castProp, checker)
+            isPropertyReadonlyInType(cast, castProp, checker) &&
+          hasSameProperties(
+            checker.getTypeOfSymbol(prop),
+            checker.getTypeOfSymbol(castProp),
+            compared,
+          )
         );
       });
     }
