@@ -51,3 +51,20 @@ baz(new Set<string>(), new Map<string, string>());
 
 declare function foo(arg1: unknown, arg2: Set<unknown>, arg3: unknown[]): void;
 foo(1 as any, new Set<any>(), [] as any[]);
+
+Incorrect
+Options: { "checkNested": true }
+
+declare function foo(arg: { value: string }): void;
+declare const withAnyValue: { value: any };
+
+foo(withAnyValue);
+    ~~~~~~~~~~~~ Unsafe argument of type `{ value: any; }` assigned to a parameter of type `{ value: string; }`. The `any` comes from `value`.
+
+Correct
+Options: { "checkNested": true }
+
+declare function foo(arg: { value: string }): void;
+declare const withStringValue: { value: string };
+
+foo(withStringValue);

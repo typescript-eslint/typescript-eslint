@@ -11,7 +11,22 @@ import {
   isUnsafeAssignment,
 } from '../util';
 
-export default createRule({
+export type Options = [
+  {
+    checkNested?: boolean;
+  },
+];
+
+export type MessageIds =
+  | 'unsafeOfAnyTypeAssertion'
+  | 'unsafeOfNestedAnyTypeAssertion'
+  | 'unsafeToAnyTypeAssertion'
+  | 'unsafeToNestedAnyTypeAssertion'
+  | 'unsafeToUnconstrainedTypeAssertion'
+  | 'unsafeTypeAssertion'
+  | 'unsafeTypeAssertionAssignableToConstraint';
+
+export default createRule<Options, MessageIds>({
   name: 'no-unsafe-type-assertion',
   meta: {
     type: 'problem',
@@ -22,8 +37,12 @@ export default createRule({
     messages: {
       unsafeOfAnyTypeAssertion:
         'Unsafe assertion from {{type}} detected: consider using type guards or a safer assertion.',
+      unsafeOfNestedAnyTypeAssertion:
+        'Unsafe assertion from a type with a nested {{type}} at `{{path}}` detected: consider using type guards or a safer assertion.',
       unsafeToAnyTypeAssertion:
         'Unsafe assertion to {{type}} detected: consider using a more specific type to ensure safety.',
+      unsafeToNestedAnyTypeAssertion:
+        'Unsafe assertion to a type with a nested {{type}} at `{{path}}` detected: consider using a more specific type to ensure safety.',
       unsafeToUnconstrainedTypeAssertion:
         "Unsafe type assertion: '{{type}}' could be instantiated with an arbitrary type which could be unrelated to the original type.",
       unsafeTypeAssertion:
@@ -31,11 +50,27 @@ export default createRule({
       unsafeTypeAssertionAssignableToConstraint:
         "Unsafe type assertion: the original type is assignable to the constraint of type '{{type}}', but '{{type}}' could be instantiated with a different subtype of its constraint.",
     },
-    schema: [],
+    schema: [
+      {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          checkNested: {
+            type: 'boolean',
+            description:
+              'Whether to also check for `any` nested in object types: their properties, index signatures and method return types.',
+          },
+        },
+      },
+    ],
   },
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
-  defaultOptions: [],
-  create(context) {
+  defaultOptions: [
+    {
+      checkNested: false,
+    },
+  ],
+  create(context, [{ checkNested }]) {
     const services = getParserServices(context);
     const checker = services.program.getTypeChecker();
 
@@ -78,16 +113,20 @@ export default createRule({
         assertedType,
         checker,
         node.expression,
+        { checkNested },
       );
 
       if (unsafeExpressionAny) {
-        context.report({
-          node,
-          messageId: 'unsafeOfAnyTypeAssertion',
-          data: {
-            type: getAnyTypeName(unsafeExpressionAny.sender),
-          },
-        });
+        const type = getAnyTypeName(unsafeExpressionAny.sender);
+        context.report(
+          unsafeExpressionAny.path
+            ? {
+                node,
+                messageId: 'unsafeOfNestedAnyTypeAssertion',
+                data: { type, path: unsafeExpressionAny.path },
+              }
+            : { node, messageId: 'unsafeOfAnyTypeAssertion', data: { type } },
+        );
 
         return;
       }
@@ -97,16 +136,20 @@ export default createRule({
         expressionType,
         checker,
         node.typeAnnotation,
+        { checkNested },
       );
 
       if (unsafeAssertedAny) {
-        context.report({
-          node,
-          messageId: 'unsafeToAnyTypeAssertion',
-          data: {
-            type: getAnyTypeName(unsafeAssertedAny.sender),
-          },
-        });
+        const type = getAnyTypeName(unsafeAssertedAny.sender);
+        context.report(
+          unsafeAssertedAny.path
+            ? {
+                node,
+                messageId: 'unsafeToNestedAnyTypeAssertion',
+                data: { type, path: unsafeAssertedAny.path },
+              }
+            : { node, messageId: 'unsafeToAnyTypeAssertion', data: { type } },
+        );
 
         return;
       }

@@ -167,13 +167,18 @@ expect.extend({
   toBeSafeAssignment(
     code: string,
     additionalOptions: {
+      checkNested?: boolean;
       declarationIndex?: number;
       passSenderNode?: boolean;
     } = {},
   ) {
     const { isNot } = this;
 
-    const { declarationIndex = 0, passSenderNode = false } = additionalOptions;
+    const {
+      checkNested = true,
+      declarationIndex = 0,
+      passSenderNode = false,
+    } = additionalOptions;
 
     const { checker, receiver, sender, senderNode } = getTypes(
       code,
@@ -185,6 +190,7 @@ expect.extend({
       receiver,
       checker,
       passSenderNode ? senderNode : null,
+      { checkNested },
     );
 
     const expected = false;
@@ -279,13 +285,17 @@ expect.extend({
       receiverStr: string;
       declarationIndex?: number;
       passSenderNode?: boolean;
+      pathStr?: string;
+      checkNested?: boolean;
     },
   ) {
     const { isNot } = this;
 
     const {
+      checkNested = true,
       declarationIndex = 0,
       passSenderNode = false,
+      pathStr,
       receiverStr,
       senderStr,
     } = additionalOptions;
@@ -300,6 +310,7 @@ expect.extend({
       receiver,
       checker,
       passSenderNode ? senderNode : null,
+      { checkNested },
     );
 
     assert.isNotFalse(result);
@@ -307,10 +318,21 @@ expect.extend({
     const senderType = checker.typeToString(result.sender);
     const receiverType = checker.typeToString(result.receiver);
 
-    const actual = { receiver: receiverType, sender: senderType };
-    const expected = { receiver: receiverStr, sender: senderStr };
+    const actual = {
+      path: result.path,
+      receiver: receiverType,
+      sender: senderType,
+    };
+    const expected = {
+      path: pathStr,
+      receiver: receiverStr,
+      sender: senderStr,
+    };
 
-    const pass = receiverType === receiverStr && senderType === senderStr;
+    const pass =
+      receiverType === receiverStr &&
+      senderType === senderStr &&
+      result.path === pathStr;
 
     return {
       actual,

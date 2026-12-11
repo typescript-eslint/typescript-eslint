@@ -85,6 +85,40 @@ const x: unknown[] = y as any[];
 const x: Set<unknown> = y as Set<any>;
 ```
 
+## Options
+
+### `checkNested`
+
+{/* insert option description */}
+
+Examples of code for this rule with `{ checkNested: true }`:
+
+<Tabs>
+<TabItem value="❌ Incorrect">
+
+```ts option='{ "checkNested": true }'
+declare const withAnyValue: { value: any };
+
+const x: { value: string } = withAnyValue;
+```
+
+</TabItem>
+<TabItem value="✅ Correct">
+
+```ts option='{ "checkNested": true }'
+declare const withAnyValue: { value: any };
+
+const x: { value: unknown } = withAnyValue;
+```
+
+</TabItem>
+</Tabs>
+
+:::caution
+Some libraries type values with a nested `any` on purpose.
+For example, React's `JSX.Element` extends `ReactElement<any, any>`, so returning JSX from a function typed as returning `ReactNode` is reported.
+:::
+
 ## When Not To Use It
 
 If your codebase has many existing `any`s or areas of unsafe code, it may be difficult to enable this rule.

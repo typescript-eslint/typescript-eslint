@@ -86,3 +86,22 @@ function foo1(): unknown {
 function foo2(): unknown[] {
   return [] as any[];
 }
+
+Incorrect
+Options: { "checkNested": true }
+
+declare const withAnyValue: { value: any };
+
+function foo(): { value: string } {
+  return withAnyValue;
+  ~~~~~~~~~~~~~~~~~~~~ Unsafe return of type `{ value: any; }` from function with return type `{ value: string; }`. The `any` comes from `value`.
+}
+
+Correct
+Options: { "checkNested": true }
+
+declare const withStringValue: { value: string };
+
+function foo(): { value: string } {
+  return withStringValue;
+}

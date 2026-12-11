@@ -19,7 +19,19 @@ import {
 } from '../util';
 import { getParentFunctionNode } from '../util/getParentFunctionNode';
 
-export default createRule({
+export type Options = [
+  {
+    checkNested?: boolean;
+  },
+];
+
+export type MessageIds =
+  | 'unsafeNestedReturnAssignment'
+  | 'unsafeReturn'
+  | 'unsafeReturnAssignment'
+  | 'unsafeReturnThis';
+
+export default createRule<Options, MessageIds>({
   name: 'no-unsafe-return',
   meta: {
     type: 'problem',
@@ -29,6 +41,8 @@ export default createRule({
       requiresTypeChecking: true,
     },
     messages: {
+      unsafeNestedReturnAssignment:
+        'Unsafe return of type `{{sender}}` from function with return type `{{receiver}}`. The `any` comes from `{{path}}`.',
       unsafeReturn: 'Unsafe return of a value of type {{type}}.',
       unsafeReturnAssignment:
         'Unsafe return of type `{{sender}}` from function with return type `{{receiver}}`.',
@@ -37,11 +51,27 @@ export default createRule({
         'You can try to fix this by turning on the `noImplicitThis` compiler option, or adding a `this` parameter to the function.',
       ].join('\n'),
     },
-    schema: [],
+    schema: [
+      {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          checkNested: {
+            type: 'boolean',
+            description:
+              'Whether to also check for `any` nested in object types: their properties, index signatures and method return types.',
+          },
+        },
+      },
+    ],
   },
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
-  defaultOptions: [],
-  create(context) {
+  defaultOptions: [
+    {
+      checkNested: false,
+    },
+  ],
+  create(context, [{ checkNested }]) {
     const services = getParserServices(context);
     const checker = services.program.getTypeChecker();
     const compilerOptions = services.program.getCompilerOptions();
@@ -196,20 +226,30 @@ export default createRule({
           functionReturnType,
           checker,
           returnNode,
+          { checkNested },
         );
         if (!result) {
           return;
         }
 
-        const { receiver, sender } = result;
-        return context.report({
-          node: reportingNode,
-          messageId: 'unsafeReturnAssignment',
-          data: {
-            receiver: checker.typeToString(receiver),
-            sender: checker.typeToString(sender),
-          },
-        });
+        const { path, receiver, sender } = result;
+        const data = {
+          receiver: checker.typeToString(receiver),
+          sender: checker.typeToString(sender),
+        };
+        return context.report(
+          path
+            ? {
+                node: reportingNode,
+                messageId: 'unsafeNestedReturnAssignment',
+                data: { ...data, path },
+              }
+            : {
+                node: reportingNode,
+                messageId: 'unsafeReturnAssignment',
+                data,
+              },
+        );
       }
     }
 

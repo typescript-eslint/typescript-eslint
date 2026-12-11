@@ -27,7 +27,23 @@ const enum ComparisonType {
   Contextual,
 }
 
-export default createRule({
+export type Options = [
+  {
+    checkNested?: boolean;
+  },
+];
+
+export type MessageIds =
+  | 'anyAssignment'
+  | 'anyAssignmentThis'
+  | 'unsafeArrayPattern'
+  | 'unsafeArrayPatternFromTuple'
+  | 'unsafeArraySpread'
+  | 'unsafeAssignment'
+  | 'unsafeNestedAssignment'
+  | 'unsafeObjectPattern';
+
+export default createRule<Options, MessageIds>({
   name: 'no-unsafe-assignment',
   meta: {
     type: 'problem',
@@ -50,14 +66,32 @@ export default createRule({
       unsafeArraySpread: 'Unsafe spread of an {{sender}} value in an array.',
       unsafeAssignment:
         'Unsafe assignment of type {{sender}} to a variable of type {{receiver}}.',
+      unsafeNestedAssignment:
+        'Unsafe assignment of type {{sender}} to a variable of type {{receiver}}. The `any` comes from `{{path}}`.',
       unsafeObjectPattern:
         'Unsafe object destructuring of a property with an {{sender}} value.',
     },
-    schema: [],
+    schema: [
+      {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          checkNested: {
+            type: 'boolean',
+            description:
+              'Whether to also check for `any` nested in object types: their properties, index signatures and method return types.',
+          },
+        },
+      },
+    ],
   },
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
-  defaultOptions: [],
-  create(context) {
+  defaultOptions: [
+    {
+      checkNested: false,
+    },
+  ],
+  create(context, [{ checkNested }]) {
     const services = getParserServices(context);
     const checker = services.program.getTypeChecker();
     const compilerOptions = services.program.getCompilerOptions();
@@ -302,17 +336,26 @@ export default createRule({
         receiverType,
         checker,
         senderNode,
+        { checkNested },
       );
       if (!result) {
         return false;
       }
 
-      const { receiver, sender } = result;
-      context.report({
-        node: reportingNode,
-        messageId: 'unsafeAssignment',
-        data: createData(sender, receiver),
-      });
+      const { path, receiver, sender } = result;
+      context.report(
+        path
+          ? {
+              node: reportingNode,
+              messageId: 'unsafeNestedAssignment',
+              data: { ...createData(sender, receiver), path },
+            }
+          : {
+              node: reportingNode,
+              messageId: 'unsafeAssignment',
+              data: createData(sender, receiver),
+            },
+      );
       return true;
     }
 
