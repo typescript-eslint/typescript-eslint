@@ -38,6 +38,8 @@ const primitiveTypeFlags = [
   ts.TypeFlags.String,
 ] as const;
 
+const nullishTypeFlags = ts.TypeFlags.Null | ts.TypeFlags.Undefined;
+
 const primitiveTypeFlagNames = {
   [ts.TypeFlags.BigInt]: 'bigint',
   [ts.TypeFlags.Boolean]: 'boolean',
@@ -71,6 +73,7 @@ interface TypeFlagsWithName {
 
 interface TypeNodeWithValue {
   literalValue: unknown;
+  memberTypeNode: TSESTree.TypeNode;
   typeNode: TSESTree.TypeNode;
 }
 
@@ -177,6 +180,14 @@ function isNodeInsideReturnType(node: TSESTree.TSUnionType): boolean {
     node.parent.type === AST_NODE_TYPES.TSTypeAnnotation &&
     isFunctionOrFunctionType(node.parent.parent)
   );
+}
+
+function flattenUnionTypeNodes(
+  typeNode: TSESTree.TypeNode,
+): TSESTree.TypeNode[] {
+  return typeNode.type === AST_NODE_TYPES.TSUnionType
+    ? typeNode.types.flatMap(flattenUnionTypeNodes)
+    : [typeNode];
 }
 
 /**
@@ -413,7 +424,10 @@ export default createRule({
           PrimitiveTypeFlag,
           TypeNodeWithValue[]
         >();
-        const seenPrimitiveTypes = new Set<PrimitiveTypeFlag>();
+        const seenPrimitiveTypes = new Map<
+          PrimitiveTypeFlag,
+          TSESTree.TypeNode[]
+        >();
 
         function checkUnionBottomAndTopTypes(
           { typeFlags, typeName }: TypeFlagsWithName,
@@ -457,8 +471,15 @@ export default createRule({
           return false;
         }
 
-        for (const typeNode of node.types) {
-          const typePartFlags = getTypeNodeTypePartFlagsCached(typeNode);
+        const typeNodesWithMembers = node.types.flatMap(typeNode =>
+          flattenUnionTypeNodes(typeNode).map(memberTypeNode => ({
+            memberTypeNode,
+            typeNode,
+          })),
+        );
+
+        for (const { memberTypeNode, typeNode } of typeNodesWithMembers) {
+          const typePartFlags = getTypeNodeTypePartFlagsCached(memberTypeNode);
 
           for (const typePart of typePartFlags) {
             if (checkUnionBottomAndTopTypes(typePart, typeNode)) {
@@ -472,6 +493,7 @@ export default createRule({
                   literalToPrimitiveTypeFlags[literalTypeFlag],
                   {
                     literalValue: typePart.typeName,
+                    memberTypeNode,
                     typeNode,
                   },
                 );
@@ -481,11 +503,60 @@ export default createRule({
 
             for (const primitiveTypeFlag of primitiveTypeFlags) {
               if ((typePart.typeFlags & primitiveTypeFlag) !== 0) {
-                seenPrimitiveTypes.add(primitiveTypeFlag);
+                addToMapGroup(
+                  seenPrimitiveTypes,
+                  primitiveTypeFlag,
+                  memberTypeNode,
+                );
               }
             }
           }
         }
+
+        function isTypePartOverridden(
+          { typeFlags }: TypeFlagsWithName,
+          memberTypeNode: TSESTree.TypeNode,
+        ): boolean {
+          const literalPrimitiveTypeFlag = literalToPrimitiveTypeFlags[
+            typeFlags as keyof typeof literalToPrimitiveTypeFlags
+          ] as PrimitiveTypeFlag | undefined;
+          if (literalPrimitiveTypeFlag != null) {
+            return seenPrimitiveTypes.has(literalPrimitiveTypeFlag);
+          }
+
+          if ((typeFlags & nullishTypeFlags) !== 0) {
+            return typeNodesWithMembers.some(
+              other =>
+                other.memberTypeNode !== memberTypeNode &&
+                getTypeNodeTypePartFlagsCached(other.memberTypeNode).some(
+                  typePart => typePart.typeFlags === typeFlags,
+                ),
+            );
+          }
+
+          for (const [
+            primitiveTypeFlag,
+            memberTypeNodes,
+          ] of seenPrimitiveTypes) {
+            if ((typeFlags & primitiveTypeFlag) !== 0) {
+              return memberTypeNodes.some(other => other !== memberTypeNode);
+            }
+          }
+
+          return false;
+        }
+
+        // A member such as an alias can only be removed from the union if
+        // everything in it is overridden by the rest of the union
+        const overriddenMemberTypeNodes = new Set(
+          typeNodesWithMembers
+            .map(({ memberTypeNode }) => memberTypeNode)
+            .filter(memberTypeNode =>
+              getTypeNodeTypePartFlagsCached(memberTypeNode).every(typePart =>
+                isTypePartOverridden(typePart, memberTypeNode),
+              ),
+            ),
+        );
 
         interface TypeFlagWithText {
           literalValue: unknown;
@@ -502,11 +573,17 @@ export default createRule({
         // upsert the literal text and primitive type under the backing type node
         for (const [primitiveTypeFlag, typeNodesWithText] of seenLiteralTypes) {
           if (seenPrimitiveTypes.has(primitiveTypeFlag)) {
-            for (const { literalValue, typeNode } of typeNodesWithText) {
-              addToMapGroup(overriddenTypeNodes, typeNode, {
-                literalValue,
-                primitiveTypeFlag,
-              });
+            for (const {
+              literalValue,
+              memberTypeNode,
+              typeNode,
+            } of typeNodesWithText) {
+              if (overriddenMemberTypeNodes.has(memberTypeNode)) {
+                addToMapGroup(overriddenTypeNodes, typeNode, {
+                  literalValue,
+                  primitiveTypeFlag,
+                });
+              }
             }
           }
         }

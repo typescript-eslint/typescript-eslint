@@ -159,6 +159,23 @@ type T = 'a' | 1 | 'b';
 type U = T & string;
     `,
     "declare function fn(): never | 'foo';",
+    `
+type Symbols = string[] | 'nope';
+type Primitives = string | null;
+type Combined = Symbols | Primitives;
+    `,
+    `
+type B = 'a' | 1;
+type T = B | string;
+    `,
+    `
+type B = 'a' | number;
+type T = B | string;
+    `,
+    `
+type B = 'a' | null;
+type T = B | string;
+    `,
   ],
 
   invalid: [
@@ -447,6 +464,70 @@ type T = B | string;
           column: 10,
           data: { literal: '"b"', primitive: 'string' },
           endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'literalOverridden',
+        },
+      ],
+    },
+    {
+      code: `
+type B = 'a' | 'b';
+type T = B | string;
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { literal: '"a" | "b"', primitive: 'string' },
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'literalOverridden',
+        },
+      ],
+    },
+    {
+      code: `
+type B = 'a' | number;
+type T = B | string | number;
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { literal: '"a"', primitive: 'string' },
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'literalOverridden',
+        },
+      ],
+    },
+    {
+      code: `
+type B = 'a' | null;
+type T = B | string | null;
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { literal: '"a"', primitive: 'string' },
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'literalOverridden',
+        },
+      ],
+    },
+    {
+      code: `
+type B = 'a' | string[];
+type T = (B | 'x') | string;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { literal: '"x"', primitive: 'string' },
+          endColumn: 18,
           endLine: 3,
           line: 3,
           messageId: 'literalOverridden',
