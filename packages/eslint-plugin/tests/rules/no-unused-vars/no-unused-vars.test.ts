@@ -858,6 +858,16 @@ declare const [v6];
 export type Test<U> = U extends (k: infer I) => void ? I : never;
     `,
     `
+export type Test<T> = T extends (T extends unknown ? infer R : never)
+  ? R
+  : never;
+    `,
+    `
+export type Test<T> = T extends (T extends {} ? NonNullable<infer R> : infer R)
+  ? R
+  : never;
+    `,
+    `
 export type Test<U> = U extends { [k: string]: infer I } ? I : never;
     `,
     `

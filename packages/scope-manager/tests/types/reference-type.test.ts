@@ -6,6 +6,23 @@ import { simpleTraverse } from '@typescript-eslint/typescript-estree';
 import { parseAndAnalyze } from '../test-utils/index.js';
 
 describe('referencing a type - positive', () => {
+  it('binds inferred types to the conditional whose extends clause contains them', () => {
+    const { scopeManager } = parseAndAnalyze(`
+      type Result<T> = T extends (T extends infer U ? [U, infer R] : never)
+        ? R
+        : never;
+    `);
+
+    const [outer, inner] = scopeManager.scopes.filter(
+      scope => scope.block.type === AST_NODE_TYPES.TSConditionalType,
+    );
+
+    expect(outer.set.get('R')?.references).toHaveLength(1);
+    expect(inner.set.get('U')?.references).toHaveLength(1);
+    expect(inner.set.has('R')).toBe(false);
+    expect(outer.set.has('U')).toBe(false);
+  });
+
   it('records a reference when a type is referenced from a type', () => {
     const { ast, scopeManager } = parseAndAnalyze(`
       type TypeDecl = string;
