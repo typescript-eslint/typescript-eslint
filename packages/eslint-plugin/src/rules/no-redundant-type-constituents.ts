@@ -38,6 +38,8 @@ const primitiveTypeFlags = [
   ts.TypeFlags.String,
 ] as const;
 
+const nullishTypeFlags = ts.TypeFlags.Null | ts.TypeFlags.Undefined;
+
 const primitiveTypeFlagNames = {
   [ts.TypeFlags.BigInt]: 'bigint',
   [ts.TypeFlags.Boolean]: 'boolean',
@@ -520,6 +522,16 @@ export default createRule({
           ] as PrimitiveTypeFlag | undefined;
           if (literalPrimitiveTypeFlag != null) {
             return seenPrimitiveTypes.has(literalPrimitiveTypeFlag);
+          }
+
+          if ((typeFlags & nullishTypeFlags) !== 0) {
+            return typeNodesWithMembers.some(
+              other =>
+                other.memberTypeNode !== memberTypeNode &&
+                getTypeNodeTypePartFlagsCached(other.memberTypeNode).some(
+                  typePart => typePart.typeFlags === typeFlags,
+                ),
+            );
           }
 
           for (const [

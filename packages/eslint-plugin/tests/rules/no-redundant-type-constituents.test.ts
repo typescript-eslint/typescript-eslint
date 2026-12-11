@@ -172,6 +172,10 @@ type T = B | string;
 type B = 'a' | number;
 type T = B | string;
     `,
+    `
+type B = 'a' | null;
+type T = B | string;
+    `,
   ],
 
   invalid: [
@@ -486,6 +490,22 @@ type T = B | string;
       code: `
 type B = 'a' | number;
 type T = B | string | number;
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { literal: '"a"', primitive: 'string' },
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'literalOverridden',
+        },
+      ],
+    },
+    {
+      code: `
+type B = 'a' | null;
+type T = B | string | null;
       `,
       errors: [
         {
