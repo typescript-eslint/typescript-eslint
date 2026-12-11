@@ -25,7 +25,7 @@ const chalk = {
 const AUTO_GENERATED_COMMENT_LINES = [
   '// THIS CODE WAS AUTOMATICALLY GENERATED',
   '// DO NOT EDIT THIS CODE BY HAND',
-  '// SEE https://typescript-eslint.io/users/configs',
+  '// SEE https://typescript-eslint.io/users/configs/',
   '//',
   '// For developers working in the typescript-eslint monorepo:',
   '// You can regenerate it using `pnpm run generate-configs`',
@@ -232,7 +232,7 @@ async function writeConfig({
   const flatExtends: string[] = [];
   const flatConfig: FlatConfig.Config = {
     name: `typescript-eslint/${name}`,
-    rules: config.rules,
+    ...(config.rules ? { rules: config.rules } : {}),
   };
   if (config.extends) {
     for (const extendPath of config.extends) {
@@ -256,7 +256,7 @@ async function writeConfig({
 
   const docComment = `/**
       * ${description}
-      * @see {@link https://typescript-eslint.io/users/configs#${name}}
+      * @see {@link https://typescript-eslint.io/users/configs/#${name}}
       */`;
   const flatConfigJson = JSON.stringify(flatConfig);
   if (flatExtends.length > 0) {

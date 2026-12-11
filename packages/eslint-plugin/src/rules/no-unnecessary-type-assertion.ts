@@ -17,6 +17,7 @@ import {
   getModifiers,
   getParserServices,
   isNullableType,
+  isPropertyReadonlyInType,
   isStartOfArrowFunctionBodyNeedingParentheses,
   isStartOfExpressionStatementNeedingParentheses,
   isTypeFlagSet,
@@ -236,6 +237,7 @@ export default createRule<Options, MessageIds>({
         (isTypeFlagSet(uncast, ts.TypeFlags.NonPrimitive) &&
           !isTypeFlagSet(cast, ts.TypeFlags.NonPrimitive)) ||
         hasIndexSignature(uncast) !== hasIndexSignature(cast) ||
+        isNumberToEnumAssertion(uncast, cast) ||
         containsAny(uncast) ||
         containsAny(cast) ||
         (containsTypeVariable(cast) && !containsTypeVariable(uncast))
@@ -274,8 +276,8 @@ export default createRule<Options, MessageIds>({
       }
 
       if (
-        !hasSameProperties(uncast, cast) ||
-        !haveSameTypeArguments(uncast, cast)
+        !haveSameTypeArguments(uncast, cast) ||
+        !hasSameProperties(uncast, cast)
       ) {
         return false;
       }
@@ -291,6 +293,32 @@ export default createRule<Options, MessageIds>({
       return tsutils
         .unionConstituents(type)
         .some(part => checker.getIndexInfosOfType(part).length > 0);
+    }
+
+    // `number` and a numeric enum are assignable to each other, so they count
+    // as mutually assignable even though the assertion changes the type:
+    // `values[+key as Color]` compiles where `values[+key]` does not.
+    function isNumberToEnumAssertion(uncast: ts.Type, cast: ts.Type): boolean {
+      return (
+        (hasEnumConstituent(cast) && hasPlainNumberConstituent(uncast)) ||
+        (hasEnumConstituent(uncast) && hasPlainNumberConstituent(cast))
+      );
+    }
+
+    function hasEnumConstituent(type: ts.Type): boolean {
+      return tsutils
+        .unionConstituents(type)
+        .some(part => isTypeFlagSet(part, ts.TypeFlags.EnumLike));
+    }
+
+    function hasPlainNumberConstituent(type: ts.Type): boolean {
+      return tsutils
+        .unionConstituents(type)
+        .some(
+          part =>
+            isTypeFlagSet(part, ts.TypeFlags.NumberLike) &&
+            !isTypeFlagSet(part, ts.TypeFlags.EnumLike),
+        );
     }
 
     function getTypeArguments(type: ts.Type): readonly ts.Type[] {
@@ -377,13 +405,15 @@ export default createRule<Options, MessageIds>({
       if (uncastProps.length !== castProps.length) {
         return false;
       }
-      const castPropNames = new Set(castProps.map(p => p.getEscapedName()));
+      const castPropsByName = new Map(
+        castProps.map(p => [p.getEscapedName(), p]),
+      );
       return uncastProps.every(prop => {
-        const name = prop.getEscapedName();
+        const castProp = castPropsByName.get(prop.getEscapedName());
         return (
-          castPropNames.has(name) &&
-          tsutils.isPropertyReadonlyInType(uncast, name, checker) ===
-            tsutils.isPropertyReadonlyInType(cast, name, checker)
+          castProp != null &&
+          isPropertyReadonlyInType(uncast, prop, checker) ===
+            isPropertyReadonlyInType(cast, castProp, checker)
         );
       });
     }
@@ -684,49 +714,68 @@ export default createRule<Options, MessageIds>({
     function isInGenericContext(
       node: TSESTree.TSAsExpression | TSESTree.TSTypeAssertion,
     ): boolean {
-      let seenFunction = false;
+      // Whether the value is returned from the function we're currently in
+      let seenReturn = false;
+
+      // Tells whether we came up through a call's arguments or its callee
+      let previous: TSESTree.Node = node;
+
       for (
         let current: TSESTree.Node | undefined = node.parent;
         current;
-        current = current.parent
+        previous = current, current = current.parent
       ) {
+        // `() => { return x as T; }`
+        if (current.type === AST_NODE_TYPES.ReturnStatement) {
+          seenReturn = true;
+          continue;
+        }
+
+        // `function f() { return x as T; }`: we can't follow where `f` is used
         if (current.type === AST_NODE_TYPES.FunctionDeclaration) {
           return false;
         }
+
         if (
           current.type === AST_NODE_TYPES.FunctionExpression ||
           current.type === AST_NODE_TYPES.ArrowFunctionExpression
         ) {
-          if (current.body.type === AST_NODE_TYPES.BlockStatement) {
+          // `() => { fn(x as T); }`: the value isn't returned
+          if (
+            current.body.type === AST_NODE_TYPES.BlockStatement &&
+            !seenReturn
+          ) {
             return false;
           }
-          if (seenFunction) {
-            return false;
-          }
-          seenFunction = true;
+
+          // `() => x as T` or `() => { return x as T; }`: the value is returned
+          // Reset it, so this `return` doesn't count for the outer function
+          seenReturn = false;
+          continue;
         }
+
         if (
           current.type === AST_NODE_TYPES.CallExpression ||
           current.type === AST_NODE_TYPES.NewExpression
         ) {
-          if (current.typeArguments != null) {
-            continue;
+          // `fn(x as T)`: a generic call infers `T` from the value
+          if (current.typeArguments == null) {
+            const calleeType = checker.getTypeAtLocation(
+              services.esTreeNodeToTSNodeMap.get(current.callee),
+            );
+
+            if (hasGenericCallSignature(calleeType)) {
+              return true;
+            }
           }
-          if (
-            current.type === AST_NODE_TYPES.CallExpression &&
-            current.callee.type === AST_NODE_TYPES.MemberExpression &&
-            current.arguments.includes(node)
-          ) {
-            continue;
-          }
-          const calleeType = checker.getTypeAtLocation(
-            services.esTreeNodeToTSNodeMap.get(current.callee),
-          );
-          if (hasGenericCallSignature(calleeType)) {
-            return true;
+
+          // `fn<A>(x as T)` or a non-generic `fn(x as T)`: the value isn't used for inference
+          if (current.arguments.some(argument => argument === previous)) {
+            return false;
           }
         }
       }
+
       return false;
     }
 
@@ -1017,9 +1066,9 @@ export default createRule<Options, MessageIds>({
             !containsAny(uncastType) &&
             anyInvolvedInContextualCheck &&
             !hasPhantomTypeArgumentMismatch(node, uncastType, contextualType) &&
-            (castIsAny || !genericsMismatch(uncastType, contextualType)) &&
             (contextualTypeIsAny ||
               checker.isTypeAssignableTo(uncastType, contextualType)) &&
+            (castIsAny || !genericsMismatch(uncastType, contextualType)) &&
             !isNullishLiteralToUnion;
 
           if (isContextuallyUnnecessary) {
@@ -1080,7 +1129,10 @@ export default createRule<Options, MessageIds>({
         // a type parameter that TypeScript treats nominally.
         // See: https://github.com/typescript-eslint/typescript-eslint/issues/11559
         const constrainedTypeIsNullable = isNullableType(constrainedType);
-        const actualTypeIsNullable = isNullableType(actualType);
+        // e.g. for an unconstrained `T`, `value!` is `NonNullable<T>`
+        const actualTypeIsNullable =
+          isNullableType(actualType) ||
+          checker.getNonNullableType(actualType) !== actualType;
 
         if (!constrainedTypeIsNullable && !actualTypeIsNullable) {
           if (
