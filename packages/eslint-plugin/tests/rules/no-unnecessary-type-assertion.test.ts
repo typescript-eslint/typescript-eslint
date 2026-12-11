@@ -54,16 +54,6 @@ declare const value: object;
 value as unknown as RecursiveMethod & { extra: true };
     `,
     `
-type RecursiveMethod<Options = {}> = (<NewOptions = {}>(
-  options: NewOptions,
-) => RecursiveMethod<Options & NewOptions>) &
-  ((command: string) => Promise<void>);
-
-declare const recursiveMethod: RecursiveMethod;
-
-recursiveMethod as RecursiveMethod & {};
-    `,
-    `
 function castToSubtype<T extends string>(value: string): T {
   return value as T;
 }
@@ -1237,6 +1227,67 @@ enum Color {
 
 declare const value: Color | 5;
 const other = value as number;
+    `,
+    `
+declare const overloaded: {
+  (a: string, b: number): void;
+  (a: string, b: number, c: number): void;
+};
+declare const rest: number[];
+(overloaded as (a: string, ...rest: number[]) => void)('', ...rest);
+    `,
+    `
+declare const fn: (a: string, b: number) => void;
+(
+  fn as {
+    (a: string, b: number): void;
+    (a: string, b: number, c: number): void;
+  }
+)('', 0, 0);
+    `,
+    `
+declare const Overloaded: {
+  new (a: string, b: number): object;
+  new (a: string, b: number, c: number): object;
+};
+declare const rest: number[];
+new (Overloaded as new (a: string, ...rest: number[]) => object)('', ...rest);
+    `,
+    `
+declare const fn: (a: string) => void;
+(fn as (a: string, b?: number) => void)('', 0);
+    `,
+    `
+declare const required: (a: string | undefined) => void;
+(required as (a?: string) => void)();
+    `,
+    `
+declare const fn: <T>(x: unknown) => void;
+const plain = fn as (x: unknown) => void;
+    `,
+    `
+declare const fn: (callback: (a: string, b: number) => void) => void;
+const rest = fn as (callback: (a: string, ...rest: number[]) => void) => void;
+    `,
+    `
+declare const fn: () => (a: string, b: number) => void;
+const rest = fn as () => (a: string, ...rest: number[]) => void;
+    `,
+    `
+function fn<T, U>(value: T & U) {
+  return value as U & T;
+}
+    `,
+    `
+function fn<T>(value: T & { m<A, B>(a: A, b: B): A }) {
+  return value as T & { m<B, A>(a: A, b: B): A };
+}
+    `,
+    `
+type R<T> = (x: R<[T]>) => void;
+type S<T> = (x: S<[T]>) => void;
+declare const r: R<string>;
+r as S<string>;
     `,
   ],
 
@@ -4329,6 +4380,114 @@ const value = get<string>() as string;
       output: `
 declare function get<T>(): T;
 const value = get<string>();
+      `,
+    },
+    {
+      code: `
+type F = (f: F, a: number) => void;
+type G = (g: G, b: number) => void;
+declare const f: F;
+const g = f as G;
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 17,
+          endLine: 5,
+          line: 5,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+type F = (f: F, a: number) => void;
+type G = (g: G, b: number) => void;
+declare const f: F;
+const g = f;
+      `,
+    },
+    {
+      code: `
+type Both<T, U> = T & U;
+function fn<T, U>(value: T & U) {
+  return value as Both<T, U>;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 29,
+          endLine: 4,
+          line: 4,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+type Both<T, U> = T & U;
+function fn<T, U>(value: T & U) {
+  return value;
+}
+      `,
+    },
+    {
+      code: `
+interface A {
+  a: 1;
+}
+interface B {
+  b: 1;
+}
+declare const x: A & B;
+x as B & A;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 11,
+          endLine: 9,
+          line: 9,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+interface A {
+  a: 1;
+}
+interface B {
+  b: 1;
+}
+declare const x: A & B;
+x;
+      `,
+    },
+    {
+      code: `
+type RecursiveMethod<Options = {}> = (<NewOptions = {}>(
+  options: NewOptions,
+) => RecursiveMethod<Options & NewOptions>) &
+  ((command: string) => Promise<void>);
+
+declare const recursiveMethod: RecursiveMethod;
+
+recursiveMethod as RecursiveMethod & {};
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 40,
+          endLine: 9,
+          line: 9,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+type RecursiveMethod<Options = {}> = (<NewOptions = {}>(
+  options: NewOptions,
+) => RecursiveMethod<Options & NewOptions>) &
+  ((command: string) => Promise<void>);
+
+declare const recursiveMethod: RecursiveMethod;
+
+recursiveMethod;
       `,
     },
   ],
