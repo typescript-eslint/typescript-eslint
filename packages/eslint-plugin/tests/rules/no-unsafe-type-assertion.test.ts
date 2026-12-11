@@ -1396,3 +1396,61 @@ function stringToNarrower<T extends string>(x: T) {
     ],
   });
 });
+
+describe('nested any assertions', () => {
+  ruleTester.run('no-unsafe-type-assertion', rule, {
+    assertionOptions: {
+      requireData: true,
+    },
+    valid: [
+      // nested `any` is only checked with `checkNested`
+      `
+declare const a: { b: any };
+a as { b: number };
+      `,
+      {
+        code: `
+declare const a: { b: any };
+a as { b: unknown };
+        `,
+        options: [{ checkNested: true }],
+      },
+    ],
+    invalid: [
+      {
+        code: `
+declare const a: { b: any };
+a as { b: number };
+        `,
+        errors: [
+          {
+            column: 1,
+            data: { path: 'b', type: '`any`' },
+            endColumn: 19,
+            endLine: 3,
+            line: 3,
+            messageId: 'unsafeOfNestedAnyTypeAssertion',
+          },
+        ],
+        options: [{ checkNested: true }],
+      },
+      {
+        code: `
+declare const a: { b: number };
+a as { b: any };
+        `,
+        errors: [
+          {
+            column: 1,
+            data: { path: 'b', type: '`any`' },
+            endColumn: 16,
+            endLine: 3,
+            line: 3,
+            messageId: 'unsafeToNestedAnyTypeAssertion',
+          },
+        ],
+        options: [{ checkNested: true }],
+      },
+    ],
+  });
+});

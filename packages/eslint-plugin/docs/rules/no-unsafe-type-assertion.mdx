@@ -50,6 +50,40 @@ const number = items[0] as number | string | undefined;
 </TabItem>
 </Tabs>
 
+## Options
+
+### `checkNested`
+
+{/* insert option description */}
+
+Examples of code for this rule with `{ checkNested: true }`:
+
+<Tabs>
+<TabItem value="❌ Incorrect">
+
+```ts option='{ "checkNested": true }'
+declare const withAnyValue: { value: any };
+
+withAnyValue as { value: string };
+```
+
+</TabItem>
+<TabItem value="✅ Correct">
+
+```ts option='{ "checkNested": true }'
+declare const withStringValue: { value: string };
+
+withStringValue as { value: string | number };
+```
+
+</TabItem>
+</Tabs>
+
+:::caution
+Some libraries type values with a nested `any` on purpose.
+For example, React's `JSX.Element` extends `ReactElement<any, any>`, so returning JSX from a function typed as returning `ReactNode` is reported.
+:::
+
 ## When Not To Use It
 
 If your codebase has many unsafe type assertions, then it may be difficult to enable this rule.

@@ -41,6 +41,76 @@ describe(isUnsafeAssignment, () => {
       });
     });
 
+    it('any in a nested property to a non-any', () => {
+      expect(
+        'const test: { a: { b: string } } = {} as { a: { b: any } };',
+      ).toHaveTypes({
+        pathStr: 'a.b',
+        receiverStr: '{ a: { b: string; }; }',
+        senderStr: '{ a: { b: any; }; }',
+      });
+    });
+
+    it('any in a generic position inside a property', () => {
+      expect(
+        'const test: { a: Set<string> } = {} as { a: Set<any> };',
+      ).toHaveTypes({
+        pathStr: 'a',
+        receiverStr: '{ a: Set<string>; }',
+        senderStr: '{ a: Set<any>; }',
+      });
+    });
+
+    it('any in a method return type to a non-any', () => {
+      expect(
+        'const test: { get(): string } = {} as { get(): any };',
+      ).toHaveTypes({
+        pathStr: 'get()',
+        receiverStr: '{ get(): string; }',
+        senderStr: '{ get(): any; }',
+      });
+    });
+
+    it('any in a construct signature return type to a non-any', () => {
+      expect('const test: new () => string = {} as new () => any;').toHaveTypes(
+        {
+          pathStr: '()',
+          receiverStr: 'new () => string',
+          senderStr: 'new () => any',
+        },
+      );
+    });
+
+    it('any in an index signature to a non-any', () => {
+      expect(
+        'const test: Record<number, string> = {} as Record<number, any>;',
+      ).toHaveTypes({
+        pathStr: '[number]',
+        receiverStr: 'Record<number, string>',
+        senderStr: 'Record<number, any>',
+      });
+    });
+
+    it('any in a numeric property to a number index signature', () => {
+      expect(
+        'const test: Record<number, string> = {} as { 0: any };',
+      ).toHaveTypes({
+        pathStr: '["0"]',
+        receiverStr: 'Record<number, string>',
+        senderStr: '{ 0: any; }',
+      });
+    });
+
+    it('any in a property of a union member', () => {
+      expect(
+        'const test: { a: string } | undefined = {} as { a: any } | undefined;',
+      ).toHaveTypes({
+        pathStr: 'a',
+        receiverStr: '{ a: string; } | undefined',
+        senderStr: '{ a: any; } | undefined',
+      });
+    });
+
     it('circular reference', () => {
       expect(`type T = [string, T[]];
         const test: T = ["string", []] as any;`).toHaveTypes({
@@ -110,6 +180,64 @@ describe(isUnsafeAssignment, () => {
       expect('const test: Map<string, string> = new Map();').toBeSafeAssignment(
         { passSenderNode: true },
       );
+    });
+
+    it('any in a nested property without checkNested', () => {
+      expect(
+        'const test: { a: string } = {} as { a: any };',
+      ).toBeSafeAssignment({ checkNested: false });
+    });
+
+    it('any in a nested property to a nested any', () => {
+      expect(
+        'const test: { a: { b: any } } = {} as { a: { b: any } };',
+      ).toBeSafeAssignment();
+    });
+
+    it('any in a nested property to a nested unknown', () => {
+      expect(
+        'const test: { a: unknown } = {} as { a: any };',
+      ).toBeSafeAssignment();
+    });
+
+    it('any in a property that the receiver does not have', () => {
+      expect(
+        'const test: { a: string } = {} as { a: string; b: any };',
+      ).toBeSafeAssignment();
+    });
+
+    it('any return type to a void return type', () => {
+      expect(
+        'const test: { fn: () => void } = {} as { fn: () => any };',
+      ).toBeSafeAssignment();
+    });
+
+    it('any in a non-numeric property to a number index signature', () => {
+      expect(
+        'const test: Record<number, string> = {} as { a: any };',
+      ).toBeSafeAssignment();
+    });
+
+    it('overloads are only compared with the ones they line up with', () => {
+      expect(`type O = {
+          f(a: 'x'): { v: string };
+          f(a: 'y'): { v: any };
+        };
+        const test: {
+          f(a: 'x'): { v: string };
+          f(a: 'y'): { v: any };
+        } = {} as O;`).toBeSafeAssignment({ declarationIndex: 1 });
+    });
+
+    it('Function to a function type', () => {
+      expect('const test: () => void = {} as Function;').toBeSafeAssignment();
+    });
+
+    it('recursive object types', () => {
+      expect(`type A = { self: A; value: string };
+        const test: A = {} as A & { other: number };`).toBeSafeAssignment({
+        declarationIndex: 1,
+      });
     });
 
     it('circular reference', () => {

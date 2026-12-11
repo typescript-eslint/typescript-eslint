@@ -110,6 +110,44 @@ function foo2(): unknown[] {
 }
 ```
 
+## Options
+
+### `checkNested`
+
+{/* insert option description */}
+
+Examples of code for this rule with `{ checkNested: true }`:
+
+<Tabs>
+<TabItem value="❌ Incorrect">
+
+```ts option='{ "checkNested": true }'
+declare const withAnyValue: { value: any };
+
+function foo(): { value: string } {
+  return withAnyValue;
+}
+```
+
+</TabItem>
+<TabItem value="✅ Correct">
+
+```ts option='{ "checkNested": true }'
+declare const withStringValue: { value: string };
+
+function foo(): { value: string } {
+  return withStringValue;
+}
+```
+
+</TabItem>
+</Tabs>
+
+:::caution
+Some libraries type values with a nested `any` on purpose.
+For example, React's `JSX.Element` extends `ReactElement<any, any>`, so returning JSX from a function typed as returning `ReactNode` is reported.
+:::
+
 ## Limitations
 
 `@typescript-eslint/no-unsafe-return` only checks for unsafely returning `any`, `any[]`, and (specifically in `async` functions) `Promise<any>`.

@@ -8,6 +8,81 @@ ruleTester.run('no-unsafe-argument', rule, {
     requireData: true,
   },
   valid: [
+    // nested `any` is only checked with `checkNested`
+    `
+declare function foo(arg: { a: number }): void;
+declare const x: { a: any };
+foo(x);
+    `,
+    {
+      code: `
+declare function foo(arg: { a: any }): void;
+declare const x: { a: number };
+foo(x);
+      `,
+      options: [{ checkNested: true }],
+    },
+    {
+      code: `
+declare function foo(arg: { a: unknown }): void;
+declare const x: { a: any };
+foo(x);
+      `,
+      options: [{ checkNested: true }],
+    },
+    {
+      code: `
+declare function foo(arg: { a: number } | { a: any }): void;
+declare const x: { a: any };
+foo(x);
+      `,
+      options: [{ checkNested: true }],
+    },
+    {
+      code: `
+declare function foo(arg: { a: number }): void;
+declare const x: { a: number; b: any };
+foo(x);
+      `,
+      options: [{ checkNested: true }],
+    },
+    {
+      code: `
+declare function foo(arg: () => void): void;
+declare const x: () => any;
+foo(x);
+      `,
+      options: [{ checkNested: true }],
+    },
+    {
+      code: `
+declare function foo(arg: () => void): void;
+declare const x: Function;
+foo(x as () => void);
+      `,
+      options: [{ checkNested: true }],
+    },
+    {
+      code: `
+declare function foo(arg: { a: number }): void;
+foo({ a: 1 as any });
+      `,
+      options: [{ checkNested: true }],
+    },
+    {
+      code: `
+declare function foo(arg: () => number): void;
+foo(() => 1 as any);
+      `,
+      options: [{ checkNested: true }],
+    },
+    {
+      code: `
+declare function foo(arg: ReadonlyMap<string, number>): void;
+foo(new Map());
+      `,
+      options: [{ checkNested: true }],
+    },
     // unknown function should be ignored
     `
 doesNotExist(1 as any);
@@ -541,6 +616,228 @@ foo\`\${arg}\`;
           messageId: 'unsafeArgument',
         },
       ],
+    },
+    {
+      code: `
+declare function foo(arg: { a: number }): void;
+declare const x: { a: any };
+foo(x);
+      `,
+      errors: [
+        {
+          column: 5,
+          data: {
+            path: 'a',
+            receiver: '`{ a: number; }`',
+            sender: '`{ a: any; }`',
+          },
+          endColumn: 6,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeNestedArgument',
+        },
+      ],
+      options: [{ checkNested: true }],
+    },
+    {
+      code: `
+declare function foo(arg: { bar: { a: number } }): void;
+declare const x: { bar: { a: any } };
+foo(x);
+      `,
+      errors: [
+        {
+          column: 5,
+          data: {
+            path: 'bar.a',
+            receiver: '`{ bar: { a: number; }; }`',
+            sender: '`{ bar: { a: any; }; }`',
+          },
+          endColumn: 6,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeNestedArgument',
+        },
+      ],
+      options: [{ checkNested: true }],
+    },
+    {
+      code: `
+declare function foo(arg: { get(): number }): void;
+declare const x: { get(): any };
+foo(x);
+      `,
+      errors: [
+        {
+          column: 5,
+          data: {
+            path: 'get()',
+            receiver: '`{ get(): number; }`',
+            sender: '`{ get(): any; }`',
+          },
+          endColumn: 6,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeNestedArgument',
+        },
+      ],
+      options: [{ checkNested: true }],
+    },
+    {
+      code: `
+declare function foo(arg: Record<string, number>): void;
+declare const x: Record<string, any>;
+foo(x);
+      `,
+      errors: [
+        {
+          column: 5,
+          data: {
+            path: '[string]',
+            receiver: '`Record<string, number>`',
+            sender: '`Record<string, any>`',
+          },
+          endColumn: 6,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeNestedArgument',
+        },
+      ],
+      options: [{ checkNested: true }],
+    },
+    {
+      code: `
+declare function foo(arg: Record<string, number>): void;
+declare const x: { a: any };
+foo(x);
+      `,
+      errors: [
+        {
+          column: 5,
+          data: {
+            path: 'a',
+            receiver: '`Record<string, number>`',
+            sender: '`{ a: any; }`',
+          },
+          endColumn: 6,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeNestedArgument',
+        },
+      ],
+      options: [{ checkNested: true }],
+    },
+    {
+      code: `
+declare function foo(arg: { b: string } | { a: number }): void;
+declare const x: { a: any } | { b: string };
+foo(x);
+      `,
+      errors: [
+        {
+          column: 5,
+          data: {
+            path: 'a',
+            receiver: '`{ b: string; } | { a: number; }`',
+            sender: '`{ a: any; } | { b: string; }`',
+          },
+          endColumn: 6,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeNestedArgument',
+        },
+      ],
+      options: [{ checkNested: true }],
+    },
+    {
+      code: `
+declare function foo(arg: { a: number; b: string }): void;
+declare const x: { a: any } & { b: string };
+foo(x);
+      `,
+      errors: [
+        {
+          column: 5,
+          data: {
+            path: 'a',
+            receiver: '`{ a: number; b: string; }`',
+            sender: '`{ a: any; } & { b: string; }`',
+          },
+          endColumn: 6,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeNestedArgument',
+        },
+      ],
+      options: [{ checkNested: true }],
+    },
+    {
+      code: `
+declare function foo(arg: { fn: () => string }): void;
+declare function fn(): string;
+declare function fn(): any;
+declare const x: { fn: typeof fn };
+foo(x);
+      `,
+      errors: [
+        {
+          column: 5,
+          data: {
+            path: 'fn()',
+            receiver: '`{ fn: () => string; }`',
+            sender: '`{ fn: { (): string; (): any; }; }`',
+          },
+          endColumn: 6,
+          endLine: 6,
+          line: 6,
+          messageId: 'unsafeNestedArgument',
+        },
+      ],
+      options: [{ checkNested: true }],
+    },
+    {
+      code: `
+declare function foo(arg: { 'a-b': number }): void;
+declare const x: { 'a-b': any };
+foo(x);
+      `,
+      errors: [
+        {
+          column: 5,
+          data: {
+            path: '["a-b"]',
+            receiver: "`{ 'a-b': number; }`",
+            sender: "`{ 'a-b': any; }`",
+          },
+          endColumn: 6,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeNestedArgument',
+        },
+      ],
+      options: [{ checkNested: true }],
+    },
+    {
+      code: `
+declare function foo(arg: { a: Set<number> }): void;
+declare const x: { a: Set<any> };
+foo(x);
+      `,
+      errors: [
+        {
+          column: 5,
+          data: {
+            path: 'a',
+            receiver: '`{ a: Set<number>; }`',
+            sender: '`{ a: Set<any>; }`',
+          },
+          endColumn: 6,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeNestedArgument',
+        },
+      ],
+      options: [{ checkNested: true }],
     },
   ],
 });

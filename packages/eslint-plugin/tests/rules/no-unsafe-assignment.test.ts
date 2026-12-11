@@ -13,6 +13,25 @@ ruleTester.run('no-unsafe-assignment', rule, {
     requireData: true,
   },
   valid: [
+    // nested `any` is only checked with `checkNested`
+    `
+declare const x: { a: any };
+const y: { a: number } = x;
+    `,
+    {
+      code: `
+declare const x: { a: number };
+const y: { a: any } = x;
+      `,
+      options: [{ checkNested: true }],
+    },
+    {
+      code: `
+declare const x: { a: any };
+const y: { a: unknown } = x;
+      `,
+      options: [{ checkNested: true }],
+    },
     'const x = 1;',
     'const x: number = 1;',
     `
@@ -925,6 +944,50 @@ const foo: Foo = { bar };
           messageId: 'anyAssignment',
         },
       ],
+    },
+    {
+      code: `
+declare const x: { a: any };
+const y: { a: number } = x;
+      `,
+      errors: [
+        {
+          column: 7,
+          data: {
+            path: 'a',
+            receiver: '`{ a: number; }`',
+            sender: '`{ a: any; }`',
+          },
+          endColumn: 27,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeNestedAssignment',
+        },
+      ],
+      options: [{ checkNested: true }],
+    },
+    {
+      code: `
+type Foo = { bar: { a: number } };
+type Inner = { a: any };
+declare const bar: Inner;
+const foo: Foo = { bar };
+      `,
+      errors: [
+        {
+          column: 20,
+          data: {
+            path: 'a',
+            receiver: '`{ a: number; }`',
+            sender: '`Inner`',
+          },
+          endColumn: 23,
+          endLine: 5,
+          line: 5,
+          messageId: 'unsafeNestedAssignment',
+        },
+      ],
+      options: [{ checkNested: true }],
     },
   ],
 });

@@ -18,6 +18,22 @@ ruleTester.run('no-unsafe-return', rule, {
     requireData: true,
   },
   valid: [
+    // nested `any` is only checked with `checkNested`
+    `
+declare const x: { a: any };
+function foo(): { a: number } {
+  return x;
+}
+    `,
+    {
+      code: `
+declare const x: { a: any };
+function foo(): { a: unknown } {
+  return x;
+}
+      `,
+      options: [{ checkNested: true }],
+    },
     `
 function foo() {
   return;
@@ -85,7 +101,7 @@ function foo(): object {
   return Promise.resolve({} as any);
 }
     `,
-    // TODO - this should error, but it's hard to detect, as the type references are different
+    // only reported with `checkNested`
     `
 function foo(): ReadonlySet<number> {
   return new Set<any>();
@@ -857,6 +873,51 @@ async function foo() {
           messageId: 'unsafeReturn',
         },
       ],
+    },
+    {
+      code: `
+function foo(): ReadonlySet<number> {
+  return new Set<any>();
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: {
+            path: 'entries()',
+            receiver: 'ReadonlySet<number>',
+            sender: 'Set<any>',
+          },
+          endColumn: 25,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeNestedReturnAssignment',
+        },
+      ],
+      options: [{ checkNested: true }],
+    },
+    {
+      code: `
+declare const x: { a: any };
+function foo(): { a: number } {
+  return x;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: {
+            path: 'a',
+            receiver: '{ a: number; }',
+            sender: '{ a: any; }',
+          },
+          endColumn: 12,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeNestedReturnAssignment',
+        },
+      ],
+      options: [{ checkNested: true }],
     },
   ],
 });

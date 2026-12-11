@@ -82,6 +82,42 @@ declare function foo(arg1: unknown, arg2: Set<unknown>, arg3: unknown[]): void;
 foo(1 as any, new Set<any>(), [] as any[]);
 ```
 
+## Options
+
+### `checkNested`
+
+{/* insert option description */}
+
+Examples of code for this rule with `{ checkNested: true }`:
+
+<Tabs>
+<TabItem value="❌ Incorrect">
+
+```ts option='{ "checkNested": true }'
+declare function foo(arg: { value: string }): void;
+declare const withAnyValue: { value: any };
+
+foo(withAnyValue);
+```
+
+</TabItem>
+<TabItem value="✅ Correct">
+
+```ts option='{ "checkNested": true }'
+declare function foo(arg: { value: string }): void;
+declare const withStringValue: { value: string };
+
+foo(withStringValue);
+```
+
+</TabItem>
+</Tabs>
+
+:::caution
+Some libraries type values with a nested `any` on purpose.
+For example, React's `JSX.Element` extends `ReactElement<any, any>`, so returning JSX from a function typed as returning `ReactNode` is reported.
+:::
+
 ## When Not To Use It
 
 If your codebase has many existing `any`s or areas of unsafe code, it may be difficult to enable this rule.
