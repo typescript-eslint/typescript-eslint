@@ -169,7 +169,7 @@ type U = T & string;
   invalid: [
     {
       code: `
-type Other = 'cool' | 'beans';
+type Other = 'beans' | 'cool';
 type Combined = Other | string;
       `,
       errors: [
