@@ -298,32 +298,78 @@ export default createRule({
       }
     }
 
-    // A destructuring pattern has a declared target type when it, or a
-    // pattern that contains it, has a type annotation.
-    function hasDeclaredType(node: TSESTree.Node): boolean {
-      switch (node.type) {
-        case AST_NODE_TYPES.ArrayPattern:
-        case AST_NODE_TYPES.AssignmentPattern:
-        case AST_NODE_TYPES.ObjectPattern:
-        case AST_NODE_TYPES.RestElement:
-          return !!node.typeAnnotation || hasDeclaredType(node.parent);
+    // Whether the checker knows the type of the value destructured by a
+    // pattern without inferring it from the pattern itself: from a type
+    // annotation, from the signature of a contextually typed function, or from
+    // the value destructured by the enclosing object pattern.
+    function hasSourceType(
+      pattern: TSESTree.ArrayPattern | TSESTree.ObjectPattern,
+    ): boolean {
+      if (pattern.typeAnnotation) {
+        return true;
+      }
+
+      const target =
+        pattern.parent.type === AST_NODE_TYPES.AssignmentPattern
+          ? pattern.parent
+          : pattern;
+      const parent = target.parent;
+      switch (parent.type) {
+        case AST_NODE_TYPES.ArrowFunctionExpression:
+        case AST_NODE_TYPES.FunctionExpression:
+          return hasContextualSignature(parent);
         case AST_NODE_TYPES.Property:
-          return hasDeclaredType(node.parent);
+          return (
+            !parent.computed &&
+            hasDestructuredValue(parent.parent as TSESTree.ObjectPattern)
+          );
         default:
           return false;
       }
     }
 
-    // A value destructured by a pattern without a declared type has no
-    // target type: its contextual type is only implied by the pattern's
-    // defaults. Asking the checker for it checks those defaults before they
-    // are contextually typed, which caches `any` for the parameters of
-    // function defaults and leaks into other rules (#13274).
-    function isPatternWithoutDeclaredType(node: TSESTree.Node): boolean {
+    function hasContextualSignature(
+      node: TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression,
+    ): boolean {
+      const type = checker.getContextualType(
+        services.esTreeNodeToTSNodeMap.get(node) as ts.Expression,
+      );
+      return (
+        !!type &&
+        tsutils
+          .unionConstituents(type)
+          .flatMap(part => part.getCallSignatures()).length === 1
+      );
+    }
+
+    // The checker reads the value destructured by a top-level pattern from
+    // its initializer, but not the value of a pattern nested in another one.
+    function hasDestructuredValue(pattern: TSESTree.ObjectPattern): boolean {
+      if (hasSourceType(pattern)) {
+        return true;
+      }
+
+      const parent = pattern.parent;
+      if (parent.type === AST_NODE_TYPES.VariableDeclarator) {
+        return parent.init != null;
+      }
+      return (
+        parent.type === AST_NODE_TYPES.AssignmentPattern &&
+        parent.parent.type !== AST_NODE_TYPES.ArrayPattern &&
+        parent.parent.type !== AST_NODE_TYPES.Property
+      );
+    }
+
+    // Without a source type, the contextual type of a pattern's initializer
+    // is only implied by the pattern's defaults. Asking the checker for it
+    // checks those defaults before they are contextually typed, which caches
+    // `any` for the parameters of function defaults and leaks into other
+    // rules (#13274).
+    function isPatternWithoutSourceType(node: TSESTree.Node): boolean {
       return (
         (node.type === AST_NODE_TYPES.ArrayPattern ||
           node.type === AST_NODE_TYPES.ObjectPattern) &&
-        !hasDeclaredType(node)
+        !hasSourceType(node)
       );
     }
 
@@ -356,7 +402,7 @@ export default createRule({
         }
       },
       AssignmentPattern(node) {
-        if (!isPatternWithoutDeclaredType(node.left)) {
+        if (!isPatternWithoutSourceType(node.left)) {
           checkSite(node.right);
         }
       },
@@ -402,7 +448,7 @@ export default createRule({
         checkSite(node.expression);
       },
       VariableDeclarator(node) {
-        if (node.init && !isPatternWithoutDeclaredType(node.id)) {
+        if (node.init && !isPatternWithoutSourceType(node.id)) {
           checkSite(node.init);
         }
       },
