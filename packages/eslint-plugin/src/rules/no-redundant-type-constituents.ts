@@ -180,10 +180,6 @@ function isNodeInsideReturnType(node: TSESTree.TSUnionType): boolean {
   );
 }
 
-/**
- * Flattens inline unions such as `(0 | 1)` into their members, each of which
- * can be removed on its own.
- */
 function flattenUnionTypeNodes(
   typeNode: TSESTree.TypeNode,
 ): TSESTree.TypeNode[] {
@@ -259,7 +255,7 @@ export default createRule({
       }
 
       if (typeNode.type === AST_NODE_TYPES.TSUnionType) {
-        return typeNode.types.flatMap(getTypeNodeTypePartFlagsCached);
+        return typeNode.types.flatMap(getTypeNodeTypePartFlags);
       }
 
       const nodeType = services.getTypeAtLocation(typeNode);
@@ -426,7 +422,10 @@ export default createRule({
           PrimitiveTypeFlag,
           TypeNodeWithValue[]
         >();
-        const seenPrimitiveTypes = new Set<PrimitiveTypeFlag>();
+        const seenPrimitiveTypes = new Map<
+          PrimitiveTypeFlag,
+          TSESTree.TypeNode[]
+        >();
 
         function checkUnionBottomAndTopTypes(
           { typeFlags, typeName }: TypeFlagsWithName,
@@ -502,35 +501,50 @@ export default createRule({
 
             for (const primitiveTypeFlag of primitiveTypeFlags) {
               if ((typePart.typeFlags & primitiveTypeFlag) !== 0) {
-                seenPrimitiveTypes.add(primitiveTypeFlag);
+                addToMapGroup(
+                  seenPrimitiveTypes,
+                  primitiveTypeFlag,
+                  memberTypeNode,
+                );
               }
             }
           }
         }
 
-        function isOverriddenLiteral({
-          typeFlags,
-        }: TypeFlagsWithName): boolean {
-          const primitiveTypeFlag = literalToPrimitiveTypeFlags[
-            typeFlags as keyof typeof literalToPrimitiveTypeFlags
-          ] as PrimitiveTypeFlag | undefined;
-
-          return (
-            primitiveTypeFlag != null &&
-            seenPrimitiveTypes.has(primitiveTypeFlag)
-          );
-        }
-
-        // A member such as a type alias reference can only be removed from
-        // the union if all of its parts are overridden, e.g. not `B` in
-        // `type B = 'a' | string[]; type T = B | string;`
-        function isMemberTypeNodeOverridden(
+        function isTypePartOverridden(
+          { typeFlags }: TypeFlagsWithName,
           memberTypeNode: TSESTree.TypeNode,
         ): boolean {
-          return getTypeNodeTypePartFlagsCached(memberTypeNode).every(
-            isOverriddenLiteral,
-          );
+          const literalPrimitiveTypeFlag = literalToPrimitiveTypeFlags[
+            typeFlags as keyof typeof literalToPrimitiveTypeFlags
+          ] as PrimitiveTypeFlag | undefined;
+          if (literalPrimitiveTypeFlag != null) {
+            return seenPrimitiveTypes.has(literalPrimitiveTypeFlag);
+          }
+
+          for (const [
+            primitiveTypeFlag,
+            memberTypeNodes,
+          ] of seenPrimitiveTypes) {
+            if ((typeFlags & primitiveTypeFlag) !== 0) {
+              return memberTypeNodes.some(other => other !== memberTypeNode);
+            }
+          }
+
+          return false;
         }
+
+        // A member such as an alias can only be removed from the union if
+        // everything in it is overridden by the rest of the union
+        const overriddenMemberTypeNodes = new Set(
+          typeNodesWithMembers
+            .map(({ memberTypeNode }) => memberTypeNode)
+            .filter(memberTypeNode =>
+              getTypeNodeTypePartFlagsCached(memberTypeNode).every(typePart =>
+                isTypePartOverridden(typePart, memberTypeNode),
+              ),
+            ),
+        );
 
         interface TypeFlagWithText {
           literalValue: unknown;
@@ -544,8 +558,7 @@ export default createRule({
 
         // For each primitive type of all the seen literal types,
         // if there was a primitive type seen that overrides it,
-        // upsert the literal text and primitive type under the backing type node,
-        // as long as the member it comes from is overridden as a whole
+        // upsert the literal text and primitive type under the backing type node
         for (const [primitiveTypeFlag, typeNodesWithText] of seenLiteralTypes) {
           if (seenPrimitiveTypes.has(primitiveTypeFlag)) {
             for (const {
@@ -553,7 +566,7 @@ export default createRule({
               memberTypeNode,
               typeNode,
             } of typeNodesWithText) {
-              if (isMemberTypeNodeOverridden(memberTypeNode)) {
+              if (overriddenMemberTypeNodes.has(memberTypeNode)) {
                 addToMapGroup(overriddenTypeNodes, typeNode, {
                   literalValue,
                   primitiveTypeFlag,

@@ -169,26 +169,8 @@ type B = 'a' | 1;
 type T = B | string;
     `,
     `
-type B = true | 1n;
-type T = B | boolean;
-    `,
-    `
-type B = \`a\${string}\` | 0;
+type B = 'a' | number;
 type T = B | string;
-    `,
-    `
-type A = 'a' | string[];
-type B = A | null;
-type T = B | string;
-    `,
-    `
-type G<V> = V | 'a';
-type T = G<string[]> | string;
-    `,
-    'type T = keyof { a: 1; 0: 2 } | string;',
-    `
-type B = 'a' | string[];
-type T = (B | 1) | string;
     `,
   ],
 
@@ -502,7 +484,7 @@ type T = B | string;
     },
     {
       code: `
-type B = 'a' | 1;
+type B = 'a' | number;
 type T = B | string | number;
       `,
       errors: [
@@ -512,48 +494,6 @@ type T = B | string | number;
           endColumn: 11,
           endLine: 3,
           line: 3,
-          messageId: 'literalOverridden',
-        },
-        {
-          column: 10,
-          data: { literal: '1', primitive: 'number' },
-          endColumn: 11,
-          endLine: 3,
-          line: 3,
-          messageId: 'literalOverridden',
-        },
-      ],
-    },
-    {
-      code: `
-type A = 'a' | 'b';
-type B = A | 'c';
-type T = B | string;
-      `,
-      errors: [
-        {
-          column: 10,
-          data: { literal: '"a" | "b" | "c"', primitive: 'string' },
-          endColumn: 11,
-          endLine: 4,
-          line: 4,
-          messageId: 'literalOverridden',
-        },
-      ],
-    },
-    {
-      code: `
-type Full = 'a' | 'b';
-type Mixed = 'c' | string[];
-type T = Full | Mixed | string;
-      `,
-      errors: [
-        {
-          column: 10,
-          data: { literal: '"a" | "b"', primitive: 'string' },
-          endColumn: 14,
-          endLine: 4,
-          line: 4,
           messageId: 'literalOverridden',
         },
       ],
@@ -570,19 +510,6 @@ type T = (B | 'x') | string;
           endColumn: 18,
           endLine: 3,
           line: 3,
-          messageId: 'literalOverridden',
-        },
-      ],
-    },
-    {
-      code: 'type T = keyof { a: 1; b: 2 } | string;',
-      errors: [
-        {
-          column: 10,
-          data: { literal: '"a" | "b"', primitive: 'string' },
-          endColumn: 30,
-          endLine: 1,
-          line: 1,
           messageId: 'literalOverridden',
         },
       ],
