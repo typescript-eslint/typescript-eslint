@@ -298,6 +298,81 @@ export default createRule({
       }
     }
 
+    // Whether the checker knows the type of the value destructured by a
+    // pattern without inferring it from the pattern itself: from a type
+    // annotation, from the signature of a contextually typed function, or from
+    // the value destructured by the enclosing object pattern.
+    function hasSourceType(
+      pattern: TSESTree.ArrayPattern | TSESTree.ObjectPattern,
+    ): boolean {
+      if (pattern.typeAnnotation) {
+        return true;
+      }
+
+      const target =
+        pattern.parent.type === AST_NODE_TYPES.AssignmentPattern
+          ? pattern.parent
+          : pattern;
+      const parent = target.parent;
+      switch (parent.type) {
+        case AST_NODE_TYPES.ArrowFunctionExpression:
+        case AST_NODE_TYPES.FunctionExpression:
+          return hasContextualSignature(parent);
+        case AST_NODE_TYPES.Property:
+          return (
+            !parent.computed &&
+            hasDestructuredValue(parent.parent as TSESTree.ObjectPattern)
+          );
+        default:
+          return false;
+      }
+    }
+
+    function hasContextualSignature(
+      node: TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression,
+    ): boolean {
+      const type = checker.getContextualType(
+        services.esTreeNodeToTSNodeMap.get(node) as ts.Expression,
+      );
+      return (
+        !!type &&
+        tsutils
+          .unionConstituents(type)
+          .flatMap(part => part.getCallSignatures()).length === 1
+      );
+    }
+
+    // The checker reads the value destructured by a top-level pattern from
+    // its initializer, but not the value of a pattern nested in another one.
+    function hasDestructuredValue(pattern: TSESTree.ObjectPattern): boolean {
+      if (hasSourceType(pattern)) {
+        return true;
+      }
+
+      const parent = pattern.parent;
+      if (parent.type === AST_NODE_TYPES.VariableDeclarator) {
+        return parent.init != null;
+      }
+      return (
+        parent.type === AST_NODE_TYPES.AssignmentPattern &&
+        parent.parent.type !== AST_NODE_TYPES.ArrayPattern &&
+        parent.parent.type !== AST_NODE_TYPES.Property
+      );
+    }
+
+    // Without a source type, the contextual type of a pattern's initializer
+    // is only implied by the pattern's defaults. Asking the checker for it
+    // checks those defaults before they are contextually typed, which caches
+    // `any` for the parameters of function defaults and leaks into other
+    // rules (#13274).
+    function isPatternWithoutSourceType(node: TSESTree.Node): boolean {
+      return (
+        (node.type === AST_NODE_TYPES.ArrayPattern ||
+          node.type === AST_NODE_TYPES.ObjectPattern) &&
+        !hasSourceType(node)
+      );
+    }
+
     function checkArguments(
       node: TSESTree.CallExpression | TSESTree.NewExpression,
     ): void {
@@ -327,7 +402,9 @@ export default createRule({
         }
       },
       AssignmentPattern(node) {
-        checkSite(node.right);
+        if (!isPatternWithoutSourceType(node.left)) {
+          checkSite(node.right);
+        }
       },
       CallExpression: checkArguments,
       ConditionalExpression(node) {
@@ -371,7 +448,7 @@ export default createRule({
         checkSite(node.expression);
       },
       VariableDeclarator(node) {
-        if (node.init) {
+        if (node.init && !isPatternWithoutSourceType(node.id)) {
           checkSite(node.init);
         }
       },
