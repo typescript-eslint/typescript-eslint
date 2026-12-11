@@ -497,12 +497,36 @@ export default createRule({
           TypeFlagWithText[]
         >();
 
+        function isConstituentFullyOverridden(
+          typeNode: TSESTree.TypeNode,
+        ): boolean {
+          if (typeNode.type !== AST_NODE_TYPES.TSTypeReference) {
+            return true;
+          }
+          const typeParts = getTypeNodeTypePartFlagsCached(typeNode);
+          if (typeParts.length < 2) {
+            return true;
+          }
+          return typeParts.every(({ typeFlags }) =>
+            literalTypeFlags.some(
+              literalTypeFlag =>
+                typeFlags === literalTypeFlag &&
+                seenPrimitiveTypes.has(
+                  literalToPrimitiveTypeFlags[literalTypeFlag],
+                ),
+            ),
+          );
+        }
+
         // For each primitive type of all the seen literal types,
         // if there was a primitive type seen that overrides it,
         // upsert the literal text and primitive type under the backing type node
         for (const [primitiveTypeFlag, typeNodesWithText] of seenLiteralTypes) {
           if (seenPrimitiveTypes.has(primitiveTypeFlag)) {
             for (const { literalValue, typeNode } of typeNodesWithText) {
+              if (!isConstituentFullyOverridden(typeNode)) {
+                continue;
+              }
               addToMapGroup(overriddenTypeNodes, typeNode, {
                 literalValue,
                 primitiveTypeFlag,

@@ -9,6 +9,11 @@ ruleTester.run('no-redundant-type-constituents', rule, {
   },
   valid: [
     `
+type Symbols = string[] | 'nope';
+type Primitives = string | null;
+type Combined = Symbols | Primitives;
+    `,
+    `
 type T = any;
 type U = T;
     `,
@@ -162,6 +167,22 @@ type U = T & string;
   ],
 
   invalid: [
+    {
+      code: `
+type Other = 'beans' | 'cool';
+type Combined = Other | string;
+      `,
+      errors: [
+        {
+          column: 17,
+          data: { literal: '"beans" | "cool"', primitive: 'string' },
+          endColumn: 22,
+          endLine: 3,
+          line: 3,
+          messageId: 'literalOverridden',
+        },
+      ],
+    },
     {
       code: 'type T = number | any;',
       errors: [
