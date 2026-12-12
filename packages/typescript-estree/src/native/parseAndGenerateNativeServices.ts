@@ -8,8 +8,6 @@ import type {
 } from '@typescript/native/sync';
 import type * as ts from 'typescript';
 
-import { SyntaxKind as NativeSyntaxKind } from '@typescript/native/ast';
-
 import type { ParseAndGenerateServicesResult } from '../parser';
 import type { TSESTreeOptions } from '../parser-options';
 import type { ParseSettings } from '../parseSettings';
@@ -22,92 +20,9 @@ import { getFirstSemanticOrSyntacticError } from '../semantic-or-syntactic-error
 import { getNativeProjectService } from './createNativeProjectService';
 import { createNativeChecker } from './nativeCheckerAdapter';
 import { createNativeNodeAdapter } from './nativeNodeAdapter';
+import { collectPrefetchNodes } from './nativePrefetch';
 import { createNativeProgram } from './nativeProgramAdapter';
 import { createNativeTypeAdapter } from './nativeTypeAdapter';
-
-const PREFETCH_KINDS = new Set(
-  Object.entries(NativeSyntaxKind)
-    .filter(
-      ([name, value]) =>
-        typeof value === 'number' &&
-        /Expression$|Literal$|^Identifier$|^FunctionDeclaration$|^(?:False|Null|Super|This|True)Keyword$/.test(
-          name,
-        ),
-    )
-    .map(([, value]) => value as NativeSyntaxKind),
-);
-
-const NAME_PREFETCH_PARENT_KINDS = new Set([
-  NativeSyntaxKind.ShorthandPropertyAssignment,
-  NativeSyntaxKind.VariableDeclaration,
-]);
-
-const UNTYPED_IDENTIFIER_PARENT_KINDS = new Set([
-  NativeSyntaxKind.ExportSpecifier,
-  NativeSyntaxKind.ImportClause,
-  NativeSyntaxKind.ImportSpecifier,
-  NativeSyntaxKind.NamespaceExport,
-  NativeSyntaxKind.NamespaceImport,
-  NativeSyntaxKind.QualifiedName,
-  NativeSyntaxKind.TypeReference,
-]);
-
-/** Rules ask after an identifier's type where it is a value, rarely where it names something. */
-function isTypedIdentifier(node: NativeNode) {
-  const { parent } = node;
-  return (
-    !UNTYPED_IDENTIFIER_PARENT_KINDS.has(parent.kind) &&
-    ((parent as NativeNode & { name?: NativeNode }).name !== node ||
-      NAME_PREFETCH_PARENT_KINDS.has(parent.kind))
-  );
-}
-
-const CALL_KINDS = new Set([
-  NativeSyntaxKind.CallExpression,
-  NativeSyntaxKind.NewExpression,
-]);
-
-function isContextualTypeCandidate(node: NativeNode) {
-  switch (node.parent.kind) {
-    case NativeSyntaxKind.CallExpression:
-    case NativeSyntaxKind.NewExpression:
-      return (
-        (
-          node.parent as NativeNode & { arguments?: readonly NativeNode[] }
-        ).arguments?.includes(node) ?? false
-      );
-    case NativeSyntaxKind.PropertyAssignment:
-    case NativeSyntaxKind.ReturnStatement:
-    case NativeSyntaxKind.ShorthandPropertyAssignment:
-      return true;
-    default:
-      return false;
-  }
-}
-
-function collectPrefetchNodes(sourceFile: NativeSourceFile) {
-  const calls: NativeNode[] = [];
-  const contextual: NativeNode[] = [];
-  const typed: NativeNode[] = [];
-  const visit = (node: NativeNode): void => {
-    if (CALL_KINDS.has(node.kind)) {
-      calls.push(node);
-    }
-    if (isContextualTypeCandidate(node)) {
-      contextual.push(node);
-    }
-    if (
-      node.kind === NativeSyntaxKind.Identifier
-        ? isTypedIdentifier(node)
-        : PREFETCH_KINDS.has(node.kind)
-    ) {
-      typed.push(node);
-    }
-    node.forEachChild(visit);
-  };
-  sourceFile.forEachChild(visit);
-  return { calls, contextual, typed };
-}
 
 /** Classic's `parseDiagnostics` leave out the grammar errors that `getJSSyntacticDiagnosticsForFile` adds for JavaScript files. */
 const JS_ONLY_SYNTACTIC_CODES = new Set([
@@ -192,7 +107,7 @@ export function parseAndGenerateNativeServices<
   nodeAdapter.releaseChildren(context.sourceFile);
   if (!prefetchedSourceFiles.has(context.sourceFile)) {
     prefetchedSourceFiles.add(context.sourceFile);
-    const wrap = (nodes: NativeNode[]) =>
+    const wrap = (nodes: readonly NativeNode[]) =>
       nodes.map(node => nodeAdapter.wrapNode(node));
     const { calls, contextual, typed } = collectPrefetchNodes(
       context.sourceFile,
