@@ -1117,6 +1117,60 @@ o.fn('a', true);
       `,
       options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
     },
+    {
+      code: `
+interface A {
+  /** @deprecated reason A */
+  fn<T extends string>(x: T, y?: number): void;
+}
+interface B {
+  /** @deprecated reason B */
+  fn(x: number): void;
+  fn<T extends string>(x: T, y?: number): void;
+}
+declare const o: A | B;
+o.fn('hello');
+o.fn('hello', 1);
+      `,
+      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated reason A */
+  fn<T extends string>(x: T): void;
+}
+interface B {
+  fn<T extends string>(x: T): void;
+  fn(x: any): void;
+}
+declare const o: A | B;
+o.fn('hello');
+      `,
+      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated reason A */
+  fn(): void;
+}
+declare const o: A | Record<string, () => void>;
+o.fn();
+      `,
+      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated reason A */
+  fn: any;
+}
+declare const o: A | { fn(): void };
+o.fn();
+      `,
+      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
+    },
   ],
   invalid: [
     {
@@ -1563,6 +1617,60 @@ new lib.Ctor();
       options: [
         { allow: [{ from: 'file', name: 'LibA', properties: 'Ctor' }] },
       ],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated reason A */
+  fn<T extends string>(x: T): void;
+}
+interface B {
+  /** @deprecated reason B1 */
+  fn<T extends string>(x: T): void;
+  /** @deprecated reason B2 */
+  fn(x: any): void;
+}
+declare const o: A | B;
+o.fn('hello');
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'fn', reason: 'reason B1' },
+          endColumn: 5,
+          endLine: 13,
+          line: 13,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated reason A */
+  fn<T extends string>(x: T): void;
+}
+interface B {
+  fn<T extends string>(x: T): void;
+  /** @deprecated reason B */
+  fn(x: any): void;
+}
+declare const o: A | B;
+declare const args: ['hello'];
+o.fn(...args);
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'fn', reason: 'reason B' },
+          endColumn: 5,
+          endLine: 13,
+          line: 13,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
     },
     {
       code: `

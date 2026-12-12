@@ -229,52 +229,12 @@ export default createRule<Options, MessageIds>({
       return displayParts ? ts.displayPartsToString(displayParts) : '';
     }
 
-    function isRestParameter(param: ts.Symbol): boolean {
-      const decl = param.getDeclarations()?.[0];
-      return (
-        decl != null && ts.isParameter(decl) && decl.dotDotDotToken != null
-      );
-    }
-
-    function isOptionalParameter(param: ts.Symbol): boolean {
-      if (tsutils.isSymbolFlagSet(param, ts.SymbolFlags.Optional)) {
-        return true;
-      }
-      const decl = param.getDeclarations()?.[0];
-      return (
-        decl != null &&
-        ts.isParameter(decl) &&
-        (decl.questionToken != null || decl.initializer != null)
-      );
-    }
-
     function isArgAssignableToType(
       argType: ts.Type,
       targetType: ts.Type,
     ): boolean {
       if (checker.isTypeAssignableTo(argType, targetType)) {
         return true;
-      }
-
-      const targetHasTypeParam = targetType.isUnion()
-        ? targetType.types.some(sub =>
-            tsutils.isTypeFlagSet(sub, ts.TypeFlags.TypeParameter),
-          )
-        : tsutils.isTypeFlagSet(targetType, ts.TypeFlags.TypeParameter);
-      if (!targetHasTypeParam) {
-        return false;
-      }
-
-      if (argType.isUnion()) {
-        return argType.types.every(subArg =>
-          isArgAssignableToType(subArg, targetType),
-        );
-      }
-
-      if (targetType.isUnion()) {
-        return targetType.types.some(subTarget =>
-          isArgAssignableToType(argType, subTarget),
-        );
       }
 
       if (tsutils.isTypeFlagSet(targetType, ts.TypeFlags.TypeParameter)) {
@@ -285,128 +245,25 @@ export default createRule<Options, MessageIds>({
       return false;
     }
 
-    function matchesRestArgs(
-      restArgs: ts.Type[],
-      restParamType: ts.Type,
-    ): boolean {
-      if (tsutils.isTypeFlagSet(restParamType, ts.TypeFlags.TypeParameter)) {
-        const constraint = checker.getBaseConstraintOfType(restParamType);
-        return constraint == null || matchesRestArgs(restArgs, constraint);
-      }
-
-      if (restParamType.isUnion()) {
-        return restParamType.types.some(sub => matchesRestArgs(restArgs, sub));
-      }
-
-      if (checker.isTupleType(restParamType)) {
-        const { elementFlags, minLength } = restParamType.target;
-        const typeArgs = checker.getTypeArguments(restParamType);
-        const variableFlag = ts.ElementFlags.Rest | ts.ElementFlags.Variadic;
-        const varIndex = elementFlags.findIndex(
-          flag => (flag & variableFlag) !== 0,
-        );
-        if (varIndex === -1) {
-          return (
-            restArgs.length >= minLength &&
-            restArgs.length <= typeArgs.length &&
-            restArgs.every((arg, i) => isArgAssignableToType(arg, typeArgs[i]))
-          );
-        }
-
-        if (
-          elementFlags
-            .slice(varIndex + 1)
-            .some(
-              flag => (flag & (variableFlag | ts.ElementFlags.Optional)) !== 0,
-            )
-        ) {
-          return false;
-        }
-
-        const fixedMin = elementFlags.filter(
-          flag => (flag & ts.ElementFlags.Required) !== 0,
-        ).length;
-        const suffixCount = typeArgs.length - 1 - varIndex;
-        const restEnd = restArgs.length - suffixCount;
-        if (
-          restArgs.length < fixedMin ||
-          restEnd < 0 ||
-          (restEnd < varIndex &&
-            elementFlags
-              .slice(restEnd, varIndex)
-              .some(flag => (flag & ts.ElementFlags.Required) !== 0))
-        ) {
-          return false;
-        }
-
-        for (let i = 0; i < Math.min(varIndex, restEnd); i++) {
-          if (!isArgAssignableToType(restArgs[i], typeArgs[i])) {
-            return false;
-          }
-        }
-        for (let j = 0; j < suffixCount; j++) {
-          if (
-            !isArgAssignableToType(
-              restArgs[restEnd + j],
-              typeArgs[varIndex + 1 + j],
-            )
-          ) {
-            return false;
-          }
-        }
-
-        if ((elementFlags[varIndex] & ts.ElementFlags.Variadic) !== 0) {
-          return matchesRestArgs(
-            restArgs.slice(varIndex, restEnd),
-            typeArgs[varIndex],
-          );
-        }
-        for (let i = varIndex; i < restEnd; i++) {
-          if (!isArgAssignableToType(restArgs[i], typeArgs[varIndex])) {
-            return false;
-          }
-        }
-        return true;
-      }
-
-      if (restArgs.length === 0) {
-        return true;
-      }
-
-      const restElemType = checker.getIndexTypeOfType(
-        restParamType,
-        ts.IndexKind.Number,
-      );
-      return (
-        restElemType == null ||
-        restArgs.every(arg => isArgAssignableToType(arg, restElemType))
-      );
-    }
-
     function isOverloadMatch(
       sig: ts.Signature,
       argTypes: ts.Type[],
       tsNode: ts.Node,
     ): boolean {
       const params = sig.getParameters();
-      const lastParam = params.at(-1);
-      const hasRestParam = lastParam != null && isRestParameter(lastParam);
-
-      if (!hasRestParam && argTypes.length > params.length) {
+      if (argTypes.length > params.length) {
         return false;
       }
 
       return params.every((param, index) => {
-        if (hasRestParam && index === params.length - 1) {
-          return matchesRestArgs(
-            argTypes.slice(index),
-            checker.getTypeOfSymbolAtLocation(param, tsNode),
-          );
-        }
-
         const argType = argTypes.at(index);
         if (argType == null) {
-          return isOptionalParameter(param);
+          const decl = param.getDeclarations()?.[0];
+          return (
+            decl != null &&
+            ts.isParameter(decl) &&
+            (decl.questionToken != null || decl.initializer != null)
+          );
         }
 
         return isArgAssignableToType(
@@ -428,13 +285,7 @@ export default createRule<Options, MessageIds>({
       const signatureKind =
         callParent.type === AST_NODE_TYPES.NewExpression
           ? ts.SignatureKind.Construct
-          : callParent.type === AST_NODE_TYPES.CallExpression ||
-              callParent.type === AST_NODE_TYPES.TaggedTemplateExpression
-            ? ts.SignatureKind.Call
-            : undefined;
-      if (signatureKind == null) {
-        return getJsDocDeprecation(propSymbol);
-      }
+          : ts.SignatureKind.Call;
 
       const tsNode = services.esTreeNodeToTSNodeMap.get(callLikeNode);
       const propType = checker.getNonNullableType(
