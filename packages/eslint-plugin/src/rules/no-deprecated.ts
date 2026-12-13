@@ -229,8 +229,16 @@ export default createRule<Options, MessageIds>({
     function getPropertyDeprecation(
       type: ts.Type,
       propertyName: string,
+      skipNonObjectTypes = false,
     ): { reason: string; type: ts.Type } | undefined {
-      for (const constituent of tsutils.unionConstituents(type)) {
+      const constituents = skipNonObjectTypes
+        ? tsutils
+            .unionConstituents(checker.getBaseConstraintOfType(type) ?? type)
+            .flatMap(t => tsutils.intersectionConstituents(t))
+            .filter(t => tsutils.isObjectType(t))
+        : tsutils.unionConstituents(type);
+
+      for (const constituent of constituents) {
         const reason = getJsDocDeprecation(
           constituent.getProperty(propertyName),
         );
@@ -355,7 +363,7 @@ export default createRule<Options, MessageIds>({
         'Expected JSX opening element name to have contextualType',
       );
 
-      return getPropertyDeprecation(contextualType, propertyName)?.reason;
+      return getPropertyDeprecation(contextualType, propertyName, true)?.reason;
     }
 
     function getDeprecationReason(node: IdentifierLike): string | undefined {
@@ -471,7 +479,11 @@ export default createRule<Options, MessageIds>({
         return;
       }
 
-      const deprecation = getPropertyDeprecation(contextualType, propertyName);
+      const deprecation = getPropertyDeprecation(
+        contextualType,
+        propertyName,
+        true,
+      );
       if (!deprecation) {
         return;
       }
