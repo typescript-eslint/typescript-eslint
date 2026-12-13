@@ -532,12 +532,22 @@ jobs:
         with:
           node-version: ${{ matrix.backend != 'classic' && 22 || 18 }}
       - name: Run unit tests
-        run: pnpm exec nx run-many -t test --projects="$PROJECTS" --coverage=false
+        run: pnpm exec nx run-many -t test --projects="$PROJECTS" --coverage=$COVERAGE
         env:
           CI: true
+          COVERAGE: ${{ matrix.backend == 'tsrs' }}
           TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND: ${{ matrix.backend }}
           TYPESCRIPT_ESLINT_PROJECT_SERVICE: true
           PROJECTS: ${{ join(matrix.projects, ',') }}
+
+      - name: Upload tsrs backend coverage to Codecov
+        if: matrix.backend == 'tsrs'
+        uses: codecov/codecov-action@671740ac38dd9b0130fbe1cec585b89eea48d3de # v5.5.2
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: packages/*/coverage/lcov.info
+          flags: tsrs-backend
+          name: tsrs-backend
 
   plugin_unit_tests_tsgo:
     name: Run Unit Tests with Project Service (eslint-plugin, tsgo, ${{ matrix.shard }})
