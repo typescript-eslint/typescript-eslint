@@ -212,10 +212,6 @@ export default createRule<Options, MessageIds>({
       uncast: ts.Type,
       cast: ts.Type,
     ): boolean {
-      if (isContextuallyTypedGenericCall(expression)) {
-        return false;
-      }
-
       if (uncast === cast) {
         return true;
       }
