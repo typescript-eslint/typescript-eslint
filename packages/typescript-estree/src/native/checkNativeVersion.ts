@@ -15,6 +15,8 @@ export function checkNativeVersion(
   packageJson: NativePackageJson,
 ): void {
   // tsrs numbers its releases independently of the TypeScript version it ports.
+  // This reads the field rather than checking `backend` because tsrs can also be
+  // installed as an alias of @typescript/native, which selects the tsgo backend.
   const typescriptVersion =
     packageJson.tsrs?.typescriptVersion ?? packageJson.version;
 
