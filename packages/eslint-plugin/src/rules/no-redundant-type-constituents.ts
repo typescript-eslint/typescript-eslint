@@ -222,7 +222,10 @@ function isIgnoredByAssignability(
     ) ||
     getAtomicTypeParts(type).some(
       part =>
-        tsutils.isTypeFlagSet(part, ts.TypeFlags.NonPrimitive) ||
+        tsutils.isTypeFlagSet(
+          part,
+          ts.TypeFlags.NonPrimitive | ts.TypeFlags.Instantiable,
+        ) ||
         (tsutils.isObjectType(part) &&
           (checker.getSignaturesOfType(part, ts.SignatureKind.Call).length >
             0 ||
@@ -240,16 +243,26 @@ function haveSameObjectShape(
   checker: ts.TypeChecker,
 ): boolean {
   const aProps = a.getProperties();
+  const aIndexInfos = checker.getIndexInfosOfType(a);
+  const bIndexInfos = checker.getIndexInfosOfType(b);
   return (
     aProps.length === b.getProperties().length &&
-    checker.getIndexInfosOfType(a).length ===
-      checker.getIndexInfosOfType(b).length &&
+    aIndexInfos.length === bIndexInfos.length &&
+    aIndexInfos.every(aInfo =>
+      bIndexInfos.some(
+        bInfo =>
+          aInfo.keyType === bInfo.keyType &&
+          aInfo.isReadonly === bInfo.isReadonly,
+      ),
+    ) &&
     aProps.every(aProp => {
       const bProp = b.getProperty(aProp.name);
       return (
         bProp != null &&
         tsutils.isSymbolFlagSet(aProp, ts.SymbolFlags.Optional) ===
-          tsutils.isSymbolFlagSet(bProp, ts.SymbolFlags.Optional)
+          tsutils.isSymbolFlagSet(bProp, ts.SymbolFlags.Optional) &&
+        tsutils.isPropertyReadonlyInType(a, aProp.escapedName, checker) ===
+          tsutils.isPropertyReadonlyInType(b, bProp.escapedName, checker)
       );
     })
   );
@@ -340,6 +353,10 @@ export default createRule({
       node: TSESTree.TSIntersectionType | TSESTree.TSUnionType,
       container: 'intersection' | 'union',
     ): void {
+      if (!node.types.some(typeNode => anonymousTypeNodes.has(typeNode.type))) {
+        return;
+      }
+
       const types = node.types.map(typeNode =>
         services.getTypeAtLocation(typeNode),
       );
@@ -365,8 +382,10 @@ export default createRule({
           }
           const [narrower, wider] =
             container === 'union' ? [type, other] : [other, type];
+          const otherParts = other.isUnion() ? other.types : [other];
           return (
-            (other.isUnion() ? other.types : [other]).every(
+            otherParts.some(isObjectLikeType) &&
+            otherParts.every(
               part =>
                 !isObjectLikeType(part) ||
                 (isArrayOrTuple(type) && isArrayOrTuple(part)) ||

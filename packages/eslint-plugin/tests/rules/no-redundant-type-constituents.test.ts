@@ -211,6 +211,13 @@ type U = Empty & { a: string };
     'type T = [1, 2] | [1, 2];',
     'type T = number[] | { length: number };',
     'type T = ({ a: 1 } & string) | { a: number };',
+    'type T = { readonly a: 1 } | { a: number };',
+    'type T = { readonly a: 1 } & { a: number };',
+    'type T = { readonly [k: string]: 1 } | { [k: string]: number };',
+    'type T = { readonly [k: string]: 1 } & { [k: string]: number };',
+    'type T = { [k: string]: 1 } | { [k: number]: number };',
+    'type X<T extends { a: number; b: string }> = T & { a: number };',
+    'type Y<T extends Record<string, number>> = T & { a?: number };',
   ],
 
   invalid: [
