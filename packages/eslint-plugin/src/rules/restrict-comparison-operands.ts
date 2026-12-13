@@ -53,7 +53,7 @@ export default createRule<Options, MessageIds>({
     type: 'problem',
     docs: {
       description:
-        'Disallow comparing object types that lack a primitive coercion method',
+        'Disallow using `<`, `<=`, `>`, and `>=` on objects that do not define how to convert to a primitive',
       recommended: 'strict',
       requiresTypeChecking: true,
     },
@@ -86,12 +86,12 @@ export default createRule<Options, MessageIds>({
     }
 
     function isSupertypeOfNumber(type: ts.Type): boolean {
-      const isFreshObjectLiteral =
+      const isObjectLiteral =
         tsutils.isObjectType(type) &&
         tsutils.isObjectFlagSet(type, ts.ObjectFlags.ObjectLiteral);
 
       return (
-        !isFreshObjectLiteral &&
+        !isObjectLiteral &&
         !isClassOrSubclass(type) &&
         checker.isTypeAssignableTo(checker.getNumberType(), type)
       );
@@ -109,6 +109,28 @@ export default createRule<Options, MessageIds>({
             isComparablePrimitiveOrAny(part) ||
             (part.isIntersection() && part.types.some(isComparablePrimitive)),
         );
+    }
+
+    function getFirstParameterType(
+      signature: ts.Signature,
+      tsNode: ts.Node,
+    ): ts.Type | undefined {
+      const firstParam = signature.parameters[0];
+      const paramType = checker.getTypeOfSymbolAtLocation(firstParam, tsNode);
+      if (
+        firstParam.valueDeclaration != null &&
+        ts.isParameter(firstParam.valueDeclaration) &&
+        firstParam.valueDeclaration.dotDotDotToken != null
+      ) {
+        if (tsutils.isTypeFlagSet(paramType, ts.TypeFlags.Any)) {
+          return paramType;
+        }
+        const firstElementSymbol = checker.getPropertyOfType(paramType, '0');
+        return firstElementSymbol
+          ? checker.getTypeOfSymbolAtLocation(firstElementSymbol, tsNode)
+          : checker.getIndexTypeOfType(paramType, ts.IndexKind.Number);
+      }
+      return paramType;
     }
 
     function acceptsNumberHint(paramType: ts.Type): boolean {
@@ -179,13 +201,13 @@ export default createRule<Options, MessageIds>({
       if (
         !tsutils.isTypeFlagSet(definedToPrimitive, ts.TypeFlags.Never) &&
         !isCallableReturningPrimitive(definedToPrimitive, signatures =>
-          signatures.find(
-            sig =>
-              sig.parameters.length === 0 ||
-              acceptsNumberHint(
-                checker.getTypeOfSymbolAtLocation(sig.parameters[0], tsNode),
-              ),
-          ),
+          signatures.find(sig => {
+            if (sig.parameters.length === 0) {
+              return true;
+            }
+            const firstParamType = getFirstParameterType(sig, tsNode);
+            return firstParamType != null && acceptsNumberHint(firstParamType);
+          }),
         )
       ) {
         return false;

@@ -158,6 +158,30 @@ declare const b: StringHintToPrimitive;
 a < b;
     `,
     `
+interface VariadicToPrimitive {
+  [Symbol.toPrimitive](...args: unknown[]): number;
+}
+declare const a: VariadicToPrimitive;
+declare const b: VariadicToPrimitive;
+a < b;
+    `,
+    `
+interface TupleHintToPrimitive {
+  [Symbol.toPrimitive](...args: ['number']): number;
+}
+declare const a: TupleHintToPrimitive;
+declare const b: TupleHintToPrimitive;
+a < b;
+    `,
+    `
+interface AnyRestToPrimitive {
+  [Symbol.toPrimitive](...args: any): number;
+}
+declare const a: AnyRestToPrimitive;
+declare const b: AnyRestToPrimitive;
+a < b;
+    `,
+    `
 interface OverloadedToPrimitive {
   [Symbol.toPrimitive](hint: 'string'): symbol;
   [Symbol.toPrimitive](hint: 'number'): number;
@@ -1010,6 +1034,46 @@ a < b;
           endColumn: 2,
           endLine: 11,
           line: 11,
+          messageId: 'invalidOperand',
+        },
+      ],
+    },
+    {
+      code: `
+interface NumberRestToPrimitive {
+  [Symbol.toPrimitive](...args: number[]): number;
+}
+declare const a: NumberRestToPrimitive;
+declare const b: number;
+a < b;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { operator: '<', type: 'NumberRestToPrimitive' },
+          endColumn: 2,
+          endLine: 7,
+          line: 7,
+          messageId: 'invalidOperand',
+        },
+      ],
+    },
+    {
+      code: `
+interface EmptyTupleRestToPrimitive {
+  [Symbol.toPrimitive](...args: []): number;
+}
+declare const a: EmptyTupleRestToPrimitive;
+declare const b: number;
+a < b;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { operator: '<', type: 'EmptyTupleRestToPrimitive' },
+          endColumn: 2,
+          endLine: 7,
+          line: 7,
           messageId: 'invalidOperand',
         },
       ],
