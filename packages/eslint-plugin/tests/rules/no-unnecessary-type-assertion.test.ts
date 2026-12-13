@@ -1122,6 +1122,13 @@ type B = { __outer?: { x?: string; z?: string } };
 declare const a: A;
 const b = a as B;
     `,
+    `
+type Rec = { child?: Rec; value: string };
+type RecExtra = { child?: RecExtra; value: string; extra?: number };
+type Wrapper = { child?: RecExtra; value: string };
+declare const rec: Rec;
+const wrapped = rec as Wrapper;
+    `,
     // https://github.com/typescript-eslint/typescript-eslint/issues/12250
     `
 type Test<T extends Record<string, unknown>> = {};
