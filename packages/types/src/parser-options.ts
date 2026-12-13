@@ -46,23 +46,24 @@ export type JSDocParsingMode = 'all' | 'none' | 'type-info';
  */
 export interface ProjectServiceOptions {
   /**
-   * Set to `'tsgo'` to power type information with the experimental
-   * TypeScript 7.1 (tsgo) backend instead of the classic TypeScript API.
+   * Set to `'tsgo'`, or `{ type: 'tsgo' }` with options, to power type
+   * information with the experimental TypeScript 7.1 (tsgo) backend instead
+   * of the classic TypeScript API.
    *
    * @experimental This is not part of the public API. It may change or be
    * removed in any release, including a patch.
    */
-  EXPERIMENTAL_backend?: 'tsgo';
-
-  /**
-   * Whether the tsgo backend may run external code configured in the TSConfig,
-   * such as `contentMappers`. Ignored by the classic backend.
-   *
-   * @experimental This is not part of the public API. It may change or be
-   * removed in any release, including a patch.
-   * @default false
-   */
-  EXPERIMENTAL_runExternalCode?: boolean;
+  EXPERIMENTAL_backend?:
+    | 'tsgo'
+    | {
+        /**
+         * Whether the backend may run external code configured in the TSConfig,
+         * such as `contentMappers`.
+         * @default false
+         */
+        runExternalCode?: boolean;
+        type: 'tsgo';
+      };
 
   /**
    * Globs of files to allow running with the default project compiler options

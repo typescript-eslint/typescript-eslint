@@ -52,7 +52,8 @@ export function createParseSettings(
 ): MutableParseSettings {
   const codeFullText = enforceCodeString(code);
   const singleRun = inferSingleRun(tsestreeOptions);
-  const { backend, fallbackReason } = resolveBackend(tsestreeOptions);
+  const { backend, fallbackReason, runExternalCode } =
+    resolveBackend(tsestreeOptions);
 
   const tsconfigRootDir = (() => {
     if (tsestreeOptions.tsconfigRootDir == null) {
@@ -164,11 +165,7 @@ export function createParseSettings(
             tsconfigRootDir,
           })
         : undefined,
-    runExternalCode:
-      backend === 'tsgo' &&
-      !!tsestreeOptions.projectService &&
-      typeof tsestreeOptions.projectService === 'object' &&
-      tsestreeOptions.projectService.EXPERIMENTAL_runExternalCode === true,
+    runExternalCode,
     setExternalModuleIndicator:
       tsestreeOptions.sourceType === 'module' ||
       (tsestreeOptions.sourceType == null && extension === ts.Extension.Mjs) ||
@@ -299,7 +296,11 @@ function resolveBackend(tsestreeOptions: Partial<TSESTreeOptions>) {
   const { projectService } = tsestreeOptions;
   const projectServiceOptions =
     projectService && typeof projectService === 'object' ? projectService : {};
-  const requested = projectServiceOptions.EXPERIMENTAL_backend === 'tsgo';
+  const backendOptions =
+    typeof projectServiceOptions.EXPERIMENTAL_backend === 'string'
+      ? { type: projectServiceOptions.EXPERIMENTAL_backend }
+      : projectServiceOptions.EXPERIMENTAL_backend;
+  const requested = backendOptions?.type === 'tsgo';
 
   const viaEnvironment =
     !requested &&
@@ -308,7 +309,7 @@ function resolveBackend(tsestreeOptions: Partial<TSESTreeOptions>) {
     (projectService != null || !!tsestreeOptions.project);
 
   if (!requested && !viaEnvironment) {
-    return { backend: 'classic' } as const;
+    return { backend: 'classic', runExternalCode: false } as const;
   }
 
   const unsupportedOption = findUnsupportedNativeOption(
@@ -324,12 +325,19 @@ function resolveBackend(tsestreeOptions: Partial<TSESTreeOptions>) {
         `${unsupportedOption} is not supported by the experimental tsgo backend.`;
 
   if (!unsupportedReason) {
-    return { backend: 'tsgo' } as const;
+    return {
+      backend: 'tsgo',
+      runExternalCode: backendOptions?.runExternalCode === true,
+    } as const;
   }
 
   if (viaEnvironment) {
     log('Falling back to the classic backend: %s', unsupportedReason);
-    return { backend: 'classic', fallbackReason: unsupportedReason } as const;
+    return {
+      backend: 'classic',
+      fallbackReason: unsupportedReason,
+      runExternalCode: false,
+    } as const;
   }
 
   throw new Error(unsupportedReason);
