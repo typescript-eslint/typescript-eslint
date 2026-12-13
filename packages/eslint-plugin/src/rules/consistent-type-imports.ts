@@ -226,9 +226,6 @@ export default createRule<Options, MessageIds>({
                 def.type === DefinitionType.Variable,
             )
           ) {
-            // TypeScript only allows an import to share its name with a
-            // function or variable from the same scope if the import is a type,
-            // so every value usage of the name refers to the local declaration.
             if (variable.references.some(ref => ref.isTypeReference)) {
               typeSpecifiers.push(specifier);
             } else {
