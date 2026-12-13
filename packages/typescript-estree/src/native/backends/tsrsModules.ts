@@ -1,19 +1,15 @@
-/* eslint-disable @typescript-eslint/no-require-imports, @typescript-eslint/no-unsafe-assignment */
-import * as tsrsPackageJson from 'tsrs/package.json';
+import './tsrsVersion';
+import * as ast from 'tsrs/ast';
+import * as fs from 'tsrs/fs';
+import * as sync from 'tsrs/sync';
 
 import type { NativeModules } from '../nativeModules';
 
-import { checkNativeVersion } from '../checkNativeVersion';
 import { selectNativeModules } from '../nativeModules';
 
 // tsrs ships TypeScript's own API client, but its declared classes are nominally distinct from @typescript/native's.
-function loadTsrs(): NativeModules {
-  checkNativeVersion('tsrs', 'tsrs', tsrsPackageJson);
-  return {
-    ast: require('tsrs/ast'),
-    fs: require('tsrs/fs'),
-    sync: require('tsrs/sync'),
-  };
-}
-
-selectNativeModules('tsrs', loadTsrs());
+selectNativeModules('tsrs', {
+  ast: ast as unknown as NativeModules['ast'],
+  fs: fs as unknown as NativeModules['fs'],
+  sync: sync as unknown as NativeModules['sync'],
+});
