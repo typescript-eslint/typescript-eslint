@@ -1,9 +1,9 @@
-import { createRule, defineRuleListener } from '../src/util';
+import { createRule } from '../src/util';
 import { areOptionsValid } from './areOptionsValid';
 
 const exampleRule = createRule<['value-a' | 'value-b'], never>({
   create() {
-    return defineRuleListener({});
+    return {};
   },
   meta: {
     defaultOptions: ['value-a'],

@@ -261,7 +261,7 @@ export default createRule<Options, MessageIds>({
     const { options } = context;
 
     if (!shouldCreateRule(rules, options)) {
-      return defineRuleListener({});
+      return {};
     }
 
     const restrictedPaths = getRestrictedPaths(options);

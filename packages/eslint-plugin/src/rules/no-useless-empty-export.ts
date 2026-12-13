@@ -46,7 +46,7 @@ export default createRule({
     // encapsulated, even when there are other exports
     // https://github.com/typescript-eslint/typescript-eslint/issues/4975
     if (isDefinitionFile(context.filename)) {
-      return defineRuleListener({});
+      return {};
     }
     function checkNode(
       node: TSESTree.Program | TSESTree.TSModuleDeclaration,

@@ -183,7 +183,7 @@ test('keeps manual types for selectors that are not known statically', () => {
   });
 });
 
-test('createRule only accepts a listener from defineRuleListener', () => {
+test('createRule only accepts a listener from defineRuleListener or an empty one', () => {
   const meta = {
     docs: { description: 'Test rule' },
     messages: {},
@@ -198,8 +198,14 @@ test('createRule only accepts a listener from defineRuleListener', () => {
   });
 
   createRule({
-    // @ts-expect-error -- a plain object is not what defineRuleListener returns
     create: () => ({}),
+    meta,
+    name: 'empty-listener',
+  });
+
+  createRule({
+    // @ts-expect-error -- a plain object is not what defineRuleListener returns
+    create: () => ({ Identifier() {} }),
     meta,
     name: 'without-define-rule-listener',
   });

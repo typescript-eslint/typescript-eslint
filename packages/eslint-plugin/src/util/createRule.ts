@@ -17,7 +17,7 @@ interface Rule<
   create: (
     context: Readonly<TSESLint.RuleContext<MessageIds, Options>>,
     optionsWithDefault: Readonly<Options>,
-  ) => BrandedRuleListener;
+  ) => BrandedRuleListener | Record<string, never>;
 }
 
 export function createRule<
