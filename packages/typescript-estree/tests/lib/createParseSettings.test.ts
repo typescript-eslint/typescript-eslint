@@ -147,6 +147,51 @@ describe(createParseSettings, () => {
       expect(createProjectService).not.toHaveBeenCalled();
     });
 
+    it.runIf(process.features.require_module)(
+      'enables runExternalCode when the tsgo backend sets it to true',
+      () => {
+        const parseSettings = createParseSettings('', {
+          filePath: '/project/file.ts',
+          projectService: {
+            EXPERIMENTAL_backend: { runExternalCode: true, type: 'tsgo' },
+          },
+        });
+
+        expect(parseSettings.backend).toBe('tsgo');
+        expect(parseSettings.runExternalCode).toBe(true);
+      },
+    );
+
+    it.runIf(process.features.require_module).each([
+      ["'tsgo'", 'tsgo' as const],
+      ['{ type: "tsgo" }', { type: 'tsgo' as const }],
+      [
+        '{ runExternalCode: false, type: "tsgo" }',
+        { runExternalCode: false, type: 'tsgo' as const },
+      ],
+    ])(
+      'disables runExternalCode when the tsgo backend is %s',
+      (_name, backend) => {
+        const parseSettings = createParseSettings('', {
+          filePath: '/project/file.ts',
+          projectService: { EXPERIMENTAL_backend: backend },
+        });
+
+        expect(parseSettings.backend).toBe('tsgo');
+        expect(parseSettings.runExternalCode).toBe(false);
+      },
+    );
+
+    it('disables runExternalCode when the classic backend is used', () => {
+      const parseSettings = createParseSettings('', {
+        filePath: '/project/file.ts',
+        projectService: true,
+      });
+
+      expect(parseSettings.backend).toBe('classic');
+      expect(parseSettings.runExternalCode).toBe(false);
+    });
+
     describe.runIf(process.features.require_module)(
       'TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND',
       () => {
@@ -184,6 +229,7 @@ describe(createParseSettings, () => {
 
           expect(parseSettings.backend).toBe('tsgo');
           expect(parseSettings.projectService).toBeUndefined();
+          expect(parseSettings.runExternalCode).toBe(false);
           expect(createProjectService).not.toHaveBeenCalled();
         });
 
