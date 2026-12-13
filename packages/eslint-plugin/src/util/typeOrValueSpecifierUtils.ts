@@ -29,6 +29,19 @@ export function hasPropertySpecifiers(
   );
 }
 
+export function hasMatchingPropertySpecifier(
+  specifiers: TypeOrValueSpecifier[] | undefined,
+  propertyName: string,
+): boolean {
+  return Boolean(
+    specifiers?.some(
+      specifier =>
+        typeof specifier !== 'string' &&
+        specifier.properties?.includes(propertyName),
+    ),
+  );
+}
+
 function isNullableType(type: ts.Type): boolean {
   return tsutils
     .unionConstituents(type)
@@ -63,34 +76,29 @@ export function matchesSpecifierOrBaseType(
   propertyName: string,
   type: ts.Type,
 ): boolean {
-  if (type.isUnion()) {
-    return (
-      typeMatchesSomeSpecifier(
-        type,
+  const resolvedType =
+    services.program.getTypeChecker().getBaseConstraintOfType(type) ?? type;
+
+  if (resolvedType.isUnion()) {
+    return resolvedType.types.every(constituent =>
+      matchesSpecifierOrBaseType(
+        services,
         specifiers,
-        services.program,
         propertyName,
-      ) ||
-      type.types.every(constituent =>
-        matchesSpecifierOrBaseType(
-          services,
-          specifiers,
-          propertyName,
-          constituent,
-        ),
-      )
+        constituent,
+      ),
     );
   }
 
-  if (type.isIntersection()) {
+  if (resolvedType.isIntersection()) {
     return (
       typeMatchesSomeSpecifier(
-        type,
+        resolvedType,
         specifiers,
         services.program,
         propertyName,
       ) ||
-      type.types.some(
+      resolvedType.types.some(
         constituent =>
           constituent.getProperty(propertyName) != null &&
           matchesSpecifierOrBaseType(
@@ -112,7 +120,7 @@ export function matchesSpecifierOrBaseType(
         services.program,
         propertyName,
       ),
-    type,
+    resolvedType,
   );
 }
 
@@ -124,7 +132,7 @@ export function objectMatchesSomePropertySpecifier(
   providedObjectType?: ts.Type,
   allowNullable = false,
 ): boolean {
-  if (!hasPropertySpecifiers(specifiers)) {
+  if (!specifiers || !hasMatchingPropertySpecifier(specifiers, propertyName)) {
     return false;
   }
 
@@ -181,7 +189,10 @@ export function memberExpressionMatchesSomeSpecifier(
     context,
     services,
   );
-  if (propertyName == null) {
+  if (
+    propertyName == null ||
+    !hasMatchingPropertySpecifier(specifiers, propertyName)
+  ) {
     return false;
   }
 

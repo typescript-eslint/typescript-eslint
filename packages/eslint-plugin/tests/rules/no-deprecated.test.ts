@@ -880,6 +880,10 @@ interface Sub extends Base {
 }
 declare const sub: Sub;
 sub.old;
+function f<T extends Base>(x: T) {
+  const { old } = x;
+  return [x.old, x['old'], old];
+}
       `,
       options: [
         { allow: [{ from: 'file', name: 'Base', properties: ['old'] }] },
@@ -5163,6 +5167,34 @@ class Box {
       ],
       options: [
         { allow: [{ from: 'file', name: 'Box', properties: ['secret'] }] },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  /** @deprecated */
+  old: string;
+}
+declare const foo: Foo;
+foo.old;
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { name: 'old' },
+          endColumn: 8,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecated',
+        },
+      ],
+      options: [
+        {
+          allow: [
+            { from: 'file', name: 'Foo' },
+            { from: 'file', name: 'Other', properties: ['x'] },
+          ],
+        },
       ],
     },
   ],

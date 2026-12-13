@@ -253,13 +253,26 @@ function isTypeReadonlyObject(
 
   const properties = type.getProperties();
   if (properties.length) {
-    const propertiesToCheck = options.allow?.some(
+    const allowedProperties = options.allow?.some(
       specifier =>
         typeof specifier !== 'string' && specifier.properties != null,
     )
+      ? new Set(
+          options.allow.flatMap(specifier =>
+            typeof specifier !== 'string' && specifier.properties != null
+              ? specifier.properties
+              : [],
+          ),
+        )
+      : undefined;
+
+    const propertiesToCheck = allowedProperties
       ? properties.filter(
           property =>
-            !isAllowedType(type, options.allow, program, property.getName()),
+            !(
+              allowedProperties.has(property.getName()) &&
+              isAllowedType(type, options.allow, program, property.getName())
+            ),
         )
       : properties;
 
@@ -343,15 +356,18 @@ function isAllowedType(
   allow: TypeOrValueSpecifier[] | undefined,
   program: ts.Program,
   propertyName?: string,
-  seen = new Set<ts.Type>(),
+  seen?: Set<ts.Type>,
 ): boolean {
-  if (seen.has(type)) {
+  if (!allow?.length) {
     return false;
   }
-  seen.add(type);
+
+  if (seen?.has(type)) {
+    return false;
+  }
 
   // If the type has an alias symbol, check it against the allow list first
-  if (type.aliasSymbol && allow) {
+  if (type.aliasSymbol) {
     const aliasSymbol = type.aliasSymbol;
     const aliasMatches = allow.some(specifier => {
       if (!specifierPropertyMatches(specifier, propertyName)) {
@@ -382,13 +398,16 @@ function isAllowedType(
     return false;
   }
 
+  const nextSeen = seen ?? new Set<ts.Type>();
+  nextSeen.add(type);
+
   if (tsutils.isIntersectionType(type)) {
     return tsutils
       .intersectionConstituents(type)
       .some(
         part =>
           part.getProperty(propertyName) != null &&
-          isAllowedType(part, allow, program, propertyName, seen),
+          isAllowedType(part, allow, program, propertyName, nextSeen),
       );
   }
 
@@ -409,7 +428,7 @@ function isAllowedType(
   return program
     .getTypeChecker()
     .getBaseTypes(target as ts.InterfaceType)
-    .some(base => isAllowedType(base, allow, program, propertyName, seen));
+    .some(base => isAllowedType(base, allow, program, propertyName, nextSeen));
 }
 
 // a helper function to ensure the seenTypes map is always passed down, except by the external caller
