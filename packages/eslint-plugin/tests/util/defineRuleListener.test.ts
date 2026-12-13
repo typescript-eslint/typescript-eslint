@@ -77,9 +77,13 @@ test('makes the property of a [property] selector non-nullish', () => {
     },
 
     'ForStatement[init][test]'(node) {
-      expectTypeOf(node.init).not.toBeNullable();
-      expectTypeOf(node.test).not.toBeNullable();
-      expectTypeOf(node.update).toBeNullable();
+      expectTypeOf(node.init).toExtend<
+        TSESTree.Expression | TSESTree.ForInitialiser
+      >();
+
+      expectTypeOf(node.test).toExtend<TSESTree.Expression>();
+
+      expectTypeOf(node.update).toEqualTypeOf<TSESTree.Expression | null>();
     },
 
     // only a RegExpLiteral has a `regex`
@@ -205,7 +209,7 @@ test('createRule only accepts a listener from defineRuleListener or an empty one
 
   createRule({
     // @ts-expect-error -- a plain object is not what defineRuleListener returns
-    create: () => ({ Identifier() {} }),
+    create: () => ({ Identifier: () => null }),
     meta,
     name: 'without-define-rule-listener',
   });
