@@ -16,6 +16,7 @@ import {
   isUnsafeAssignment,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 
 const enum ComparisonType {
@@ -386,7 +387,7 @@ export default createRule<Options, MessageIds>({
       };
     }
 
-    return {
+    return defineRuleListener({
       'AccessorProperty[value != null]'(
         node: { value: object } & TSESTree.AccessorProperty,
       ): void {
@@ -397,7 +398,7 @@ export default createRule<Options, MessageIds>({
           getComparisonType(node.typeAnnotation),
         );
       },
-      'ArrayExpression > SpreadElement'(node: TSESTree.SpreadElement): void {
+      'ArrayExpression > SpreadElement'(node): void {
         const restType = services.getTypeAtLocation(node.argument);
         if (isTypeAnyType(restType) || isTypeAnyArrayType(restType, checker)) {
           context.report({
@@ -407,9 +408,7 @@ export default createRule<Options, MessageIds>({
           });
         }
       },
-      'AssignmentExpression[operator = "="], AssignmentPattern'(
-        node: TSESTree.AssignmentExpression | TSESTree.AssignmentPattern,
-      ): void {
+      'AssignmentExpression[operator = "="], AssignmentPattern'(node): void {
         let didReport = checkAssignment(
           node.left,
           node.right,
@@ -425,7 +424,7 @@ export default createRule<Options, MessageIds>({
           checkObjectDestructureHelper(node.left, node.right);
         }
       },
-      'JSXAttribute[value != null]'(node: TSESTree.JSXAttribute): void {
+      'JSXAttribute[value != null]'(node): void {
         const value = nullThrows(
           node.value,
           NullThrowsReasons.MissingToken(node.type, 'value'),
@@ -459,9 +458,7 @@ export default createRule<Options, MessageIds>({
           getComparisonType(node.typeAnnotation),
         );
       },
-      'VariableDeclarator[init != null]'(
-        node: TSESTree.VariableDeclarator,
-      ): void {
+      'VariableDeclarator[init != null]'(node): void {
         const init = nullThrows(
           node.init,
           NullThrowsReasons.MissingToken(node.type, 'init'),
@@ -480,6 +477,6 @@ export default createRule<Options, MessageIds>({
           checkObjectDestructureHelper(node.id, init);
         }
       },
-    };
+    });
   },
 });
