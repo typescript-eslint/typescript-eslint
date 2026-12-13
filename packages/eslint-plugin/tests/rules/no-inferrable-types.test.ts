@@ -1,4 +1,4 @@
-import { RuleTester } from '@typescript-eslint/rule-tester';
+import { noFormat, RuleTester } from '@typescript-eslint/rule-tester';
 
 import rule from '../../src/rules/no-inferrable-types';
 
@@ -854,7 +854,7 @@ class Foo {
       `,
     },
     {
-      code: `
+      code: noFormat`
 class Foo {
   a!: number = 5;
 }
