@@ -257,7 +257,7 @@ export default createRule<Options, MessageId>({
         return null;
       }
 
-      const propertyName = getPropertyName(node.key);
+      const propertyName = getPropertyName(node);
       if (!propertyName) {
         return null;
       }
@@ -289,7 +289,7 @@ export default createRule<Options, MessageId>({
         if (parent.type === AST_NODE_TYPES.Property) {
           steps.unshift({
             name: nullThrows(
-              getPropertyName(parent.key),
+              getPropertyName(parent),
               NullThrowsReasons.MissingToken('property name', 'property'),
             ),
             type: 'property',
@@ -371,9 +371,13 @@ export default createRule<Options, MessageId>({
       return null;
     }
 
-    function getPropertyName(
-      key: TSESTree.Expression | TSESTree.PrivateIdentifier,
-    ): string | null {
+    function getPropertyName(property: TSESTree.Property): string | null {
+      const { computed, key } = property;
+      // `{ [key]: value = 1 }` is keyed by whatever `key` evaluates to, not by
+      // the name of the `key` variable, so the property type is unknown.
+      if (computed && key.type === AST_NODE_TYPES.Identifier) {
+        return null;
+      }
       switch (key.type) {
         case AST_NODE_TYPES.Identifier:
           return key.name;
@@ -481,7 +485,7 @@ export default createRule<Options, MessageId>({
           expression.properties.some(
             prop =>
               prop.type === AST_NODE_TYPES.Property &&
-              getPropertyName(prop.key) === step.name &&
+              getPropertyName(prop) === step.name &&
               hasConditionalAlongPath(prop.value, steps, stepIndex + 1),
           )
         );
@@ -518,7 +522,7 @@ export default createRule<Options, MessageId>({
           expression.properties.some(
             prop =>
               prop.type === AST_NODE_TYPES.Property &&
-              getPropertyName(prop.key) === step.name &&
+              getPropertyName(prop) === step.name &&
               (stepIndex === steps.length - 1 ||
                 hasPropertyAlongPath(prop.value, steps, stepIndex + 1)),
           )
@@ -541,3 +545,4 @@ export default createRule<Options, MessageId>({
     };
   },
 });
+

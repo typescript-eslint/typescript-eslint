@@ -291,6 +291,16 @@ const { a = 'baz' } = cond ? { ...foo } : { a: 'bar' };
 const key = Math.random() > 0.5 ? 'a' : 'b';
 const { a = 'baz' } = cond ? { [key]: 'foo' } : { [key]: 'bar' };
     `,
+    // https://github.com/typescript-eslint/typescript-eslint/issues/13331
+    `
+function getValue(
+  obj: { key: string; other?: string },
+  key: 'key' | 'other',
+): string {
+  const { [key]: value = 'default' } = obj;
+  return value;
+}
+    `,
     `
 const { a = 'baz' } = cond ? foo && { a: 'bar' } : { a: 'baz' };
     `,
