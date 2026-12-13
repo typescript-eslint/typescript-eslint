@@ -444,36 +444,6 @@ const { ['key']: value } = obj;
     },
     {
       code: `
-function getValue(obj: { key: string; other?: string }): string {
-  const { ['key']: value = 'default' } = obj;
-  return value;
-}
-      `,
-      errors: [
-        {
-          column: 28,
-          data: { type: 'property' },
-          endColumn: 37,
-          endLine: 3,
-          line: 3,
-          messageId: 'uselessDefaultAssignment',
-          suggestions: [
-            {
-              messageId: 'removeDefaultAssignment',
-              output: `
-function getValue(obj: { key: string; other?: string }): string {
-  const { ['key']: value } = obj;
-  return value;
-}
-      `,
-            },
-          ],
-        },
-      ],
-      output: null,
-    },
-    {
-      code: `
 declare const mixed: [boolean, ...number[], string];
 const [a, b = 0] = mixed;
       `,
