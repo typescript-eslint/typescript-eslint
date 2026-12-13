@@ -2,7 +2,7 @@ import type { TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule, isDefinitionFile } from '../util';
+import { createRule, isDefinitionFile, defineRuleListener } from '../util';
 
 function isEmptyExport(
   node: TSESTree.Node,
@@ -77,9 +77,9 @@ export default createRule({
       }
     }
 
-    return {
+    return defineRuleListener({
       Program: checkNode,
       TSModuleDeclaration: checkNode,
-    };
+    });
   },
 });

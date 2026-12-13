@@ -7,7 +7,7 @@ import type {
   InferOptionsTypeFromRule,
 } from '../util';
 
-import { createRule } from '../util';
+import { createRule, defineRuleListener } from '../util';
 import { getESLintCoreRule } from '../util/getESLintCoreRule';
 
 type FunctionLike =
@@ -68,7 +68,7 @@ export default createRule<Options, MessageIds>({
     const baseRules = baseRule.create(context);
 
     if (countVoidThis === true) {
-      return baseRules;
+      return defineRuleListener(baseRules);
     }
 
     const removeVoidThisParam = <T extends FunctionLike>(node: T): T => {
@@ -96,12 +96,12 @@ export default createRule<Options, MessageIds>({
       };
     };
 
-    return {
+    return defineRuleListener({
       ArrowFunctionExpression: wrapListener(baseRules.ArrowFunctionExpression),
       FunctionDeclaration: wrapListener(baseRules.FunctionDeclaration),
       FunctionExpression: wrapListener(baseRules.FunctionExpression),
       TSDeclareFunction: wrapListener(baseRules.FunctionDeclaration),
       TSFunctionType: wrapListener(baseRules.FunctionDeclaration),
-    };
+    });
   },
 });
