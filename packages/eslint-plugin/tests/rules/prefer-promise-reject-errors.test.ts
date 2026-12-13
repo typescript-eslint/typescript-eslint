@@ -359,7 +359,22 @@ declare const errors: Errors;
 Promise.reject(errors.bad);
       `,
       options: [
-        { allow: [{ from: 'file', name: 'Errors', properties: 'bad' }] },
+        { allow: [{ from: 'file', name: 'Errors', properties: ['bad'] }] },
+      ],
+    },
+    {
+      code: `
+interface Ctx {
+  reason: unknown;
+}
+declare const ctx: Ctx;
+Promise.reject(ctx.reason);
+      `,
+      options: [
+        {
+          allow: [{ from: 'file', name: 'Ctx', properties: ['reason'] }],
+          allowThrowingUnknown: false,
+        },
       ],
     },
   ],
@@ -1611,7 +1626,7 @@ Promise.reject(errors.other);
         },
       ],
       options: [
-        { allow: [{ from: 'file', name: 'Errors', properties: 'bad' }] },
+        { allow: [{ from: 'file', name: 'Errors', properties: ['bad'] }] },
       ],
     },
     {
@@ -1632,7 +1647,7 @@ Promise.reject(errors?.bad);
         },
       ],
       options: [
-        { allow: [{ from: 'file', name: 'Errors', properties: 'bad' }] },
+        { allow: [{ from: 'file', name: 'Errors', properties: ['bad'] }] },
       ],
     },
     {
@@ -1653,7 +1668,7 @@ Promise.reject(errors.bad);
         },
       ],
       options: [
-        { allow: [{ from: 'file', name: 'Errors', properties: 'bad' }] },
+        { allow: [{ from: 'file', name: 'Errors', properties: ['bad'] }] },
       ],
     },
   ],

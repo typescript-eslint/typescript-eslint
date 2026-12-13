@@ -8,11 +8,5 @@ export function specifierPropertyMatches(
     return propertyName == null;
   }
 
-  if (propertyName == null) {
-    return false;
-  }
-
-  return typeof specifier.properties === 'string'
-    ? specifier.properties === propertyName
-    : specifier.properties.includes(propertyName);
+  return propertyName != null && specifier.properties.includes(propertyName);
 }

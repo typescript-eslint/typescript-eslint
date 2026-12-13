@@ -38,19 +38,12 @@
                   "type": "string"
                 },
                 "properties": {
-                  "oneOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "minItems": 1,
-                      "type": "array",
-                      "uniqueItems": true
-                    }
-                  ]
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "type": "array",
+                  "uniqueItems": true
                 }
               },
               "required": ["from", "name"],
@@ -79,19 +72,12 @@
                   ]
                 },
                 "properties": {
-                  "oneOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "minItems": 1,
-                      "type": "array",
-                      "uniqueItems": true
-                    }
-                  ]
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "type": "array",
+                  "uniqueItems": true
                 }
               },
               "required": ["from", "name"],
@@ -123,19 +109,12 @@
                   "type": "string"
                 },
                 "properties": {
-                  "oneOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "minItems": 1,
-                      "type": "array",
-                      "uniqueItems": true
-                    }
-                  ]
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "type": "array",
+                  "uniqueItems": true
                 }
               },
               "required": ["from", "name", "package"],
@@ -161,18 +140,18 @@ type Options = [
           from: 'file';
           name: string | string[];
           path?: string;
-          properties?: string | string[];
+          properties?: string[];
         }
       | {
           from: 'lib';
           name: string | string[];
-          properties?: string | string[];
+          properties?: string[];
         }
       | {
           from: 'package';
           name: string | string[];
           package: string;
-          properties?: string | string[];
+          properties?: string[];
         }
       | string
     )[];

@@ -8,13 +8,12 @@ import type { TypeOrValueSpecifier } from '../util';
 
 import {
   createRule,
-  getConstrainedTypeAtLocation,
   getParserServices,
   hasPropertySpecifiers,
   isTypeLiteralType,
+  matchesSpecifierOrBaseType,
   nullThrows,
   objectMatchesSomePropertySpecifier,
-  skipChainExpression,
   typeOrValueSpecifiersSchema,
   typeMatchesSomeSpecifier,
   valueMatchesSomeSpecifier,
@@ -229,270 +228,66 @@ export default createRule<Options, MessageIds>({
       return displayParts ? ts.displayPartsToString(displayParts) : '';
     }
 
-    function isRestParameter(param: ts.Symbol): boolean {
-      const decl = param.getDeclarations()?.[0];
-      return (
-        decl != null && ts.isParameter(decl) && decl.dotDotDotToken != null
-      );
-    }
-
-    function isArgAssignableToType(
-      argType: ts.Type,
-      targetType: ts.Type,
+    function isPropertyAllowed(
+      ownerType: ts.Type,
+      propertyName: string,
+      ownerNode?: TSESTree.Node,
     ): boolean {
-      if (checker.isTypeAssignableTo(argType, targetType)) {
+      if (typeMatchesSomeSpecifier(ownerType, allow, services.program)) {
         return true;
       }
 
-      if (tsutils.isTypeFlagSet(targetType, ts.TypeFlags.TypeParameter)) {
-        const constraint = checker.getBaseConstraintOfType(targetType);
-        return constraint == null || isArgAssignableToType(argType, constraint);
-      }
-
-      return false;
-    }
-
-    function matchesRestArgs(
-      restArgs: ts.Type[],
-      restParamType: ts.Type,
-    ): boolean {
-      if (tsutils.isTypeFlagSet(restParamType, ts.TypeFlags.TypeParameter)) {
-        const constraint = checker.getBaseConstraintOfType(restParamType);
-        return constraint == null || matchesRestArgs(restArgs, constraint);
-      }
-
-      if (checker.isTupleType(restParamType)) {
-        const { elementFlags, minLength } = restParamType.target;
-        const typeArgs = checker.getTypeArguments(restParamType);
-        const variableFlag = ts.ElementFlags.Rest | ts.ElementFlags.Variadic;
-        const varIndex = elementFlags.findIndex(
-          flag => (flag & variableFlag) !== 0,
-        );
-        if (varIndex === -1) {
-          return (
-            restArgs.length >= minLength &&
-            restArgs.length <= typeArgs.length &&
-            restArgs.every((arg, i) => isArgAssignableToType(arg, typeArgs[i]))
-          );
-        }
-
-        if (
-          elementFlags
-            .slice(varIndex + 1)
-            .some(
-              flag => (flag & (variableFlag | ts.ElementFlags.Optional)) !== 0,
-            )
-        ) {
-          return false;
-        }
-
-        const suffixCount = typeArgs.length - 1 - varIndex;
-        const restEnd = restArgs.length - suffixCount;
-        const prefixEnd = Math.min(varIndex, restEnd);
-        const middleArgs =
-          restEnd > varIndex ? restArgs.slice(varIndex, restEnd) : [];
-        return (
-          restArgs.length >= minLength &&
-          (suffixCount === 0 || restEnd >= varIndex) &&
-          restArgs
-            .slice(0, prefixEnd)
-            .every((arg, i) => isArgAssignableToType(arg, typeArgs[i])) &&
-          restArgs
-            .slice(restEnd)
-            .every((arg, j) =>
-              isArgAssignableToType(arg, typeArgs[varIndex + 1 + j]),
-            ) &&
-          ((elementFlags[varIndex] & ts.ElementFlags.Variadic) !== 0
-            ? matchesRestArgs(middleArgs, typeArgs[varIndex])
-            : middleArgs.every(arg =>
-                isArgAssignableToType(arg, typeArgs[varIndex]),
-              ))
-        );
-      }
-
-      const restElemType = checker.getIndexTypeOfType(
-        restParamType,
-        ts.IndexKind.Number,
-      );
-      return (
-        restElemType == null ||
-        restArgs.every(arg => isArgAssignableToType(arg, restElemType))
-      );
-    }
-
-    function isOverloadMatch(
-      sig: ts.Signature,
-      argTypes: ts.Type[],
-      tsNode: ts.Node,
-    ): boolean {
-      const params = sig.getParameters();
-      const lastParam = params.at(-1);
-      const hasRestParam = lastParam != null && isRestParameter(lastParam);
-      if (!hasRestParam && argTypes.length > params.length) {
+      if (!hasPropertySpecifiers(allow)) {
         return false;
       }
 
-      return params.every((param, index) => {
-        if (hasRestParam && index === params.length - 1) {
-          return matchesRestArgs(
-            argTypes.slice(index),
-            checker.getTypeOfSymbolAtLocation(param, tsNode),
-          );
-        }
-
-        const argType = argTypes.at(index);
-        if (argType == null) {
-          const decl = param.getDeclarations()?.[0];
-          return (
-            decl != null &&
-            ts.isParameter(decl) &&
-            (decl.questionToken != null || decl.initializer != null)
-          );
-        }
-
-        return isArgAssignableToType(
-          argType,
-          checker.getTypeOfSymbolAtLocation(param, tsNode),
+      if (ownerNode != null) {
+        return objectMatchesSomePropertySpecifier(
+          ownerNode,
+          propertyName,
+          allow,
+          services,
+          ownerType,
+          true,
         );
-      });
-    }
-
-    function getCallLikePropertyDeprecation(
-      propSymbol: ts.Symbol | undefined,
-      callLikeNode: CallLikeNode,
-    ): string | undefined {
-      if (!propSymbol) {
-        return undefined;
       }
 
-      const callParent = callLikeNode.parent;
-      const signatureKind =
-        callParent.type === AST_NODE_TYPES.NewExpression
-          ? ts.SignatureKind.Construct
-          : ts.SignatureKind.Call;
-
-      const tsNode = services.esTreeNodeToTSNodeMap.get(callLikeNode);
-      const propType = checker.getNonNullableType(
-        checker.getTypeOfSymbolAtLocation(propSymbol, tsNode),
-      );
-      const signatures = checker.getSignaturesOfType(propType, signatureKind);
-      if (signatures.length === 0) {
-        return getJsDocDeprecation(propSymbol);
-      }
-
-      const declarations = propSymbol.getDeclarations() ?? [];
-      const hasOverloadDeclarations =
-        declarations.filter(
-          declaration =>
-            ts.isMethodSignature(declaration) ||
-            ts.isMethodDeclaration(declaration) ||
-            ts.isFunctionDeclaration(declaration),
-        ).length > 1;
-      const singleDeclDeprecation = !hasOverloadDeclarations
-        ? getJsDocDeprecation(propSymbol)
-        : undefined;
-
-      if (signatures.length === 1) {
-        return singleDeclDeprecation ?? getJsDocDeprecation(signatures[0]);
-      }
-
-      const resolvedSig = checker.getResolvedSignature(
-        services.esTreeNodeToTSNodeMap.get(callParent) as ts.CallLikeExpression,
-      );
-      const matchedSig = signatures.find(
-        s =>
-          resolvedSig?.declaration != null &&
-          s.declaration === resolvedSig.declaration,
-      );
-      if (matchedSig) {
-        return singleDeclDeprecation ?? getJsDocDeprecation(matchedSig);
-      }
-
-      const sigDeprecations = signatures.map(sig => getJsDocDeprecation(sig));
-      if (sigDeprecations.every(dep => dep != null)) {
-        return singleDeclDeprecation ?? sigDeprecations[0];
-      }
-      if (sigDeprecations.every(dep => dep == null)) {
-        return singleDeclDeprecation;
-      }
-
-      if (
-        (callParent.type === AST_NODE_TYPES.CallExpression ||
-          callParent.type === AST_NODE_TYPES.NewExpression) &&
-        !callParent.arguments.some(
-          arg => arg.type === AST_NODE_TYPES.SpreadElement,
-        )
-      ) {
-        const argTypes = callParent.arguments.map(arg =>
-          services.getTypeAtLocation(arg),
-        );
-        const matchedByArgs = signatures.find(sig =>
-          isOverloadMatch(sig, argTypes, tsNode),
-        );
-        if (matchedByArgs != null) {
-          return singleDeclDeprecation ?? getJsDocDeprecation(matchedByArgs);
-        }
-      }
-
-      return (
-        singleDeclDeprecation ??
-        sigDeprecations.find((dep): dep is string => dep != null)
+      return matchesSpecifierOrBaseType(
+        services,
+        allow,
+        propertyName,
+        ownerType,
       );
     }
 
-    function getPropertyDeprecations(
+    function getPropertyDeprecation(
       type: ts.Type,
       propertyName: string,
-      callLikeNode?: CallLikeNode,
-    ): { reason: string; type: ts.Type }[] {
-      const deprecations: { reason: string; type: ts.Type }[] = [];
-      for (const constituent of tsutils.unionConstituents(type)) {
-        const propSymbol = constituent.getProperty(propertyName);
-        const reason = callLikeNode
-          ? getCallLikePropertyDeprecation(propSymbol, callLikeNode)
-          : getJsDocDeprecation(propSymbol);
+      skipNonObjectTypes = false,
+      isAllowed?: (constituent: ts.Type) => boolean,
+    ): { reason: string; type: ts.Type } | undefined {
+      const constituents = skipNonObjectTypes
+        ? tsutils
+            .unionConstituents(checker.getBaseConstraintOfType(type) ?? type)
+            .flatMap(t => tsutils.intersectionConstituents(t))
+            .filter(t => tsutils.isObjectType(t))
+        : tsutils.unionConstituents(type);
+
+      for (const constituent of constituents) {
+        if (isAllowed?.(constituent)) {
+          continue;
+        }
+
+        const reason = getJsDocDeprecation(
+          constituent.getProperty(propertyName),
+        );
 
         if (reason != null) {
-          deprecations.push({ type: constituent, reason });
+          return { type: constituent, reason };
         }
       }
 
-      return deprecations;
-    }
-
-    function findDisallowedPropertyDeprecation(
-      type: ts.Type,
-      propertyName: string,
-      matcher: (constituent: ts.Type) => boolean,
-      reportedReason?: string,
-      callLikeNode?: CallLikeNode,
-    ): { disallowedReason?: string; matched: boolean } {
-      const deprecations = getPropertyDeprecations(
-        type,
-        propertyName,
-        callLikeNode,
-      );
-      if (deprecations.length > 0) {
-        const disallowed = deprecations.find(
-          deprecation => !matcher(deprecation.type),
-        );
-        if (!disallowed) {
-          return { matched: true };
-        }
-
-        const shouldOverrideReason =
-          reportedReason == null ||
-          deprecations.some(
-            deprecation =>
-              matcher(deprecation.type) &&
-              deprecation.reason === reportedReason,
-          );
-        return shouldOverrideReason
-          ? { disallowedReason: disallowed.reason, matched: false }
-          : { matched: false };
-      }
-
-      return { matched: matcher(type) };
+      return undefined;
     }
 
     type CallLikeNode =
@@ -607,15 +402,44 @@ export default createRule<Options, MessageIds>({
         'Expected JSX opening element name to have contextualType',
       );
 
-      return getPropertyDeprecations(contextualType, propertyName).find(
-        ({ type }) =>
-          !typeMatchesSomeSpecifier(
-            type,
-            allow,
-            services.program,
-            propertyName,
-          ),
+      return getPropertyDeprecation(
+        contextualType,
+        propertyName,
+        true,
+        constituent => isPropertyAllowed(constituent, propertyName),
       )?.reason;
+    }
+
+    function getMemberPropertyDeprecation(
+      ownerType: ts.Type,
+      propertyName: string,
+      ownerNode?: TSESTree.Node,
+    ): { handled: false } | { handled: true; reason: string | undefined } {
+      if (isPropertyAllowed(ownerType, propertyName, ownerNode)) {
+        return { handled: true, reason: undefined };
+      }
+
+      const deprecation = getPropertyDeprecation(
+        ownerType,
+        propertyName,
+        false,
+        constituent => isPropertyAllowed(constituent, propertyName, ownerNode),
+      );
+      if (deprecation) {
+        return { handled: true, reason: deprecation.reason };
+      }
+
+      if (
+        tsutils
+          .unionConstituents(ownerType)
+          .some(constituent =>
+            isPropertyAllowed(constituent, propertyName, ownerNode),
+          )
+      ) {
+        return { handled: true, reason: undefined };
+      }
+
+      return { handled: false };
     }
 
     function getDeprecationReason(node: IdentifierLike): string | undefined {
@@ -635,6 +459,21 @@ export default createRule<Options, MessageIds>({
         node.parent.type === AST_NODE_TYPES.Property &&
         node.type !== AST_NODE_TYPES.Super
       ) {
+        if (
+          hasPropertySpecifiers(allow) &&
+          node.parent.parent.type === AST_NODE_TYPES.ObjectPattern &&
+          node.parent.key === node &&
+          !node.parent.computed
+        ) {
+          const result = getMemberPropertyDeprecation(
+            services.getTypeAtLocation(node.parent.parent),
+            node.name,
+          );
+          if (result.handled) {
+            return result.reason;
+          }
+        }
+
         const property = services
           .getTypeAtLocation(node.parent.parent)
           .getProperty(node.name);
@@ -650,105 +489,27 @@ export default createRule<Options, MessageIds>({
         );
       }
 
+      if (
+        hasPropertySpecifiers(allow) &&
+        node.parent.type === AST_NODE_TYPES.MemberExpression &&
+        !node.parent.computed &&
+        node.parent.property === node &&
+        node.type !== AST_NODE_TYPES.PrivateIdentifier
+      ) {
+        const result = getMemberPropertyDeprecation(
+          services.getTypeAtLocation(node.parent.object),
+          node.name,
+          node.parent.object,
+        );
+        if (result.handled) {
+          return result.reason;
+        }
+      }
+
       return searchForDeprecationInAliasesChain(
         services.getSymbolAtLocation(node),
         true,
       );
-    }
-
-    function identifierPropertyMatchesSomeSpecifier(
-      node: IdentifierLike,
-      reportedReason?: string,
-      callLikeNode?: CallLikeNode,
-    ): {
-      disallowedReason?: string;
-      matched: boolean;
-    } {
-      if (!hasPropertySpecifiers(allow) || node.type === AST_NODE_TYPES.Super) {
-        return { matched: false };
-      }
-
-      const { parent } = node;
-
-      if (
-        (parent.type === AST_NODE_TYPES.MemberExpression ||
-          parent.type === AST_NODE_TYPES.JSXMemberExpression) &&
-        parent.property === node
-      ) {
-        const objectType = checker.getNonNullableType(
-          getConstrainedTypeAtLocation(
-            services,
-            skipChainExpression(parent.object),
-          ),
-        );
-        return findDisallowedPropertyDeprecation(
-          objectType,
-          node.name,
-          type =>
-            objectMatchesSomePropertySpecifier(
-              parent.object,
-              node.name,
-              allow,
-              services,
-              type,
-            ),
-          reportedReason,
-          callLikeNode,
-        );
-      }
-
-      if (
-        parent.type === AST_NODE_TYPES.Property &&
-        !parent.computed &&
-        parent.key === node &&
-        parent.parent.type === AST_NODE_TYPES.ObjectPattern
-      ) {
-        const patternType = checker.getNonNullableType(
-          getConstrainedTypeAtLocation(services, parent.parent),
-        );
-        const init =
-          parent.parent.parent.type === AST_NODE_TYPES.VariableDeclarator
-            ? parent.parent.parent.init
-            : null;
-        return findDisallowedPropertyDeprecation(
-          patternType,
-          node.name,
-          type =>
-            init != null
-              ? objectMatchesSomePropertySpecifier(
-                  init,
-                  node.name,
-                  allow,
-                  services,
-                  type,
-                )
-              : typeMatchesSomeSpecifier(
-                  type,
-                  allow,
-                  services.program,
-                  node.name,
-                ),
-          reportedReason,
-        );
-      }
-
-      if (parent.type === AST_NODE_TYPES.JSXAttribute) {
-        const contextualType = nullThrows(
-          services.getContextualType(
-            parent.parent.name as unknown as TSESTree.Expression,
-          ),
-          'Expected JSX opening element name to have contextualType',
-        );
-        return findDisallowedPropertyDeprecation(
-          contextualType,
-          node.name,
-          type =>
-            typeMatchesSomeSpecifier(type, allow, services.program, node.name),
-          reportedReason,
-        );
-      }
-
-      return { matched: false };
     }
 
     function checkIdentifier(node: IdentifierLike): void {
@@ -756,7 +517,7 @@ export default createRule<Options, MessageIds>({
         return;
       }
 
-      let reason = getDeprecationReason(node);
+      const reason = getDeprecationReason(node);
 
       if (reason == null) {
         return;
@@ -765,23 +526,21 @@ export default createRule<Options, MessageIds>({
       const type = services.getTypeAtLocation(node);
       if (
         typeMatchesSomeSpecifier(type, allow, services.program) ||
-        valueMatchesSomeSpecifier(node, allow, services.program, type)
+        valueMatchesSomeSpecifier(node, allow, services.program, type) ||
+        (node.parent.type === AST_NODE_TYPES.MemberExpression &&
+          !node.parent.computed &&
+          node.parent.property === node &&
+          node.type !== AST_NODE_TYPES.PrivateIdentifier &&
+          objectMatchesSomePropertySpecifier(
+            node.parent.object,
+            node.name,
+            allow,
+            services,
+            undefined,
+            true,
+          ))
       ) {
         return;
-      }
-
-      const callLikeNode = getCallLikeNode(node);
-      const propertyMatch = identifierPropertyMatchesSomeSpecifier(
-        node,
-        callLikeNode != null ? reason : undefined,
-        callLikeNode,
-      );
-      if (propertyMatch.matched) {
-        return;
-      }
-
-      if (propertyMatch.disallowedReason != null) {
-        reason = propertyMatch.disallowedReason;
       }
 
       const name = getReportedNodeName(node);
@@ -840,18 +599,11 @@ export default createRule<Options, MessageIds>({
         return;
       }
 
-      const deprecation = getPropertyDeprecations(
+      const deprecation = getPropertyDeprecation(
         contextualType,
         propertyName,
-      ).find(
-        ({ type }) =>
-          !typeMatchesSomeSpecifier(type, allow, services.program) &&
-          !typeMatchesSomeSpecifier(
-            type,
-            allow,
-            services.program,
-            propertyName,
-          ),
+        true,
+        constituent => isPropertyAllowed(constituent, propertyName),
       );
       if (!deprecation) {
         return;
@@ -881,29 +633,23 @@ export default createRule<Options, MessageIds>({
       const propertyType = services.getTypeAtLocation(node.property);
 
       if (isTypeLiteralType(propertyType)) {
-        const objectType = getConstrainedTypeAtLocation(
-          services,
-          skipChainExpression(node.object),
-        );
+        const objectType = services.getTypeAtLocation(node.object);
 
         const propertyName = propertyType.isStringLiteral()
           ? propertyType.value
           : // eslint-disable-next-line @typescript-eslint/no-base-to-string
             String(propertyType.value);
 
-        const deprecation = getPropertyDeprecations(
+        if (isPropertyAllowed(objectType, propertyName, node.object)) {
+          return;
+        }
+
+        const deprecation = getPropertyDeprecation(
           objectType,
           propertyName,
-        ).find(
-          ({ type }) =>
-            !typeMatchesSomeSpecifier(type, allow, services.program) &&
-            !objectMatchesSomePropertySpecifier(
-              node.object,
-              propertyName,
-              allow,
-              services,
-              type,
-            ),
+          false,
+          constituent =>
+            isPropertyAllowed(constituent, propertyName, node.object),
         );
         if (!deprecation) {
           return;

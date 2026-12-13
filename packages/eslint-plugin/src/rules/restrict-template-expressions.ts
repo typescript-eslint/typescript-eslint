@@ -147,7 +147,7 @@ export default createRule<Options, MessageId>({
               allow,
               context,
               services,
-              { allowNullable: options.allowNullish, checkBaseTypes: true },
+              { allowNullable: options.allowNullish },
             )
           ) {
             continue;

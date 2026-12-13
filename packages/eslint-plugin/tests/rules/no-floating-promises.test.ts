@@ -969,7 +969,7 @@ runner[method]();
       options: [
         {
           allowForKnownSafeCalls: [
-            { from: 'file', name: 'Runner', properties: 'run' },
+            { from: 'file', name: 'Runner', properties: ['run'] },
           ],
         },
       ],
@@ -984,7 +984,7 @@ handlers[index]();
       options: [
         {
           allowForKnownSafeCalls: [
-            { from: 'file', name: 'Handlers', properties: '0' },
+            { from: 'file', name: 'Handlers', properties: ['0'] },
           ],
         },
       ],
@@ -1000,7 +1000,23 @@ task.done;
       options: [
         {
           allowForKnownSafePromises: [
-            { from: 'file', name: 'Task', properties: 'done' },
+            { from: 'file', name: 'Task', properties: ['done'] },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  tasks: Promise<void>[];
+}
+declare const foo: Foo;
+foo.tasks;
+      `,
+      options: [
+        {
+          allowForKnownSafePromises: [
+            { from: 'file', name: 'Foo', properties: ['tasks'] },
           ],
         },
       ],
@@ -6317,7 +6333,7 @@ await runner[method]();
       options: [
         {
           allowForKnownSafeCalls: [
-            { from: 'file', name: 'Runner', properties: 'run' },
+            { from: 'file', name: 'Runner', properties: ['run'] },
           ],
         },
       ],
@@ -6367,7 +6383,7 @@ await task.other;
       options: [
         {
           allowForKnownSafePromises: [
-            { from: 'file', name: 'Task', properties: 'done' },
+            { from: 'file', name: 'Task', properties: ['done'] },
           ],
         },
       ],

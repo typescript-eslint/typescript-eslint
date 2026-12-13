@@ -343,7 +343,13 @@ function isAllowedType(
   allow: TypeOrValueSpecifier[] | undefined,
   program: ts.Program,
   propertyName?: string,
+  seen = new Set<ts.Type>(),
 ): boolean {
+  if (seen.has(type)) {
+    return false;
+  }
+  seen.add(type);
+
   // If the type has an alias symbol, check it against the allow list first
   if (type.aliasSymbol && allow) {
     const aliasSymbol = type.aliasSymbol;
@@ -368,7 +374,42 @@ function isAllowedType(
     }
   }
 
-  return typeMatchesSomeSpecifier(type, allow, program, propertyName);
+  if (typeMatchesSomeSpecifier(type, allow, program, propertyName)) {
+    return true;
+  }
+
+  if (propertyName == null) {
+    return false;
+  }
+
+  if (tsutils.isIntersectionType(type)) {
+    return tsutils
+      .intersectionConstituents(type)
+      .some(
+        part =>
+          part.getProperty(propertyName) != null &&
+          isAllowedType(part, allow, program, propertyName, seen),
+      );
+  }
+
+  if (!tsutils.isObjectType(type)) {
+    return false;
+  }
+
+  const target = tsutils.isTypeReference(type) ? type.target : type;
+  if (
+    !tsutils.isObjectFlagSet(
+      target,
+      ts.ObjectFlags.Interface | ts.ObjectFlags.Class,
+    )
+  ) {
+    return false;
+  }
+
+  return program
+    .getTypeChecker()
+    .getBaseTypes(target as ts.InterfaceType)
+    .some(base => isAllowedType(base, allow, program, propertyName, seen));
 }
 
 // a helper function to ensure the seenTypes map is always passed down, except by the external caller

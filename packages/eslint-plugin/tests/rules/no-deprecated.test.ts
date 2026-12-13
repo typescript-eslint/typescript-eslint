@@ -16,6 +16,43 @@ ruleTester.run('no-deprecated', rule, {
     requireData: true,
   },
   valid: [
+    `
+type Brand = string & { __brand: 'x' };
+declare function f(sel: { anchor: number } | Brand): void;
+f({ anchor: 1 });
+    `,
+    `
+declare function f(sel: { anchor: number } | string): void;
+f({ anchor: 1 });
+    `,
+    `
+declare function f(sel: { anchor: number } | \`a\${string}\`): void;
+f({ anchor: 1 });
+    `,
+    `
+enum E {
+  A = 'a',
+}
+declare function f(sel: { anchor: number } | E): void;
+f({ anchor: 1 });
+    `,
+    `
+function g<T extends string>() {
+  const x: { anchor: number } | T = { anchor: 1 };
+}
+    `,
+    `
+const x: { anchor: number } | string | number = { anchor: 1 };
+    `,
+    `
+interface Props {
+  anchor: number;
+}
+function A(props: Props | string) {
+  return <div />;
+}
+const a = <A anchor={1} />;
+    `,
     '/** @deprecated */ var a;',
     '/** @deprecated */ var a = 1;',
     '/** @deprecated */ let a;',
@@ -809,36 +846,81 @@ new Foo().value;
     `,
     {
       code: `
-declare const re: RegExpConstructor | undefined;
-re?.$1;
+interface Foo {
+  /** @deprecated */
+  old: string;
+  /** @deprecated */
+  oldMethod(): void;
+  ok: number;
+}
+declare const foo: Foo;
+foo.old;
+foo['old'];
+foo.oldMethod();
+foo.ok;
+const { old } = foo;
+const obj: Foo = { old: 'a', oldMethod() {}, ok: 1 };
       `,
       options: [
         {
-          allow: [{ from: 'lib', name: 'RegExpConstructor', properties: '$1' }],
+          allow: [
+            { from: 'file', name: 'Foo', properties: ['old', 'oldMethod'] },
+          ],
         },
       ],
     },
     {
       code: `
-namespace Ns {
+interface Base {
   /** @deprecated */
-  export function Comp() {
-    return <div />;
-  }
+  old: string;
 }
-const el = <Ns.Comp />;
+interface Sub extends Base {
+  extra: number;
+}
+declare const sub: Sub;
+sub.old;
       `,
       options: [
-        { allow: [{ from: 'file', name: 'Ns', properties: ['Comp'] }] },
+        { allow: [{ from: 'file', name: 'Base', properties: ['old'] }] },
       ],
     },
     {
       code: `
-RegExp['$1'];
+interface Foo {
+  /** @deprecated */
+  old: string;
+}
+interface Bar {
+  old: string;
+}
+declare const x: Foo | Bar;
+x.old;
+const { old } = x;
       `,
       options: [
+        { allow: [{ from: 'file', name: 'Foo', properties: ['old'] }] },
+      ],
+    },
+  ],
+  invalid: [
+    {
+      code: `
+interface Brand {
+  /** @deprecated */
+  legacy: number;
+}
+declare function f(value: (string & Brand) | { legacy: number }): void;
+f({ legacy: 1 });
+      `,
+      errors: [
         {
-          allow: [{ from: 'lib', name: 'RegExpConstructor', properties: '$1' }],
+          column: 5,
+          data: { name: 'legacy' },
+          endColumn: 11,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecated',
         },
       ],
     },
@@ -846,831 +928,62 @@ RegExp['$1'];
       code: `
 interface Options {
   /** @deprecated */
-  legacy: string;
+  anchor?: number;
 }
-const options: Options = { legacy: 'ok' };
-      `,
-      options: [
-        { allow: [{ from: 'file', name: 'Options', properties: 'legacy' }] },
-      ],
-    },
-    {
-      code: `
-const { $1 } = RegExp;
-      `,
-      options: [
-        {
-          allow: [{ from: 'lib', name: 'RegExpConstructor', properties: '$1' }],
-        },
-      ],
-    },
-    {
-      code: `
-function fn({ $1 }: RegExpConstructor) {
-  return $1;
-}
-      `,
-      options: [
-        {
-          allow: [{ from: 'lib', name: 'RegExpConstructor', properties: '$1' }],
-        },
-      ],
-    },
-    {
-      code: `
-interface Props {
-  /** @deprecated */
-  oldProp?: string;
-}
-function Comp(props: Props) {
-  return <div />;
-}
-const el = <Comp oldProp="x" />;
-      `,
-      options: [
-        { allow: [{ from: 'file', name: 'Props', properties: 'oldProp' }] },
-      ],
-    },
-    {
-      code: `
-interface A {
-  a?: () => any;
-}
-interface B {
-  /** @deprecated */
-  a?: () => any;
-}
-const x: A | B = { a: () => <div /> };
-declare const o: A | B;
-o['a'];
-o.a;
-<o.a />;
-declare const ob: B | undefined;
-ob?.a;
-const { a } = o;
-function fn({ a: p1 }: A | B, { a: p2 }: B | undefined = {}) {
-  return [p1, p2];
-}
-function gen<T extends B>(g: T) {
-  return [g['a'], g.a];
-}
-      `,
-      options: [{ allow: [{ from: 'file', name: 'B', properties: 'a' }] }],
-    },
-    {
-      code: `
-interface AProps {
-  /** @deprecated */
-  b?: string;
-}
-function A(props: AProps | { c: string }) {
-  return <div />;
-}
-const el = <A b="x" />;
-      `,
-      options: [{ allow: [{ from: 'file', name: 'AProps', properties: 'b' }] }],
-    },
-    {
-      code: `
-namespace LibA {
-  export class Ctor {
-    /** @deprecated reason A */
-    constructor() {}
-  }
-}
-namespace LibB {
-  export class Ctor {
-    constructor() {}
-  }
-}
-declare const lib: typeof LibA | typeof LibB;
-new lib.Ctor();
-      `,
-      options: [
-        { allow: [{ from: 'file', name: 'LibA', properties: 'Ctor' }] },
-      ],
-    },
-    {
-      code: `
-interface A {
-  fn: {
-    /** @deprecated reason A */
-    (x: string): void;
-  };
-}
-interface B {
-  fn: {
-    /** @deprecated reason B */
-    (x: number): void;
-    (x: string): void;
-  };
-}
-declare const o: A | B;
-o.fn('s');
-      `,
-      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
-    },
-    {
-      code: `
-interface C {
-  /** @deprecated reason C */
-  fn(x: string): void;
-}
-interface D {
-  /** @deprecated reason D */
-  fn?(x: number): void;
-  fn?(x: string): void;
-}
-declare const cd: C | D;
-cd.fn?.('s');
-      `,
-      options: [{ allow: [{ from: 'file', name: 'C', properties: 'fn' }] }],
-    },
-    {
-      code: `
-namespace LibA {
-  /** @deprecated reason A */
-  export class Ctor {}
-  export namespace Ctor {}
-}
-namespace LibB {
-  export class Ctor {}
-}
-declare const lib: typeof LibA | typeof LibB;
-new lib.Ctor();
-      `,
-      options: [
-        { allow: [{ from: 'file', name: 'LibA', properties: 'Ctor' }] },
-      ],
-    },
-    {
-      code: `
-interface A {
-  /** @deprecated reason A */
-  fn(x: string, y?: boolean, ...rest: number[]): void;
-}
-interface B {
-  /** @deprecated reason B */
-  fn(x: number): void;
-  fn(x: string, y?: boolean, ...rest: number[]): void;
-}
-declare const o: A | B;
-o.fn('s');
-o.fn('s', true, 1, 2);
-      `,
-      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
-    },
-    {
-      code: `
-interface A {
-  /** @deprecated reason A */
-  fn<T extends string>(x: T): void;
-}
-interface B {
-  fn<T extends string>(x: T): void;
-  /** @deprecated reason B */
-  fn(x: any): void;
-}
-declare const o: A | B;
-o.fn('hello');
-      `,
-      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
-    },
-    {
-      code: `
-interface A {
-  /** @deprecated reason A */
-  fn(x: string): void;
-}
-interface B {
-  /** @deprecated reason B */
-  fn(...args: [number, string]): void;
-  fn(x: string): void;
-}
-declare const o: A | B;
-o.fn('hello');
-      `,
-      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
-    },
-    {
-      code: `
-interface A {
-  /** @deprecated reason A */
-  fn(x?: string): void;
-}
-interface B {
-  fn(x?: string): void;
-  /** @deprecated reason B */
-  fn(x?: unknown): void;
-}
-declare const o: A | B;
-declare const s: string | undefined;
-o.fn(s);
-      `,
-      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
-    },
-    {
-      code: `
-interface A {
-  /** @deprecated reason A */
-  fn(...args: unknown[]): void;
-}
-interface B {
-  /** @deprecated reason B */
-  fn(...args: [string, ...number[]]): void;
-  fn(...args: [string, number, string]): void;
-}
-declare const o: A | B;
-o.fn('a', 1, 'bad');
-      `,
-      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
-    },
-    {
-      code: `
-interface A {
-  /** @deprecated reason A */
-  fn(...args: [string, ...number[], boolean]): void;
-}
-interface B {
-  fn(...args: [string, ...number[], boolean]): void;
-  /** @deprecated reason B */
-  fn(...args: unknown[]): void;
-}
-declare const o: A | B;
-o.fn('a', true);
-      `,
-      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
-    },
-    {
-      code: `
-interface A {
-  /** @deprecated reason A */
-  fn<T extends unknown[]>(...args: T): void;
-}
-interface B {
-  fn<T extends unknown[]>(...args: [string, ...T, boolean]): void;
-  /** @deprecated reason B */
-  fn(...args: unknown[]): void;
-}
-declare const o: A | B;
-o.fn('a', true);
-      `,
-      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
-    },
-    {
-      code: `
-interface A {
-  /** @deprecated reason A */
-  fn<T extends string>(x: T, y?: number): void;
-}
-interface B {
-  /** @deprecated reason B */
-  fn(x: number): void;
-  fn<T extends string>(x: T, y?: number): void;
-}
-declare const o: A | B;
-o.fn('hello');
-o.fn('hello', 1);
-      `,
-      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
-    },
-    {
-      code: `
-interface A {
-  /** @deprecated reason A */
-  fn<T extends string>(x: T): void;
-}
-interface B {
-  fn<T extends string>(x: T): void;
-  fn(x: any): void;
-}
-declare const o: A | B;
-o.fn('hello');
-      `,
-      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
-    },
-    {
-      code: `
-interface A {
-  /** @deprecated reason A */
-  fn(): void;
-}
-declare const o: A | Record<string, () => void>;
-o.fn();
-      `,
-      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
-    },
-    {
-      code: `
-interface A {
-  /** @deprecated reason A */
-  fn: any;
-}
-declare const o: A | { fn(): void };
-o.fn();
-      `,
-      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
-    },
-  ],
-  invalid: [
-    {
-      code: `
-interface A {
-  /** @deprecated use other */
-  $1?: string;
-}
-const obj: RegExpConstructor | A = { $1: 'x' };
+declare function f(sel: Options | string): void;
+f({ anchor: 1 });
       `,
       errors: [
         {
-          column: 38,
-          data: { name: '$1', reason: 'use other' },
-          endColumn: 40,
-          endLine: 6,
-          line: 6,
-          messageId: 'deprecatedWithReason',
-        },
-      ],
-      options: [
-        {
-          allow: [{ from: 'lib', name: 'RegExpConstructor', properties: '$1' }],
-        },
-      ],
-    },
-    {
-      code: `
-interface A {
-  /** @deprecated use other */
-  $1?: string;
-}
-const obj: A | RegExpConstructor = { $1: 'x' };
-      `,
-      errors: [
-        {
-          column: 38,
-          data: { name: '$1', reason: 'use other' },
-          endColumn: 40,
-          endLine: 6,
-          line: 6,
-          messageId: 'deprecatedWithReason',
-        },
-      ],
-      options: [
-        {
-          allow: [{ from: 'lib', name: 'RegExpConstructor', properties: '$1' }],
-        },
-      ],
-    },
-    {
-      code: `
-interface A {
-  /** @deprecated use other */
-  $1?: string;
-}
-declare const v: RegExpConstructor | A;
-v.$1;
-      `,
-      errors: [
-        {
-          column: 3,
-          data: { name: '$1', reason: 'use other' },
-          endColumn: 5,
-          endLine: 7,
-          line: 7,
-          messageId: 'deprecatedWithReason',
-        },
-      ],
-      options: [
-        {
-          allow: [{ from: 'lib', name: 'RegExpConstructor', properties: '$1' }],
-        },
-      ],
-    },
-    {
-      code: `
-interface A {
-  /** @deprecated use other */
-  $1?: string;
-}
-declare const v: A | RegExpConstructor;
-v.$1;
-      `,
-      errors: [
-        {
-          column: 3,
-          data: { name: '$1', reason: 'use other' },
-          endColumn: 5,
-          endLine: 7,
-          line: 7,
-          messageId: 'deprecatedWithReason',
-        },
-      ],
-      options: [
-        {
-          allow: [{ from: 'lib', name: 'RegExpConstructor', properties: '$1' }],
-        },
-      ],
-    },
-    {
-      code: `
-interface A {
-  /** @deprecated use other */
-  $1?: string;
-}
-declare const v: RegExpConstructor | A;
-v['$1'];
-      `,
-      errors: [
-        {
-          column: 3,
-          data: { name: '$1', reason: 'use other' },
-          endColumn: 7,
-          endLine: 7,
-          line: 7,
-          messageId: 'deprecatedWithReason',
-        },
-      ],
-      options: [
-        {
-          allow: [{ from: 'lib', name: 'RegExpConstructor', properties: '$1' }],
-        },
-      ],
-    },
-    {
-      code: `
-interface A {
-  /** @deprecated use other */
-  $1?: string;
-}
-declare const v: RegExpConstructor | A;
-const { $1 } = v;
-      `,
-      errors: [
-        {
-          column: 9,
-          data: { name: '$1', reason: 'use other' },
+          column: 5,
+          data: { name: 'anchor' },
           endColumn: 11,
           endLine: 7,
           line: 7,
-          messageId: 'deprecatedWithReason',
-        },
-      ],
-      options: [
-        {
-          allow: [{ from: 'lib', name: 'RegExpConstructor', properties: '$1' }],
+          messageId: 'deprecated',
         },
       ],
     },
     {
       code: `
-interface A {
-  /** @deprecated use other */
-  $1?: string;
+interface Options {
+  /** @deprecated */
+  anchor?: number;
 }
-function Comp(props: RegExpConstructor | A) {
-  return <div />;
-}
-const el = <Comp $1="x" />;
+declare function f(x: NoInfer<Options>): void;
+f({ anchor: 1 });
       `,
+      // NoInfer requires TS 5.4
+      dependencyConstraints: { typescript: '5.4' },
       errors: [
         {
-          column: 18,
-          data: { name: '$1', reason: 'use other' },
-          endColumn: 20,
-          endLine: 9,
-          line: 9,
-          messageId: 'deprecatedWithReason',
-        },
-      ],
-      options: [
-        {
-          allow: [{ from: 'lib', name: 'RegExpConstructor', properties: '$1' }],
+          column: 5,
+          data: { name: 'anchor' },
+          endColumn: 11,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecated',
         },
       ],
     },
     {
       code: `
-interface A {
-  /** @deprecated reason A */
-  fn(): void;
-}
-interface B {
-  /** @deprecated reason B */
-  fn(): void;
-}
-declare const v: A | B;
-v.fn();
+declare const s: { anchor: number } | string;
+s['anchor'];
       `,
       errors: [
         {
           column: 3,
-          data: { name: 'fn', reason: 'reason B' },
-          endColumn: 5,
-          endLine: 11,
-          line: 11,
+          data: {
+            name: 'anchor',
+            reason: 'A legacy feature for browser compatibility',
+          },
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
           messageId: 'deprecatedWithReason',
         },
       ],
-      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
-    },
-    {
-      code: `
-interface A {
-  /** @deprecated reason A */
-  fn(): void;
-}
-interface B {
-  /** @deprecated reason B */
-  fn(): void;
-}
-declare const v: (A | B) | undefined;
-v?.fn();
-      `,
-      errors: [
-        {
-          column: 4,
-          data: { name: 'fn', reason: 'reason B' },
-          endColumn: 6,
-          endLine: 11,
-          line: 11,
-          messageId: 'deprecatedWithReason',
-        },
-      ],
-      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
-    },
-    {
-      code: `
-namespace LibA {
-  export class Ctor {
-    /** @deprecated reason A */
-    constructor() {}
-  }
-}
-namespace LibB {
-  export class Ctor {
-    /** @deprecated reason B */
-    constructor() {}
-  }
-}
-declare const lib: typeof LibA | typeof LibB;
-new lib.Ctor();
-      `,
-      errors: [
-        {
-          column: 9,
-          data: { name: 'Ctor', reason: 'reason B' },
-          endColumn: 13,
-          endLine: 15,
-          line: 15,
-          messageId: 'deprecatedWithReason',
-        },
-      ],
-      options: [
-        { allow: [{ from: 'file', name: 'LibA', properties: 'Ctor' }] },
-      ],
-    },
-    {
-      code: `
-interface A {
-  /** @deprecated reason A */
-  fn(x: number): void;
-}
-interface B {
-  fn?: {
-    /** @deprecated reason B */
-    (x: number): void;
-    (x: string): void;
-  };
-}
-declare const o: A | B;
-o.fn?.(1);
-      `,
-      errors: [
-        {
-          column: 3,
-          data: { name: 'fn', reason: 'reason B' },
-          endColumn: 5,
-          endLine: 14,
-          line: 14,
-          messageId: 'deprecatedWithReason',
-        },
-      ],
-      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
-    },
-    {
-      code: `
-interface A {
-  /** @deprecated reason A */
-  fn(x: string): void;
-}
-interface B {
-  /** @deprecated reason B */
-  fn<T>(x: T): void;
-  fn(x: number): void;
-}
-declare const o: A | B;
-o.fn('hello');
-      `,
-      errors: [
-        {
-          column: 3,
-          data: { name: 'fn', reason: 'reason B' },
-          endColumn: 5,
-          endLine: 12,
-          line: 12,
-          messageId: 'deprecatedWithReason',
-        },
-      ],
-      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
-    },
-    {
-      code: `
-interface A {
-  /** @deprecated reason A */
-  fn(...args: [string]): void;
-}
-interface B {
-  /** @deprecated reason B1 */
-  fn(x: string): void;
-  /** @deprecated reason B2 */
-  fn(x: number): void;
-}
-declare const o: A | B;
-declare const args: [string];
-o.fn(...args);
-      `,
-      errors: [
-        {
-          column: 3,
-          data: { name: 'fn', reason: 'reason B1' },
-          endColumn: 5,
-          endLine: 14,
-          line: 14,
-          messageId: 'deprecatedWithReason',
-        },
-      ],
-      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
-    },
-    {
-      code: `
-interface A {
-  /** @deprecated reason A */
-  fn(x: string): void;
-}
-interface B {
-  /** @deprecated reason B */
-  fn(x: string): void;
-  fn(x: number): void;
-}
-declare const o: A | B;
-declare const args: [string];
-o.fn(...args);
-      `,
-      errors: [
-        {
-          column: 3,
-          data: { name: 'fn', reason: 'reason B' },
-          endColumn: 5,
-          endLine: 13,
-          line: 13,
-          messageId: 'deprecatedWithReason',
-        },
-      ],
-      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
-    },
-    {
-      code: `
-interface A {
-  /** @deprecated reason A */
-  fn<T extends unknown[]>(...args: T): void;
-}
-interface B {
-  fn<T extends unknown[]>(...args: [number, ...T]): void;
-  /** @deprecated reason B */
-  fn(x: string, y: string): void;
-}
-declare const o: A | B;
-o.fn('a', 'b');
-      `,
-      errors: [
-        {
-          column: 3,
-          data: { name: 'fn', reason: 'reason B' },
-          endColumn: 5,
-          endLine: 12,
-          line: 12,
-          messageId: 'deprecatedWithReason',
-        },
-      ],
-      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
-    },
-    {
-      code: `
-interface A {
-  /** @deprecated reason A */
-  fn(x: number): void;
-}
-interface B {
-  fn<T extends unknown[]>(...args: [...T, string, ...boolean[]]): void;
-  /** @deprecated reason B */
-  fn(x: number): void;
-}
-declare const o: A | B;
-o.fn(123);
-      `,
-      errors: [
-        {
-          column: 3,
-          data: { name: 'fn', reason: 'reason B' },
-          endColumn: 5,
-          endLine: 12,
-          line: 12,
-          messageId: 'deprecatedWithReason',
-        },
-      ],
-      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
-    },
-    {
-      code: `
-namespace LibA {
-  /** @deprecated reason A */
-  export class Ctor {}
-}
-namespace LibB {
-  /** @deprecated reason B */
-  export class Ctor {}
-  export namespace Ctor {}
-}
-declare const lib: typeof LibA | typeof LibB;
-new lib.Ctor();
-      `,
-      errors: [
-        {
-          column: 9,
-          data: { name: 'Ctor', reason: 'reason B' },
-          endColumn: 13,
-          endLine: 12,
-          line: 12,
-          messageId: 'deprecatedWithReason',
-        },
-      ],
-      options: [
-        { allow: [{ from: 'file', name: 'LibA', properties: 'Ctor' }] },
-      ],
-    },
-    {
-      code: `
-interface A {
-  /** @deprecated reason A */
-  fn<T extends string>(x: T): void;
-}
-interface B {
-  /** @deprecated reason B1 */
-  fn<T extends string>(x: T): void;
-  /** @deprecated reason B2 */
-  fn(x: any): void;
-}
-declare const o: A | B;
-o.fn('hello');
-      `,
-      errors: [
-        {
-          column: 3,
-          data: { name: 'fn', reason: 'reason B1' },
-          endColumn: 5,
-          endLine: 13,
-          line: 13,
-          messageId: 'deprecatedWithReason',
-        },
-      ],
-      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
-    },
-    {
-      code: `
-interface A {
-  /** @deprecated reason A */
-  fn<T extends string>(x: T): void;
-}
-interface B {
-  fn<T extends string>(x: T): void;
-  /** @deprecated reason B */
-  fn(x: any): void;
-}
-declare const o: A | B;
-declare const args: ['hello'];
-o.fn(...args);
-      `,
-      errors: [
-        {
-          column: 3,
-          data: { name: 'fn', reason: 'reason B' },
-          endColumn: 5,
-          endLine: 13,
-          line: 13,
-          messageId: 'deprecatedWithReason',
-        },
-      ],
-      options: [{ allow: [{ from: 'file', name: 'A', properties: 'fn' }] }],
     },
     {
       code: `
@@ -5753,95 +5066,103 @@ override.value;
     },
     {
       code: `
-RegExp.$2;
+interface Foo {
+  /** @deprecated */
+  allowed: string;
+  /** @deprecated */
+  disallowed: string;
+}
+declare const foo: Foo;
+foo.disallowed;
       `,
       errors: [
         {
-          column: 8,
-          data: {
-            name: '$2',
-            reason: 'A legacy feature for browser compatibility',
-          },
-          endColumn: 10,
-          endLine: 2,
-          line: 2,
+          column: 5,
+          data: { name: 'disallowed' },
+          endColumn: 15,
+          endLine: 9,
+          line: 9,
+          messageId: 'deprecated',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'Foo', properties: ['allowed'] }] },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  /** @deprecated from Foo */
+  old: string;
+}
+interface Bar {
+  /** @deprecated from Bar */
+  old: string;
+}
+declare const x: Foo | Bar;
+x.old;
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'old', reason: 'from Bar' },
+          endColumn: 6,
+          endLine: 11,
+          line: 11,
           messageId: 'deprecatedWithReason',
         },
       ],
       options: [
-        {
-          allow: [{ from: 'lib', name: 'RegExpConstructor', properties: '$1' }],
-        },
+        { allow: [{ from: 'file', name: 'Foo', properties: ['old'] }] },
       ],
     },
     {
       code: `
-import type { T } from './deprecated';
-declare const value: T;
+interface Foo {
+  a: number;
+}
+declare const x: Foo & {
+  /** @deprecated */
+  items: string[];
+};
+x.items;
       `,
       errors: [
         {
-          column: 22,
-          data: { name: 'T', reason: 'Reason' },
-          endColumn: 23,
-          endLine: 3,
-          line: 3,
-          messageId: 'deprecatedWithReason',
+          column: 3,
+          data: { name: 'items' },
+          endColumn: 8,
+          endLine: 9,
+          line: 9,
+          messageId: 'deprecated',
         },
       ],
-      options: [{ allow: [{ from: 'file', name: 'T', properties: 'a' }] }],
+      options: [
+        { allow: [{ from: 'file', name: 'Foo', properties: ['items'] }] },
+      ],
     },
     {
       code: `
-import { ClassWithDeprecatedConstructor } from './deprecated';
-class Sub extends ClassWithDeprecatedConstructor {
-  constructor() {
-    super('a');
+class Box {
+  /** @deprecated */
+  #secret = 1;
+  read() {
+    return this.#secret;
   }
 }
       `,
       errors: [
         {
-          column: 5,
-          data: { name: 'super' },
-          endColumn: 10,
-          endLine: 5,
-          line: 5,
-          messageId: 'deprecated',
-        },
-      ],
-      options: [
-        {
-          allow: [
-            {
-              from: 'file',
-              name: 'ClassWithDeprecatedConstructor',
-              properties: 'other',
-            },
-          ],
-        },
-      ],
-    },
-    {
-      code: `
-import { normalVariable } from './deprecated';
-declare const tuple: [string, string];
-const { [normalVariable]: item } = tuple;
-      `,
-      errors: [
-        {
-          column: 10,
-          data: { name: 'normalVariable' },
+          column: 17,
+          data: { name: '#secret' },
           endColumn: 24,
-          endLine: 4,
-          line: 4,
+          endLine: 6,
+          line: 6,
           messageId: 'deprecated',
         },
       ],
       options: [
-        {
-          allow: [{ from: 'lib', name: 'Array', properties: 'normalVariable' }],
-        },
+        { allow: [{ from: 'file', name: 'Box', properties: ['secret'] }] },
       ],
     },
   ],

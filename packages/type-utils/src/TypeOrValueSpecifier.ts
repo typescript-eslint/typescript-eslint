@@ -27,8 +27,8 @@ export interface FileSpecifier {
    */
   path?: string;
 
-  /** Property name(s) to match on the matched type or value. */
-  properties?: string | string[];
+  /** Property names to match on the matched type or value. */
+  properties?: string[];
 }
 
 /**
@@ -43,8 +43,8 @@ export interface LibSpecifier {
    */
   name: string | string[];
 
-  /** Property name(s) to match on the matched type or value. */
-  properties?: string | string[];
+  /** Property names to match on the matched type or value. */
+  properties?: string[];
 }
 
 /**
@@ -64,8 +64,8 @@ export interface PackageSpecifier {
    */
   package: string;
 
-  /** Property name(s) to match on the matched type or value. */
-  properties?: string | string[];
+  /** Property names to match on the matched type or value. */
+  properties?: string[];
 }
 
 /**
@@ -107,19 +107,12 @@ export const typeOrValueSpecifiersSchema = {
             type: 'string',
           },
           properties: {
-            oneOf: [
-              {
-                type: 'string',
-              },
-              {
-                items: {
-                  type: 'string',
-                },
-                minItems: 1,
-                type: 'array',
-                uniqueItems: true,
-              },
-            ],
+            items: {
+              type: 'string',
+            },
+            minItems: 1,
+            type: 'array',
+            uniqueItems: true,
           },
         },
         required: ['from', 'name'],
@@ -148,19 +141,12 @@ export const typeOrValueSpecifiersSchema = {
             ],
           },
           properties: {
-            oneOf: [
-              {
-                type: 'string',
-              },
-              {
-                items: {
-                  type: 'string',
-                },
-                minItems: 1,
-                type: 'array',
-                uniqueItems: true,
-              },
-            ],
+            items: {
+              type: 'string',
+            },
+            minItems: 1,
+            type: 'array',
+            uniqueItems: true,
           },
         },
         required: ['from', 'name'],
@@ -192,19 +178,12 @@ export const typeOrValueSpecifiersSchema = {
             type: 'string',
           },
           properties: {
-            oneOf: [
-              {
-                type: 'string',
-              },
-              {
-                items: {
-                  type: 'string',
-                },
-                minItems: 1,
-                type: 'array',
-                uniqueItems: true,
-              },
-            ],
+            items: {
+              type: 'string',
+            },
+            minItems: 1,
+            type: 'array',
+            uniqueItems: true,
           },
         },
         required: ['from', 'name', 'package'],
@@ -256,8 +235,10 @@ export function typeMatchesSpecifier(
     tsutils.isIntersectionType(type) &&
     tsutils
       .intersectionConstituents(type)
-      .some(part =>
-        typeMatchesSpecifier(part, specifier, program, propertyName),
+      .some(
+        part =>
+          (propertyName == null || part.getProperty(propertyName) != null) &&
+          typeMatchesSpecifier(part, specifier, program, propertyName),
       )
   ) {
     return true;

@@ -472,7 +472,9 @@ interface Box {
 declare const box: Box;
 \`\${box.meta}\`;
       `,
-      options: [{ allow: [{ from: 'file', name: 'Box', properties: 'meta' }] }],
+      options: [
+        { allow: [{ from: 'file', name: 'Box', properties: ['meta'] }] },
+      ],
     },
     {
       code: `
@@ -488,7 +490,7 @@ declare const intersectedObj: Derived & { tag: string };
 \`\${obj.meta} \${unionObj.meta} \${intersectedObj.meta}\`;
       `,
       options: [
-        { allow: [{ from: 'file', name: 'Base', properties: 'meta' }] },
+        { allow: [{ from: 'file', name: 'Base', properties: ['meta'] }] },
       ],
     },
     {
@@ -501,7 +503,7 @@ declare const combined: Combined;
 \`\${combined.meta}\`;
       `,
       options: [
-        { allow: [{ from: 'file', name: 'Combined', properties: 'meta' }] },
+        { allow: [{ from: 'file', name: 'Combined', properties: ['meta'] }] },
       ],
     },
     {
@@ -514,7 +516,7 @@ declare const box: Box | undefined;
       `,
       options: [
         {
-          allow: [{ from: 'file', name: 'Box', properties: 'meta' }],
+          allow: [{ from: 'file', name: 'Box', properties: ['meta'] }],
           allowNullish: true,
         },
       ],
@@ -529,7 +531,7 @@ declare const box: Box;
       `,
       options: [
         {
-          allow: [{ from: 'file', name: 'Box', properties: 'meta' }],
+          allow: [{ from: 'file', name: 'Box', properties: ['meta'] }],
           allowNullish: true,
         },
       ],
@@ -1025,7 +1027,9 @@ declare const box: Box;
           messageId: 'invalidType',
         },
       ],
-      options: [{ allow: [{ from: 'file', name: 'Box', properties: 'meta' }] }],
+      options: [
+        { allow: [{ from: 'file', name: 'Box', properties: ['meta'] }] },
+      ],
     },
     {
       code: `
@@ -1052,7 +1056,7 @@ declare const unionObj: Derived | Other;
         },
       ],
       options: [
-        { allow: [{ from: 'file', name: 'Base', properties: 'meta' }] },
+        { allow: [{ from: 'file', name: 'Base', properties: ['meta'] }] },
       ],
     },
     {
@@ -1075,7 +1079,7 @@ declare const box: Box | undefined;
       ],
       options: [
         {
-          allow: [{ from: 'file', name: 'Box', properties: 'meta' }],
+          allow: [{ from: 'file', name: 'Box', properties: ['meta'] }],
           allowNullish: false,
         },
       ],
@@ -1100,7 +1104,7 @@ declare const box: Box;
       ],
       options: [
         {
-          allow: [{ from: 'file', name: 'Box', properties: 'meta' }],
+          allow: [{ from: 'file', name: 'Box', properties: ['meta'] }],
           allowNullish: false,
         },
       ],
@@ -1125,7 +1129,7 @@ declare const box: Box | undefined;
       ],
       options: [
         {
-          allow: [{ from: 'file', name: 'Box', properties: 'meta' }],
+          allow: [{ from: 'file', name: 'Box', properties: ['meta'] }],
           allowAny: false,
           allowNullish: false,
         },

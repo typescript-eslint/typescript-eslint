@@ -301,7 +301,7 @@ declare const user: User;
 const chars = [...user.name];
       `,
       options: [
-        { allow: [{ from: 'file', name: 'User', properties: 'name' }] },
+        { allow: [{ from: 'file', name: 'User', properties: ['name'] }] },
       ],
     },
     {
@@ -312,7 +312,7 @@ interface Box {
 declare const box: Box;
 const copy = { ...box.fn };
       `,
-      options: [{ allow: [{ from: 'file', name: 'Box', properties: 'fn' }] }],
+      options: [{ allow: [{ from: 'file', name: 'Box', properties: ['fn'] }] }],
     },
   ],
 
@@ -2134,7 +2134,7 @@ const chars = [...user.other];
         },
       ],
       options: [
-        { allow: [{ from: 'file', name: 'User', properties: 'name' }] },
+        { allow: [{ from: 'file', name: 'User', properties: ['name'] }] },
       ],
     },
     {
@@ -2155,7 +2155,7 @@ const copy = { ...box.other };
           messageId: 'noFunctionSpreadInObject',
         },
       ],
-      options: [{ allow: [{ from: 'file', name: 'Box', properties: 'fn' }] }],
+      options: [{ allow: [{ from: 'file', name: 'Box', properties: ['fn'] }] }],
     },
     {
       code: `
@@ -2175,7 +2175,7 @@ const chars = [...user?.name];
         },
       ],
       options: [
-        { allow: [{ from: 'file', name: 'User', properties: 'name' }] },
+        { allow: [{ from: 'file', name: 'User', properties: ['name'] }] },
       ],
     },
     {
@@ -2196,7 +2196,7 @@ const chars = [...user.name];
         },
       ],
       options: [
-        { allow: [{ from: 'file', name: 'User', properties: 'name' }] },
+        { allow: [{ from: 'file', name: 'User', properties: ['name'] }] },
       ],
     },
   ],

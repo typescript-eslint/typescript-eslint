@@ -55,7 +55,7 @@ describe('TypeOrValueSpecifier', () => {
       [{ from: 'file', name: ['MyType', 'myValue'] }],
       [{ from: 'file', name: 'MyType', path: './filename.js' }],
       [{ from: 'file', name: ['MyType', 'myValue'], path: './filename.js' }],
-      [{ from: 'file', name: 'MyType', properties: 'myProp' }],
+      [{ from: 'file', name: 'MyType', properties: ['myProp'] }],
       [{ from: 'file', name: 'MyType', properties: ['myProp', 'otherProp'] }],
     ] as const)(
       'matches a file specifier: %s',
@@ -101,7 +101,7 @@ describe('TypeOrValueSpecifier', () => {
     it.for([
       [{ from: 'lib', name: 'MyType' }],
       [{ from: 'lib', name: ['MyType', 'myValue'] }],
-      [{ from: 'lib', name: 'MyType', properties: 'myProp' }],
+      [{ from: 'lib', name: 'MyType', properties: ['myProp'] }],
       [{ from: 'lib', name: 'MyType', properties: ['myProp', 'otherProp'] }],
     ] as const)(
       'matches a lib specifier: %s',
@@ -142,7 +142,7 @@ describe('TypeOrValueSpecifier', () => {
           from: 'package',
           name: 'MyType',
           package: 'jquery',
-          properties: 'myProp',
+          properties: ['myProp'],
         },
       ],
       [
@@ -918,7 +918,7 @@ describe('TypeOrValueSpecifier', () => {
     it.for([
       [
         'interface Foo {prop: string}; type Test = Foo;',
-        { from: 'file', name: 'Foo', properties: 'prop' },
+        { from: 'file', name: 'Foo', properties: ['prop'] },
         'prop',
       ],
       [
@@ -928,17 +928,17 @@ describe('TypeOrValueSpecifier', () => {
       ],
       [
         'interface Foo {prop: string}; interface Bar {prop: string}; type Test = Foo | Bar;',
-        { from: 'file', name: ['Foo', 'Bar'], properties: 'prop' },
+        { from: 'file', name: ['Foo', 'Bar'], properties: ['prop'] },
         'prop',
       ],
       [
         'type SafePromise = Promise<number> & { __safeBrand: string }; type ResultType = { prop: string }; type Test = SafePromise & ResultType;',
-        { from: 'file', name: 'ResultType', properties: 'prop' },
+        { from: 'file', name: 'ResultType', properties: ['prop'] },
         'prop',
       ],
       [
         'type Test = RegExp;',
-        { from: 'lib', name: 'RegExp', properties: 'source' },
+        { from: 'lib', name: 'RegExp', properties: ['source'] },
         'source',
       ],
       [
@@ -961,7 +961,7 @@ describe('TypeOrValueSpecifier', () => {
     it.for([
       [
         'interface Foo {prop: string}; type Test = Foo;',
-        { from: 'file', name: 'Foo', properties: 'prop' },
+        { from: 'file', name: 'Foo', properties: ['prop'] },
         undefined,
       ],
       [
@@ -1126,7 +1126,7 @@ describe('TypeOrValueSpecifier', () => {
       it.each<[string, TypeOrValueSpecifier, string]>([
         [
           'const value = { only: () => {} }; const hoge = value;',
-          { from: 'file', name: 'value', properties: 'only' },
+          { from: 'file', name: 'value', properties: ['only'] },
           'only',
         ],
         [
@@ -1345,7 +1345,7 @@ describe('TypeOrValueSpecifier', () => {
           ),
         );
       const specifiers: TypeOrValueSpecifier[] = [
-        { from: 'file', name: 'Foo', properties: 'prop' },
+        { from: 'file', name: 'Foo', properties: ['prop'] },
       ];
       expect(
         typeMatchesSomeSpecifier(type, specifiers, services.program!, 'prop'),
@@ -1436,6 +1436,22 @@ describe('TypeOrValueSpecifier', () => {
           'skip',
         ),
       ).toBe(true);
+    });
+
+    it('does not match an intersection constituent that does not declare the property', () => {
+      expect(`
+        interface Foo {
+          a: number;
+        }
+        type Test = Foo & { items: string[] };
+      `).not.toMatchSpecifier(
+        {
+          from: 'file',
+          name: 'Foo',
+          properties: ['items'],
+        },
+        'items',
+      );
     });
   });
 });

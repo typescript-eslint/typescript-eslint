@@ -754,7 +754,7 @@ function foo(arg: Foo) {}
       `,
       options: [
         {
-          allow: [{ from: 'file', name: 'Foo', properties: 'mutableProp' }],
+          allow: [{ from: 'file', name: 'Foo', properties: ['mutableProp'] }],
         },
       ],
     },
@@ -1723,7 +1723,7 @@ function foo(arg: Foo) {}
       ],
       options: [
         {
-          allow: [{ from: 'file', name: 'Foo', properties: 'mutableProp' }],
+          allow: [{ from: 'file', name: 'Foo', properties: ['mutableProp'] }],
         },
       ],
     },

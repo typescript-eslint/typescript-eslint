@@ -351,6 +351,18 @@ export default createRule<Options, MessageId>({
         return isUnhandledPromise(checker, node.argument);
       }
 
+      if (
+        memberExpressionMatchesSomeSpecifier(
+          node,
+          allowForKnownSafePromises,
+          context,
+          services,
+          { allowNullable: true },
+        )
+      ) {
+        return { isUnhandled: false };
+      }
+
       const tsNode = services.esTreeNodeToTSNodeMap.get(node);
 
       // Check the type. At this point it can't be unhandled if it isn't a promise
@@ -369,7 +381,7 @@ export default createRule<Options, MessageId>({
         return { isUnhandled: false };
       }
 
-      if (!isPromiseLike(tsNode, undefined, node)) {
+      if (!isPromiseLike(tsNode)) {
         return { isUnhandled: false };
       }
 
@@ -450,11 +462,7 @@ export default createRule<Options, MessageId>({
       return false;
     }
 
-    function isPromiseLike(
-      node: ts.Node,
-      type?: ts.Type,
-      esNode?: TSESTree.Node,
-    ): boolean {
+    function isPromiseLike(node: ts.Node, type?: ts.Type): boolean {
       type ??= checker.getTypeAtLocation(node);
 
       // The highest priority is to allow anything allowlisted
@@ -463,15 +471,7 @@ export default createRule<Options, MessageId>({
           type,
           allowForKnownSafePromises,
           services.program,
-        ) ||
-        (esNode != null &&
-          memberExpressionMatchesSomeSpecifier(
-            esNode,
-            allowForKnownSafePromises,
-            context,
-            services,
-            { allowNullable: true },
-          ))
+        )
       ) {
         return false;
       }

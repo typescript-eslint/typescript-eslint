@@ -483,7 +483,7 @@ describe(isTypeReadonly, () => {
       const options: ReadonlynessOptions = {
         allow: [
           'UnrelatedStringSpecifier',
-          { from: 'file', name: 'Foo', properties: 'mutableProp' },
+          { from: 'file', name: 'Foo', properties: ['mutableProp'] },
           {
             from: 'file',
             name: 'MyAlias',
@@ -503,6 +503,9 @@ describe(isTypeReadonly, () => {
           [
             'type MyAlias = { mutableProp: string; readonly mutableNested: number[]; readonly ok: boolean }; type Test = MyAlias;',
           ],
+          [
+            'type Test = Sub; interface Foo { mutableProp: string }; interface Sub extends Foo { readonly ok: number };',
+          ],
         ] as const)(
           'treats types whose only mutable properties are allowlisted as readonly: %s',
           ([code], { expect }) => {
@@ -518,6 +521,9 @@ describe(isTypeReadonly, () => {
           ],
           [
             'type MyAlias = { mutableProp: string; otherMutable: number }; type Test = MyAlias;',
+          ],
+          [
+            'type Test = Foo & { mutableProp: string }; interface Foo { readonly ok: number };',
           ],
         ] as const)(
           'still checks non-allowlisted properties on the same type: %s',

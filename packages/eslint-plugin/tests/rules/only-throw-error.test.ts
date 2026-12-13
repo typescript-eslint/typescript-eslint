@@ -271,7 +271,22 @@ declare const errors: Errors;
 throw errors.bad;
       `,
       options: [
-        { allow: [{ from: 'file', name: 'Errors', properties: 'bad' }] },
+        { allow: [{ from: 'file', name: 'Errors', properties: ['bad'] }] },
+      ],
+    },
+    {
+      code: `
+interface Ctx {
+  error: unknown;
+}
+declare const ctx: Ctx;
+throw ctx.error;
+      `,
+      options: [
+        {
+          allow: [{ from: 'file', name: 'Ctx', properties: ['error'] }],
+          allowThrowingUnknown: false,
+        },
       ],
     },
   ],
@@ -1039,7 +1054,7 @@ throw errors.other;
         },
       ],
       options: [
-        { allow: [{ from: 'file', name: 'Errors', properties: 'bad' }] },
+        { allow: [{ from: 'file', name: 'Errors', properties: ['bad'] }] },
       ],
     },
     {
@@ -1060,7 +1075,7 @@ throw errors?.bad;
         },
       ],
       options: [
-        { allow: [{ from: 'file', name: 'Errors', properties: 'bad' }] },
+        { allow: [{ from: 'file', name: 'Errors', properties: ['bad'] }] },
       ],
     },
     {
@@ -1081,7 +1096,7 @@ throw errors.bad;
         },
       ],
       options: [
-        { allow: [{ from: 'file', name: 'Errors', properties: 'bad' }] },
+        { allow: [{ from: 'file', name: 'Errors', properties: ['bad'] }] },
       ],
     },
   ],
