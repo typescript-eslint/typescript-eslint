@@ -545,4 +545,3 @@ export default createRule<Options, MessageId>({
     };
   },
 });
-
