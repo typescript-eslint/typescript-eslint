@@ -1,3 +1,18 @@
+## 8.75.0 (2026-12-07)
+
+### 🩹 Fixes
+
+- **typescript-estree:** match TypeScript's file name lowercasing ([#13198](https://github.com/typescript-eslint/typescript-eslint/pull/13198))
+
+### ❤️ Thank You
+
+- Emir Turhan @suspect-otw
+- Evyatar Daud @StyleShit
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.75.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning/) and [releases](https://typescript-eslint.io/users/releases/) on our website.
+
 ## 8.74.0 (2026-11-23)
 
 ### 🚀 Features
