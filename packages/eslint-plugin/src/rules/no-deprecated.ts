@@ -229,6 +229,13 @@ export default createRule<Options, MessageIds>({
       return displayParts ? ts.displayPartsToString(displayParts) : '';
     }
 
+    function isRestParameter(param: ts.Symbol): boolean {
+      const decl = param.getDeclarations()?.[0];
+      return (
+        decl != null && ts.isParameter(decl) && decl.dotDotDotToken != null
+      );
+    }
+
     function isArgAssignableToType(
       argType: ts.Type,
       targetType: ts.Type,
@@ -245,17 +252,94 @@ export default createRule<Options, MessageIds>({
       return false;
     }
 
+    function matchesRestArgs(
+      restArgs: ts.Type[],
+      restParamType: ts.Type,
+    ): boolean {
+      if (tsutils.isTypeFlagSet(restParamType, ts.TypeFlags.TypeParameter)) {
+        const constraint = checker.getBaseConstraintOfType(restParamType);
+        return constraint == null || matchesRestArgs(restArgs, constraint);
+      }
+
+      if (checker.isTupleType(restParamType)) {
+        const { elementFlags, minLength } = restParamType.target;
+        const typeArgs = checker.getTypeArguments(restParamType);
+        const variableFlag = ts.ElementFlags.Rest | ts.ElementFlags.Variadic;
+        const varIndex = elementFlags.findIndex(
+          flag => (flag & variableFlag) !== 0,
+        );
+        if (varIndex === -1) {
+          return (
+            restArgs.length >= minLength &&
+            restArgs.length <= typeArgs.length &&
+            restArgs.every((arg, i) => isArgAssignableToType(arg, typeArgs[i]))
+          );
+        }
+
+        if (
+          elementFlags
+            .slice(varIndex + 1)
+            .some(
+              flag => (flag & (variableFlag | ts.ElementFlags.Optional)) !== 0,
+            )
+        ) {
+          return false;
+        }
+
+        const suffixCount = typeArgs.length - 1 - varIndex;
+        const restEnd = restArgs.length - suffixCount;
+        const prefixEnd = Math.min(varIndex, restEnd);
+        const middleArgs =
+          restEnd > varIndex ? restArgs.slice(varIndex, restEnd) : [];
+        return (
+          restArgs.length >= minLength &&
+          (suffixCount === 0 || restEnd >= varIndex) &&
+          restArgs
+            .slice(0, prefixEnd)
+            .every((arg, i) => isArgAssignableToType(arg, typeArgs[i])) &&
+          restArgs
+            .slice(restEnd)
+            .every((arg, j) =>
+              isArgAssignableToType(arg, typeArgs[varIndex + 1 + j]),
+            ) &&
+          ((elementFlags[varIndex] & ts.ElementFlags.Variadic) !== 0
+            ? matchesRestArgs(middleArgs, typeArgs[varIndex])
+            : middleArgs.every(arg =>
+                isArgAssignableToType(arg, typeArgs[varIndex]),
+              ))
+        );
+      }
+
+      const restElemType = checker.getIndexTypeOfType(
+        restParamType,
+        ts.IndexKind.Number,
+      );
+      return (
+        restElemType == null ||
+        restArgs.every(arg => isArgAssignableToType(arg, restElemType))
+      );
+    }
+
     function isOverloadMatch(
       sig: ts.Signature,
       argTypes: ts.Type[],
       tsNode: ts.Node,
     ): boolean {
       const params = sig.getParameters();
-      if (argTypes.length > params.length) {
+      const lastParam = params.at(-1);
+      const hasRestParam = lastParam != null && isRestParameter(lastParam);
+      if (!hasRestParam && argTypes.length > params.length) {
         return false;
       }
 
       return params.every((param, index) => {
+        if (hasRestParam && index === params.length - 1) {
+          return matchesRestArgs(
+            argTypes.slice(index),
+            checker.getTypeOfSymbolAtLocation(param, tsNode),
+          );
+        }
+
         const argType = argTypes.at(index);
         if (argType == null) {
           const decl = param.getDeclarations()?.[0];
@@ -315,22 +399,11 @@ export default createRule<Options, MessageIds>({
       const resolvedSig = checker.getResolvedSignature(
         services.esTreeNodeToTSNodeMap.get(callParent) as ts.CallLikeExpression,
       );
-      const compositeSigs = (
-        resolvedSig as
-          | (ts.Signature & { compositeSignatures?: readonly ts.Signature[] })
-          | undefined
-      )?.compositeSignatures;
-      const matchedSig =
-        compositeSigs?.find(
-          cs =>
-            cs.declaration != null &&
-            signatures.some(s => s.declaration === cs.declaration),
-        ) ??
-        signatures.find(
-          s =>
-            resolvedSig?.declaration != null &&
-            s.declaration === resolvedSig.declaration,
-        );
+      const matchedSig = signatures.find(
+        s =>
+          resolvedSig?.declaration != null &&
+          s.declaration === resolvedSig.declaration,
+      );
       if (matchedSig) {
         return singleDeclDeprecation ?? getJsDocDeprecation(matchedSig);
       }
