@@ -14,6 +14,7 @@ import {
   isTypeUnknownType,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 
 type MessageId =
@@ -482,11 +483,7 @@ export default createRule<Options, MessageId>({
             prop =>
               prop.type === AST_NODE_TYPES.Property &&
               getPropertyName(prop.key) === step.name &&
-              hasConditionalAlongPath(
-                prop.value as TSESTree.Expression,
-                steps,
-                stepIndex + 1,
-              ),
+              hasConditionalAlongPath(prop.value, steps, stepIndex + 1),
           )
         );
       }
@@ -524,11 +521,7 @@ export default createRule<Options, MessageId>({
               prop.type === AST_NODE_TYPES.Property &&
               getPropertyName(prop.key) === step.name &&
               (stepIndex === steps.length - 1 ||
-                hasPropertyAlongPath(
-                  prop.value as TSESTree.Expression,
-                  steps,
-                  stepIndex + 1,
-                )),
+                hasPropertyAlongPath(prop.value, steps, stepIndex + 1)),
           )
         );
       }
@@ -544,8 +537,8 @@ export default createRule<Options, MessageId>({
       );
     }
 
-    return {
+    return defineRuleListener({
       AssignmentPattern: checkAssignmentPattern,
-    };
+    });
   },
 });

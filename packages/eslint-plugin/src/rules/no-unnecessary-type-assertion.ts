@@ -24,6 +24,7 @@ import {
   isTypeLiteralType,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 
 export type Options = [
@@ -976,10 +977,8 @@ export default createRule<Options, MessageIds>({
       }
     }
 
-    return {
-      'TSAsExpression, TSTypeAssertion'(
-        node: TSESTree.TSAsExpression | TSESTree.TSTypeAssertion,
-      ): void {
+    return defineRuleListener({
+      'TSAsExpression, TSTypeAssertion'(node): void {
         if (
           options.typesToIgnore?.includes(
             context.sourceCode.getText(node.typeAnnotation),
@@ -1219,6 +1218,6 @@ export default createRule<Options, MessageIds>({
           }
         }
       },
-    };
+    });
   },
 });

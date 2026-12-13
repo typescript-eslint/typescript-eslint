@@ -1,6 +1,11 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
-import { createRule, getParserServices, getStaticValue } from '../util';
+import {
+  createRule,
+  getParserServices,
+  getStaticValue,
+  defineRuleListener,
+} from '../util';
 import {
   getEnumKeyForLiteral,
   getEnumLiterals,
@@ -32,7 +37,7 @@ export default createRule({
     const parserServices = getParserServices(context);
     const typeChecker = parserServices.program.getTypeChecker();
 
-    return {
+    return defineRuleListener({
       'BinaryExpression[operator=/^[<>!=]?={0,2}$/]'(
         node: TSESTree.BinaryExpression,
       ): void {
@@ -102,6 +107,6 @@ export default createRule({
           });
         }
       },
-    };
+    });
   },
 });

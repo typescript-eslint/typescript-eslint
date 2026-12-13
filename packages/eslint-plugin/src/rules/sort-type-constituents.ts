@@ -2,7 +2,12 @@ import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule, getEnumNames, typeNodeRequiresParentheses } from '../util';
+import {
+  createRule,
+  getEnumNames,
+  typeNodeRequiresParentheses,
+  defineRuleListener,
+} from '../util';
 
 enum Group {
   conditional = 'conditional',
@@ -308,7 +313,7 @@ export default createRule<Options, MessageIds>({
       }
     }
 
-    return {
+    return defineRuleListener({
       ...(checkIntersections && {
         TSIntersectionType(node): void {
           checkSorting(node);
@@ -319,6 +324,6 @@ export default createRule<Options, MessageIds>({
           checkSorting(node);
         },
       }),
-    };
+    });
   },
 });

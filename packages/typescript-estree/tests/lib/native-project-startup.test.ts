@@ -34,6 +34,56 @@ it.each([
   expect((options[0] as { cwd: string }).cwd).toBe(expected);
 });
 
+it.each([
+  [undefined, false],
+  [false, false],
+  [true, true],
+])(
+  'passes runExternalCode to the compiler process when requested as %s',
+  async (requested, expected) => {
+    const options: unknown[] = [];
+    function API(apiOptions: unknown): void {
+      options.push(apiOptions);
+    }
+    const createNativeProjectService = await importWithNative(API);
+
+    createNativeProjectService(undefined, requested);
+
+    expect(options).toHaveLength(1);
+    expect((options[0] as { runExternalCode: boolean }).runExternalCode).toBe(
+      expected,
+    );
+  },
+);
+
+it('passes runExternalCode from the backend options to the compiler process', async () => {
+  const options: unknown[] = [];
+  function API(apiOptions: unknown): void {
+    options.push(apiOptions);
+    throw new Error('Stopped after recording options.');
+  }
+  vi.resetModules();
+  vi.doMock('@typescript/native/sync', async importOriginal => ({
+    ...(await importOriginal<typeof NativeSync>()),
+    API,
+  }));
+  const { parseAndGenerateNativeServices } =
+    await import('../../src/native/parseAndGenerateNativeServices.js');
+  const { createParseSettings } =
+    await import('../../src/parseSettings/createParseSettings.js');
+  const parseSettings = createParseSettings('', {
+    filePath: path.join(fixtures, 'file.ts'),
+    projectService: {
+      EXPERIMENTAL_backend: { runExternalCode: true, type: 'tsgo' },
+    },
+  });
+
+  expect(() => parseAndGenerateNativeServices(parseSettings)).toThrow(
+    'Stopped after recording options.',
+  );
+  expect(options).toEqual([expect.objectContaining({ runExternalCode: true })]);
+});
+
 it('opens the next file after the native process exits between files', async () => {
   const { API: NativeAPI } = await vi.importActual<typeof NativeSync>(
     '@typescript/native/sync',

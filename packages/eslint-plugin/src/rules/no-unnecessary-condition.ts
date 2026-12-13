@@ -23,6 +23,7 @@ import {
   isTypeUnknownType,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 import {
   findTruthinessAssertedArgument,
@@ -1027,7 +1028,7 @@ export default createRule<Options, MessageId>({
       }
     }
 
-    return {
+    return defineRuleListener({
       AssignmentExpression: checkAssignmentExpression,
       BinaryExpression(node): void {
         const { operator } = node;
@@ -1060,7 +1061,7 @@ export default createRule<Options, MessageId>({
         }
       },
       WhileStatement: checkIfLoopIsNecessaryConditional,
-    };
+    });
   },
 });
 

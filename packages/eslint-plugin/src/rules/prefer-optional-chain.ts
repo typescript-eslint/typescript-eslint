@@ -17,6 +17,7 @@ import {
   nullThrows,
   NullThrowsReasons,
   OperatorPrecedence,
+  defineRuleListener,
 } from '../util';
 import { analyzeChain } from './prefer-optional-chain-utils/analyzeChain';
 import { checkNullishAndReport } from './prefer-optional-chain-utils/checkNullishAndReport';
@@ -176,7 +177,7 @@ export default createRule<
 
     const seenLogicals = new Set<TSESTree.LogicalExpression>();
 
-    return {
+    return defineRuleListener({
       // specific handling for `foo == null ? undefined : foo.bar`
       ConditionalExpression(node): void {
         const { test } = node;
@@ -242,9 +243,7 @@ export default createRule<
           },
         });
       },
-      'LogicalExpression[operator!="??"]'(
-        node: TSESTree.LogicalExpression,
-      ): void {
+      'LogicalExpression[operator!="??"]'(node): void {
         if (seenLogicals.has(node)) {
           return;
         }
@@ -302,7 +301,7 @@ export default createRule<
 
       // specific handling for `(foo ?? {}).bar` / `(foo || {}).bar`
       'LogicalExpression[operator="||"], LogicalExpression[operator="??"]'(
-        node: TSESTree.LogicalExpression,
+        node,
       ): void {
         const leftNode = node.left;
         const rightNode = node.right;
@@ -358,6 +357,6 @@ export default createRule<
           ],
         });
       },
-    };
+    });
   },
 });
