@@ -13,6 +13,23 @@ type Symbols = string[] | 'nope';
 type Primitives = string | null;
 type Combined = Symbols | Primitives;
     `,
+    // a partially-overridden typeof constituent is likewise not reported
+    `
+declare const sym: string[] | 'nope';
+type T = typeof sym | string;
+    `,
+    // nor a partially-overridden indexed access constituent
+    `
+interface Obj {
+  k: string[] | 'nope';
+}
+type T = Obj['k'] | string;
+    `,
+    // a referenced union mixing a literal and a primitive, only the literal overridden
+    `
+type A = 'a' | number;
+type Combined = A | string;
+    `,
     `
 type T = any;
 type U = T;
@@ -177,6 +194,23 @@ type Combined = Other | string;
           column: 17,
           data: { literal: '"beans" | "cool"', primitive: 'string' },
           endColumn: 22,
+          endLine: 3,
+          line: 3,
+          messageId: 'literalOverridden',
+        },
+      ],
+    },
+    {
+      // a referenced union mixing a literal and a primitive, fully overridden
+      code: `
+type A = 'a' | number;
+type Combined = A | string | number;
+      `,
+      errors: [
+        {
+          column: 17,
+          data: { literal: '"a"', primitive: 'string' },
+          endColumn: 18,
           endLine: 3,
           line: 3,
           messageId: 'literalOverridden',

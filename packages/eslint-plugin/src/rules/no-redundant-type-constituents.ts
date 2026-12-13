@@ -70,11 +70,6 @@ interface TypeFlagsWithName {
   typeName: string;
 }
 
-interface TypeNodeWithValue {
-  literalValue: unknown;
-  typeNode: TSESTree.TypeNode;
-}
-
 function addToMapGroup<Key, Value>(
   map: Map<Key, Value[]>,
   key: Key,
@@ -178,6 +173,16 @@ function isNodeInsideReturnType(node: TSESTree.TSUnionType): boolean {
     node.parent.type === AST_NODE_TYPES.TSTypeAnnotation &&
     isFunctionOrFunctionType(node.parent.parent)
   );
+}
+
+// Flattens the members a union writes inline (`a | b | (c | d)`) into their
+// individual type nodes. A constituent that is a single node resolving to a
+// union — a referenced type, `typeof`, indexed access, ... — is left as one
+// node so that its members are only ever examined together.
+function flattenUnionMembers(typeNode: TSESTree.TypeNode): TSESTree.TypeNode[] {
+  return typeNode.type === AST_NODE_TYPES.TSUnionType
+    ? typeNode.types.flatMap(flattenUnionMembers)
+    : [typeNode];
 }
 
 /**
@@ -410,12 +415,6 @@ export default createRule({
         }
       },
       'TSUnionType:exit'(node): void {
-        const seenLiteralTypes = new Map<
-          PrimitiveTypeFlag,
-          TypeNodeWithValue[]
-        >();
-        const seenPrimitiveTypes = new Set<PrimitiveTypeFlag>();
-
         function checkUnionBottomAndTopTypes(
           { typeFlags, typeName }: TypeFlagsWithName,
           typeNode: TSESTree.TypeNode,
@@ -458,36 +457,6 @@ export default createRule({
           return false;
         }
 
-        for (const typeNode of node.types) {
-          const typePartFlags = getTypeNodeTypePartFlagsCached(typeNode);
-
-          for (const typePart of typePartFlags) {
-            if (checkUnionBottomAndTopTypes(typePart, typeNode)) {
-              continue;
-            }
-
-            for (const literalTypeFlag of literalTypeFlags) {
-              if (typePart.typeFlags === literalTypeFlag) {
-                addToMapGroup(
-                  seenLiteralTypes,
-                  literalToPrimitiveTypeFlags[literalTypeFlag],
-                  {
-                    literalValue: typePart.typeName,
-                    typeNode,
-                  },
-                );
-                break;
-              }
-            }
-
-            for (const primitiveTypeFlag of primitiveTypeFlags) {
-              if ((typePart.typeFlags & primitiveTypeFlag) !== 0) {
-                seenPrimitiveTypes.add(primitiveTypeFlag);
-              }
-            }
-          }
-        }
-
         interface TypeFlagWithText {
           literalValue: unknown;
           primitiveTypeFlag: PrimitiveTypeFlag;
@@ -498,40 +467,101 @@ export default createRule({
           TypeFlagWithText[]
         >();
 
-        function isConstituentFullyOverridden(
-          typeNode: TSESTree.TypeNode,
+        // Flatten inline unions so each literal is attributed to its own node,
+        // while a constituent that is a single node resolving to several types
+        // stays one member whose parts must all be overridden before any of its
+        // literals is reported.
+        const members = node.types.flatMap(constituentNode =>
+          flattenUnionMembers(constituentNode).map(memberNode => ({
+            constituentNode,
+            memberNode,
+            parts: getTypeNodeTypePartFlagsCached(memberNode),
+          })),
+        );
+
+        // Record which member nodes each primitive type comes from, so a member
+        // can tell whether its own type is also provided by another member.
+        const primitiveSources = new Map<
+          PrimitiveTypeFlag,
+          Set<TSESTree.TypeNode>
+        >();
+        for (const { memberNode, parts } of members) {
+          for (const { typeFlags } of parts) {
+            for (const primitiveTypeFlag of primitiveTypeFlags) {
+              if ((typeFlags & primitiveTypeFlag) !== 0) {
+                const sources = primitiveSources.get(primitiveTypeFlag);
+                if (sources) {
+                  sources.add(memberNode);
+                } else {
+                  primitiveSources.set(
+                    primitiveTypeFlag,
+                    new Set([memberNode]),
+                  );
+                }
+              }
+            }
+          }
+        }
+
+        // A part is overridden when the primitive that subsumes it — its own
+        // primitive, or the primitive of a literal — is provided by a different
+        // member of the union.
+        function isPartOverridden(
+          { typeFlags }: TypeFlagsWithName,
+          memberNode: TSESTree.TypeNode,
         ): boolean {
-          if (typeNode.type !== AST_NODE_TYPES.TSTypeReference) {
-            return true;
+          let primitiveTypeFlag: PrimitiveTypeFlag | undefined;
+          for (const literalTypeFlag of literalTypeFlags) {
+            if (typeFlags === literalTypeFlag) {
+              primitiveTypeFlag = literalToPrimitiveTypeFlags[literalTypeFlag];
+              break;
+            }
           }
-          const typeParts = getTypeNodeTypePartFlagsCached(typeNode);
-          if (typeParts.length < 2) {
-            return true;
+          if (primitiveTypeFlag == null) {
+            for (const flag of primitiveTypeFlags) {
+              if ((typeFlags & flag) !== 0) {
+                primitiveTypeFlag = flag;
+                break;
+              }
+            }
           }
-          return typeParts.every(({ typeFlags }) =>
-            literalTypeFlags.some(
-              literalTypeFlag =>
-                typeFlags === literalTypeFlag &&
-                seenPrimitiveTypes.has(
-                  literalToPrimitiveTypeFlags[literalTypeFlag],
-                ),
-            ),
+          if (primitiveTypeFlag == null) {
+            return false;
+          }
+          const sources = primitiveSources.get(primitiveTypeFlag);
+          return (
+            sources != null && (sources.size > 1 || !sources.has(memberNode))
           );
         }
 
-        // For each primitive type of all the seen literal types,
-        // if there was a primitive type seen that overrides it,
-        // upsert the literal text and primitive type under the backing type node
-        for (const [primitiveTypeFlag, typeNodesWithText] of seenLiteralTypes) {
-          if (seenPrimitiveTypes.has(primitiveTypeFlag)) {
-            for (const { literalValue, typeNode } of typeNodesWithText) {
-              if (!isConstituentFullyOverridden(typeNode)) {
-                continue;
+        for (const { constituentNode, memberNode, parts } of members) {
+          const remainingParts = parts.filter(
+            part => !checkUnionBottomAndTopTypes(part, constituentNode),
+          );
+
+          // A member that resolves to several types is reported only when every
+          // one of its parts is overridden; otherwise a surviving part (e.g. the
+          // string[] in `string[] | 'x'`) would be dropped silently.
+          if (
+            remainingParts.length > 1 &&
+            !remainingParts.every(part => isPartOverridden(part, memberNode))
+          ) {
+            continue;
+          }
+
+          for (const part of remainingParts) {
+            for (const literalTypeFlag of literalTypeFlags) {
+              if (
+                part.typeFlags === literalTypeFlag &&
+                isPartOverridden(part, memberNode)
+              ) {
+                addToMapGroup(overriddenTypeNodes, constituentNode, {
+                  literalValue: part.typeName,
+                  primitiveTypeFlag:
+                    literalToPrimitiveTypeFlags[literalTypeFlag],
+                });
+                break;
               }
-              addToMapGroup(overriddenTypeNodes, typeNode, {
-                literalValue,
-                primitiveTypeFlag,
-              });
             }
           }
         }
