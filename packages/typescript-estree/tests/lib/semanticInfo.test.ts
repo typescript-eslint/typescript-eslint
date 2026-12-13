@@ -7,6 +7,7 @@ import type { TSESTree, TSESTreeOptions } from '../../src/index.js';
 
 import { createProgramFromConfigFile as createProgram } from '../../src/create-program/useProvidedPrograms.js';
 import { clearCaches, parseAndGenerateServices } from '../../src/index.js';
+import { isNativeBackendRun } from '../test-utils/nativeBackend.js';
 import {
   deeplyCopy,
   formatSnapshotName,
@@ -121,8 +122,8 @@ describe('semanticInfo', async () => {
     );
   });
 
-  // tsgo ignores `project` and has no getResolvedProjectReferences.
-  it.skipIf(process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsgo')(
+  // Native backends ignore `project` and have no getResolvedProjectReferences.
+  it.skipIf(isNativeBackendRun)(
     `should resolve absolute and relative tsconfig paths the same`,
     async () => {
       const filename = testFiles[0];

@@ -530,7 +530,7 @@ jobs:
       - name: Install
         uses: ./.github/actions/prepare-install
         with:
-          node-version: ${{ matrix.backend == 'tsgo' && 22 || 18 }}
+          node-version: ${{ matrix.backend != 'classic' && 22 || 18 }}
       - name: Run unit tests
         run: pnpm exec nx run-many -t test --projects="$PROJECTS" --coverage=false
         env:

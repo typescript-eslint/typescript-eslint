@@ -12,7 +12,6 @@ import {
   createParseSettings,
 } from '../../src/parseSettings/createParseSettings';
 import { typescriptVersionIsAtLeast } from '../../src/version-check';
-import '../../src/native/index.js';
 
 const { createProjectService, projectService } = vi.hoisted(() => {
   const projectService = { service: true };
@@ -35,7 +34,7 @@ describe(createParseSettings, () => {
       clearTSServerProjectService();
       createProjectService.mockClear();
       // These assertions are about the classic project service, so the blanket
-      // tsgo switch has to stay out of the way.
+      // native backend switch has to stay out of the way.
       vi.stubEnv('TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND', 'classic');
     });
 
@@ -182,6 +181,53 @@ describe(createParseSettings, () => {
       },
     );
 
+    it.runIf(process.features.require_module).each([
+      ["'tsrs'", 'tsrs' as const],
+      ['{ type: "tsrs" }', { type: 'tsrs' as const }],
+    ])('selects the tsrs backend for %s', (_name, backend) => {
+      const parseSettings = createParseSettings('', {
+        filePath: '/project/file.ts',
+        projectService: { EXPERIMENTAL_backend: backend },
+      });
+
+      expect(parseSettings.backend).toBe('tsrs');
+      expect(parseSettings.projectService).toBeUndefined();
+      expect(parseSettings.runExternalCode).toBe(false);
+      expect(createProjectService).not.toHaveBeenCalled();
+    });
+
+    it.runIf(process.features.require_module)(
+      'enables runExternalCode when the tsrs backend sets it to true',
+      () => {
+        const parseSettings = createParseSettings('', {
+          filePath: '/project/file.ts',
+          projectService: {
+            EXPERIMENTAL_backend: { runExternalCode: true, type: 'tsrs' },
+          },
+        });
+
+        expect(parseSettings.backend).toBe('tsrs');
+        expect(parseSettings.runExternalCode).toBe(true);
+      },
+    );
+
+    it.runIf(process.features.require_module)(
+      'names the tsrs backend when rejecting an unsupported option',
+      () => {
+        expect(() =>
+          createParseSettings('', {
+            filePath: '/project/file.ts',
+            projectService: {
+              defaultProject: 'tsconfig.eslint.json',
+              EXPERIMENTAL_backend: 'tsrs',
+            },
+          }),
+        ).toThrow(
+          'defaultProject is not supported by the experimental tsrs backend.',
+        );
+      },
+    );
+
     it('disables runExternalCode when the classic backend is used', () => {
       const parseSettings = createParseSettings('', {
         filePath: '/project/file.ts',
@@ -277,6 +323,62 @@ describe(createParseSettings, () => {
         });
       },
     );
+
+    describe.runIf(process.features.require_module)(
+      'TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND=tsrs',
+      () => {
+        beforeEach(() => {
+          clearBackendFallbackWarning();
+          vi.stubEnv('TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND', 'tsrs');
+          vi.stubEnv('TYPESCRIPT_ESLINT_PROJECT_SERVICE', 'true');
+        });
+
+        it('selects the tsrs backend for projectService', () => {
+          const parseSettings = createParseSettings('', {
+            filePath: '/project/file.ts',
+            projectService: true,
+          });
+
+          expect(parseSettings.backend).toBe('tsrs');
+          expect(createProjectService).not.toHaveBeenCalled();
+        });
+
+        it('selects an explicitly requested backend over the environment variable', () => {
+          const parseSettings = createParseSettings('', {
+            filePath: '/project/file.ts',
+            projectService: { EXPERIMENTAL_backend: 'tsgo' },
+          });
+
+          expect(parseSettings.backend).toBe('tsgo');
+        });
+
+        it('names tsrs when warning about falling back to the classic backend', () => {
+          const loggerFn = vi.fn();
+
+          createParseSettings('', {
+            extraFileExtensions: ['.vue'],
+            filePath: '/project/file.ts',
+            loggerFn,
+            projectService: true,
+          });
+
+          expect(loggerFn).toHaveBeenCalledExactlyOnceWith(
+            'WARNING: TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND=tsrs is set, but some files are being linted with the classic backend. extraFileExtensions is not supported by the experimental tsrs backend.',
+          );
+        });
+      },
+    );
+
+    it('selects the classic backend when the environment variable names no native backend', () => {
+      vi.stubEnv('TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND', 'unknown');
+
+      const parseSettings = createParseSettings('', {
+        filePath: '/project/file.ts',
+        projectService: true,
+      });
+
+      expect(parseSettings.backend).toBe('classic');
+    });
 
     describe.runIf(process.features.require_module)(
       'with classic TypeScript older than 6',

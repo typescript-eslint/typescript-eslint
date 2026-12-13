@@ -1,12 +1,37 @@
-import { version } from '@typescript/native/package.json';
 import semver from 'semver';
+
+import type { NativeBackendName } from '../nativeParserRegistry';
 
 const SUPPORTED_VERSIONS = '>=7.1.0-dev.20261009.1 || >=7.1.0-beta <7.1.0-dev';
 
-if (
-  !semver.satisfies(version, SUPPORTED_VERSIONS, { includePrerelease: true })
-) {
+interface NativePackageJson {
+  tsrs?: { typescriptVersion?: string };
+  version: string;
+}
+
+export function checkNativeVersion(
+  backend: NativeBackendName,
+  packageName: string,
+  packageJson: NativePackageJson,
+): void {
+  // tsrs numbers its releases independently of the TypeScript version it ports.
+  const typescriptVersion =
+    packageJson.tsrs?.typescriptVersion ?? packageJson.version;
+
+  if (
+    semver.satisfies(typescriptVersion, SUPPORTED_VERSIONS, {
+      includePrerelease: true,
+    })
+  ) {
+    return;
+  }
+
+  const found =
+    typescriptVersion === packageJson.version
+      ? packageJson.version
+      : `${packageJson.version} (TypeScript ${typescriptVersion})`;
+
   throw new Error(
-    `@typescript/native ${version} is not supported; the experimental tsgo backend needs ${SUPPORTED_VERSIONS}.`,
+    `${packageName} ${found} is not supported; the experimental ${backend} backend needs TypeScript ${SUPPORTED_VERSIONS}.`,
   );
 }

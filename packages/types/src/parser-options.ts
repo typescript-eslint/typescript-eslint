@@ -46,15 +46,17 @@ export type JSDocParsingMode = 'all' | 'none' | 'type-info';
  */
 export interface ProjectServiceOptions {
   /**
-   * Set to `'tsgo'`, or `{ type: 'tsgo' }` with options, to power type
-   * information with the experimental TypeScript 7.1 (tsgo) backend instead
-   * of the classic TypeScript API.
+   * Set to `'tsgo'` or `'tsrs'`, or `{ type: 'tsgo' }` or `{ type: 'tsrs' }`
+   * with options, to power type information with an experimental TypeScript
+   * 7.1 native backend instead of the classic TypeScript API: tsgo
+   * (`@typescript/native`) or tsrs (`tsrs`).
    *
    * @experimental This is not part of the public API. It may change or be
    * removed in any release, including a patch.
    */
   EXPERIMENTAL_backend?:
     | 'tsgo'
+    | 'tsrs'
     | {
         /**
          * Whether the backend may run external code configured in the TSConfig,
@@ -62,7 +64,7 @@ export interface ProjectServiceOptions {
          * @default false
          */
         runExternalCode?: boolean;
-        type: 'tsgo';
+        type: 'tsgo' | 'tsrs';
       };
 
   /**
