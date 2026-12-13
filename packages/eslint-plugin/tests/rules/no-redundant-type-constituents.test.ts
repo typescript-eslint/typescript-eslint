@@ -30,6 +30,11 @@ type T = Obj['k'] | string;
 type A = 'a' | number;
 type Combined = A | string;
     `,
+    // a referenced union mixing a literal and null, only the literal overridden
+    `
+type A = 'a' | null;
+type Combined = A | string;
+    `,
     `
 type T = any;
 type U = T;
@@ -205,6 +210,23 @@ type Combined = Other | string;
       code: `
 type A = 'a' | number;
 type Combined = A | string | number;
+      `,
+      errors: [
+        {
+          column: 17,
+          data: { literal: '"a"', primitive: 'string' },
+          endColumn: 18,
+          endLine: 3,
+          line: 3,
+          messageId: 'literalOverridden',
+        },
+      ],
+    },
+    {
+      // a referenced union mixing a literal and null, fully overridden
+      code: `
+type A = 'a' | null;
+type Combined = A | string | null;
       `,
       errors: [
         {

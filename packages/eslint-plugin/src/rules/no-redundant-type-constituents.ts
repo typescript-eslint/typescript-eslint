@@ -65,6 +65,18 @@ const keywordNodeTypesToTsTypes = new Map([
 
 type PrimitiveTypeFlag = (typeof primitiveTypeFlags)[number];
 
+const nullishTypeFlags = [ts.TypeFlags.Null, ts.TypeFlags.Undefined] as const;
+
+// A member can be overridden by the rest of the union: a literal by its
+// primitive, or null / undefined by another null / undefined. These are the
+// flags whose presence in a different member overrides a part.
+const overridingTypeFlags = [
+  ...primitiveTypeFlags,
+  ...nullishTypeFlags,
+] as const;
+
+type OverridingTypeFlag = (typeof overridingTypeFlags)[number];
+
 interface TypeFlagsWithName {
   typeFlags: ts.TypeFlags;
   typeName: string;
@@ -481,20 +493,20 @@ export default createRule({
 
         // Record which member nodes each primitive type comes from, so a member
         // can tell whether its own type is also provided by another member.
-        const primitiveSources = new Map<
-          PrimitiveTypeFlag,
+        const overridingSources = new Map<
+          OverridingTypeFlag,
           Set<TSESTree.TypeNode>
         >();
         for (const { memberNode, parts } of members) {
           for (const { typeFlags } of parts) {
-            for (const primitiveTypeFlag of primitiveTypeFlags) {
-              if ((typeFlags & primitiveTypeFlag) !== 0) {
-                const sources = primitiveSources.get(primitiveTypeFlag);
+            for (const overridingTypeFlag of overridingTypeFlags) {
+              if ((typeFlags & overridingTypeFlag) !== 0) {
+                const sources = overridingSources.get(overridingTypeFlag);
                 if (sources) {
                   sources.add(memberNode);
                 } else {
-                  primitiveSources.set(
-                    primitiveTypeFlag,
+                  overridingSources.set(
+                    overridingTypeFlag,
                     new Set([memberNode]),
                   );
                 }
@@ -510,25 +522,25 @@ export default createRule({
           { typeFlags }: TypeFlagsWithName,
           memberNode: TSESTree.TypeNode,
         ): boolean {
-          let primitiveTypeFlag: PrimitiveTypeFlag | undefined;
+          let overridingTypeFlag: OverridingTypeFlag | undefined;
           for (const literalTypeFlag of literalTypeFlags) {
             if (typeFlags === literalTypeFlag) {
-              primitiveTypeFlag = literalToPrimitiveTypeFlags[literalTypeFlag];
+              overridingTypeFlag = literalToPrimitiveTypeFlags[literalTypeFlag];
               break;
             }
           }
-          if (primitiveTypeFlag == null) {
-            for (const flag of primitiveTypeFlags) {
+          if (overridingTypeFlag == null) {
+            for (const flag of overridingTypeFlags) {
               if ((typeFlags & flag) !== 0) {
-                primitiveTypeFlag = flag;
+                overridingTypeFlag = flag;
                 break;
               }
             }
           }
-          if (primitiveTypeFlag == null) {
+          if (overridingTypeFlag == null) {
             return false;
           }
-          const sources = primitiveSources.get(primitiveTypeFlag);
+          const sources = overridingSources.get(overridingTypeFlag);
           return (
             sources != null && (sources.size > 1 || !sources.has(memberNode))
           );
