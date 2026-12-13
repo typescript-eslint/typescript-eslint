@@ -8,9 +8,13 @@ import type { TypeOrValueSpecifier } from '../util';
 
 import {
   createRule,
+  getConstrainedTypeAtLocation,
   getParserServices,
+  hasMatchingPropertySpecifier,
   isTypeLiteralType,
+  matchesSpecifierOrBaseType,
   nullThrows,
+  objectMatchesSomePropertySpecifier,
   typeOrValueSpecifiersSchema,
   typeMatchesSomeSpecifier,
   valueMatchesSomeSpecifier,
@@ -225,10 +229,32 @@ export default createRule<Options, MessageIds>({
       return displayParts ? ts.displayPartsToString(displayParts) : '';
     }
 
+    function isPropertySpecifierAllowed(
+      ownerType: ts.Type,
+      propertyName: string,
+      ownerNode?: TSESTree.Node,
+    ): boolean {
+      if (!allow || !hasMatchingPropertySpecifier(allow, propertyName)) {
+        return false;
+      }
+
+      return ownerNode != null
+        ? objectMatchesSomePropertySpecifier(
+            ownerNode,
+            propertyName,
+            allow,
+            services,
+            ownerType,
+            true,
+          )
+        : matchesSpecifierOrBaseType(services, allow, propertyName, ownerType);
+    }
+
     function getPropertyDeprecation(
       type: ts.Type,
       propertyName: string,
       skipNonObjectTypes = false,
+      isAllowed?: (constituent: ts.Type) => boolean,
     ): { reason: string; type: ts.Type } | undefined {
       const constituents = skipNonObjectTypes
         ? tsutils
@@ -242,7 +268,7 @@ export default createRule<Options, MessageIds>({
           constituent.getProperty(propertyName),
         );
 
-        if (reason != null) {
+        if (reason != null && !isAllowed?.(constituent)) {
           return { type: constituent, reason };
         }
       }
@@ -362,7 +388,21 @@ export default createRule<Options, MessageIds>({
         'Expected JSX opening element name to have contextualType',
       );
 
-      return getPropertyDeprecation(contextualType, propertyName, true)?.reason;
+      const deprecation = getPropertyDeprecation(
+        contextualType,
+        propertyName,
+        true,
+        constituent =>
+          typeMatchesSomeSpecifier(constituent, allow, services.program) ||
+          isPropertySpecifierAllowed(constituent, propertyName),
+      );
+      if (
+        !deprecation ||
+        isPropertySpecifierAllowed(contextualType, propertyName)
+      ) {
+        return undefined;
+      }
+      return deprecation.reason;
     }
 
     function getDeprecationReason(node: IdentifierLike): string | undefined {
@@ -422,13 +462,63 @@ export default createRule<Options, MessageIds>({
         return;
       }
 
+      let reportedReason = reason;
+      if (
+        node.type !== AST_NODE_TYPES.Super &&
+        node.type !== AST_NODE_TYPES.PrivateIdentifier &&
+        hasMatchingPropertySpecifier(allow, node.name)
+      ) {
+        const owner =
+          node.parent.type === AST_NODE_TYPES.MemberExpression &&
+          !node.parent.computed &&
+          node.parent.property === node
+            ? {
+                node: node.parent.object,
+                type: getConstrainedTypeAtLocation(
+                  services,
+                  node.parent.object,
+                ),
+              }
+            : node.parent.type === AST_NODE_TYPES.Property &&
+                node.parent.parent.type === AST_NODE_TYPES.ObjectPattern &&
+                node.parent.key === node &&
+                !node.parent.computed
+              ? {
+                  node: undefined,
+                  type: getConstrainedTypeAtLocation(
+                    services,
+                    node.parent.parent,
+                  ),
+                }
+              : undefined;
+
+        if (owner) {
+          if (isPropertySpecifierAllowed(owner.type, node.name, owner.node)) {
+            return;
+          }
+          if (!getCallLikeNode(node) && owner.type.isUnion()) {
+            const remaining = getPropertyDeprecation(
+              owner.type,
+              node.name,
+              false,
+              constituent =>
+                isPropertySpecifierAllowed(constituent, node.name, owner.node),
+            );
+            if (!remaining) {
+              return;
+            }
+            reportedReason = remaining.reason;
+          }
+        }
+      }
+
       const name = getReportedNodeName(node);
 
       context.report({
-        ...(reason
+        ...(reportedReason
           ? {
               messageId: 'deprecatedWithReason',
-              data: { name, reason },
+              data: { name, reason: reportedReason },
             }
           : {
               messageId: 'deprecated',
@@ -482,15 +572,18 @@ export default createRule<Options, MessageIds>({
         contextualType,
         propertyName,
         true,
+        constituent =>
+          typeMatchesSomeSpecifier(constituent, allow, services.program) ||
+          isPropertySpecifierAllowed(constituent, propertyName),
       );
-      if (!deprecation) {
+      if (
+        !deprecation ||
+        isPropertySpecifierAllowed(contextualType, propertyName)
+      ) {
         return;
       }
 
-      const { type, reason } = deprecation;
-      if (typeMatchesSomeSpecifier(type, allow, services.program)) {
-        return;
-      }
+      const { reason } = deprecation;
 
       context.report({
         ...(reason
@@ -514,22 +607,26 @@ export default createRule<Options, MessageIds>({
       const propertyType = services.getTypeAtLocation(node.property);
 
       if (isTypeLiteralType(propertyType)) {
-        const objectType = services.getTypeAtLocation(node.object);
+        const objectType = getConstrainedTypeAtLocation(services, node.object);
 
         const propertyName = propertyType.isStringLiteral()
           ? propertyType.value
           : // eslint-disable-next-line @typescript-eslint/no-base-to-string
             String(propertyType.value);
 
-        const deprecation = getPropertyDeprecation(objectType, propertyName);
+        const deprecation = getPropertyDeprecation(
+          objectType,
+          propertyName,
+          false,
+          constituent =>
+            typeMatchesSomeSpecifier(constituent, allow, services.program) ||
+            isPropertySpecifierAllowed(constituent, propertyName, node.object),
+        );
         if (!deprecation) {
           return;
         }
 
-        const { type, reason } = deprecation;
-        if (typeMatchesSomeSpecifier(type, allow, services.program)) {
-          return;
-        }
+        const { reason } = deprecation;
 
         context.report({
           ...(reason

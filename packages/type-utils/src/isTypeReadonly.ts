@@ -11,6 +11,7 @@ import {
   typeMatchesSomeSpecifier,
   typeOrValueSpecifiersSchema,
 } from './TypeOrValueSpecifier';
+import { specifierPropertyMatches } from './typeOrValueSpecifiers/specifierPropertyMatches';
 import { specifierSourceMatches } from './typeOrValueSpecifiers/specifierSourceMatches';
 
 const enum Readonlyness {
@@ -252,8 +253,31 @@ function isTypeReadonlyObject(
 
   const properties = type.getProperties();
   if (properties.length) {
+    const allowedProperties = options.allow?.some(
+      specifier =>
+        typeof specifier !== 'string' && specifier.properties != null,
+    )
+      ? new Set(
+          options.allow.flatMap(specifier =>
+            typeof specifier !== 'string' && specifier.properties != null
+              ? specifier.properties
+              : [],
+          ),
+        )
+      : undefined;
+
+    const propertiesToCheck = allowedProperties
+      ? properties.filter(
+          property =>
+            !(
+              allowedProperties.has(property.getName()) &&
+              isAllowedType(type, options.allow, program, property.getName())
+            ),
+        )
+      : properties;
+
     // ensure the properties are marked as readonly
-    for (const property of properties) {
+    for (const property of propertiesToCheck) {
       if (options.treatMethodsAsReadonly) {
         if (
           property.valueDeclaration != null &&
@@ -290,7 +314,7 @@ function isTypeReadonlyObject(
     // do this after checking property readonly-ness as a perf optimization,
     // as we might be able to bail out early due to a mutable property before
     // doing this deep, potentially expensive check.
-    for (const property of properties) {
+    for (const property of propertiesToCheck) {
       const propertyType = ESLintUtils.nullThrows(
         getTypeOfPropertyOfType(checker, type, property),
         ESLintUtils.NullThrowsReasons.MissingToken(
@@ -327,20 +351,28 @@ function isTypeReadonlyObject(
   return Readonlyness.Readonly;
 }
 
-// a helper function to ensure the seenTypes map is always passed down, except by the external caller
-function isTypeReadonlyRecurser(
-  program: ts.Program,
+function isAllowedType(
   type: ts.Type,
-  options: ReadonlynessOptions,
-  seenTypes: Set<ts.Type>,
-): Readonlyness.Mutable | Readonlyness.Readonly {
-  const checker = program.getTypeChecker();
-  seenTypes.add(type);
+  allow: TypeOrValueSpecifier[] | undefined,
+  program: ts.Program,
+  propertyName?: string,
+  seen?: Set<ts.Type>,
+): boolean {
+  if (!allow?.length) {
+    return false;
+  }
+
+  if (seen?.has(type)) {
+    return false;
+  }
 
   // If the type has an alias symbol, check it against the allow list first
-  if (type.aliasSymbol && options.allow) {
+  if (type.aliasSymbol) {
     const aliasSymbol = type.aliasSymbol;
-    const aliasMatches = options.allow.some(specifier => {
+    const aliasMatches = allow.some(specifier => {
+      if (!specifierPropertyMatches(specifier, propertyName)) {
+        return false;
+      }
       if (typeof specifier === 'string') {
         return specifier === aliasSymbol.getName();
       }
@@ -354,11 +386,62 @@ function isTypeReadonlyRecurser(
     });
 
     if (aliasMatches) {
-      return Readonlyness.Readonly;
+      return true;
     }
   }
 
-  if (typeMatchesSomeSpecifier(type, options.allow, program)) {
+  if (typeMatchesSomeSpecifier(type, allow, program, propertyName)) {
+    return true;
+  }
+
+  if (propertyName == null) {
+    return false;
+  }
+
+  const nextSeen = seen ?? new Set<ts.Type>();
+  nextSeen.add(type);
+
+  if (tsutils.isIntersectionType(type)) {
+    return tsutils
+      .intersectionConstituents(type)
+      .some(
+        part =>
+          part.getProperty(propertyName) != null &&
+          isAllowedType(part, allow, program, propertyName, nextSeen),
+      );
+  }
+
+  if (!tsutils.isObjectType(type)) {
+    return false;
+  }
+
+  const target = tsutils.isTypeReference(type) ? type.target : type;
+  if (
+    !tsutils.isObjectFlagSet(
+      target,
+      ts.ObjectFlags.Interface | ts.ObjectFlags.Class,
+    )
+  ) {
+    return false;
+  }
+
+  return program
+    .getTypeChecker()
+    .getBaseTypes(target as ts.InterfaceType)
+    .some(base => isAllowedType(base, allow, program, propertyName, nextSeen));
+}
+
+// a helper function to ensure the seenTypes map is always passed down, except by the external caller
+function isTypeReadonlyRecurser(
+  program: ts.Program,
+  type: ts.Type,
+  options: ReadonlynessOptions,
+  seenTypes: Set<ts.Type>,
+): Readonlyness.Mutable | Readonlyness.Readonly {
+  const checker = program.getTypeChecker();
+  seenTypes.add(type);
+
+  if (isAllowedType(type, options.allow, program)) {
     return Readonlyness.Readonly;
   }
 

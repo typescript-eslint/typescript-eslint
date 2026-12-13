@@ -844,6 +844,71 @@ class Foo implements Foo {
 }
 new Foo().value;
     `,
+    {
+      code: `
+interface Foo {
+  /** @deprecated */
+  old: string;
+  /** @deprecated */
+  oldMethod(): void;
+  ok: number;
+}
+declare const foo: Foo;
+foo.old;
+foo['old'];
+foo.oldMethod();
+foo.ok;
+const { old } = foo;
+const obj: Foo = { old: 'a', oldMethod() {}, ok: 1 };
+      `,
+      options: [
+        {
+          allow: [
+            { from: 'file', name: 'Foo', properties: ['old', 'oldMethod'] },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+interface Base {
+  /** @deprecated */
+  old: string;
+}
+interface Sub extends Base {
+  extra: number;
+}
+declare const sub: Sub;
+sub.old;
+function f<T extends Base>(x: T) {
+  const { old } = x;
+  return [x.old, x['old'], old];
+}
+function g<T extends Base | undefined>(x: T) {
+  return x?.old;
+}
+      `,
+      options: [
+        { allow: [{ from: 'file', name: 'Base', properties: ['old'] }] },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  /** @deprecated */
+  old: string;
+}
+interface Bar {
+  old: string;
+}
+declare const x: Foo | Bar;
+x.old;
+const { old } = x;
+      `,
+      options: [
+        { allow: [{ from: 'file', name: 'Foo', properties: ['old'] }] },
+      ],
+    },
   ],
   invalid: [
     {
@@ -5003,6 +5068,135 @@ override.value;
           endLine: 10,
           line: 10,
           messageId: 'deprecatedWithReason',
+        },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  /** @deprecated */
+  allowed: string;
+  /** @deprecated */
+  disallowed: string;
+}
+declare const foo: Foo;
+foo.disallowed;
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { name: 'disallowed' },
+          endColumn: 15,
+          endLine: 9,
+          line: 9,
+          messageId: 'deprecated',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'Foo', properties: ['allowed'] }] },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  /** @deprecated from Foo */
+  old: string;
+}
+interface Bar {
+  /** @deprecated from Bar */
+  old: string;
+}
+declare const x: Foo | Bar;
+x.old;
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'old', reason: 'from Bar' },
+          endColumn: 6,
+          endLine: 11,
+          line: 11,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'Foo', properties: ['old'] }] },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  a: number;
+}
+declare const x: Foo & {
+  /** @deprecated */
+  items: string[];
+};
+x.items;
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'items' },
+          endColumn: 8,
+          endLine: 9,
+          line: 9,
+          messageId: 'deprecated',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'Foo', properties: ['items'] }] },
+      ],
+    },
+    {
+      code: `
+class Box {
+  /** @deprecated */
+  #secret = 1;
+  read() {
+    return this.#secret;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 17,
+          data: { name: '#secret' },
+          endColumn: 24,
+          endLine: 6,
+          line: 6,
+          messageId: 'deprecated',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'Box', properties: ['secret'] }] },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  /** @deprecated */
+  old: string;
+}
+declare const foo: Foo;
+foo.old;
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { name: 'old' },
+          endColumn: 8,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecated',
+        },
+      ],
+      options: [
+        {
+          allow: [
+            { from: 'file', name: 'Foo' },
+            { from: 'file', name: 'Other', properties: ['x'] },
+          ],
         },
       ],
     },

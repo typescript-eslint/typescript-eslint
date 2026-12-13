@@ -12,6 +12,7 @@ import {
   getParserServices,
   isBuiltinSymbolLike,
   isParenthesized,
+  memberExpressionMatchesSomeSpecifier,
   OperatorPrecedence,
   readonlynessOptionsDefaults,
   readonlynessOptionsSchema,
@@ -259,11 +260,25 @@ export default createRule<Options, MessageId>({
         return false;
       }
 
-      const type = services.getTypeAtLocation(node.callee);
+      const callee = skipChainExpression(node.callee);
+
+      if (
+        memberExpressionMatchesSomeSpecifier(
+          callee,
+          allowForKnownSafeCalls,
+          context,
+          services,
+          { allowNullable: true },
+        )
+      ) {
+        return true;
+      }
+
+      const type = services.getTypeAtLocation(callee);
 
       if (
         valueMatchesSomeSpecifier(
-          node.callee,
+          callee,
           allowForKnownSafeCalls,
           services.program,
           type,
@@ -334,6 +349,18 @@ export default createRule<Options, MessageId>({
         // Similarly, a `void` expression always returns undefined, so we need to
         // see what's inside it without checking the type of the overall expression.
         return isUnhandledPromise(checker, node.argument);
+      }
+
+      if (
+        memberExpressionMatchesSomeSpecifier(
+          node,
+          allowForKnownSafePromises,
+          context,
+          services,
+          { allowNullable: true },
+        )
+      ) {
+        return { isUnhandled: false };
       }
 
       const tsNode = services.esTreeNodeToTSNodeMap.get(node);
