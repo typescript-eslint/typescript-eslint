@@ -2,7 +2,12 @@ import type { TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule, getNameFromMember, MemberNameType } from '../util';
+import {
+  createRule,
+  getNameFromMember,
+  MemberNameType,
+  defineRuleListener,
+} from '../util';
 
 type RuleNode =
   | TSESTree.BlockStatement
@@ -177,13 +182,13 @@ export default createRule<Options, MessageIds>({
       });
     }
 
-    return {
+    return defineRuleListener({
       BlockStatement: checkBodyForOverloadMethods,
       ClassBody: checkBodyForOverloadMethods,
       Program: checkBodyForOverloadMethods,
       TSInterfaceBody: checkBodyForOverloadMethods,
       TSModuleBlock: checkBodyForOverloadMethods,
       TSTypeLiteral: checkBodyForOverloadMethods,
-    };
+    });
   },
 });
