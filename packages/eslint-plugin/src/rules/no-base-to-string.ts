@@ -316,7 +316,10 @@ export default createRule<Options, MessageIds>({
 
     function isSymbolToPrimitiveMethod(node: ts.Declaration) {
       return (
-        ts.isMethodSignature(node) &&
+        (ts.isMethodSignature(node) ||
+          ts.isMethodDeclaration(node) ||
+          ts.isPropertySignature(node) ||
+          ts.isPropertyDeclaration(node)) &&
         ts.isComputedPropertyName(node.name) &&
         ts.isPropertyAccessExpression(node.name.expression) &&
         ts.isIdentifier(node.name.expression.expression) &&
