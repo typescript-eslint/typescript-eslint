@@ -16,6 +16,43 @@ ruleTester.run('no-deprecated', rule, {
     requireData: true,
   },
   valid: [
+    `
+type Brand = string & { __brand: 'x' };
+declare function f(sel: { anchor: number } | Brand): void;
+f({ anchor: 1 });
+    `,
+    `
+declare function f(sel: { anchor: number } | string): void;
+f({ anchor: 1 });
+    `,
+    `
+declare function f(sel: { anchor: number } | \`a\${string}\`): void;
+f({ anchor: 1 });
+    `,
+    `
+enum E {
+  A = 'a',
+}
+declare function f(sel: { anchor: number } | E): void;
+f({ anchor: 1 });
+    `,
+    `
+function g<T extends string>() {
+  const x: { anchor: number } | T = { anchor: 1 };
+}
+    `,
+    `
+const x: { anchor: number } | string | number = { anchor: 1 };
+    `,
+    `
+interface Props {
+  anchor: number;
+}
+function A(props: Props | string) {
+  return <div />;
+}
+const a = <A anchor={1} />;
+    `,
     '/** @deprecated */ var a;',
     '/** @deprecated */ var a = 1;',
     '/** @deprecated */ let a;',
@@ -809,6 +846,87 @@ new Foo().value;
     `,
   ],
   invalid: [
+    {
+      code: `
+interface Brand {
+  /** @deprecated */
+  legacy: number;
+}
+declare function f(value: (string & Brand) | { legacy: number }): void;
+f({ legacy: 1 });
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { name: 'legacy' },
+          endColumn: 11,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+interface Options {
+  /** @deprecated */
+  anchor?: number;
+}
+declare function f(sel: Options | string): void;
+f({ anchor: 1 });
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { name: 'anchor' },
+          endColumn: 11,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+interface Options {
+  /** @deprecated */
+  anchor?: number;
+}
+declare function f(x: NoInfer<Options>): void;
+f({ anchor: 1 });
+      `,
+      // NoInfer requires TS 5.4
+      dependencyConstraints: { typescript: '5.4' },
+      errors: [
+        {
+          column: 5,
+          data: { name: 'anchor' },
+          endColumn: 11,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+declare const s: { anchor: number } | string;
+s['anchor'];
+      `,
+      errors: [
+        {
+          column: 3,
+          data: {
+            name: 'anchor',
+            reason: 'A legacy feature for browser compatibility',
+          },
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+    },
     {
       code: `
 interface AProps {
