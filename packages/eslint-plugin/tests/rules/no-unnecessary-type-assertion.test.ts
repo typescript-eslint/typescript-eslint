@@ -4240,5 +4240,24 @@ const values = secondBoxed(...mixedTuple) as string[];
       ],
       output: null,
     },
+    {
+      code: `
+declare function secondBoxed<T>(first: {}, second: { [key: string]: T }): T[];
+declare function secondBoxed(first: number): number[];
+function f<A extends [{}, { key: string }]>(args: A) {
+  return secondBoxed(...args) as string[];
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 42,
+          endLine: 5,
+          line: 5,
+          messageId: 'contextuallyInferredTypeArguments',
+        },
+      ],
+      output: null,
+    },
   ],
 });

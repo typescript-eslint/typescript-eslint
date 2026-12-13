@@ -352,29 +352,57 @@ export default createRule<Options, MessageIds>({
           typeContains(t, predicate, seen, depth + 1),
         );
       }
-      const isAnonymousOrMappedObject =
+      for (const typeArg of getTypeArguments(type)) {
+        if (typeContains(typeArg, predicate, seen, depth + 1)) {
+          return true;
+        }
+      }
+      for (const sig of [
+        ...type.getCallSignatures(),
+        ...type.getConstructSignatures(),
+      ]) {
+        if (typeContains(sig.getReturnType(), predicate, seen, depth + 1)) {
+          return true;
+        }
+        for (const param of sig.getParameters()) {
+          if (
+            typeContains(
+              checker.getTypeOfSymbol(param),
+              predicate,
+              seen,
+              depth + 1,
+            )
+          ) {
+            return true;
+          }
+        }
+      }
+      if (
         tsutils.isObjectType(type) &&
         tsutils.isObjectFlagSet(
           type,
           ts.ObjectFlags.Anonymous | ts.ObjectFlags.Mapped,
-        );
-      const nestedTypes = [
-        ...getTypeArguments(type),
-        ...[
-          ...type.getCallSignatures(),
-          ...type.getConstructSignatures(),
-        ].flatMap(sig => [
-          sig.getReturnType(),
-          ...sig.getParameters().map(p => checker.getTypeOfSymbol(p)),
-        ]),
-        ...(isAnonymousOrMappedObject
-          ? [
-              ...type.getProperties().map(p => checker.getTypeOfSymbol(p)),
-              ...checker.getIndexInfosOfType(type).map(info => info.type),
-            ]
-          : []),
-      ];
-      return nestedTypes.some(t => typeContains(t, predicate, seen, depth + 1));
+        )
+      ) {
+        for (const prop of type.getProperties()) {
+          if (
+            typeContains(
+              checker.getTypeOfSymbol(prop),
+              predicate,
+              seen,
+              depth + 1,
+            )
+          ) {
+            return true;
+          }
+        }
+        for (const info of checker.getIndexInfosOfType(type)) {
+          if (typeContains(info.type, predicate, seen, depth + 1)) {
+            return true;
+          }
+        }
+      }
+      return false;
     }
 
     function containsAny(type: ts.Type): boolean {
@@ -635,7 +663,10 @@ export default createRule<Options, MessageIds>({
       if (argument.type !== AST_NODE_TYPES.SpreadElement) {
         return [services.getTypeAtLocation(argument)];
       }
-      const spreadType = services.getTypeAtLocation(argument.argument);
+      const spreadType = getConstrainedTypeAtLocation(
+        services,
+        argument.argument,
+      );
       if (checker.isTupleType(spreadType)) {
         return checker.getTypeArguments(spreadType);
       }
@@ -722,7 +753,9 @@ export default createRule<Options, MessageIds>({
 
       return signatures.some(
         signature =>
-          signature.declaration === resolvedSignature.declaration &&
+          (signature === resolvedSignature ||
+            (resolvedSignature.declaration != null &&
+              signature.declaration === resolvedSignature.declaration)) &&
           signatureNeedsContextualReturnType(call, tsNode, signature),
       );
     }
@@ -957,8 +990,7 @@ export default createRule<Options, MessageIds>({
         isPropertyInProblematicContext(node) ||
         isAssignmentInNonStatementContext(node) ||
         isRightHandSideOfLogicalAssignment(node) ||
-        isArgumentToOverloadedFunction(node) ||
-        isContextuallyTypedGenericCall(node.expression)
+        isArgumentToOverloadedFunction(node)
       ) {
         return true;
       }
@@ -1131,6 +1163,10 @@ export default createRule<Options, MessageIds>({
           castTypeIsLiteral &&
           typeAnnotationIsConstAssertion
         ) {
+          return;
+        }
+
+        if (isContextuallyTypedGenericCall(node.expression)) {
           return;
         }
 
