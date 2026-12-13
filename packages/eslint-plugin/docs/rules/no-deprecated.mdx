@@ -59,6 +59,58 @@ const url2 = new URL('/foo', 'http://www.example.com');
 </TabItem>
 </Tabs>
 
+### Overloads and declaration merging
+
+When a function has multiple overloads, only calls that match a deprecated overload are reported.
+Using the function without calling it (e.g., `const fnAlias = fn`, `fn.foo`) is reported only if all of its overloads are deprecated.
+This matches what your editor shows with a ~strikethrough~.
+
+<Tabs>
+<TabItem value="❌ Incorrect">
+
+```ts
+declare function fn(a: number): void;
+/** @deprecated */
+declare function fn(): void;
+
+fn();
+```
+
+```ts
+/** @deprecated */
+declare function fn(): void;
+declare namespace fn {
+  const foo: number;
+}
+
+fn.foo;
+```
+
+</TabItem>
+<TabItem value="✅ Correct">
+
+```ts
+declare function fn(a: number): void;
+/** @deprecated */
+declare function fn(): void;
+
+fn(1);
+```
+
+```ts
+declare function fn(a: number): void;
+/** @deprecated */
+declare function fn(): void;
+declare namespace fn {
+  const foo: number;
+}
+
+fn.foo;
+```
+
+</TabItem>
+</Tabs>
+
 ## Options
 
 ### `allow`
