@@ -346,7 +346,7 @@ function collectTypeParameterUsageCounts(
   initialPolarity: Polarity,
   initialAssumeMultipleUses: boolean,
 ): void {
-  const visitedSymbolLists = new Set<ts.Symbol[]>();
+  const visitedSymbolLists = new Map<string, Set<ts.Symbol[]>>();
   const type = checker.getTypeAtLocation(node);
   const typeUsages = new Map<ts.Type, number>();
   const visitedConstraints = new Set<ts.TypeNode>();
@@ -602,28 +602,47 @@ function collectTypeParameterUsageCounts(
     assumeMultipleUses: boolean,
     polarity: Polarity,
   ): void {
-    if (visitedSymbolLists.has(symbols)) {
+    const visitKey = `${polarity}:${assumeMultipleUses}`;
+    let visitedForKey = visitedSymbolLists.get(visitKey);
+    if (visitedForKey?.has(symbols)) {
       return;
     }
 
-    visitedSymbolLists.add(symbols);
+    if (!visitedForKey) {
+      visitedForKey = new Set();
+      visitedSymbolLists.set(visitKey, visitedForKey);
+    }
+    visitedForKey.add(symbols);
 
     const isOutput = isOutputPolarity(polarity);
     for (const symbol of symbols) {
-      const isSetterOnly =
-        tsutils.isSymbolFlagSet(symbol, ts.SymbolFlags.SetAccessor) &&
-        !tsutils.isSymbolFlagSet(symbol, ts.SymbolFlags.GetAccessor);
-      if (isSetterOnly) {
-        visitType(
-          checker.getTypeOfSymbol(symbol),
-          assumeMultipleUses,
-          getParamPolarity(polarity),
-        );
-        continue;
+      const hasGet = tsutils.isSymbolFlagSet(
+        symbol,
+        ts.SymbolFlags.GetAccessor,
+      );
+      const hasSet = tsutils.isSymbolFlagSet(
+        symbol,
+        ts.SymbolFlags.SetAccessor,
+      );
+      if (hasSet) {
+        const setterParam = symbol
+          .getDeclarations()
+          ?.find(ts.isSetAccessorDeclaration)?.parameters[0];
+        if (setterParam) {
+          visitType(
+            checker.getTypeAtLocation(setterParam),
+            assumeMultipleUses,
+            getParamPolarity(polarity),
+          );
+        }
+        if (!hasGet) {
+          continue;
+        }
       }
 
       const isMutableProperty =
         isOutput &&
+        !hasSet &&
         !tsutils.isSymbolFlagSet(symbol, ts.SymbolFlags.Method) &&
         !tsutils.isPropertyReadonlyInType(
           objectType,
@@ -750,12 +769,22 @@ function collectClassTypeParameterUsageCounts(
         }
       }
     } else if (ts.isIndexSignatureDeclaration(member)) {
+      const isReadonly = hasModifier(member, ts.SyntaxKind.ReadonlyKeyword);
+      for (const parameter of member.parameters) {
+        collectTypeParameterUsageCounts(
+          checker,
+          parameter,
+          counts,
+          'output-contravariant',
+          false,
+        );
+      }
       collectTypeParameterUsageCounts(
         checker,
         member.type,
         counts,
         'output-covariant',
-        true,
+        !isReadonly,
       );
     } else if (
       ts.isPropertyDeclaration(member) ||
@@ -766,20 +795,38 @@ function collectClassTypeParameterUsageCounts(
       if (hasModifier(member, ts.SyntaxKind.StaticKeyword)) {
         continue;
       }
-      if (isPrivateMember(member)) {
+      if (ts.isMethodDeclaration(member)) {
+        const isOverloadImplementation =
+          member.body != null &&
+          node.members.some(
+            other =>
+              other !== member &&
+              ts.isMethodDeclaration(other) &&
+              !other.body &&
+              checker.getSymbolAtLocation(other.name) ===
+                checker.getSymbolAtLocation(member.name),
+          );
+        if (isOverloadImplementation) {
+          continue;
+        }
+      }
+      if (ts.isSetAccessorDeclaration(member)) {
+        const setterParam = member.parameters.at(0);
+        if (setterParam) {
+          collectTypeParameterUsageCounts(
+            checker,
+            setterParam,
+            counts,
+            isPrivateMember(member) ? 'input' : 'output-contravariant',
+            false,
+          );
+        }
+      } else if (isPrivateMember(member)) {
         collectTypeParameterUsageCounts(
           checker,
           member,
           counts,
           'input',
-          false,
-        );
-      } else if (ts.isSetAccessorDeclaration(member)) {
-        collectTypeParameterUsageCounts(
-          checker,
-          member,
-          counts,
-          'output-contravariant',
           false,
         );
       } else if (ts.isPropertyDeclaration(member)) {
@@ -791,26 +838,6 @@ function collectClassTypeParameterUsageCounts(
           'output-covariant',
           !isReadonly,
         );
-      } else if (ts.isMethodDeclaration(member)) {
-        const isOverloadImplementation =
-          member.body != null &&
-          node.members.some(
-            other =>
-              other !== member &&
-              ts.isMethodDeclaration(other) &&
-              !other.body &&
-              checker.getSymbolAtLocation(other.name) ===
-                checker.getSymbolAtLocation(member.name),
-          );
-        if (!isOverloadImplementation) {
-          collectTypeParameterUsageCounts(
-            checker,
-            member,
-            counts,
-            'output-covariant',
-            false,
-          );
-        }
       } else {
         collectTypeParameterUsageCounts(
           checker,

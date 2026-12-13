@@ -596,6 +596,31 @@ function f<P extends string, N>(p: P) {
     `,
     'declare function makeRec<K extends string, V>(k: K): { [P in K]: V };',
     'declare function makeMut<K extends string, V>(k: K): { -readonly [P in K]: V };',
+    `
+class AccessorPairSetter<T> {
+  get x(): number {
+    return 1;
+  }
+  set x(v: T) {}
+}
+    `,
+    `
+declare function createAccessorPairSetter<T>(): {
+  get x(): number;
+  set x(v: T);
+};
+    `,
+    `
+function f<T>() {
+  const o: { readonly a: T } = null!;
+  return { get: () => o, set: (_x: typeof o) => {} };
+}
+    `,
+    `
+declare class ReadonlyKeyIndexSigClass<T extends string> {
+  readonly [key: \`a\${T}\`]: number;
+}
+    `,
   ],
 
   invalid: [
@@ -3136,6 +3161,128 @@ declare class ReadonlyArrayReturnClass {
               messageId: 'replaceUsagesWithConstraint',
               output:
                 'declare function makeRo<K extends string>(k: K): { readonly [P in K]: unknown };',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+class AccessorPairGetter<T> {
+  get x(): T {
+    return null!;
+  }
+  set x(_v: string) {}
+}
+      `,
+      errors: [
+        {
+          column: 26,
+          data: { descriptor: 'class', name: 'T', uses: 'used only once' },
+          endColumn: 27,
+          endLine: 2,
+          line: 2,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+class AccessorPairGetter {
+  get x(): unknown {
+    return null!;
+  }
+  set x(_v: string) {}
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare function createAccessorPairGetter<T>(): {
+  get x(): T;
+  set x(v: string);
+};
+      `,
+      errors: [
+        {
+          column: 43,
+          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 44,
+          endLine: 2,
+          line: 2,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+declare function createAccessorPairGetter(): {
+  get x(): unknown;
+  set x(v: string);
+};
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare class ReadonlyIndexSigClass<T> {
+  readonly [key: string]: T;
+}
+      `,
+      errors: [
+        {
+          column: 37,
+          data: { descriptor: 'class', name: 'T', uses: 'used only once' },
+          endColumn: 38,
+          endLine: 2,
+          line: 2,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+declare class ReadonlyIndexSigClass {
+  readonly [key: string]: unknown;
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+class PrivateOverloadedMethod<T> {
+  private bar(): T;
+  private bar(): T {
+    return null!;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 31,
+          data: { descriptor: 'class', name: 'T', uses: 'used only once' },
+          endColumn: 32,
+          endLine: 2,
+          line: 2,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+class PrivateOverloadedMethod {
+  private bar(): unknown;
+  private bar(): unknown {
+    return null!;
+  }
+}
+      `,
             },
           ],
         },
