@@ -190,6 +190,8 @@ This should not be a member expression - just the root identifier (i.e. use `"h"
 
 If you provide `parserOptions.project`, you do not need to set this, as it will be automatically detected from the compiler.
 
+File pragmas can override this too; see [`jsxPragma`](#jsxpragma).
+
 ### `jsxPragma`
 
 > Default: `'React'`
@@ -201,6 +203,10 @@ This should not be a member expression - just the root identifier (i.e. use `"Re
 
 If you provide `parserOptions.project`, you do not need to set this, as it will be automatically detected from the compiler.
 When the compiler's `jsx` option is `react-jsx` or `react-jsxdev`, it is detected as `null`.
+
+Block comments before a file's first token can change these settings for that one file, the same way TypeScript treats them.
+`@jsx` sets this option and `@jsxFrag` sets `jsxFragmentName`, both using the root identifier (`/* @jsx Preact.h */` gives `"Preact"`).
+`@jsxImportSource` and `/* @jsxRuntime automatic */` switch the file to the automatic runtime, which sets both to `null` and ignores `@jsx`; `/* @jsxRuntime classic */` switches it back.
 
 ### `lib`
 
