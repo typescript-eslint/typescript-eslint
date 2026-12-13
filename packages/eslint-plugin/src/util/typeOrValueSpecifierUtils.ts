@@ -136,18 +136,19 @@ export function objectMatchesSomePropertySpecifier(
     return false;
   }
 
+  const checker = services.program.getTypeChecker();
   const unwrappedObject = skipChainExpression(objectNode);
   const rawType =
-    providedObjectType ??
-    getConstrainedTypeAtLocation(services, unwrappedObject);
+    providedObjectType != null
+      ? (checker.getBaseConstraintOfType(providedObjectType) ??
+        providedObjectType)
+      : getConstrainedTypeAtLocation(services, unwrappedObject);
   const isNullable = isNullableType(rawType);
   if (!allowNullable && isNullable) {
     return false;
   }
 
-  const objectType = isNullable
-    ? services.program.getTypeChecker().getNonNullableType(rawType)
-    : rawType;
+  const objectType = isNullable ? checker.getNonNullableType(rawType) : rawType;
 
   return (
     matchesSpecifierOrBaseType(

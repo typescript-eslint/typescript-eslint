@@ -8,6 +8,7 @@ import type { TypeOrValueSpecifier } from '../util';
 
 import {
   createRule,
+  getConstrainedTypeAtLocation,
   getParserServices,
   hasMatchingPropertySpecifier,
   isTypeLiteralType,
@@ -473,7 +474,10 @@ export default createRule<Options, MessageIds>({
           node.parent.property === node
             ? {
                 node: node.parent.object,
-                type: services.getTypeAtLocation(node.parent.object),
+                type: getConstrainedTypeAtLocation(
+                  services,
+                  node.parent.object,
+                ),
               }
             : node.parent.type === AST_NODE_TYPES.Property &&
                 node.parent.parent.type === AST_NODE_TYPES.ObjectPattern &&
@@ -481,7 +485,10 @@ export default createRule<Options, MessageIds>({
                 !node.parent.computed
               ? {
                   node: undefined,
-                  type: services.getTypeAtLocation(node.parent.parent),
+                  type: getConstrainedTypeAtLocation(
+                    services,
+                    node.parent.parent,
+                  ),
                 }
               : undefined;
 
@@ -600,7 +607,7 @@ export default createRule<Options, MessageIds>({
       const propertyType = services.getTypeAtLocation(node.property);
 
       if (isTypeLiteralType(propertyType)) {
-        const objectType = services.getTypeAtLocation(node.object);
+        const objectType = getConstrainedTypeAtLocation(services, node.object);
 
         const propertyName = propertyType.isStringLiteral()
           ? propertyType.value

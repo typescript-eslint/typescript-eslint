@@ -884,6 +884,9 @@ function f<T extends Base>(x: T) {
   const { old } = x;
   return [x.old, x['old'], old];
 }
+function g<T extends Base | undefined>(x: T) {
+  return x?.old;
+}
       `,
       options: [
         { allow: [{ from: 'file', name: 'Base', properties: ['old'] }] },
