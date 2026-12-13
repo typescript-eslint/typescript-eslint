@@ -5,6 +5,7 @@ export * from './baseTypeUtils';
 export * from './collectUnusedVariables';
 export * from './createRule';
 export * from './expressionStartUtils';
+export * from './defineRuleListener';
 export * from './FunctionSignature';
 export * from './getAwaitTokenRemovalRange';
 export * from './getBaseTypesOfClassMember';

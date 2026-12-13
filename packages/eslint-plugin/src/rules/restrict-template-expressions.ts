@@ -1,4 +1,3 @@
-import type { TSESTree } from '@typescript-eslint/utils';
 import type { Type, TypeChecker } from 'typescript';
 
 import {
@@ -19,6 +18,7 @@ import {
   isTypeFlagSet,
   isTypeNeverType,
   matchesTypeOrBaseType,
+  defineRuleListener,
 } from '../util';
 
 type OptionTester = (
@@ -136,8 +136,8 @@ export default createRule<Options, MessageId>({
     // forever, so a type that is already being checked is treated as allowed.
     const typesBeingChecked = new Set<Type>();
 
-    return {
-      TemplateLiteral(node: TSESTree.TemplateLiteral): void {
+    return defineRuleListener({
+      TemplateLiteral(node): void {
         // don't check tagged template literals
         if (node.parent.type === AST_NODE_TYPES.TaggedTemplateExpression) {
           return;
@@ -158,7 +158,7 @@ export default createRule<Options, MessageId>({
           }
         }
       },
-    };
+    });
 
     function recursivelyCheckType(innerType: Type): boolean {
       if (typesBeingChecked.has(innerType)) {

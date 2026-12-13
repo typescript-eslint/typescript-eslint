@@ -18,6 +18,7 @@ import {
   nullThrows,
   NullThrowsReasons,
   skipChainExpression,
+  defineRuleListener,
 } from '../util';
 
 const EQ_OPERATORS = /^[=!]=/;
@@ -492,7 +493,7 @@ export default createRule<Options, MessageIds>({
         : node.parent;
     }
 
-    return {
+    return defineRuleListener({
       // foo[0] === "a"
       // foo.charAt(0) === "a"
       // foo[foo.length - 1] === "a"
@@ -806,7 +807,7 @@ export default createRule<Options, MessageIds>({
       // /^bar/.test(foo)
       // /bar$/.test(foo)
       'CallExpression > MemberExpression.callee[property.name="test"][computed=false]'(
-        node: TSESTree.MemberExpression,
+        node,
       ): void {
         const callNode = getParent(node) as TSESTree.CallExpression;
         const parsed =
@@ -858,6 +859,6 @@ export default createRule<Options, MessageIds>({
           },
         });
       },
-    };
+    });
   },
 });

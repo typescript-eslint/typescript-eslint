@@ -12,6 +12,7 @@ import {
   isTypeReadonly,
   readonlynessOptionsDefaults,
   readonlynessOptionsSchema,
+  defineRuleListener,
 } from '../util';
 
 export type Options = [
@@ -106,7 +107,7 @@ export default createRule<Options, MessageIds>({
       return services.getTypeAtLocation(actualParam);
     }
 
-    return {
+    return defineRuleListener({
       [[
         AST_NODE_TYPES.ArrowFunctionExpression,
         AST_NODE_TYPES.FunctionDeclaration,
@@ -166,6 +167,6 @@ export default createRule<Options, MessageIds>({
           }
         }
       },
-    };
+    });
   },
 });

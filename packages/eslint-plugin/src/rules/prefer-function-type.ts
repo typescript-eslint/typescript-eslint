@@ -2,7 +2,7 @@ import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES, AST_TOKEN_TYPES } from '@typescript-eslint/utils';
 
-import { createRule, getInterfaceMerging } from '../util';
+import { createRule, getInterfaceMerging, defineRuleListener } from '../util';
 
 export const phrases = {
   [AST_NODE_TYPES.TSInterfaceDeclaration]: 'Interface',
@@ -210,7 +210,7 @@ export default createRule({
     }
     let tsThisTypes: TSESTree.TSThisType[] | null = null;
     let literalNesting = 0;
-    return {
+    return defineRuleListener({
       TSInterfaceDeclaration(): void {
         // when entering an interface reset the count of `this`s to empty.
         tsThisTypes = [];
@@ -233,7 +233,7 @@ export default createRule({
         // on exit check member and reset the array to nothing.
         tsThisTypes = null;
       },
-      'TSInterfaceDeclaration TSThisType'(node: TSESTree.TSThisType): void {
+      'TSInterfaceDeclaration TSThisType'(node): void {
         // inside an interface keep track of all ThisType references.
         // unless it's inside a nested type literal in which case it's invalid code anyway
         // we don't want to incorrectly say "it refers to name" while typescript says it's completely invalid.
@@ -248,9 +248,9 @@ export default createRule({
       'TSInterfaceDeclaration TSTypeLiteral:exit'(): void {
         literalNesting -= 1;
       },
-      'TSTypeLiteral[members.length = 1]'(node: TSESTree.TSTypeLiteral): void {
+      'TSTypeLiteral[members.length = 1]'(node): void {
         checkMember(node.members[0], node);
       },
-    };
+    });
   },
 });

@@ -2,7 +2,7 @@ import type { TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule, skipChainExpression } from '../util';
+import { createRule, skipChainExpression, defineRuleListener } from '../util';
 
 export default createRule({
   name: 'no-dynamic-delete',
@@ -21,7 +21,7 @@ export default createRule({
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
   create(context) {
-    return {
+    return defineRuleListener({
       'UnaryExpression[operator=delete]'(node: TSESTree.UnaryExpression): void {
         const argument = skipChainExpression(node.argument);
         if (
@@ -37,7 +37,7 @@ export default createRule({
           messageId: 'dynamicDelete',
         });
       },
-    };
+    });
   },
 });
 

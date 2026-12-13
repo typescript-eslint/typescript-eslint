@@ -14,6 +14,7 @@ import {
   isReferenceToGlobalFunction,
   isStartOfExpressionStatement,
   needsPrecedingSemicolon,
+  defineRuleListener,
 } from '../util';
 
 export default createRule({
@@ -185,9 +186,9 @@ export default createRule({
       }
     }
 
-    return {
+    return defineRuleListener({
       CallExpression: check,
       NewExpression: check,
-    };
+    });
   },
 });

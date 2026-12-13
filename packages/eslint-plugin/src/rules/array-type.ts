@@ -8,6 +8,7 @@ import {
   isGlobalScript,
   isGlobalScriptDeclarationFile,
   isParenthesized,
+  defineRuleListener,
 } from '../util';
 
 /**
@@ -202,7 +203,7 @@ export default createRule<Options, MessageIds>({
       return 'T';
     }
 
-    return {
+    return defineRuleListener({
       TSArrayType(node): void {
         const isReadonly =
           node.parent.type === AST_NODE_TYPES.TSTypeOperator &&
@@ -347,6 +348,6 @@ export default createRule<Options, MessageIds>({
           },
         });
       },
-    };
+    });
   },
 });

@@ -14,6 +14,7 @@ import {
   isSymbolFromDefaultLibrary,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 import { rangeToLoc } from '../util/rangeToLoc';
 
@@ -404,8 +405,8 @@ export default createRule<[], MessageId>({
       return reportDescriptors;
     }
 
-    return {
-      TemplateLiteral(node: TSESTree.TemplateLiteral): void {
+    return defineRuleListener({
+      TemplateLiteral(node): void {
         if (node.parent.type === AST_NODE_TYPES.TaggedTemplateExpression) {
           return;
         }
@@ -431,7 +432,7 @@ export default createRule<[], MessageId>({
           context.report(reportDescriptor);
         }
       },
-      TSTemplateLiteralType(node: TSESTree.TSTemplateLiteralType): void {
+      TSTemplateLiteralType(node): void {
         if (
           isTrivialInterpolation(node) &&
           !hasCommentsBetweenQuasi(node.quasis[0], node.quasis[1])
@@ -460,7 +461,7 @@ export default createRule<[], MessageId>({
           context.report(reportDescriptor);
         }
       },
-    };
+    });
   },
 });
 

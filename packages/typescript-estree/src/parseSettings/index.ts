@@ -83,7 +83,7 @@ export interface MutableParseSettings {
    *
    * needed to always parsing `mjs`/`mts` files as ESM
    */
-  setExternalModuleIndicator?: (file: ts.SourceFile) => void;
+  setExternalModuleIndicator?: ((file: ts.SourceFile) => void) | undefined;
 
   /**
    * JSDoc parsing style to pass through to TypeScript
@@ -131,6 +131,11 @@ export interface MutableParseSettings {
    * Whether to add the `range` property to AST nodes.
    */
   range: boolean;
+
+  /**
+   * Whether the tsgo backend may run external code configured in the TSConfig, such as `contentMappers`.
+   */
+  runExternalCode: boolean;
 
   /**
    * Whether this is part of a single run, rather than a long-running process.

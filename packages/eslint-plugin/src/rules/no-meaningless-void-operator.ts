@@ -13,6 +13,7 @@ import {
   nullThrows,
   NullThrowsReasons,
   wouldBecomeDirective,
+  defineRuleListener,
 } from '../util';
 
 export type Options = [
@@ -64,7 +65,7 @@ export default createRule<
     const services = ESLintUtils.getParserServices(context);
     const checker = services.program.getTypeChecker();
 
-    return {
+    return defineRuleListener({
       'UnaryExpression[operator="void"]'(node: TSESTree.UnaryExpression): void {
         const fix = (fixer: TSESLint.RuleFixer): TSESLint.RuleFix[] => {
           const voidToken = nullThrows(
@@ -194,7 +195,7 @@ export default createRule<
           });
         }
       },
-    };
+    });
   },
 });
 

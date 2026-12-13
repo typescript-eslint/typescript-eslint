@@ -8,6 +8,7 @@ import {
   needsPrecedingSemicolon,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 import {
   getMemberHeadLoc,
@@ -482,12 +483,12 @@ export default createRule<Options, MessageIds>({
       }
     }
 
-    return {
+    return defineRuleListener({
       'MethodDefinition, TSAbstractMethodDefinition':
         checkMethodAccessibilityModifier,
       'PropertyDefinition, TSAbstractPropertyDefinition, AccessorProperty, TSAbstractAccessorProperty':
         checkPropertyAccessibilityModifier,
       TSParameterProperty: checkParameterPropertyAccessibilityModifier,
-    };
+    });
   },
 });

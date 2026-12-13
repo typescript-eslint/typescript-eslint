@@ -1,6 +1,11 @@
 import type { TSESTree } from '@typescript-eslint/utils';
 
-import { createRule, getMovedNodeCode, getWrappingFixer } from '../../src/util';
+import {
+  createRule,
+  getMovedNodeCode,
+  getWrappingFixer,
+  defineRuleListener,
+} from '../../src/util';
 import { createRuleTesterWithTypes } from '../RuleTester';
 
 const ruleTester = createRuleTesterWithTypes();
@@ -19,14 +24,14 @@ const voidEverythingRule = createRule({
       });
     };
 
-    return {
+    return defineRuleListener({
       'ArrayExpression[elements.0.value="wrapArray"]': report,
       'ClassExpression[id.name="wrapClass"]': report,
       'FunctionExpression[id.name="wrapFunction"]': report,
       'Identifier[name="wrapMe"]': report,
       'Literal[value="wrapMe"]': report,
       'ObjectExpression[properties.0.value.value="wrapObject"]': report,
-    };
+    });
   },
   meta: {
     docs: {
@@ -353,9 +358,9 @@ const removeFunctionRule = createRule({
       });
     };
 
-    return {
+    return defineRuleListener({
       'CallExpression[callee.name="fn"]': report,
-    };
+    });
   },
   meta: {
     docs: {
@@ -455,9 +460,9 @@ const unwrapFunctionRule = createRule({
       });
     };
 
-    return {
+    return defineRuleListener({
       'CallExpression[callee.name="unwrap"]': report,
-    };
+    });
   },
   meta: {
     docs: {
@@ -741,9 +746,9 @@ const negateRule = createRule({
       });
     };
 
-    return {
+    return defineRuleListener({
       'CallExpression[callee.name="negate"]': report,
-    };
+    });
   },
   meta: {
     docs: {
@@ -817,9 +822,9 @@ const execRule = createRule({
       });
     };
 
-    return {
+    return defineRuleListener({
       'CallExpression[callee.name="exec"]': report,
-    };
+    });
   },
   meta: {
     docs: {
@@ -896,9 +901,9 @@ const satisfiesRule = createRule({
       });
     };
 
-    return {
+    return defineRuleListener({
       'CallExpression[callee.name="check"]': report,
-    };
+    });
   },
   meta: {
     docs: {
@@ -980,9 +985,9 @@ const moveRule = createRule({
       });
     };
 
-    return {
+    return defineRuleListener({
       'CallExpression[callee.name="move"]': report,
-    };
+    });
   },
   meta: {
     docs: {

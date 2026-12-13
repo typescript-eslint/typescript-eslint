@@ -2,7 +2,7 @@ import type { TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule } from '../util';
+import { createRule, defineRuleListener } from '../util';
 
 export const enum OptionKeys {
   ArrayDestructuring = 'arrayDestructuring',
@@ -206,7 +206,7 @@ export default createRule<Options, MessageIds>({
       return false;
     }
 
-    return {
+    return defineRuleListener({
       ...(arrayDestructuring && {
         ArrayPattern(node): void {
           if (
@@ -246,13 +246,12 @@ export default createRule<Options, MessageIds>({
           }
         },
       }),
-      ...(parameter && {
-        'FunctionDeclaration, FunctionExpression'(
-          node: TSESTree.FunctionDeclaration | TSESTree.FunctionExpression,
-        ): void {
-          checkParameters(node.params);
-        },
-      }),
+      ...(parameter &&
+        defineRuleListener({
+          'FunctionDeclaration, FunctionExpression'(node): void {
+            checkParameters(node.params);
+          },
+        })),
       ...(objectDestructuring && {
         ObjectPattern(node): void {
           if (
@@ -265,20 +264,20 @@ export default createRule<Options, MessageIds>({
           }
         },
       }),
-      ...(propertyDeclaration && {
-        'TSIndexSignature, TSPropertySignature'(
-          node: TSESTree.TSIndexSignature | TSESTree.TSPropertySignature,
-        ): void {
-          if (!node.typeAnnotation) {
-            report(
-              node,
-              node.type === AST_NODE_TYPES.TSPropertySignature && !node.computed
-                ? getNodeName(node.key)
-                : undefined,
-            );
-          }
-        },
-      }),
+      ...(propertyDeclaration &&
+        defineRuleListener({
+          'TSIndexSignature, TSPropertySignature'(node): void {
+            if (!node.typeAnnotation) {
+              report(
+                node,
+                node.type === AST_NODE_TYPES.TSPropertySignature &&
+                  !node.computed
+                  ? getNodeName(node.key)
+                  : undefined,
+              );
+            }
+          },
+        })),
       VariableDeclarator(node): void {
         if (
           !variableDeclaration ||
@@ -310,6 +309,6 @@ export default createRule<Options, MessageIds>({
 
         report(node, getNodeName(node.id));
       },
-    };
+    });
   },
 });

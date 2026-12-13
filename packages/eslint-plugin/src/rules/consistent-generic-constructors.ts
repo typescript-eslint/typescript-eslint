@@ -9,6 +9,7 @@ import {
   isReferenceToGlobalFunction,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 
 export type MessageIds = 'preferConstructor' | 'preferTypeAnnotation';
@@ -57,7 +58,7 @@ export default createRule<Options, MessageIds>({
     // type. If the file is a module after all, skipping its report is harmless.
     const topLevelIsGlobal = isGlobalScript(context.sourceCode);
 
-    return {
+    return defineRuleListener({
       'VariableDeclarator,PropertyDefinition,AccessorProperty,:matches(ArrowFunctionExpression,FunctionDeclaration,FunctionExpression,TSParameterProperty) > AssignmentPattern'(
         node:
           | TSESTree.AccessorProperty
@@ -213,6 +214,6 @@ export default createRule<Options, MessageIds>({
           });
         }
       },
-    };
+    });
   },
 });

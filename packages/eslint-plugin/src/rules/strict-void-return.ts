@@ -5,6 +5,7 @@ import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
 import * as util from '../util';
+import { defineRuleListener } from '../util';
 
 type Options = [
   {
@@ -65,7 +66,7 @@ export default util.createRule<Options, MessageId>({
     const parserServices = util.getParserServices(context);
     const checker = parserServices.program.getTypeChecker();
 
-    return {
+    return defineRuleListener({
       AccessorProperty: checkClassPropertyNode,
       ArrayExpression: (node): void => {
         for (const elemNode of node.elements) {
@@ -113,7 +114,7 @@ export default util.createRule<Options, MessageId>({
           checkExpressionNode(node.init);
         }
       },
-    };
+    });
 
     function isVoidReturningFunctionType(type: ts.Type): boolean {
       const returnTypes = tsutils

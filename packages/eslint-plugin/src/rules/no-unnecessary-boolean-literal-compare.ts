@@ -13,6 +13,7 @@ import {
   isStrongPrecedenceNode,
   isWeakPrecedenceParent,
   needsPrecedingSemicolon,
+  defineRuleListener,
 } from '../util';
 
 export type MessageIds =
@@ -239,7 +240,7 @@ export default createRule<Options, MessageIds>({
       );
     }
 
-    return {
+    return defineRuleListener({
       BinaryExpression(node): void {
         const comparison = getBooleanComparison(node);
         if (comparison == null) {
@@ -361,7 +362,7 @@ export default createRule<Options, MessageIds>({
           },
         });
       },
-    };
+    });
   },
 });
 

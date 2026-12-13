@@ -6,6 +6,7 @@ import {
   createRule,
   isGlobalScriptDeclarationFile,
   isReferenceToGlobalFunction,
+  defineRuleListener,
 } from '../util';
 
 export default createRule({
@@ -49,7 +50,7 @@ export default createRule({
       }
     }
 
-    return {
+    return defineRuleListener({
       TSClassImplements(node): void {
         checkBannedTypes(node.expression);
       },
@@ -59,6 +60,6 @@ export default createRule({
       TSTypeReference(node): void {
         checkBannedTypes(node.typeName);
       },
-    };
+    });
   },
 });

@@ -1,6 +1,11 @@
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule, nullThrows, NullThrowsReasons } from '../util';
+import {
+  createRule,
+  nullThrows,
+  NullThrowsReasons,
+  defineRuleListener,
+} from '../util';
 
 export default createRule({
   name: 'prefer-namespace-keyword',
@@ -21,7 +26,7 @@ export default createRule({
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
   create(context) {
-    return {
+    return defineRuleListener({
       TSModuleDeclaration(node): void {
         // `declare module 'foo'` declares an external module, not a namespace
         if (node.kind !== 'module' || node.id.type === AST_NODE_TYPES.Literal) {
@@ -40,6 +45,6 @@ export default createRule({
           },
         });
       },
-    };
+    });
   },
 });

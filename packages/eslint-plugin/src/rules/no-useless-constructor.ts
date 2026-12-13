@@ -7,7 +7,7 @@ import type {
   InferOptionsTypeFromRule,
 } from '../util';
 
-import { createRule } from '../util';
+import { createRule, defineRuleListener } from '../util';
 import { getESLintCoreRule } from '../util/getESLintCoreRule';
 
 const baseRule = getESLintCoreRule('no-useless-constructor');
@@ -73,7 +73,7 @@ export default createRule<Options, MessageIds>({
   defaultOptions: [],
   create(context) {
     const rules = baseRule.create(context);
-    return {
+    return defineRuleListener({
       MethodDefinition(node): void {
         if (
           node.value.type === AST_NODE_TYPES.FunctionExpression &&
@@ -84,6 +84,6 @@ export default createRule<Options, MessageIds>({
           rules.MethodDefinition(node);
         }
       },
-    };
+    });
   },
 });

@@ -12,6 +12,7 @@ import {
   isOpeningBraceToken,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 
 export type Options = [
@@ -98,7 +99,7 @@ export default createRule<Options, MessageIds>({
         : true;
     }
 
-    return {
+    return defineRuleListener({
       ExportAllDeclaration(node): void {
         if (node.exportKind === 'type') {
           return;
@@ -253,7 +254,7 @@ export default createRule<Options, MessageIds>({
           },
         });
       },
-    };
+    });
   },
 });
 

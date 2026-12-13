@@ -4,7 +4,12 @@ import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import { unionConstituents } from 'ts-api-utils';
 import * as ts from 'typescript';
 
-import { createRule, forEachReturnStatement, getParserServices } from '../util';
+import {
+  createRule,
+  forEachReturnStatement,
+  getParserServices,
+  defineRuleListener,
+} from '../util';
 
 type ClassLikeDeclaration =
   TSESTree.ClassDeclaration | TSESTree.ClassExpression;
@@ -190,12 +195,12 @@ export default createRule({
       checkFunction(node.value, node.parent.parent);
     }
 
-    return {
+    return defineRuleListener({
       'ClassBody > AccessorProperty': checkProperty,
-      'ClassBody > MethodDefinition'(node: TSESTree.MethodDefinition): void {
+      'ClassBody > MethodDefinition'(node): void {
         checkFunction(node.value, node.parent.parent);
       },
       'ClassBody > PropertyDefinition': checkProperty,
-    };
+    });
   },
 });

@@ -2,7 +2,7 @@ import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule, getStaticStringValue } from '../util';
+import { createRule, getStaticStringValue, defineRuleListener } from '../util';
 
 export type MessageIds = 'defineInitializer' | 'defineInitializerSuggestion';
 
@@ -70,8 +70,8 @@ export default createRule<[], MessageIds>({
       });
     }
 
-    return {
+    return defineRuleListener({
       TSEnumDeclaration,
-    };
+    });
   },
 });

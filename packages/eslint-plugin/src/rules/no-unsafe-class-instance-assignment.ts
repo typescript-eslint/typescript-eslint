@@ -4,7 +4,12 @@ import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
-import { createRule, getParserServices, matchesTypeOrBaseType } from '../util';
+import {
+  createRule,
+  getParserServices,
+  matchesTypeOrBaseType,
+  defineRuleListener,
+} from '../util';
 
 export default createRule({
   name: 'no-unsafe-class-instance-assignment',
@@ -122,32 +127,12 @@ export default createRule({
       return undefined;
     }
 
-    // Source and target pairs being compared, so recursive types don't recurse forever.
-    const pairsInProgress = new Map<ts.Type, Set<ts.Type>>();
+    const activeComparisons: {
+      source: ts.Type;
+      target: ts.Type;
+    }[] = [];
 
     function findViolation(
-      source: ts.Type,
-      target: ts.Type,
-      shallow: boolean,
-    ): ts.Type | undefined {
-      let targetsInProgress = pairsInProgress.get(source);
-      if (targetsInProgress?.has(target)) {
-        return undefined;
-      }
-      if (!targetsInProgress) {
-        targetsInProgress = new Set();
-        pairsInProgress.set(source, targetsInProgress);
-      }
-
-      targetsInProgress.add(target);
-      try {
-        return findPairViolation(source, target, shallow);
-      } finally {
-        targetsInProgress.delete(target);
-      }
-    }
-
-    function findPairViolation(
       source: ts.Type,
       target: ts.Type,
       shallow: boolean,
@@ -168,6 +153,32 @@ export default createRule({
         return undefined;
       }
 
+      if (
+        activeComparisons.some(
+          comparison =>
+            comparison.source === resolvedSource &&
+            comparison.target === resolvedTarget,
+        )
+      ) {
+        return undefined;
+      }
+
+      activeComparisons.push({
+        source: resolvedSource,
+        target: resolvedTarget,
+      });
+      try {
+        return findResolvedViolation(resolvedSource, resolvedTarget, shallow);
+      } finally {
+        activeComparisons.pop();
+      }
+    }
+
+    function findResolvedViolation(
+      resolvedSource: ts.Type,
+      resolvedTarget: ts.Type,
+      shallow: boolean,
+    ): ts.Type | undefined {
       if (resolvedSource.isUnion()) {
         return findFirstViolation(
           resolvedSource.types.filter(part =>
@@ -302,7 +313,7 @@ export default createRule({
       }
     }
 
-    return {
+    return defineRuleListener({
       ArrayExpression(node) {
         for (const element of node.elements) {
           if (element && element.type !== AST_NODE_TYPES.SpreadElement) {
@@ -338,12 +349,10 @@ export default createRule({
         checkSite(node.right);
       },
       NewExpression: checkArguments,
-      'Property[parent.type="ObjectExpression"]'(node: TSESTree.Property) {
-        checkSite(node.value as TSESTree.Expression);
+      'ObjectExpression > Property'(node: TSESTree.ObjectExpressionProperty) {
+        checkSite(node.value);
       },
-      'PropertyDefinition, AccessorProperty'(
-        node: TSESTree.AccessorProperty | TSESTree.PropertyDefinition,
-      ) {
+      'PropertyDefinition, AccessorProperty'(node) {
         if (node.value) {
           checkSite(node.value);
         }
@@ -356,12 +365,7 @@ export default createRule({
       SequenceExpression(node) {
         checkSite(node.expressions[node.expressions.length - 1]);
       },
-      'TSAsExpression, TSSatisfiesExpression, TSTypeAssertion'(
-        node:
-          | TSESTree.TSAsExpression
-          | TSESTree.TSSatisfiesExpression
-          | TSESTree.TSTypeAssertion,
-      ) {
+      'TSAsExpression, TSSatisfiesExpression, TSTypeAssertion'(node) {
         checkSite(node.expression);
       },
       VariableDeclarator(node) {
@@ -374,6 +378,6 @@ export default createRule({
           checkSite(node.argument);
         }
       },
-    };
+    });
   },
 });

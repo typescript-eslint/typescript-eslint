@@ -11,6 +11,7 @@ import {
   isStaticMemberAccessOfValue,
   isTypeAssertion,
   nullThrows,
+  defineRuleListener,
 } from '../util';
 
 const UNNECESSARY_OPERATORS = new Set(['??=', '&&=', '=', '||=']);
@@ -688,7 +689,7 @@ export default createRule({
       });
     }
 
-    return {
+    return defineRuleListener({
       ":matches(MethodDefinition[kind='constructor'] > FunctionExpression, AccessorProperty, PropertyDefinition) AssignmentExpression"(
         node: TSESTree.AssignmentExpression,
       ): void {
@@ -812,6 +813,6 @@ export default createRule({
           }
         }
       },
-    };
+    });
   },
 });

@@ -15,6 +15,7 @@ import {
   nullThrows,
   NullThrowsReasons,
   OperatorPrecedence,
+  defineRuleListener,
 } from '../util';
 
 export default createRule({
@@ -115,10 +116,8 @@ export default createRule({
       );
     };
 
-    return {
-      'TSAsExpression, TSTypeAssertion'(
-        node: TSESTree.TSAsExpression | TSESTree.TSTypeAssertion,
-      ): void {
+    return defineRuleListener({
+      'TSAsExpression, TSTypeAssertion'(node): void {
         if (isConstAssertion(node)) {
           return;
         }
@@ -212,6 +211,6 @@ export default createRule({
           });
         }
       },
-    };
+    });
   },
 });

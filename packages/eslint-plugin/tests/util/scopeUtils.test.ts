@@ -6,6 +6,7 @@ import {
   createRule,
   findShadowingVariable,
   isReferenceToGlobalFunction,
+  defineRuleListener,
 } from '../../src/util';
 
 const ruleTester = new RuleTester();
@@ -29,10 +30,10 @@ const rule = createRule<[{ topLevelIsGlobal?: boolean }?], 'global'>({
       }
     }
 
-    return {
+    return defineRuleListener({
       'CallExpression > Identifier.callee[name="setTimeout"]': check,
       'TSTypeReference > Identifier.typeName[name="String"]': check,
-    };
+    });
   },
   meta: {
     docs: { description: 'Report references to globals.' },
@@ -254,7 +255,7 @@ const typeAtRule = createRule<[{ withNode?: boolean }?], 'global'>({
   create(context) {
     const withNode = context.options[0]?.withNode ?? true;
 
-    return {
+    return defineRuleListener({
       TSStringKeyword(node): void {
         if (
           !findShadowingVariable(
@@ -267,7 +268,7 @@ const typeAtRule = createRule<[{ withNode?: boolean }?], 'global'>({
           context.report({ messageId: 'global', node });
         }
       },
-    };
+    });
   },
   meta: {
     docs: { description: 'Report where the global Record type is visible.' },

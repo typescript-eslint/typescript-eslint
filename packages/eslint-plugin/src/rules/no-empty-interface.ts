@@ -2,7 +2,7 @@ import type { TSESLint } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule, getInterfaceMerging } from '../util';
+import { createRule, getInterfaceMerging, defineRuleListener } from '../util';
 
 export type Options = [
   {
@@ -21,7 +21,7 @@ export default createRule<Options, MessageIds>({
         {
           rule: {
             name: '@typescript-eslint/no-empty-object-type',
-            url: 'https://typescript-eslint.io/rules/no-empty-object-type',
+            url: 'https://typescript-eslint.io/rules/no-empty-object-type/',
           },
         },
       ],
@@ -60,7 +60,7 @@ export default createRule<Options, MessageIds>({
     },
   ],
   create(context, [{ allowSingleExtends }]) {
-    return {
+    return defineRuleListener({
       TSInterfaceDeclaration(node): void {
         if (node.body.body.length !== 0) {
           // interface contains members --> Nothing to report
@@ -108,6 +108,6 @@ export default createRule<Options, MessageIds>({
           });
         }
       },
-    };
+    });
   },
 });

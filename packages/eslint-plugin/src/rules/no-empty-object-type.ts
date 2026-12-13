@@ -2,7 +2,7 @@ import type { TSESLint } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule, getInterfaceMerging } from '../util';
+import { createRule, getInterfaceMerging, defineRuleListener } from '../util';
 
 export type AllowInterfaces = 'always' | 'never' | 'with-single-extends';
 
@@ -87,7 +87,7 @@ export default createRule<Options, MessageIds>({
       ? new RegExp(allowWithName, 'u')
       : undefined;
 
-    return {
+    return defineRuleListener({
       ...(allowInterfaces !== 'always' && {
         TSInterfaceDeclaration(node): void {
           if (allowWithNameTester?.test(node.id.name)) {
@@ -189,6 +189,6 @@ export default createRule<Options, MessageIds>({
           });
         },
       }),
-    };
+    });
   },
 });

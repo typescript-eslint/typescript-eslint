@@ -13,6 +13,7 @@ import {
   getModifiers,
   getParserServices,
   getStaticStringValue,
+  defineRuleListener,
 } from '../util';
 import { getESLintCoreRule } from '../util/getESLintCoreRule';
 
@@ -95,7 +96,7 @@ export default createRule<Options, MessageIds>({
         'noPropertyAccessFromIndexSignature',
       );
 
-    return {
+    return defineRuleListener({
       MemberExpression(node: TSESTree.MemberExpression): void {
         if (
           (allowPrivateClassPropertyAccess ||
@@ -140,6 +141,6 @@ export default createRule<Options, MessageIds>({
         }
         rules.MemberExpression(node);
       },
-    };
+    });
   },
 });

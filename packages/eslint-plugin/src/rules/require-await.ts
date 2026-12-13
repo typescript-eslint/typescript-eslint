@@ -14,6 +14,7 @@ import {
   needsPrecedingSemicolon,
   nullThrows,
   upperCaseFirst,
+  defineRuleListener,
 } from '../util';
 
 interface ScopeInfo {
@@ -271,7 +272,7 @@ export default createRule({
       }
     }
 
-    return {
+    return defineRuleListener({
       ArrowFunctionExpression: enterFunction,
       'ArrowFunctionExpression:exit': exitFunction,
       AwaitExpression: markAsHasAwait,
@@ -305,7 +306,7 @@ export default createRule({
           markAsHasAwait();
         }
       },
-    };
+    });
   },
 });
 

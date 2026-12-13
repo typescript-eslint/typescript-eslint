@@ -12,6 +12,7 @@ import {
   isParenlessArrowFunction,
   isRestParameterDeclaration,
   nullThrows,
+  defineRuleListener,
 } from '../util';
 
 export type MessageIds =
@@ -248,7 +249,7 @@ export default createRule<[], MessageIds>({
       }
     }
 
-    return {
+    return defineRuleListener({
       CallExpression({ arguments: args, callee }): void {
         if (callee.type !== AST_NODE_TYPES.MemberExpression) {
           return;
@@ -319,6 +320,6 @@ export default createRule<[], MessageIds>({
           });
         }
       },
-    };
+    });
   },
 });

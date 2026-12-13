@@ -7,6 +7,7 @@ import {
   getFunctionHeadLoc,
   getFunctionNameWithKind,
   getStaticMemberAccessValue,
+  defineRuleListener,
 } from '../util';
 
 export type Options = [
@@ -230,7 +231,7 @@ export default createRule<Options, MessageIds>({
       }
     }
 
-    return {
+    return defineRuleListener({
       // function declarations have their own `this` context
       FunctionDeclaration(): void {
         pushContext();
@@ -246,28 +247,24 @@ export default createRule<Options, MessageIds>({
         exitFunction(node);
       },
       ...(enforceForClassFields
-        ? {
-            'AccessorProperty > ArrowFunctionExpression.value'(
-              node: TSESTree.ArrowFunctionExpression,
-            ): void {
+        ? defineRuleListener({
+            'AccessorProperty > ArrowFunctionExpression.value'(node): void {
               enterFunction(node);
             },
             'AccessorProperty > ArrowFunctionExpression.value:exit'(
-              node: TSESTree.ArrowFunctionExpression,
+              node,
             ): void {
               exitFunction(node);
             },
-            'PropertyDefinition > ArrowFunctionExpression.value'(
-              node: TSESTree.ArrowFunctionExpression,
-            ): void {
+            'PropertyDefinition > ArrowFunctionExpression.value'(node): void {
               enterFunction(node);
             },
             'PropertyDefinition > ArrowFunctionExpression.value:exit'(
-              node: TSESTree.ArrowFunctionExpression,
+              node,
             ): void {
               exitFunction(node);
             },
-          }
+          })
         : {}),
 
       /*
@@ -304,6 +301,6 @@ export default createRule<Options, MessageIds>({
           stack.usesThis = true;
         }
       },
-    };
+    });
   },
 });

@@ -11,6 +11,7 @@ import {
   isClosingParenToken,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 
 type TypeParameterWithConstraint = MakeRequired<
@@ -142,17 +143,17 @@ export default createRule({
       }
     };
 
-    return {
+    return defineRuleListener({
       ':not(ArrowFunctionExpression) > TSTypeParameterDeclaration > TSTypeParameter[constraint]'(
-        node: TypeParameterWithConstraint,
+        node,
       ): void {
         checkNode(node, false);
       },
       'ArrowFunctionExpression > TSTypeParameterDeclaration > TSTypeParameter[constraint]'(
-        node: TypeParameterWithConstraint,
+        node,
       ): void {
         checkNode(node, true);
       },
-    };
+    });
   },
 });

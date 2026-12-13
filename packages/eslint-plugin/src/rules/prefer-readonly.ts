@@ -10,6 +10,7 @@ import {
   getParserServices,
   nullThrows,
   typeIsOrHasBaseType,
+  defineRuleListener,
 } from '../util';
 import {
   getMemberHeadLoc,
@@ -219,7 +220,7 @@ export default createRule<Options, MessageIds>({
       return annotation;
     }
 
-    return {
+    return defineRuleListener({
       [`${functionScopeBoundaries}:exit`](
         node:
           | TSESTree.ArrowFunctionExpression
@@ -233,9 +234,7 @@ export default createRule<Options, MessageIds>({
           classScopeStack[classScopeStack.length - 1].exitNonConstructor();
         }
       },
-      'ClassDeclaration, ClassExpression'(
-        node: TSESTree.ClassDeclaration | TSESTree.ClassExpression,
-      ): void {
+      'ClassDeclaration, ClassExpression'(node): void {
         classScopeStack.push(
           new ClassScope(
             checker,
@@ -395,7 +394,7 @@ export default createRule<Options, MessageIds>({
           }
         }
       },
-    };
+    });
   },
 });
 

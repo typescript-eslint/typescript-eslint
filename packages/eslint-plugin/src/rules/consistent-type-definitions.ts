@@ -7,6 +7,7 @@ import {
   getInterfaceMerging,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 
 export default createRule({
@@ -36,7 +37,7 @@ export default createRule({
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: ['interface'],
   create(context, [option]) {
-    return {
+    return defineRuleListener({
       ...(option === 'interface' && {
         "TSTypeAliasDeclaration[typeAnnotation.type='TSTypeLiteral']"(
           node: TSESTree.TSTypeAliasDeclaration,
@@ -151,6 +152,6 @@ export default createRule({
           });
         },
       }),
-    };
+    });
   },
 });

@@ -2,7 +2,7 @@ import type { TSESTree } from '@typescript-eslint/utils';
 
 import { AST_TOKEN_TYPES, ASTUtils } from '@typescript-eslint/utils';
 
-import { createRule } from '../util';
+import { createRule, defineRuleListener } from '../util';
 
 export type MessageIds = 'preferExpectErrorComment';
 
@@ -16,7 +16,7 @@ export default createRule<[], MessageIds>({
         {
           rule: {
             name: '@typescript-eslint/ban-ts-comment',
-            url: 'https://typescript-eslint.io/rules/ban-ts-comment',
+            url: 'https://typescript-eslint.io/rules/ban-ts-comment/',
           },
         },
       ],
@@ -57,7 +57,7 @@ export default createRule<[], MessageIds>({
         : tsIgnoreRegExpMultiLine.test(line);
     }
 
-    return {
+    return defineRuleListener({
       Program(): void {
         const comments = context.sourceCode.getAllComments();
         comments.forEach(comment => {
@@ -84,6 +84,6 @@ export default createRule<[], MessageIds>({
           }
         });
       },
-    };
+    });
   },
 });

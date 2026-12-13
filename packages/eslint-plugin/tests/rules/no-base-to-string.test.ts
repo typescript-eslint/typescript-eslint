@@ -142,6 +142,38 @@ declare const a: {
 \`\${a}\`;
     `,
     `
+class Foo {
+  [Symbol.toPrimitive](): string {
+    return 'bar';
+  }
+}
+
+String(new Foo());
+    `,
+    `
+class Foo {
+  [Symbol.toPrimitive] = (): string => 'bar';
+}
+
+String(new Foo());
+    `,
+    `
+const foo = {
+  [Symbol.toPrimitive](): string {
+    return 'bar';
+  },
+};
+
+String(foo);
+    `,
+    `
+declare const a: {
+  [Symbol.toPrimitive]: () => string;
+};
+
+a.toString();
+    `,
+    `
 declare const a: {
   valueOf(): string;
 };
@@ -902,6 +934,27 @@ declare const a: { [MySymbol.toPrimitive](): string };
           endColumn: 5,
           endLine: 6,
           line: 6,
+          messageId: 'baseToString',
+        },
+      ],
+    },
+    {
+      code: `
+class Foo {
+  [Symbol.iterator](): Iterator<string> {
+    return [][Symbol.iterator]();
+  }
+}
+
+String(new Foo());
+      `,
+      errors: [
+        {
+          column: 8,
+          data: { certainty: 'will', name: 'new Foo()' },
+          endColumn: 17,
+          endLine: 8,
+          line: 8,
           messageId: 'baseToString',
         },
       ],

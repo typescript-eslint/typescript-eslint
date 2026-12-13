@@ -13,6 +13,7 @@ import {
   isStartOfArrowFunctionBodyNeedingParentheses,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 import { getWrappedCode } from '../util/getWrappedCode';
 
@@ -344,7 +345,7 @@ export default createRule<Options, MessageIds>({
       }
     }
 
-    return {
+    return defineRuleListener({
       TSAsExpression(node): void {
         if (options.assertionStyle !== 'as') {
           reportIncorrectAssertionType(node);
@@ -363,6 +364,6 @@ export default createRule<Options, MessageIds>({
         checkExpressionForObjectAssertion(node);
         checkExpressionForArrayAssertion(node);
       },
-    };
+    });
   },
 });

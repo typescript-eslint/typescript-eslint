@@ -2,7 +2,12 @@ import type { TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule, isDefinitionFile, needsPrecedingSemicolon } from '../util';
+import {
+  createRule,
+  isDefinitionFile,
+  needsPrecedingSemicolon,
+  defineRuleListener,
+} from '../util';
 
 function isEmptyExport(
   node: TSESTree.Node,
@@ -61,7 +66,7 @@ export default createRule({
       return context.sourceCode.getCommentsInside(node).length > 0;
     }
 
-    return {
+    return defineRuleListener({
       Program(node): void {
         const emptyExports: TSESTree.ExportNamedDeclaration[] = [];
         let foundOtherExport = false;
@@ -117,6 +122,6 @@ export default createRule({
           }
         }
       },
-    };
+    });
   },
 });

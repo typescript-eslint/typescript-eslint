@@ -435,6 +435,10 @@ There are several restrictions on this option to prevent it from being overused:
 
 Set to `'tsgo'` to opt in to the experimental tsgo backend described [above](#experimental-tsgo-backend).
 
+It may instead be set to an object with a `type` of `'tsgo'` and these options:
+
+- `runExternalCode` _(default: `false`)_: whether tsgo may run external code configured in a TSConfig, such as `contentMappers`
+
 ##### `defaultProject`
 
 > Default: `'tsconfig.json'`

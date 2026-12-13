@@ -14,6 +14,7 @@ import {
   needsPrecedingSemicolon,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 
 export type MessageId = 'noArrayDelete' | 'useSplice';
@@ -72,7 +73,7 @@ export default createRule<[], MessageId>({
         );
     }
 
-    return {
+    return defineRuleListener({
       'UnaryExpression[operator="delete"]'(
         node: TSESTree.UnaryExpression,
       ): void {
@@ -163,7 +164,7 @@ export default createRule<[], MessageId>({
           ],
         });
       },
-    };
+    });
   },
 });
 
