@@ -14,6 +14,7 @@ import {
   typeOrValueSpecifiersSchema,
   typeMatchesSomeSpecifier,
   valueMatchesSomeSpecifier,
+  defineRuleListener,
 } from '../util';
 
 type IdentifierLike =
@@ -225,6 +226,31 @@ export default createRule<Options, MessageIds>({
       return displayParts ? ts.displayPartsToString(displayParts) : '';
     }
 
+    function getPropertyDeprecation(
+      type: ts.Type,
+      propertyName: string,
+      skipNonObjectTypes = false,
+    ): { reason: string; type: ts.Type } | undefined {
+      const constituents = skipNonObjectTypes
+        ? tsutils
+            .unionConstituents(checker.getBaseConstraintOfType(type) ?? type)
+            .flatMap(t => tsutils.intersectionConstituents(t))
+            .filter(t => tsutils.isObjectType(t))
+        : tsutils.unionConstituents(type);
+
+      for (const constituent of constituents) {
+        const reason = getJsDocDeprecation(
+          constituent.getProperty(propertyName),
+        );
+
+        if (reason != null) {
+          return { type: constituent, reason };
+        }
+      }
+
+      return undefined;
+    }
+
     type CallLikeNode =
       | TSESTree.CallExpression
       | TSESTree.JSXOpeningElement
@@ -337,9 +363,7 @@ export default createRule<Options, MessageIds>({
         'Expected JSX opening element name to have contextualType',
       );
 
-      const symbol = contextualType.getProperty(propertyName);
-
-      return getJsDocDeprecation(symbol);
+      return getPropertyDeprecation(contextualType, propertyName, true)?.reason;
     }
 
     function getDeprecationReason(node: IdentifierLike): string | undefined {
@@ -455,14 +479,17 @@ export default createRule<Options, MessageIds>({
         return;
       }
 
-      const reason = getJsDocDeprecation(
-        contextualType.getProperty(propertyName),
+      const deprecation = getPropertyDeprecation(
+        contextualType,
+        propertyName,
+        true,
       );
-      if (reason == null) {
+      if (!deprecation) {
         return;
       }
 
-      if (typeMatchesSomeSpecifier(contextualType, allow, services.program)) {
+      const { type, reason } = deprecation;
+      if (typeMatchesSomeSpecifier(type, allow, services.program)) {
         return;
       }
 
@@ -495,14 +522,13 @@ export default createRule<Options, MessageIds>({
           : // eslint-disable-next-line @typescript-eslint/no-base-to-string
             String(propertyType.value);
 
-        const property = objectType.getProperty(propertyName);
-
-        const reason = getJsDocDeprecation(property);
-        if (reason == null) {
+        const deprecation = getPropertyDeprecation(objectType, propertyName);
+        if (!deprecation) {
           return;
         }
 
-        if (typeMatchesSomeSpecifier(objectType, allow, services.program)) {
+        const { type, reason } = deprecation;
+        if (typeMatchesSomeSpecifier(type, allow, services.program)) {
           return;
         }
 
@@ -521,7 +547,7 @@ export default createRule<Options, MessageIds>({
       }
     }
 
-    return {
+    return defineRuleListener({
       Identifier(node): void {
         const { parent } = node;
 
@@ -567,7 +593,7 @@ export default createRule<Options, MessageIds>({
       PrivateIdentifier: checkIdentifier,
       Property: checkObjectLiteralProperty,
       Super: checkIdentifier,
-    };
+    });
   },
 });
 

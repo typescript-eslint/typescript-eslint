@@ -1,6 +1,6 @@
 {
   "name": "@typescript-eslint/types",
-  "version": "8.72.2",
+  "version": "8.75.0",
   "description": "Types for the TypeScript-ESTree AST spec",
   "files": [
     "dist",
@@ -44,11 +44,11 @@
     "test": "pnpm -w exec nx test",
     "typecheck": "pnpm -w exec nx typecheck",
     "typecheck:tsc6": "pnpm -w exec nx typecheck:tsc6",
+    "typecheck:tsrs": "pnpm -w exec nx typecheck:tsrs",
     "attw-check": "pnpm -w exec nx attw-check"
   },
   "devDependencies": {
     "@typescript/native": "catalog:",
-    "@vitest/coverage-v8": "catalog:",
     "eslint": "catalog:",
     "rimraf": "catalog:",
     "tsx": "catalog:",
@@ -94,6 +94,11 @@
         ]
       },
       "typecheck:tsc6": {
+        "dependsOn": [
+          "copy-ast-spec"
+        ]
+      },
+      "typecheck:tsrs": {
         "dependsOn": [
           "copy-ast-spec"
         ]

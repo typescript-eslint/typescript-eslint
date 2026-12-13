@@ -28,6 +28,11 @@ export interface MutableParseSettings {
   allowInvalidAST: boolean;
 
   /**
+   * Which TypeScript implementation powers type information: classic TypeScript or the experimental tsgo.
+   */
+  backend: 'classic' | 'tsgo';
+
+  /**
    * Code of the file being parsed, or raw source file containing it.
    */
   code: string | ts.SourceFile;
@@ -78,7 +83,7 @@ export interface MutableParseSettings {
    *
    * needed to always parsing `mjs`/`mts` files as ESM
    */
-  setExternalModuleIndicator?: (file: ts.SourceFile) => void;
+  setExternalModuleIndicator?: ((file: ts.SourceFile) => void) | undefined;
 
   /**
    * JSDoc parsing style to pass through to TypeScript
@@ -126,6 +131,11 @@ export interface MutableParseSettings {
    * Whether to add the `range` property to AST nodes.
    */
   range: boolean;
+
+  /**
+   * Whether the tsgo backend may run external code configured in the TSConfig, such as `contentMappers`.
+   */
+  runExternalCode: boolean;
 
   /**
    * Whether this is part of a single run, rather than a long-running process.
