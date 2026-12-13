@@ -8,6 +8,7 @@ import {
   createRule,
   getConstrainedTypeAtLocation,
   getConstraintInfo,
+  getLiteralPropertyNames,
   getParserServices,
   getTypeName,
   getTypeOfPropertyOfName,
@@ -398,17 +399,19 @@ export default createRule<Options, MessageId>({
         services,
         node.property,
       );
+      const propertyNames = getLiteralPropertyNames(propertyType);
+
+      if (!propertyNames) {
+        return undefined;
+      }
+
       const propertyTypes: ts.Type[] = [];
 
-      for (const keyType of tsutils.unionConstituents(propertyType)) {
-        if (!keyType.isStringLiteral() && !keyType.isNumberLiteral()) {
-          return undefined;
-        }
-
+      for (const propertyName of propertyNames) {
         const selectedType = getTypeOfPropertyOfName(
           checker,
           objectType,
-          String(keyType.value),
+          propertyName,
         );
 
         if (!selectedType) {

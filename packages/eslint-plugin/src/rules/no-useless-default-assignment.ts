@@ -6,6 +6,8 @@ import * as ts from 'typescript';
 
 import {
   createRule,
+  getConstrainedTypeAtLocation,
+  getLiteralPropertyNames,
   getParserServices,
   getStaticStringValue,
   isFunction,
@@ -212,12 +214,11 @@ export default createRule<Options, MessageId>({
       }
 
       if (parent.type === AST_NODE_TYPES.Property) {
-        const propertyType = getTypeOfProperty(parent);
-        if (!propertyType) {
-          return;
-        }
+        const propertyTypes = getPropertyNames(parent)?.map(propertyName =>
+          getTypeOfProperty(parent, propertyName),
+        );
 
-        if (!canBeUndefined(propertyType)) {
+        if (propertyTypes?.every(type => type && !canBeUndefined(type))) {
           reportUselessDefaultAssignment(node, 'property');
         }
       } else if (parent.type === AST_NODE_TYPES.ArrayPattern) {
@@ -252,15 +253,13 @@ export default createRule<Options, MessageId>({
       }
     }
 
-    function getTypeOfProperty(node: TSESTree.Property): ts.Type | null {
+    function getTypeOfProperty(
+      node: TSESTree.Property,
+      propertyName: string,
+    ): ts.Type | null {
       const objectPattern = node.parent as TSESTree.ObjectPattern;
       const sourceType = getSourceTypeForPattern(objectPattern);
       if (!sourceType) {
-        return null;
-      }
-
-      const propertyName = getPropertyName(node);
-      if (!propertyName) {
         return null;
       }
 
@@ -356,7 +355,9 @@ export default createRule<Options, MessageId>({
       }
 
       if (parent.type === AST_NODE_TYPES.Property) {
-        return getTypeOfProperty(parent);
+        const propertyName = getPropertyName(parent);
+
+        return propertyName ? getTypeOfProperty(parent, propertyName) : null;
       }
 
       if (parent.type === AST_NODE_TYPES.ArrayPattern) {
@@ -377,6 +378,17 @@ export default createRule<Options, MessageId>({
       return !node.computed && node.key.type === AST_NODE_TYPES.Identifier
         ? node.key.name
         : getStaticStringValue(node.key);
+    }
+
+    // `{ [key]: value }` can be any of the literals in the type of `key`
+    function getPropertyNames(node: TSESTree.Property): string[] | null {
+      const propertyName = getPropertyName(node);
+
+      return propertyName
+        ? [propertyName]
+        : getLiteralPropertyNames(
+            getConstrainedTypeAtLocation(services, node.key),
+          );
     }
 
     function reportUselessDefaultAssignment(
