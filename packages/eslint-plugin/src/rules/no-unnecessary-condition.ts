@@ -158,7 +158,9 @@ function isOnlyUsedForTruthiness(node: TSESTree.Expression): boolean {
 
 const unknowableFlags = (ts.TypeFlags.Any |
   ts.TypeFlags.Conditional |
+  ts.TypeFlags.Index |
   ts.TypeFlags.Never |
+  ts.TypeFlags.Substitution |
   ts.TypeFlags.TypeVariable |
   ts.TypeFlags.Unknown) as ts.TypeFlags;
 
@@ -196,6 +198,25 @@ function areAtomicTypesDisjoint(
 ): boolean {
   if (isTypeFlagSet(a, unknowableFlags) || isTypeFlagSet(b, unknowableFlags)) {
     return false;
+  }
+
+  const constrainedA = isTypeFlagSet(a, patternStringFlags)
+    ? checker.getBaseConstraintOfType(a)
+    : undefined;
+  const constrainedB = isTypeFlagSet(b, patternStringFlags)
+    ? checker.getBaseConstraintOfType(b)
+    : undefined;
+  if (
+    (constrainedA != null && constrainedA !== a) ||
+    (constrainedB != null && constrainedB !== b)
+  ) {
+    return areTypesDisjoint(
+      checker,
+      constrainedA ?? a,
+      constrainedB ?? b,
+      tsNode,
+      checkDiscriminants,
+    );
   }
 
   if (checker.isTypeAssignableTo(a, b) || checker.isTypeAssignableTo(b, a)) {

@@ -1389,6 +1389,25 @@ if (isNumber(s)) {
     },
     {
       code: `
+declare function isPrefixed<T extends string>(
+  x: unknown,
+  s: T,
+): x is \`foo-\${T}\`;
+declare function isUpper<T extends string>(x: unknown, s: T): x is Uppercase<T>;
+declare function isFooBar(x: unknown): x is 'foo-bar';
+function f<T extends string>(s: T, x: \`foo-\${T}\` | number) {
+  if (isPrefixed('foo-bar', s)) {
+  }
+  if (isUpper('FOO', s)) {
+  }
+  if (isFooBar(x)) {
+  }
+}
+      `,
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
 declare function assertNumber(x: unknown): asserts x is number;
 declare const s: string;
 assertNumber(s);
