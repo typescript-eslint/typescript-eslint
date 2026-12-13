@@ -7,6 +7,7 @@ import * as ts from 'typescript';
 import {
   createRule,
   getParserServices,
+  getStaticStringValue,
   isFunction,
   isRestParameterDeclaration,
   isTypeAnyType,
@@ -258,7 +259,7 @@ export default createRule<Options, MessageId>({
         return null;
       }
 
-      const propertyName = getPropertyName(node.key);
+      const propertyName = getPropertyName(node);
       if (!propertyName) {
         return null;
       }
@@ -290,7 +291,7 @@ export default createRule<Options, MessageId>({
         if (parent.type === AST_NODE_TYPES.Property) {
           steps.unshift({
             name: nullThrows(
-              getPropertyName(parent.key),
+              getPropertyName(parent),
               NullThrowsReasons.MissingToken('property name', 'property'),
             ),
             type: 'property',
@@ -372,19 +373,10 @@ export default createRule<Options, MessageId>({
       return null;
     }
 
-    function getPropertyName(
-      key: TSESTree.Expression | TSESTree.PrivateIdentifier,
-    ): string | null {
-      switch (key.type) {
-        case AST_NODE_TYPES.Identifier:
-          return key.name;
-        case AST_NODE_TYPES.Literal:
-          return String(key.value);
-        case AST_NODE_TYPES.TemplateLiteral:
-          return key.expressions.length ? null : key.quasis[0].value.cooked;
-        default:
-          return null;
-      }
+    function getPropertyName(node: TSESTree.Property): string | null {
+      return !node.computed && node.key.type === AST_NODE_TYPES.Identifier
+        ? node.key.name
+        : getStaticStringValue(node.key);
     }
 
     function reportUselessDefaultAssignment(
@@ -482,7 +474,7 @@ export default createRule<Options, MessageId>({
           expression.properties.some(
             prop =>
               prop.type === AST_NODE_TYPES.Property &&
-              getPropertyName(prop.key) === step.name &&
+              getPropertyName(prop) === step.name &&
               hasConditionalAlongPath(prop.value, steps, stepIndex + 1),
           )
         );
@@ -519,7 +511,7 @@ export default createRule<Options, MessageId>({
           expression.properties.some(
             prop =>
               prop.type === AST_NODE_TYPES.Property &&
-              getPropertyName(prop.key) === step.name &&
+              getPropertyName(prop) === step.name &&
               (stepIndex === steps.length - 1 ||
                 hasPropertyAlongPath(prop.value, steps, stepIndex + 1)),
           )

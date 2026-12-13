@@ -292,6 +292,15 @@ const key = Math.random() > 0.5 ? 'a' : 'b';
 const { a = 'baz' } = cond ? { [key]: 'foo' } : { [key]: 'bar' };
     `,
     `
+function getValue(
+  obj: { key: string; other?: string },
+  key: 'key' | 'other',
+): string {
+  const { [key]: value = 'default' } = obj;
+  return value;
+}
+    `,
+    `
 const { a = 'baz' } = cond ? foo && { a: 'bar' } : { a: 'baz' };
     `,
     `
@@ -407,6 +416,62 @@ function foo({ c = 'default' } = Math.random() > 0.5 && { c: 'Hello' }) {
     `,
   ],
   invalid: [
+    {
+      code: `
+declare const obj: { key: string };
+const { ['key']: value = 'default' } = obj;
+      `,
+      errors: [
+        {
+          column: 26,
+          data: { type: 'property' },
+          endColumn: 35,
+          endLine: 3,
+          line: 3,
+          messageId: 'uselessDefaultAssignment',
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
+declare const obj: { key: string };
+const { ['key']: value } = obj;
+      `,
+            },
+          ],
+        },
+      ],
+      output: null,
+    },
+    {
+      code: `
+function getValue(obj: { key: string; other?: string }): string {
+  const { ['key']: value = 'default' } = obj;
+  return value;
+}
+      `,
+      errors: [
+        {
+          column: 28,
+          data: { type: 'property' },
+          endColumn: 37,
+          endLine: 3,
+          line: 3,
+          messageId: 'uselessDefaultAssignment',
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
+function getValue(obj: { key: string; other?: string }): string {
+  const { ['key']: value } = obj;
+  return value;
+}
+      `,
+            },
+          ],
+        },
+      ],
+      output: null,
+    },
     {
       code: `
 declare const mixed: [boolean, ...number[], string];
