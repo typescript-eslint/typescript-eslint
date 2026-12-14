@@ -1238,6 +1238,47 @@ enum Color {
 declare const value: Color | 5;
 const other = value as number;
     `,
+    `
+const obj: {} = {};
+const values = Object.values(obj) as string[];
+    `,
+    `
+const obj: {} = {};
+const values = <string[]>Object.values(obj);
+    `,
+    `
+const values = Object.values({}) as string[];
+    `,
+    `
+const obj: {} = {};
+const values: string[] | number[] = Object.values(obj) as string[];
+    `,
+    `
+declare function values<T>(obj: { [key: string]: T }): T[];
+declare function values(obj: number): number[];
+declare const anyVal: any;
+declare const neverVal: never;
+const fromAny = values(anyVal) as string[];
+const fromNever = values(neverVal) as string[];
+    `,
+    `
+interface Api {
+  values<T>(obj: { [key: string]: T }): T[];
+  values(obj: number): number[];
+}
+declare const api: Api | undefined;
+declare const emptyObj: {};
+const result = api?.values(emptyObj) as string[];
+    `,
+    `
+declare function parse<T>(raw: string): T;
+declare function parse(raw: number): number;
+const result = parse('data') as string[];
+    `,
+    `
+declare const emptyTuple: [{}];
+const values = Object.values(...emptyTuple) as string[];
+    `,
   ],
 
   invalid: [
@@ -4330,6 +4371,93 @@ const value = get<string>() as string;
 declare function get<T>(): T;
 const value = get<string>();
       `,
+    },
+    {
+      code: `
+const obj: {} = {};
+const values = Object.values<string>(obj) as string[];
+      `,
+      errors: [
+        {
+          column: 16,
+          endColumn: 54,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+const obj: {} = {};
+const values = Object.values<string>(obj);
+      `,
+    },
+    {
+      code: `
+const values = Object.values({ key: 'value' }) as string[];
+      `,
+      errors: [
+        {
+          column: 16,
+          endColumn: 59,
+          endLine: 2,
+          line: 2,
+          messageId: 'contextuallyInferredTypeArguments',
+        },
+      ],
+      output: null,
+    },
+    {
+      code: `
+declare const emptyObj: {};
+declare function naked<T>(arg: T): T[];
+declare function naked(arg: symbol): symbol[];
+const result = naked(emptyObj) as {}[];
+      `,
+      errors: [
+        {
+          column: 16,
+          endColumn: 39,
+          endLine: 5,
+          line: 5,
+          messageId: 'contextuallyInferredTypeArguments',
+        },
+      ],
+      output: null,
+    },
+    {
+      code: `
+declare function consume<T>(value: { [key: string]: T }): string;
+declare function consume(value: number): number;
+declare const emptyObj: {};
+const result = consume(emptyObj) as string;
+      `,
+      errors: [
+        {
+          column: 16,
+          endColumn: 43,
+          endLine: 5,
+          line: 5,
+          messageId: 'contextuallyInferredTypeArguments',
+        },
+      ],
+      output: null,
+    },
+    {
+      code: `
+declare function single<T>(obj: { [key: string]: T }): T[];
+const obj: {} = {};
+const values = single(obj) as string[];
+      `,
+      errors: [
+        {
+          column: 16,
+          endColumn: 39,
+          endLine: 4,
+          line: 4,
+          messageId: 'contextuallyInferredTypeArguments',
+        },
+      ],
+      output: null,
     },
   ],
 });

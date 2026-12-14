@@ -11,6 +11,7 @@ import * as ts from 'typescript';
 
 import {
   createRule,
+  FunctionSignature,
   getConstrainedTypeAtLocation,
   getContextualType,
   getDeclaration,
@@ -350,6 +351,7 @@ export default createRule<Options, MessageIds>({
       }
       const nestedTypes = [
         ...getTypeArguments(type),
+        ...checker.getIndexInfosOfType(type).map(info => info.type),
         ...type
           .getCallSignatures()
           .flatMap(sig => [
@@ -576,6 +578,95 @@ export default createRule<Options, MessageIds>({
         call.typeArguments == null &&
         hasGenericCallSignature(services.getTypeAtLocation(call.callee))
       );
+    }
+
+    function doesCallInferTypeParameter(
+      call: TSESTree.CallExpression,
+      tsNode: ts.CallExpression,
+      signature: ts.Signature,
+      typeParameter: ts.Type,
+    ): boolean {
+      const functionSignature = FunctionSignature.createFromSignature(
+        checker,
+        signature,
+        tsNode,
+      );
+
+      for (const argument of call.arguments) {
+        if (argument.type === AST_NODE_TYPES.SpreadElement) {
+          return false;
+        }
+        const parameterType = functionSignature.getNextParameterType();
+        if (
+          parameterType == null ||
+          !typeContains(parameterType, type => type === typeParameter)
+        ) {
+          continue;
+        }
+        if (
+          tsutils
+            .unionConstituents(parameterType)
+            .some(part => part === typeParameter)
+        ) {
+          return true;
+        }
+        const argType = services.getTypeAtLocation(argument);
+        const isWeakBoxedArg = tsutils
+          .unionConstituents(argType)
+          .every(
+            part =>
+              isTypeFlagSet(part, ts.TypeFlags.Any | ts.TypeFlags.Never) ||
+              isEmptyObjectType(part),
+          );
+        if (!isWeakBoxedArg) {
+          return true;
+        }
+      }
+
+      return false;
+    }
+
+    function isContextuallyTypedGenericCall(
+      expression: TSESTree.Expression,
+    ): boolean {
+      const call = getInnermostCall(expression);
+      if (call == null || call.typeArguments != null) {
+        return false;
+      }
+
+      const signatures = services
+        .getTypeAtLocation(call.callee)
+        .getNonNullableType()
+        .getCallSignatures();
+      if (signatures.length <= 1) {
+        return false;
+      }
+
+      const tsNode = services.esTreeNodeToTSNodeMap.get(call);
+      const resolvedSignature = nullThrows(
+        checker.getResolvedSignature(tsNode),
+        'Expected the call-like node to resolve to a signature.',
+      );
+
+      return signatures.some(signature => {
+        if (
+          signature !== resolvedSignature &&
+          (resolvedSignature.declaration == null ||
+            signature.declaration !== resolvedSignature.declaration)
+        ) {
+          return false;
+        }
+        const typeParameters = signature.getTypeParameters();
+        if (typeParameters == null) {
+          return false;
+        }
+        const returnType = signature.getReturnType();
+        return typeParameters.some(
+          typeParameter =>
+            typeContains(returnType, type => type === typeParameter) &&
+            !doesCallInferTypeParameter(call, tsNode, signature, typeParameter),
+        );
+      });
     }
 
     function isArgumentToOverloadedFunction(
@@ -998,6 +1089,10 @@ export default createRule<Options, MessageIds>({
           castTypeIsLiteral &&
           typeAnnotationIsConstAssertion
         ) {
+          return;
+        }
+
+        if (isContextuallyTypedGenericCall(node.expression)) {
           return;
         }
 
