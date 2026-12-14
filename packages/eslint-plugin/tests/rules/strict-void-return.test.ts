@@ -1085,6 +1085,68 @@ foo( () => void (async () => console.log(await Promise.resolve('foo')))());
     {
       code: `
 declare function foo(cb: () => void): void;
+declare const key: Promise<string>;
+foo(async () => ({ [await key]() {} }));
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 16,
+          endLine: 4,
+          line: 4,
+          messageId: 'asyncFunc',
+          suggestions: [
+            {
+              messageId: 'suggestWrapInAsyncIIFE',
+              output: `
+declare function foo(cb: () => void): void;
+declare const key: Promise<string>;
+foo( () => void (async () => ({ [await key]() {} }))());
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare function foo(cb: () => void): void;
+declare const key: Promise<string>;
+foo(
+  async () =>
+    class {
+      [await key]() {}
+    },
+);
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 14,
+          endLine: 5,
+          line: 5,
+          messageId: 'asyncFunc',
+          suggestions: [
+            {
+              messageId: 'suggestWrapInAsyncIIFE',
+              output: `
+declare function foo(cb: () => void): void;
+declare const key: Promise<string>;
+foo(
+   () => void (async () =>
+    class {
+      [await key]() {}
+    })(),
+);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare function foo(cb: () => void): void;
 declare function bar(cb: () => Promise<void>): Promise<void>;
 foo(async () => bar(async () => await Promise.resolve()));
       `,

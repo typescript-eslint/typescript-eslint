@@ -538,7 +538,14 @@ export default util.createRule<Options, MessageId>({
             return true;
           }
           if (ts.isFunctionLike(child)) {
-            return false;
+            // A nested function's body has its own async context, but a
+            // computed method name, e.g. `{ [await key]() {} }`, is still
+            // evaluated in the outer function.
+            return (
+              child.name != null &&
+              ts.isComputedPropertyName(child.name) &&
+              containsAwait(child.name)
+            );
           }
           return containsAwait(child);
         }) === true
