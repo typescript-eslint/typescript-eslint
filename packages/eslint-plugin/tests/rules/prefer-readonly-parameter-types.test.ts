@@ -1691,39 +1691,40 @@ foo<string[]>(arg => {});
   ],
 });
 
+const isNativeBackend =
+  process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsgo' ||
+  process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsrs';
+
 // TypeScript 7 doesn't treat constructor functions as classes.
-describe.skipIf(process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsgo')(
-  'constructor functions',
-  () => {
-    ruleTester.run('prefer-readonly-parameter-types', rule, {
-      valid: [],
-      invalid: [
-        {
-          code: `
+describe.skipIf(isNativeBackend)('constructor functions', () => {
+  ruleTester.run('prefer-readonly-parameter-types', rule, {
+    valid: [],
+    invalid: [
+      {
+        code: `
 function Factory() {
   this.method = function () {};
 }
 /** @param {Factory} arg */
 function foo(arg) {}
-          `,
-          errors: [
-            {
-              column: 14,
-              endColumn: 17,
-              endLine: 6,
-              line: 6,
-              messageId: 'shouldBeReadonly',
-            },
-          ],
-          filename: 'file.js',
-          languageOptions: {
-            parserOptions: {
-              tsconfigRootDir: path.join(rootDir, 'javascript'),
-            },
+        `,
+        errors: [
+          {
+            column: 14,
+            endColumn: 17,
+            endLine: 6,
+            line: 6,
+            messageId: 'shouldBeReadonly',
           },
-          options: [{ treatMethodsAsReadonly: true }],
+        ],
+        filename: 'file.js',
+        languageOptions: {
+          parserOptions: {
+            tsconfigRootDir: path.join(rootDir, 'javascript'),
+          },
         },
-      ],
-    });
-  },
-);
+        options: [{ treatMethodsAsReadonly: true }],
+      },
+    ],
+  });
+});

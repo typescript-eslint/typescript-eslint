@@ -953,6 +953,9 @@ importers:
       rimraf:
         specifier: 'catalog:'
         version: 5.0.10
+      tsrs:
+        specifier: 'catalog:'
+        version: 7.1.0-rc.1
       typescript:
         specifier: npm:@typescript/typescript6@6.0.2
         version: '@typescript/typescript6@6.0.2'

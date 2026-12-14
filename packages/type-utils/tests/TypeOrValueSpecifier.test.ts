@@ -15,11 +15,12 @@ import {
 } from '../src/index.js';
 
 // Specifier paths are relative to the program's current directory: the
-// process's for `project`, and the TSConfig's for the tsgo backend.
+// process's for `project`, and the TSConfig's for native backends.
 const ROOT_DIR = path.posix.join(
   ...path
     .relative(
-      process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsgo'
+      process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsgo' ||
+        process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsrs'
         ? path.join(__dirname, 'fixtures')
         : process.cwd(),
       path.join(__dirname, '..'),
