@@ -18,7 +18,6 @@ import {
   getModifiers,
   getParserServices,
   isNullableType,
-  isOptionalParameterDeclaration,
   isPropertyReadonlyInType,
   isStartOfArrowFunctionBodyNeedingParentheses,
   isStartOfExpressionStatementNeedingParentheses,
@@ -1319,3 +1318,10 @@ export default createRule<Options, MessageIds>({
     };
   },
 });
+
+function isOptionalParameterDeclaration(decl: ts.Declaration): boolean {
+  return (
+    ts.isParameter(decl) &&
+    (decl.questionToken != null || decl.initializer != null)
+  );
+}
