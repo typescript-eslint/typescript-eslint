@@ -97,9 +97,9 @@ export function getParserServices(
 /* eslint-enable @typescript-eslint/unified-signatures */
 
 /**
- * Retrieve type-aware parser services backed by tsgo, including direct access
- * to tsgo's own API. This **_will_** throw if the file wasn't parsed by the tsgo
- * backend, so only call it from a rule's `EXPERIMENTAL_createNative`
+ * Retrieve type-aware parser services backed by a native backend, including
+ * direct access to its own API. This **_will_** throw if the file wasn't parsed
+ * by a native backend, so only call it from a rule's `EXPERIMENTAL_createNative`
  * implementation.
  *
  * @experimental This is not part of the public API. It may change or be
@@ -113,9 +113,9 @@ export function EXPERIMENTAL_getNativeParserServices<
 ): EXPERIMENTAL_ParserServicesWithNativeTypeInformation {
   const services = getParserServices(context);
 
-  if (services.EXPERIMENTAL_backend !== 'tsgo') {
+  if (services.EXPERIMENTAL_backend === 'classic') {
     throw new Error(
-      `Expected parser services from the tsgo backend, but this file was parsed by the ${services.EXPERIMENTAL_backend} backend.`,
+      'Expected parser services from a native backend, but this file was parsed by the classic backend.',
     );
   }
 

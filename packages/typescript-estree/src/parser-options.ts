@@ -2,6 +2,7 @@ import type {
   CacheDurationSeconds,
   DebugLevel,
   JSDocParsingMode,
+  NativeBackend,
   ProjectServiceOptions,
   SourceType,
 } from '@typescript-eslint/types';
@@ -259,7 +260,7 @@ export interface ParserServicesBase {
    * @experimental This is not part of the public API. It may change or be
    * removed in any release, including a patch.
    */
-  EXPERIMENTAL_backend: 'classic' | 'tsgo';
+  EXPERIMENTAL_backend: 'classic' | NativeBackend;
   emitDecoratorMetadata: boolean | undefined;
   experimentalDecorators: boolean | undefined;
   isolatedDeclarations: boolean | undefined;
@@ -285,7 +286,7 @@ export interface ParserServicesWithTypeInformation
 }
 
 /**
- * Direct access to tsgo's own API, skipping the classic adapters.
+ * Direct access to the native backend's own API, skipping the classic adapters.
  *
  * @experimental This is not part of the public API. It may change or be
  * removed in any release, including a patch.
@@ -299,13 +300,13 @@ export interface NativeParserServices {
 }
 
 /**
- * Parser services from the tsgo backend, with direct access to tsgo's own API.
+ * Parser services from a native backend, with direct access to its own API.
  *
  * @experimental This is not part of the public API. It may change or be
  * removed in any release, including a patch.
  */
 export interface EXPERIMENTAL_ParserServicesWithNativeTypeInformation extends ParserServicesWithTypeInformation {
-  EXPERIMENTAL_backend: 'tsgo';
+  EXPERIMENTAL_backend: NativeBackend;
   native: NativeParserServices;
 }
 

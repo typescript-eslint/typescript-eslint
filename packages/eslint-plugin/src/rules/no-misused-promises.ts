@@ -792,7 +792,7 @@ export default createRule<Options, MessageId>({
 
   EXPERIMENTAL_createNative: createDefault => {
     const native =
-      // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when tsgo is in use
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when a native backend is in use
       require('./native/no-misused-promises') as typeof NativeNoMisusedPromises;
 
     return native.createNative(createDefault);

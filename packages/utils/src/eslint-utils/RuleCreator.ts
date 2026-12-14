@@ -24,9 +24,9 @@ export interface RuleCreateAndOptions<
   MessageIds extends string,
 > {
   /**
-   * Loads a native `create`, used instead of `create` on files parsed by tsgo.
-   * It's only called once tsgo is in use, and receives `create` to reuse its
-   * listeners. Both share `meta`, so they must report the same problems.
+   * Loads a native `create`, used instead of `create` on files parsed by a
+   * native backend. It's only called once one is in use, and receives `create`
+   * to reuse its listeners. Both share `meta`, so they must report the same problems.
    *
    * @experimental This is not part of the public API. It may change or be
    * removed in any release, including a patch.
@@ -165,7 +165,9 @@ function createBackendSelector<
   return context => {
     // Accessing `parserServices` directly and not using `getParserServices`
     // here because it throws for files without type information.
-    if (context.sourceCode.parserServices?.EXPERIMENTAL_backend !== 'tsgo') {
+    const backend = context.sourceCode.parserServices?.EXPERIMENTAL_backend;
+
+    if (!backend || backend === 'classic') {
       return create;
     }
 

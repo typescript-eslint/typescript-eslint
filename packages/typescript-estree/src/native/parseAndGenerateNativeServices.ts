@@ -20,7 +20,7 @@ import { createParserServices } from '../createParserServices';
 import { getFirstSemanticOrSyntacticError } from '../semantic-or-syntactic-errors';
 import { getNativeProjectService } from './createNativeProjectService';
 import { createNativeChecker } from './nativeCheckerAdapter';
-import { getNativeModules } from './nativeModules';
+import { getNativeBackendName, getNativeModules } from './nativeModules';
 import { createNativeNodeAdapter } from './nativeNodeAdapter';
 import { createNativeProgram } from './nativeProgramAdapter';
 import { createNativeTypeAdapter } from './nativeTypeAdapter';
@@ -221,13 +221,22 @@ export function parseAndGenerateNativeServices<
 
   return {
     ast: estree as ParseAndGenerateServicesResult<T>['ast'],
-    services: createParserServices(astMaps, program, {
-      api: context.api,
-      checker: context.project.checker,
-      getTypesAtLocations: nodes =>
-        getTypesAtLocations(
-          nodes.map(node => astMaps.esTreeNodeToTSNodeMap.get(node)),
-        ),
-    }),
+    services: createParserServices(
+      astMaps,
+      program,
+
+      /* native */
+      {
+        backend: getNativeBackendName(),
+        services: {
+          api: context.api,
+          checker: context.project.checker,
+          getTypesAtLocations: nodes =>
+            getTypesAtLocations(
+              nodes.map(node => astMaps.esTreeNodeToTSNodeMap.get(node)),
+            ),
+        },
+      },
+    ),
   };
 }

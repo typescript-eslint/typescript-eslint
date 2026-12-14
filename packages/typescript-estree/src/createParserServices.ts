@@ -1,3 +1,4 @@
+import type { NativeBackend } from '@typescript-eslint/types';
 import type * as ts from 'typescript';
 
 import type { ASTMaps } from './convert';
@@ -6,7 +7,7 @@ import type { NativeParserServices, ParserServices } from './parser-options';
 export function createParserServices(
   astMaps: ASTMaps,
   program: ts.Program | null,
-  native?: NativeParserServices,
+  native?: { backend: NativeBackend; services: NativeParserServices },
 ): ParserServices {
   if (!program) {
     return {
@@ -27,7 +28,7 @@ export function createParserServices(
 
   return {
     ...(native
-      ? { EXPERIMENTAL_backend: 'tsgo' as const, native }
+      ? { EXPERIMENTAL_backend: native.backend, native: native.services }
       : { EXPERIMENTAL_backend: 'classic' as const }),
     program,
     // not set in the config is the same as off
