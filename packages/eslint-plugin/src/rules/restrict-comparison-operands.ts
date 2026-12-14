@@ -3,6 +3,7 @@ import * as ts from 'typescript';
 
 import {
   createRule,
+  defineRuleListener,
   getConstrainedTypeAtLocation,
   getParserServices,
   matchesTypeOrBaseType,
@@ -257,7 +258,7 @@ export default createRule<Options, MessageIds>({
       return isSupertypeOfNumber(type) || hasComparableCoercion(type, tsNode);
     }
 
-    return {
+    return defineRuleListener({
       BinaryExpression(node): void {
         if (
           node.operator !== '<' &&
@@ -284,6 +285,6 @@ export default createRule<Options, MessageIds>({
           }
         }
       },
-    };
+    });
   },
 });
