@@ -165,7 +165,11 @@ type U = T & string;
     'type T = string[] | readonly [];',
     'type T = string[] | readonly [string];',
     'declare function all<T extends readonly unknown[] | []>(values: T): T;',
-    'declare function all<const T extends readonly unknown[] | []>(values: T): T;',
+    {
+      code: 'declare function all<const T extends readonly unknown[] | []>(values: T): T;',
+      // `const` type parameters require TS 5.0
+      dependencyConstraints: { typescript: '5.0' },
+    },
     'declare function all<T extends { items: unknown[] | [] }>(values: T): T;',
     'type Wrap<T extends string[] | [string]> = T;',
     'declare function f<T extends (x: string[] | []) => void>(fn: T): T;',
