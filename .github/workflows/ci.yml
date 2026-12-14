@@ -125,24 +125,24 @@ jobs:
         with:
           node-version: ${{ env.PRIMARY_NODE_VERSION }}
 
-      - parallel:
-          - name: Generate Configs
-            run: |
-              pnpm exec nx run generate-configs || {
-                echo "::error::Outdated result detected from pnpm run generate-configs. Please check in any file changes."
-                exit 1
-              }
+      # Nx Cloud's client fails when multiple Nx processes start at once, so these can't be parallel steps
+      - name: Generate Configs
+        run: |
+          pnpm exec nx run generate-configs || {
+            echo "::error::Outdated result detected from pnpm run generate-configs. Please check in any file changes."
+            exit 1
+          }
+          git status --porcelain
 
-          - name: Are The Types Wrong?
-            run: pnpm attw-check
+      - name: Are The Types Wrong?
+        if: ${{ !cancelled() }}
+        run: pnpm attw-check
 
-          - name: Run integration tests
-            run: pnpm run test-integration
-            env:
-              CI: true
-
-      - name: Show changes from Generate Configs
-        run: git status --porcelain
+      - name: Run integration tests
+        if: ${{ !cancelled() }}
+        run: pnpm run test-integration
+        env:
+          CI: true
 
       - name: Delete all ast-spec fixture snapshots
         id: ast_spec_clean
