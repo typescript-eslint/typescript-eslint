@@ -293,11 +293,6 @@ export default createRule<Options, MessageIds>({
         return false;
       }
 
-      const nextComparisonStack: [ts.Type, ts.Type][] = [
-        ...comparisonStack,
-        [uncast, cast],
-      ];
-
       if (
         uncast.isIntersection() &&
         cast.isIntersection() &&
@@ -311,7 +306,7 @@ export default createRule<Options, MessageIds>({
       if (
         !haveSameTypeArguments(uncast, cast) ||
         !hasSameProperties(uncast, cast) ||
-        !hasSameSignatures(uncast, cast, nextComparisonStack)
+        !hasSameSignatures(uncast, cast, [...comparisonStack, [uncast, cast]])
       ) {
         return false;
       }
