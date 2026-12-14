@@ -582,6 +582,54 @@ type Target = (Target | Point)[];
 declare const source: Source;
 const target: Target = source;
     `,
+    `
+class User {
+  name = '';
+  greet(): string {
+    return this.name;
+  }
+}
+interface Observer<T> {
+  id: number;
+  label: string;
+  date: Date;
+  next(value: T): void;
+}
+declare const logName: Observer<{ name: string }>;
+const userObserver: Observer<User> = logName;
+const secondObserver: Observer<User> = logName;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Observer<T> {
+  next: (value: T) => void;
+}
+declare const logName: Observer<{ name: string }>;
+const userObserver: Observer<User> = logName;
+    `,
+    `
+class User {
+  name = '';
+}
+interface RecursiveObserver<T> {
+  (value: T): void;
+  child?: RecursiveObserver<T>;
+}
+declare const logName: RecursiveObserver<{ name: string }>;
+const userObserver: RecursiveObserver<User> = logName;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Transformer<T, U> {
+  transform(input: T): U;
+}
+declare const toLen: Transformer<{ name: string }, number>;
+const userToLen: Transformer<User, number> = toLen;
+    `,
   ],
   invalid: [
     {
@@ -2514,6 +2562,122 @@ const target: Target = source;
           endColumn: 30,
           endLine: 11,
           line: 11,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Emitter<T> {
+  subscribe(cb: (value: T) => void): void;
+}
+declare const emitter: Emitter<{ name: string }>;
+const userEmitter: Emitter<User> = emitter;
+      `,
+      errors: [
+        {
+          column: 36,
+          data: { type: 'User' },
+          endColumn: 43,
+          endLine: 9,
+          line: 9,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Transformer<T, U> {
+  transform(input: T): U;
+}
+declare const makePlain: Transformer<number, { name: string }>;
+const makeUser: Transformer<number, User> = makePlain;
+      `,
+      errors: [
+        {
+          column: 45,
+          data: { type: 'User' },
+          endColumn: 54,
+          endLine: 9,
+          line: 9,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Box<T> {
+  value: T;
+}
+interface Grid<T> {
+  rows: Box<Box<[T]>>;
+}
+declare const grid: Grid<{ name: string }>;
+const userGrid: Grid<User> = grid;
+      `,
+      errors: [
+        {
+          column: 30,
+          data: { type: 'User' },
+          endColumn: 34,
+          endLine: 12,
+          line: 12,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Consumer<T> {
+  accept(value: T): void;
+}
+interface DoubleConsumer<T> {
+  run: Consumer<Consumer<T>>;
+}
+declare const dc: DoubleConsumer<{ name: string }>;
+const userDc: DoubleConsumer<User> = dc;
+      `,
+      errors: [
+        {
+          column: 38,
+          data: { type: 'User' },
+          endColumn: 40,
+          endLine: 12,
+          line: 12,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface ReadonlyBox<T> {
+  value: Readonly<T>;
+}
+declare const box: ReadonlyBox<{ name: string }>;
+const userBox: ReadonlyBox<User> = box;
+      `,
+      errors: [
+        {
+          column: 36,
+          data: { type: 'User' },
+          endColumn: 39,
+          endLine: 9,
+          line: 9,
           messageId: 'nonInstance',
         },
       ],
