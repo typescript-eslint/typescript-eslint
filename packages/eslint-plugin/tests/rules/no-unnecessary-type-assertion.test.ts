@@ -1280,6 +1280,10 @@ declare const fn: <T>(x: unknown) => void;
 const plain = fn as (x: unknown) => void;
     `,
     `
+declare const fn: (x: unknown) => void;
+fn as <T>(x: unknown) => void;
+    `,
+    `
 declare const fn: (callback: (a: string, b: number) => void) => void;
 const rest = fn as (callback: (a: string, ...rest: number[]) => void) => void;
     `,
@@ -4421,6 +4425,27 @@ declare const fn: {
   (a: string): void;
   (a: number): void;
 };
+fn;
+      `,
+    },
+    {
+      code: `
+declare const fn: (a?: number) => void;
+function withDefault(a: number | undefined = 1): void {}
+fn as typeof withDefault;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 25,
+          endLine: 4,
+          line: 4,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+declare const fn: (a?: number) => void;
+function withDefault(a: number | undefined = 1): void {}
 fn;
       `,
     },
