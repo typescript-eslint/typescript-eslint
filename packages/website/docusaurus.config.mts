@@ -428,7 +428,9 @@ const config: Config = {
         outputFileStrategy: 'modules',
         parametersFormat: 'table',
         plugin: [
-          require.resolve('./tools/typedoc-plugin-ast-spec-fixtures.mjs'),
+          ...(packageName === 'ast-spec'
+            ? [require.resolve('./tools/typedoc-plugin-ast-spec-fixtures.mjs')]
+            : []),
           require.resolve('./tools/typedoc-plugin-no-inherit-fork.mjs'),
         ],
         propertiesFormat: 'table',
