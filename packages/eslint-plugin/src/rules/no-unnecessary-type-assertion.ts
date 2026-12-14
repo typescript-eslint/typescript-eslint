@@ -226,13 +226,15 @@ export default createRule<Options, MessageIds>({
         return false;
       }
 
-      return isTypeDefinitelyEquivalent(uncast, cast);
+      return isTypeEquivalent(uncast, cast);
     }
 
     /**
-     * Currently treats mutually assignable types as equivalent, which can lead to false positives.
+     * Falls back to mutual assignability, so differences it ignores are treated as equivalent,
+     * e.g. `{ a: { b: string } }` and `{ a: { b: string; c?: string } }`.
+     * @see https://github.com/typescript-eslint/typescript-eslint/issues/12270
      */
-    function isTypeDefinitelyEquivalent(
+    function isTypeEquivalent(
       uncast: ts.Type,
       cast: ts.Type,
       comparisonStack: [ts.Type, ts.Type][] = [],
@@ -302,7 +304,7 @@ export default createRule<Options, MessageIds>({
         // Type variables can't be compared precisely, so their order must match in case they become overloaded function types
         (containsTypeVariable(uncast) || containsTypeVariable(cast))
       ) {
-        // TODO: compare the parts with `isTypeDefinitelyEquivalent` once object types are compared precisely
+        // TODO: compare the parts with `isTypeEquivalent` once object types are compared precisely
         return arraysAreEqual(uncast.types, cast.types, (u, c) => u === c);
       }
 
@@ -495,13 +497,13 @@ export default createRule<Options, MessageIds>({
             cast.getParameters(),
             (u, c) =>
               hasSameOptionality(u, c) &&
-              isTypeDefinitelyEquivalent(
+              isTypeEquivalent(
                 checker.getTypeOfSymbol(u),
                 checker.getTypeOfSymbol(c),
                 comparisonStack,
               ),
           ) &&
-          isTypeDefinitelyEquivalent(
+          isTypeEquivalent(
             checker.getReturnTypeOfSignature(uncast),
             checker.getReturnTypeOfSignature(cast),
             comparisonStack,
