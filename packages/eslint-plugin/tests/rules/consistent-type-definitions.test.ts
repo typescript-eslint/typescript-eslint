@@ -89,7 +89,7 @@ export type W<T> = {
         },
       ],
       options: ['interface'],
-      output: `interface T { x: number; }`,
+      output: `interface T{ x: number; }`,
     },
     {
       code: noFormat`type T=                         { x: number; };`,
@@ -103,7 +103,7 @@ export type W<T> = {
         },
       ],
       options: ['interface'],
-      output: `interface T { x: number; }`,
+      output: `interface T{ x: number; }`,
     },
     {
       code: noFormat`type T /* comment */={ x: number; };`,
@@ -117,10 +117,9 @@ export type W<T> = {
         },
       ],
       options: ['interface'],
-      output: `interface T /* comment */ { x: number; }`,
+      output: `interface T /* comment */{ x: number; }`,
     },
     {
-      // https://github.com/typescript-eslint/typescript-eslint/issues/13366
       code: noFormat`
 type Foo // a comment
   = { a: string };
@@ -137,7 +136,7 @@ type Foo // a comment
       options: ['interface'],
       output: `
 interface Foo // a comment
- { a: string }
+  { a: string }
       `,
     },
     {
@@ -154,10 +153,9 @@ interface Foo // a comment
         },
       ],
       options: ['interface'],
-      output: 'interface Foo // a comment\r\n { a: string }\r\n',
+      output: 'interface Foo // a comment\r\n  { a: string }\r\n',
     },
     {
-      // https://github.com/typescript-eslint/typescript-eslint/issues/13366
       code: 'type Foo = /* a comment */ { a: string };',
       errors: [
         {
