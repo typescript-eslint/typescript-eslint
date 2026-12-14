@@ -91,13 +91,18 @@ export default createRule({
                             return text;
                           }
 
-                          const lineTerminator =
+                          const lineTerminator = nullThrows(
                             /^(?:\r\n|[\r\n\u2028\u2029])/.exec(
                               sourceText.slice(
                                 comment.range[1],
                                 comment.range[1] + 2,
                               ),
-                            )?.[0] ?? '\n';
+                            ),
+                            NullThrowsReasons.MissingToken(
+                              'line break after line comment',
+                              'type alias',
+                            ),
+                          )[0];
                           return `${text}${lineTerminator}`;
                         })
                         .join(' ')} `;
