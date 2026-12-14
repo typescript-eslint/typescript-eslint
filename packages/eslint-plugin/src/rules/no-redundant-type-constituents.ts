@@ -279,8 +279,9 @@ export default createRule({
     }
 
     /**
-     * A tuple assignable to an array type is overridden by it in a union (`string[] | []`),
-     * and overrides it in an intersection (`string[] & []`).
+     * A tuple whose elements are all the array's element type, and that is assignable to the array,
+     * is overridden by it in a union (`string[] | [string]`) and overrides it in an intersection
+     * (`string[] & [string]`).
      */
     function checkArrayAndTupleTypes(
       node: TSESTree.TSIntersectionType | TSESTree.TSUnionType,
