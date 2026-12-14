@@ -206,7 +206,7 @@ export default createRule<Options, MessageIds>({
       );
     }
 
-    function isTypeDefinitelyUnchanged(
+    function isTypeUnchanged(
       uncast: ts.Type,
       cast: ts.Type,
       expression: TSESTree.Expression,
@@ -578,7 +578,7 @@ export default createRule<Options, MessageIds>({
 
       if (
         !isTypeFlagSet(castType, ts.TypeFlags.Any) &&
-        isTypeDefinitelyUnchanged(originalType, castType, innerExpression)
+        isTypeUnchanged(originalType, castType, innerExpression)
       ) {
         return 'unnecessaryAssertion';
       }
@@ -1100,7 +1100,7 @@ export default createRule<Options, MessageIds>({
         }
 
         const uncastType = getUncastType(node);
-        const typeIsUnchanged = isTypeDefinitelyUnchanged(
+        const typeIsUnchanged = isTypeUnchanged(
           uncastType,
           castType,
           node.expression,
