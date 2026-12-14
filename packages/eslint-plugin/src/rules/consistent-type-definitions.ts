@@ -1,6 +1,6 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
-import { AST_NODE_TYPES } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, AST_TOKEN_TYPES } from '@typescript-eslint/utils';
 
 import {
   createRule,
@@ -69,29 +69,47 @@ export default createRule({
                   NullThrowsReasons.MissingToken('type keyword', 'type alias'),
                 );
 
-                const equalsToken = nullThrows(
-                  context.sourceCode.getTokenBefore(
-                    node.typeAnnotation,
-                    token => token.value === '=',
-                  ),
-                  NullThrowsReasons.MissingToken('=', 'type alias'),
-                );
-
-                const beforeEqualsToken = nullThrows(
-                  context.sourceCode.getTokenBefore(equalsToken, {
+                const declarationHead = node.typeParameters ?? node.id;
+                const sourceText = context.sourceCode.text;
+                const comments = context.sourceCode
+                  .getTokensBetween(declarationHead, node.typeAnnotation, {
                     includeComments: true,
-                  }),
-                  NullThrowsReasons.MissingToken('before =', 'type alias'),
-                );
+                  })
+                  .filter(
+                    (token): token is TSESTree.Comment =>
+                      token.type === AST_TOKEN_TYPES.Line ||
+                      token.type === AST_TOKEN_TYPES.Block,
+                  );
+
+                const betweenDeclarationAndBody =
+                  comments.length === 0
+                    ? ' '
+                    : ` ${comments
+                        .map(comment => {
+                          const text = context.sourceCode.getText(comment);
+                          if (comment.type !== AST_TOKEN_TYPES.Line) {
+                            return text;
+                          }
+
+                          const lineTerminator =
+                            /^(?:\r\n|[\r\n\u2028\u2029])/.exec(
+                              sourceText.slice(
+                                comment.range[1],
+                                comment.range[1] + 2,
+                              ),
+                            )?.[0] ?? '\n';
+                          return `${text}${lineTerminator}`;
+                        })
+                        .join(' ')} `;
 
                 return [
                   // replace 'type' with 'interface'.
                   fixer.replaceText(typeToken, 'interface'),
 
-                  // delete from the = to the { of the type, and put a space to be pretty.
+                  // Delete the equals sign and parentheses, preserving comments.
                   fixer.replaceTextRange(
-                    [beforeEqualsToken.range[1], node.typeAnnotation.range[0]],
-                    ' ',
+                    [declarationHead.range[1], node.typeAnnotation.range[0]],
+                    betweenDeclarationAndBody,
                   ),
 
                   // remove from the closing } through the end of the statement.

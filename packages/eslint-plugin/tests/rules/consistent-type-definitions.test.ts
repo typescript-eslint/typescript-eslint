@@ -120,6 +120,77 @@ export type W<T> = {
       output: `interface T /* comment */ { x: number; }`,
     },
     {
+      // https://github.com/typescript-eslint/typescript-eslint/issues/13366
+      code: noFormat`
+type Foo // a comment
+  = { a: string };
+      `,
+      errors: [
+        {
+          column: 6,
+          endColumn: 9,
+          endLine: 2,
+          line: 2,
+          messageId: 'interfaceOverType',
+        },
+      ],
+      options: ['interface'],
+      output: `
+interface Foo // a comment
+ { a: string }
+      `,
+    },
+    {
+      // Preserve Windows line endings around line comments.
+      // eslint-disable-next-line @typescript-eslint/internal/plugin-test-formatting -- intentionally testing CRLF (`\r\n`)
+      code: 'type Foo // a comment\r\n  = { a: string };\r\n',
+      errors: [
+        {
+          column: 6,
+          endColumn: 9,
+          endLine: 1,
+          line: 1,
+          messageId: 'interfaceOverType',
+        },
+      ],
+      options: ['interface'],
+      output: 'interface Foo // a comment\r\n { a: string }\r\n',
+    },
+    {
+      // https://github.com/typescript-eslint/typescript-eslint/issues/13366
+      code: 'type Foo = /* a comment */ { a: string };',
+      errors: [
+        {
+          column: 6,
+          endColumn: 9,
+          endLine: 1,
+          line: 1,
+          messageId: 'interfaceOverType',
+        },
+      ],
+      options: ['interface'],
+      output: 'interface Foo /* a comment */ { a: string }',
+    },
+    {
+      // Preserve comments while removing parenthesized type wrappers.
+      code: noFormat`
+type Foo /* type comment */ = (/* body comment */ { a: string });
+      `,
+      errors: [
+        {
+          column: 6,
+          endColumn: 9,
+          endLine: 2,
+          line: 2,
+          messageId: 'interfaceOverType',
+        },
+      ],
+      options: ['interface'],
+      output: `
+interface Foo /* type comment */ /* body comment */ { a: string }
+      `,
+    },
+    {
       code: `
 export type W<T> = {
   x: T;
