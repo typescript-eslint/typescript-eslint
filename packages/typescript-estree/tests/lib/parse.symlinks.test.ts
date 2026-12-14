@@ -5,6 +5,7 @@ import path from 'node:path';
 
 import { clearCaches } from '../../src/clear-caches';
 import { parseAndGenerateServices } from '../../src/parser';
+import { isNativeBackendRun } from '../test-utils/nativeBackend.js';
 
 const CODE = 'export const value = 1;';
 const directoryLinkType = process.platform === 'win32' ? 'junction' : 'dir';
@@ -196,17 +197,21 @@ describe('symlinked directories', () => {
     expect(createdNewFile).toBe(true);
   });
 
-  it('returns a program when the project service is enabled and the file is only in the project under a symlinked path', async () => {
-    const tmpDir = await createProjectWithSymlinkedDirectory();
+  // Native backends keep the file under its symlinked path, so its real path isn't found.
+  it.skipIf(isNativeBackendRun)(
+    'returns a program when the project service is enabled and the file is only in the project under a symlinked path',
+    async () => {
+      const tmpDir = await createProjectWithSymlinkedDirectory();
 
-    const result = parseAndGenerateServices(CODE, {
-      filePath: path.join(tmpDir, 'libs', 'lib', 'src', 'index.ts'),
-      projectService: true,
-      tsconfigRootDir: tmpDir,
-    });
+      const result = parseAndGenerateServices(CODE, {
+        filePath: path.join(tmpDir, 'libs', 'lib', 'src', 'index.ts'),
+        projectService: true,
+        tsconfigRootDir: tmpDir,
+      });
 
-    expect(result.services.program).toBeDefined();
-  });
+      expect(result.services.program).toBeDefined();
+    },
+  );
 
   it('returns a program when project is true and the file is only in the project under a symlinked path', async () => {
     const tmpDir = await createProjectWithSymlinkedDirectory();

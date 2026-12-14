@@ -3,7 +3,7 @@ import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 import { DefinitionType, ScopeType } from '@typescript-eslint/scope-manager';
 import { AST_NODE_TYPES, ASTUtils } from '@typescript-eslint/utils';
 
-import { createRule, isDefinitionFile } from '../util';
+import { createRule, isDefinitionFile, defineRuleListener } from '../util';
 import { isTypeImport } from '../util/isTypeImport';
 
 export type MessageIds = 'noEnumShadow' | 'noShadow' | 'noShadowGlobal';
@@ -738,7 +738,7 @@ export default createRule<Options, MessageIds>({
       }
     }
 
-    return {
+    return defineRuleListener({
       'Program:exit'(node): void {
         const globalScope = context.sourceCode.getScope(node);
         const stack = [...globalScope.childScopes];
@@ -751,6 +751,6 @@ export default createRule<Options, MessageIds>({
           checkForShadows(scope);
         }
       },
-    };
+    });
   },
 });

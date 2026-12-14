@@ -13,6 +13,7 @@ import {
   isTypeNeverType,
   isTypeTemplateLiteralType,
   isTypeUnknownType,
+  defineRuleListener,
 } from '../util';
 
 const literalToPrimitiveTypeFlags = {
@@ -406,10 +407,9 @@ export default createRule({
       });
     }
 
-    return {
-      'TSIntersectionType:exit'(node: TSESTree.TSIntersectionType): void {
+    return defineRuleListener({
+      'TSIntersectionType:exit'(node): void {
         checkObjectTypeAssignability(node, 'intersection');
-
         const seenLiteralTypes = new Map<PrimitiveTypeFlag, string[]>();
         const seenPrimitiveTypes = new Map<
           PrimitiveTypeFlag,
@@ -545,9 +545,8 @@ export default createRule({
           }
         }
       },
-      'TSUnionType:exit'(node: TSESTree.TSUnionType): void {
+      'TSUnionType:exit'(node): void {
         checkObjectTypeAssignability(node, 'union');
-
         const seenLiteralTypes = new Map<
           PrimitiveTypeFlag,
           TypeNodeWithValue[]
@@ -671,6 +670,6 @@ export default createRule({
           }
         }
       },
-    };
+    });
   },
 });
