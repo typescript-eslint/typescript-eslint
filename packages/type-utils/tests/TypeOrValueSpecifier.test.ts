@@ -199,6 +199,17 @@ describe('TypeOrValueSpecifier', () => {
       },
     );
 
+    it.for(['/(/', '/a/uv'] as const)(
+      'throws an error naming an invalid regex specifier: %s',
+      (typeOrValueSpecifier, { expect }) => {
+        expect(() => {
+          expect('type Test = RegExp;').toMatchSpecifier(typeOrValueSpecifier);
+        }).toThrow(
+          `Invalid regular expression in a type or value specifier: ${typeOrValueSpecifier}`,
+        );
+      },
+    );
+
     it.for([
       [
         'interface Foo {prop: string}; type Test = Foo;',

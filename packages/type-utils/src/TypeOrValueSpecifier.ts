@@ -5,8 +5,6 @@ import type * as ts from 'typescript';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 import * as tsutils from 'ts-api-utils';
 
-import type { Pattern } from './typeOrValueSpecifiers/patternMatches';
-
 import { patternMatches } from './typeOrValueSpecifiers/patternMatches';
 import { specifierNameMatches } from './typeOrValueSpecifiers/specifierNameMatches';
 import { specifierSourceMatches } from './typeOrValueSpecifiers/specifierSourceMatches';
@@ -20,9 +18,9 @@ export interface FileSpecifier {
   from: 'file';
 
   /**
-   * Type or value name(s) to match on, as exact strings or regular expressions.
+   * Type or value name(s) to match on, as exact strings or regex literal strings such as `"/^Foo/u"`.
    */
-  name: Pattern | Pattern[];
+  name: string | string[];
 
   /**
    * A specific file the types or values must be declared in.
@@ -38,9 +36,9 @@ export interface LibSpecifier {
   from: 'lib';
 
   /**
-   * Type or value name(s) to match on, as exact strings or regular expressions.
+   * Type or value name(s) to match on, as exact strings or regex literal strings such as `"/^Foo/u"`.
    */
-  name: Pattern | Pattern[];
+  name: string | string[];
 }
 
 /**
@@ -51,14 +49,14 @@ export interface PackageSpecifier {
   from: 'package';
 
   /**
-   * Type or value name(s) to match on, as exact strings or regular expressions.
+   * Type or value name(s) to match on, as exact strings or regex literal strings such as `"/^Foo/u"`.
    */
-  name: Pattern | Pattern[];
+  name: string | string[];
 
   /**
-   * Package name the type or value must be declared in, or a regular expression tested against package names.
+   * Package name the type or value must be declared in, or a regex literal string tested against package names.
    */
-  package: Pattern;
+  package: string;
 }
 
 /**

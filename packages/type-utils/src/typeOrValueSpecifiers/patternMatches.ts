@@ -36,10 +36,21 @@ export function parsePattern(pattern: Pattern): Pattern {
   if (parsed == null) {
     const match = regexLiteral.exec(pattern);
 
-    parsed = match ? new RegExp(match[1], match[2]) : pattern;
+    parsed = match ? createRegExp(pattern, match[1], match[2]) : pattern;
 
     parsedPatterns.set(pattern, parsed);
   }
 
   return parsed;
+}
+
+function createRegExp(pattern: string, source: string, flags: string): RegExp {
+  try {
+    return new RegExp(source, flags);
+  } catch (error) {
+    throw new Error(
+      `Invalid regular expression in a type or value specifier: ${pattern}`,
+      { cause: error },
+    );
+  }
 }
