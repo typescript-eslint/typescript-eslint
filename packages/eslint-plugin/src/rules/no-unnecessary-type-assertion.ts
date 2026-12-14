@@ -348,57 +348,17 @@ export default createRule<Options, MessageIds>({
           typeContains(t, predicate, seen, depth + 1),
         );
       }
-      for (const typeArg of getTypeArguments(type)) {
-        if (typeContains(typeArg, predicate, seen, depth + 1)) {
-          return true;
-        }
-      }
-      for (const sig of [
-        ...type.getCallSignatures(),
-        ...type.getConstructSignatures(),
-      ]) {
-        if (typeContains(sig.getReturnType(), predicate, seen, depth + 1)) {
-          return true;
-        }
-        for (const param of sig.getParameters()) {
-          if (
-            typeContains(
-              checker.getTypeOfSymbol(param),
-              predicate,
-              seen,
-              depth + 1,
-            )
-          ) {
-            return true;
-          }
-        }
-      }
-      if (
-        tsutils.isObjectType(type) &&
-        tsutils.isObjectFlagSet(
-          type,
-          ts.ObjectFlags.Anonymous | ts.ObjectFlags.Mapped,
-        )
-      ) {
-        for (const prop of type.getProperties()) {
-          if (
-            typeContains(
-              checker.getTypeOfSymbol(prop),
-              predicate,
-              seen,
-              depth + 1,
-            )
-          ) {
-            return true;
-          }
-        }
-        for (const info of checker.getIndexInfosOfType(type)) {
-          if (typeContains(info.type, predicate, seen, depth + 1)) {
-            return true;
-          }
-        }
-      }
-      return false;
+      const nestedTypes = [
+        ...getTypeArguments(type),
+        ...checker.getIndexInfosOfType(type).map(info => info.type),
+        ...type
+          .getCallSignatures()
+          .flatMap(sig => [
+            sig.getReturnType(),
+            ...sig.getParameters().map(p => checker.getTypeOfSymbol(p)),
+          ]),
+      ];
+      return nestedTypes.some(t => typeContains(t, predicate, seen, depth + 1));
     }
 
     function containsAny(type: ts.Type): boolean {
@@ -585,20 +545,19 @@ export default createRule<Options, MessageIds>({
       return type.getCallSignatures().some(hasTypeParams);
     }
 
-    function getInnermostCallOrNew(
+    function getInnermostCall(
       expression: TSESTree.Expression,
-    ): TSESTree.CallExpression | TSESTree.NewExpression | undefined {
+    ): TSESTree.CallExpression | undefined {
       switch (expression.type) {
         case AST_NODE_TYPES.AwaitExpression:
-          return getInnermostCallOrNew(expression.argument);
+          return getInnermostCall(expression.argument);
         case AST_NODE_TYPES.CallExpression:
-        case AST_NODE_TYPES.NewExpression:
           return expression;
         case AST_NODE_TYPES.ChainExpression:
         case AST_NODE_TYPES.TSNonNullExpression:
-          return getInnermostCallOrNew(expression.expression);
+          return getInnermostCall(expression.expression);
         case AST_NODE_TYPES.SequenceExpression:
-          return getInnermostCallOrNew(
+          return getInnermostCall(
             nullThrows(
               expression.expressions.at(-1),
               'Expected SequenceExpression to have at least one expression',
@@ -612,69 +571,17 @@ export default createRule<Options, MessageIds>({
     function isGenericCallWithInferredTypeArguments(
       expression: TSESTree.Expression,
     ): boolean {
-      const call = getInnermostCallOrNew(expression);
+      const call = getInnermostCall(expression);
       return (
-        call?.type === AST_NODE_TYPES.CallExpression &&
+        call != null &&
         call.typeArguments == null &&
         hasGenericCallSignature(services.getTypeAtLocation(call.callee))
       );
     }
 
-    function isNakedTypeParameter(
-      parameterType: ts.Type,
-      typeParameter: ts.Type,
-    ): boolean {
-      return tsutils
-        .unionConstituents(parameterType)
-        .some(part => part === typeParameter);
-    }
-
-    function isWeakBoxedInferenceType(type: ts.Type): boolean {
-      return tsutils
-        .unionConstituents(type)
-        .every(
-          part =>
-            isTypeFlagSet(part, ts.TypeFlags.Any | ts.TypeFlags.Never) ||
-            isEmptyObjectType(part),
-        );
-    }
-
-    function doesArgumentInferTypeParameter(
-      argumentType: ts.Type,
-      parameterType: ts.Type,
-      typeParameter: ts.Type,
-    ): boolean {
-      if (!typeContains(parameterType, type => type === typeParameter)) {
-        return false;
-      }
-      if (isNakedTypeParameter(parameterType, typeParameter)) {
-        return true;
-      }
-      return !isWeakBoxedInferenceType(argumentType);
-    }
-
-    function getArgumentTypes(
-      argument: TSESTree.CallExpressionArgument,
-    ): readonly (ts.Type | undefined)[] {
-      if (argument.type !== AST_NODE_TYPES.SpreadElement) {
-        return [services.getTypeAtLocation(argument)];
-      }
-      const spreadType = getConstrainedTypeAtLocation(
-        services,
-        argument.argument,
-      );
-      if (checker.isTupleType(spreadType)) {
-        return checker.getTypeArguments(spreadType);
-      }
-      return [
-        checker.getIndexTypeOfType(spreadType, ts.IndexKind.Number) ??
-          getTypeArguments(spreadType)[0],
-      ];
-    }
-
     function doesCallInferTypeParameter(
-      call: TSESTree.CallExpression | TSESTree.NewExpression,
-      tsNode: ts.CallLikeExpression,
+      call: TSESTree.CallExpression,
+      tsNode: ts.CallExpression,
       signature: ts.Signature,
       typeParameter: ts.Type,
     ): boolean {
@@ -685,58 +592,51 @@ export default createRule<Options, MessageIds>({
       );
 
       for (const argument of call.arguments) {
-        for (const argumentType of getArgumentTypes(argument)) {
-          const parameterType = functionSignature.getNextParameterType();
-          if (
-            parameterType != null &&
-            argumentType != null &&
-            doesArgumentInferTypeParameter(
-              argumentType,
-              parameterType,
-              typeParameter,
-            )
-          ) {
-            return true;
-          }
+        if (argument.type === AST_NODE_TYPES.SpreadElement) {
+          return false;
+        }
+        const parameterType = functionSignature.getNextParameterType();
+        if (
+          parameterType == null ||
+          !typeContains(parameterType, type => type === typeParameter)
+        ) {
+          continue;
+        }
+        if (
+          tsutils
+            .unionConstituents(parameterType)
+            .some(part => part === typeParameter)
+        ) {
+          return true;
+        }
+        const argType = services.getTypeAtLocation(argument);
+        const isWeakBoxedArg = tsutils
+          .unionConstituents(argType)
+          .every(
+            part =>
+              isTypeFlagSet(part, ts.TypeFlags.Any | ts.TypeFlags.Never) ||
+              isEmptyObjectType(part),
+          );
+        if (!isWeakBoxedArg) {
+          return true;
         }
       }
 
       return false;
     }
 
-    function signatureNeedsContextualReturnType(
-      call: TSESTree.CallExpression | TSESTree.NewExpression,
-      tsNode: ts.CallLikeExpression,
-      signature: ts.Signature,
-    ): boolean {
-      const typeParameters = signature.getTypeParameters();
-      if (typeParameters == null) {
-        return false;
-      }
-
-      const returnType = signature.getReturnType();
-      return typeParameters.some(
-        typeParameter =>
-          typeContains(returnType, type => type === typeParameter) &&
-          !doesCallInferTypeParameter(call, tsNode, signature, typeParameter),
-      );
-    }
-
     function isContextuallyTypedGenericCall(
       expression: TSESTree.Expression,
     ): boolean {
-      const call = getInnermostCallOrNew(expression);
+      const call = getInnermostCall(expression);
       if (call == null || call.typeArguments != null) {
         return false;
       }
 
-      const calleeType = services
+      const signatures = services
         .getTypeAtLocation(call.callee)
-        .getNonNullableType();
-      const signatures =
-        call.type === AST_NODE_TYPES.CallExpression
-          ? calleeType.getCallSignatures()
-          : calleeType.getConstructSignatures();
+        .getNonNullableType()
+        .getCallSignatures();
       if (signatures.length <= 1) {
         return false;
       }
@@ -747,13 +647,25 @@ export default createRule<Options, MessageIds>({
         'Expected the call-like node to resolve to a signature.',
       );
 
-      return signatures.some(
-        signature =>
-          (signature === resolvedSignature ||
-            (resolvedSignature.declaration != null &&
-              signature.declaration === resolvedSignature.declaration)) &&
-          signatureNeedsContextualReturnType(call, tsNode, signature),
-      );
+      return signatures.some(signature => {
+        if (
+          signature !== resolvedSignature &&
+          (resolvedSignature.declaration == null ||
+            signature.declaration !== resolvedSignature.declaration)
+        ) {
+          return false;
+        }
+        const typeParameters = signature.getTypeParameters();
+        if (typeParameters == null) {
+          return false;
+        }
+        const returnType = signature.getReturnType();
+        return typeParameters.some(
+          typeParameter =>
+            typeContains(returnType, type => type === typeParameter) &&
+            !doesCallInferTypeParameter(call, tsNode, signature, typeParameter),
+        );
+      });
     }
 
     function isArgumentToOverloadedFunction(
