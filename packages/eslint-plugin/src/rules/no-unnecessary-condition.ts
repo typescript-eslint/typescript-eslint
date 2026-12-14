@@ -181,12 +181,7 @@ const patternStringFlags = (ts.TypeFlags.StringMapping |
 function isDiscriminantType(type: ts.Type): boolean {
   return tsutils
     .unionConstituents(type)
-    .every(part =>
-      isTypeFlagSet(
-        part,
-        (ts.TypeFlags.Unit | patternStringFlags) as ts.TypeFlags,
-      ),
-    );
+    .every(part => isTypeFlagSet(part, ts.TypeFlags.Unit | patternStringFlags));
 }
 
 function areAtomicTypesDisjoint(
