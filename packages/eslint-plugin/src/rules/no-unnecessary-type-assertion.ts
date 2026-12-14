@@ -293,13 +293,13 @@ export default createRule<Options, MessageIds>({
         return false;
       }
 
+      // If `T` and `U` are functions, `T & U` and `U & T` pick different overloads, so require the same parts in the same order
+      // TODO: compare the parts with `isTypeEquivalent` once comparing object types no longer causes false positives (#12270)
       if (
         uncast.isIntersection() &&
         cast.isIntersection() &&
-        // Type variables can't be compared precisely, so their order must match in case they become overloaded function types
         (containsTypeVariable(uncast) || containsTypeVariable(cast))
       ) {
-        // TODO: compare the parts with `isTypeEquivalent` once object types are compared precisely
         return arraysAreEqual(uncast.types, cast.types, (u, c) => u === c);
       }
 
