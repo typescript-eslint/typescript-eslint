@@ -465,6 +465,7 @@ export default createRule<Options, MessageIds>({
         uncast: ts.Signature,
         cast: ts.Signature,
       ): boolean => {
+        // Comparing generic signatures would require matching their type parameters, so treat them as different to be safe
         if (hasTypeParams(uncast) || hasTypeParams(cast)) {
           return false;
         }
