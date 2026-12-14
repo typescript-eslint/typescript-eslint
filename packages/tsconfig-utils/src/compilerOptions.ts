@@ -16,4 +16,4 @@ export const CORE_COMPILER_OPTIONS: CoreCompilerOptions = {
   // Flags required to make no-unused-vars work
   noUnusedLocals: true,
   noUnusedParameters: true,
-} satisfies ts.CompilerOptions;
+};

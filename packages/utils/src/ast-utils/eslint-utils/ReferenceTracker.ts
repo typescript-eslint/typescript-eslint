@@ -36,9 +36,9 @@ interface ReferenceTracker {
   ): IterableIterator<ReferenceTracker.FoundReference<T>>;
 }
 interface ReferenceTrackerStatic {
-  readonly CALL: symbol;
-  readonly CONSTRUCT: symbol;
-  readonly ESM: symbol;
+  readonly CALL: typeof eslintUtils.ReferenceTracker.CALL;
+  readonly CONSTRUCT: typeof eslintUtils.ReferenceTracker.CONSTRUCT;
+  readonly ESM: typeof eslintUtils.ReferenceTracker.ESM;
 
   new (
     globalScope: TSESLint.Scope.Scope,
@@ -56,7 +56,7 @@ interface ReferenceTrackerStatic {
     },
   ): ReferenceTracker;
 
-  readonly READ: symbol;
+  readonly READ: typeof eslintUtils.ReferenceTracker.READ;
 }
 
 namespace ReferenceTracker {
@@ -69,6 +69,10 @@ namespace ReferenceTracker {
   export type TraceMap<T = any> = Record<string, TraceMapElement<T>>;
   export interface TraceMapElement<T> {
     [key: string]: TraceMapElement<T>;
+    [eslintUtils.ReferenceTracker.CALL]?: T;
+    [eslintUtils.ReferenceTracker.CONSTRUCT]?: T;
+    [eslintUtils.ReferenceTracker.ESM]?: true;
+    [eslintUtils.ReferenceTracker.READ]?: T;
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   export interface FoundReference<T = any> {

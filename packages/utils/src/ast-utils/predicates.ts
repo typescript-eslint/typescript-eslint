@@ -9,34 +9,34 @@ import {
   isTokenOfTypeWithConditions,
 } from './helpers';
 
-type NodeGuard<Node extends TSESTree.Node> = (
+type NodePredicate<Node extends TSESTree.Node> = (
   node: TSESTree.Node | null | undefined,
 ) => node is Node;
 
-type TokenGuard<Token extends TSESTree.Token> = (
+type TokenPredicate<Token extends TSESTree.Token> = (
   token: TSESTree.Token | null | undefined,
 ) => token is Token;
 
-export const isOptionalChainPunctuator: TokenGuard<
+export const isOptionalChainPunctuator: TokenPredicate<
   { value: '?.' } & TSESTree.PunctuatorToken
 > = isTokenOfTypeWithConditions(AST_TOKEN_TYPES.Punctuator, { value: '?.' });
 
-export const isNotOptionalChainPunctuator: TokenGuard<
+export const isNotOptionalChainPunctuator: TokenPredicate<
   Exclude<TSESTree.Token, { value: '?.' } & TSESTree.PunctuatorToken>
 > = isNotTokenOfTypeWithConditions(AST_TOKEN_TYPES.Punctuator, { value: '?.' });
 
-export const isNonNullAssertionPunctuator: TokenGuard<
+export const isNonNullAssertionPunctuator: TokenPredicate<
   { value: '!' } & TSESTree.PunctuatorToken
 > = isTokenOfTypeWithConditions(AST_TOKEN_TYPES.Punctuator, { value: '!' });
 
-export const isNotNonNullAssertionPunctuator: TokenGuard<
+export const isNotNonNullAssertionPunctuator: TokenPredicate<
   Exclude<TSESTree.Token, { value: '!' } & TSESTree.PunctuatorToken>
 > = isNotTokenOfTypeWithConditions(AST_TOKEN_TYPES.Punctuator, { value: '!' });
 
 /**
  * Returns true if and only if the node represents: foo?.() or foo.bar?.()
  */
-export const isOptionalCallExpression: NodeGuard<
+export const isOptionalCallExpression: NodePredicate<
   { optional: boolean } & TSESTree.CallExpression
 > = isNodeOfTypeWithConditions(
   AST_NODE_TYPES.CallExpression,
@@ -48,7 +48,7 @@ export const isOptionalCallExpression: NodeGuard<
 /**
  * Returns true if and only if the node represents logical OR
  */
-export const isLogicalOrOperator: NodeGuard<
+export const isLogicalOrOperator: NodePredicate<
   Partial<TSESTree.LogicalExpression> & TSESTree.LogicalExpression
 > = isNodeOfTypeWithConditions(AST_NODE_TYPES.LogicalExpression, {
   operator: '||',
@@ -61,14 +61,14 @@ export const isLogicalOrOperator: NodeGuard<
  * <foo>x
  * ```
  */
-export const isTypeAssertion: NodeGuard<
+export const isTypeAssertion: NodePredicate<
   TSESTree.TSAsExpression | TSESTree.TSTypeAssertion
 > = isNodeOfTypes([
   AST_NODE_TYPES.TSAsExpression,
   AST_NODE_TYPES.TSTypeAssertion,
 ] as const);
 
-export const isVariableDeclarator: NodeGuard<TSESTree.VariableDeclarator> =
+export const isVariableDeclarator: NodePredicate<TSESTree.VariableDeclarator> =
   isNodeOfType(AST_NODE_TYPES.VariableDeclarator);
 
 const functionTypes = [
@@ -76,7 +76,7 @@ const functionTypes = [
   AST_NODE_TYPES.FunctionDeclaration,
   AST_NODE_TYPES.FunctionExpression,
 ] as const;
-export const isFunction: NodeGuard<
+export const isFunction: NodePredicate<
   | TSESTree.ArrowFunctionExpression
   | TSESTree.FunctionDeclaration
   | TSESTree.FunctionExpression
@@ -91,7 +91,7 @@ const functionTypeTypes = [
   AST_NODE_TYPES.TSFunctionType,
   AST_NODE_TYPES.TSMethodSignature,
 ] as const;
-export const isFunctionType: NodeGuard<
+export const isFunctionType: NodePredicate<
   | TSESTree.TSCallSignatureDeclaration
   | TSESTree.TSConstructorType
   | TSESTree.TSConstructSignatureDeclaration
@@ -101,7 +101,7 @@ export const isFunctionType: NodeGuard<
   | TSESTree.TSMethodSignature
 > = isNodeOfTypes(functionTypeTypes);
 
-export const isFunctionOrFunctionType: NodeGuard<
+export const isFunctionOrFunctionType: NodePredicate<
   | TSESTree.ArrowFunctionExpression
   | TSESTree.FunctionDeclaration
   | TSESTree.FunctionExpression
@@ -114,13 +114,13 @@ export const isFunctionOrFunctionType: NodeGuard<
   | TSESTree.TSMethodSignature
 > = isNodeOfTypes([...functionTypes, ...functionTypeTypes] as const);
 
-export const isTSFunctionType: NodeGuard<TSESTree.TSFunctionType> =
+export const isTSFunctionType: NodePredicate<TSESTree.TSFunctionType> =
   isNodeOfType(AST_NODE_TYPES.TSFunctionType);
 
-export const isTSConstructorType: NodeGuard<TSESTree.TSConstructorType> =
+export const isTSConstructorType: NodePredicate<TSESTree.TSConstructorType> =
   isNodeOfType(AST_NODE_TYPES.TSConstructorType);
 
-export const isClassOrTypeElement: NodeGuard<
+export const isClassOrTypeElement: NodePredicate<
   | TSESTree.FunctionExpression
   | TSESTree.MethodDefinition
   | TSESTree.PropertyDefinition
@@ -152,7 +152,7 @@ export const isClassOrTypeElement: NodeGuard<
 /**
  * Checks if a node is a constructor method.
  */
-export const isConstructor: NodeGuard<
+export const isConstructor: NodePredicate<
   Partial<TSESTree.MethodDefinition> & TSESTree.MethodDefinition
 > = isNodeOfTypeWithConditions(AST_NODE_TYPES.MethodDefinition, {
   kind: 'constructor',
@@ -172,38 +172,38 @@ export function isSetter(
   );
 }
 
-export const isIdentifier: NodeGuard<TSESTree.Identifier> = isNodeOfType(
+export const isIdentifier: NodePredicate<TSESTree.Identifier> = isNodeOfType(
   AST_NODE_TYPES.Identifier,
 );
 
 /**
  * Checks if a node represents an `await …` expression.
  */
-export const isAwaitExpression: NodeGuard<TSESTree.AwaitExpression> =
+export const isAwaitExpression: NodePredicate<TSESTree.AwaitExpression> =
   isNodeOfType(AST_NODE_TYPES.AwaitExpression);
 
 /**
  * Checks if a possible token is the `await` keyword.
  */
-export const isAwaitKeyword: TokenGuard<
+export const isAwaitKeyword: TokenPredicate<
   { value: 'await' } & TSESTree.IdentifierToken
 > = isTokenOfTypeWithConditions(AST_TOKEN_TYPES.Identifier, { value: 'await' });
 
 /**
  * Checks if a possible token is the `type` keyword.
  */
-export const isTypeKeyword: TokenGuard<
+export const isTypeKeyword: TokenPredicate<
   { value: 'type' } & TSESTree.IdentifierToken
 > = isTokenOfTypeWithConditions(AST_TOKEN_TYPES.Identifier, { value: 'type' });
 
 /**
  * Checks if a possible token is the `import` keyword.
  */
-export const isImportKeyword: TokenGuard<
+export const isImportKeyword: TokenPredicate<
   { value: 'import' } & TSESTree.KeywordToken
 > = isTokenOfTypeWithConditions(AST_TOKEN_TYPES.Keyword, { value: 'import' });
 
-export const isLoop: NodeGuard<
+export const isLoop: NodePredicate<
   | TSESTree.DoWhileStatement
   | TSESTree.ForInStatement
   | TSESTree.ForOfStatement
