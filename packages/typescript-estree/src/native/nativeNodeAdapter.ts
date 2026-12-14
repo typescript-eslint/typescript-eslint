@@ -88,7 +88,7 @@ nativeToClassicKind.set(
   ts.SyntaxKind.EndOfFileToken,
 );
 
-export function toNativeKind(kind: ts.SyntaxKind): NativeSyntaxKind {
+export function toNativeKind(kind: ts.SyntaxKind): NativeSyntaxKindEnum {
   const translated = classicToNativeKind.get(kind);
   if (translated != null) {
     return translated;

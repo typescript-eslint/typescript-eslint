@@ -140,10 +140,10 @@ try {
 
 const filesWritten: string[] = [SHARED_CONFIG_MODULE, TYPES_FILE, BARREL_PATH];
 
-// the shared
-// the JSON doubles as the type literal, which isolatedDeclarations requires
+// isolatedDeclarations needs an explicit type, and the JSON object is also a valid type literal
 const frozenConst = (name: BASE_CONFIG_EXPORT_NAMES, value: object): string =>
   `export const ${name}: Readonly<${JSON.stringify(value)}> = Object.freeze(${JSON.stringify(value)});`;
+
 fs.writeFileSync(
   SHARED_CONFIG_MODULE,
   await formatCode([

@@ -532,9 +532,11 @@ const eslintrcKeys = [
   'root',
 ];
 
-export const flatConfigSchema: Record<string, unknown> & {
+type FlatConfigSchema = Record<string, unknown> & {
   settings: typeof deepObjectAssignSchema;
-} = {
+};
+
+export const flatConfigSchema: FlatConfigSchema = {
   $schema: { type: 'string' },
 
   // Original ESLint schemas from flat-config-schema.js

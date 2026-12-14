@@ -5,11 +5,7 @@ Object.freeze(tsExtensions);
 const jstsExtensions = [...jsExtensions, ...tsExtensions];
 Object.freeze(jstsExtensions);
 
-/**
- * File extensions for JS- and TS-based files, provided to facilitate
- * programmatic construction of globs used in configs.
- */
-export const extensions: {
+interface Extensions {
   /**
    * File extensions (without leading .) for standard JS-based files supported by typescript-eslint.
    *
@@ -28,11 +24,16 @@ export const extensions: {
    * The value of this property is the array `['mjs', 'js', 'cjs', 'jsx', 'mts', 'ts', 'cts', 'tsx', ]`
    */
   jsts: string[];
-} = {
+}
+
+/**
+ * File extensions for JS- and TS-based files, provided to facilitate
+ * programmatic construction of globs used in configs.
+ */
+export const extensions: Extensions = {
   js: jsExtensions,
-  ts: tsExtensions,
-  // eslint-disable-next-line perfectionist/sort-objects -- keep the documented key order
   jsts: jstsExtensions,
+  ts: tsExtensions,
 };
 
 /**

@@ -153,10 +153,7 @@ export const isClassOrTypeElement: NodeGuard<
  * Checks if a node is a constructor method.
  */
 export const isConstructor: NodeGuard<
-  | (Partial<TSESTree.MethodDefinitionComputedName> &
-      TSESTree.MethodDefinitionComputedName)
-  | (Partial<TSESTree.MethodDefinitionNonComputedName> &
-      TSESTree.MethodDefinitionNonComputedName)
+  Partial<TSESTree.MethodDefinition> & TSESTree.MethodDefinition
 > = isNodeOfTypeWithConditions(AST_NODE_TYPES.MethodDefinition, {
   kind: 'constructor',
 });

@@ -204,6 +204,16 @@ function createConfigsGetters<T extends object>(values: T): T {
 
 export type Config = TSESLint.FlatConfig.ConfigFile;
 
+interface TypeScriptESLint {
+  // eslint-disable-next-line @typescript-eslint/no-deprecated
+  config: typeof config;
+  configs: typeof configs;
+  extensions: typeof extensions;
+  globs: typeof globs;
+  parser: typeof parser;
+  plugin: typeof plugin;
+}
+
 /*
 we do both a default and named exports to allow people to use this package from
 both CJS and ESM in very natural ways.
@@ -245,15 +255,7 @@ module.exports = config(
 );
 ```
 */
-const tseslint: {
-  // eslint-disable-next-line @typescript-eslint/no-deprecated
-  config: typeof config;
-  configs: typeof configs;
-  extensions: typeof extensions;
-  globs: typeof globs;
-  parser: typeof parser;
-  plugin: typeof plugin;
-} = {
+const tseslint: TypeScriptESLint = {
   // eslint-disable-next-line @typescript-eslint/no-deprecated
   config,
   configs,
