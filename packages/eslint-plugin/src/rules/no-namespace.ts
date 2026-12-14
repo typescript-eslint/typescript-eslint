@@ -62,7 +62,6 @@ export default createRule<Options, MessageIds>({
     return defineRuleListener({
       "TSModuleDeclaration[global!=true][id.type!='Literal']"(node): void {
         if (
-          node.parent.type === AST_NODE_TYPES.TSModuleDeclaration ||
           (allowDefinitionFiles && isDefinitionFile(context.filename)) ||
           (allowDeclarations && isDeclaration(node))
         ) {

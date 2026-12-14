@@ -266,7 +266,20 @@ x && x();
     `,
     `
 declare const foo: { bar: number | null } | undefined;
+declare const baz: { qux: boolean };
+foo && foo.bar !== null && baz.qux;
+    `,
+    `
+declare const foo: { bar: number | null | undefined } | undefined;
+foo && foo.bar !== null && foo.bar !== undefined;
+    `,
+    `
+declare const foo: { bar: number | null } | undefined;
 !foo || foo.bar === null;
+    `,
+    `
+declare const foo: { bar: number | null | undefined } | undefined;
+!foo || foo.bar === null || foo.bar === undefined;
     `,
     `
 declare const foo: { bar: number | null } | null | undefined;
@@ -289,10 +302,6 @@ declare const foo: { bar: { baz: number | null } | null } | undefined;
     `
 declare const foo: { bar: { baz: number | null } | null } | undefined;
 foo && foo.bar !== null && foo.bar.baz !== null;
-    `,
-    `
-declare const foo: { bar: number | null | undefined } | undefined;
-foo && foo.bar !== null && foo.bar !== undefined;
     `,
     `
 declare const foo: { bar: number | null | undefined } | undefined;
@@ -1472,8 +1481,81 @@ declare const foo: { bar: number } | undefined;
 'undefined' !== typeof foo?.bar;
       `,
     },
-
+    {
+      code: noFormat`
+declare const foo: { bar: number } | undefined;
+declare const something: boolean;
+foo && (foo.bar && something);
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 16,
+          endLine: 4,
+          line: 4,
+          messageId: 'preferOptionalChain',
+          suggestions: null,
+        },
+      ],
+      output: `
+declare const foo: { bar: number } | undefined;
+declare const something: boolean;
+foo?.bar && something;
+      `,
+    },
     // requireNullish
+    {
+      code: `
+declare const foo: { bar: { baz: number } | null };
+foo.bar && foo.bar.baz === 1;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 29,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferOptionalChain',
+          suggestions: [
+            {
+              messageId: 'optionalChainSuggest',
+              output: `
+declare const foo: { bar: { baz: number } | null };
+foo.bar?.baz === 1;
+      `,
+            },
+          ],
+        },
+      ],
+      options: [{ requireNullish: true }],
+      output: null,
+    },
+    {
+      code: `
+declare const foo: { bar: { baz: string } } | null;
+foo && foo.bar && foo.bar.baz;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 30,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferOptionalChain',
+          suggestions: [
+            {
+              messageId: 'optionalChainSuggest',
+              output: `
+declare const foo: { bar: { baz: string } } | null;
+foo?.bar?.baz;
+      `,
+            },
+          ],
+        },
+      ],
+      options: [{ requireNullish: true }],
+      output: null,
+    },
     {
       code: `
 declare const thing1: string | null;

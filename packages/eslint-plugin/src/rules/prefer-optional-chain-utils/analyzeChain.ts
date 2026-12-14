@@ -604,15 +604,12 @@ function getReportDescriptor(
         }
       }
 
-      let leftCode = sourceCode.getText(node);
+      let leftCode = sourceCode.text.slice(reportRange[1], node.range[1]);
       unmatchedCloseParens.reverse();
       for (const unmatchedParenIndex of unmatchedCloseParens) {
-        leftCode =
-          leftCode.slice(0, unmatchedParenIndex) +
-          leftCode.slice(unmatchedParenIndex + 1);
+        const index = unmatchedParenIndex - reportRange[1];
+        leftCode = leftCode.slice(0, index) + leftCode.slice(index + 1);
       }
-
-      leftCode = leftCode.slice(reportRange[1]);
 
       return fixer.replaceTextRange(node.range, newCode + leftCode);
     }

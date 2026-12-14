@@ -1167,5 +1167,45 @@ declare const foo: { bar: () => { baz: number } | null };
 foo.bar?.()?.baz === undefined;
       `,
     },
+    {
+      code: `
+declare const foo: { bar: number } | null;
+foo === null || !foo.bar;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 25,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferOptionalChain',
+          suggestions: null,
+        },
+      ],
+      output: `
+declare const foo: { bar: number } | null;
+!foo?.bar;
+      `,
+    },
+    {
+      code: `
+declare const foo: { bar: { baz: number | undefined } | null } | null;
+foo === null || foo.bar === null || foo.bar.baz === undefined;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 62,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferOptionalChain',
+          suggestions: null,
+        },
+      ],
+      output: `
+declare const foo: { bar: { baz: number | undefined } | null } | null;
+foo?.bar?.baz === undefined;
+      `,
+    },
   ],
 });

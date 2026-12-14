@@ -1,6 +1,5 @@
 import type { TSESTree } from '@typescript-eslint/utils';
 
-import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
@@ -13,6 +12,7 @@ import {
   createRule,
   getModifiers,
   getParserServices,
+  getStaticStringValue,
   defineRuleListener,
 } from '../util';
 import { getESLintCoreRule } from '../util/getESLintCoreRule';
@@ -59,7 +59,7 @@ export default createRule<Options, MessageIds>({
           },
           allowKeywords: {
             type: 'boolean',
-            description: 'Whether to allow keywords such as ["class"]`.',
+            description: 'Whether to allow keywords such as `["class"]`.',
           },
           allowPattern: {
             type: 'string',
@@ -105,17 +105,15 @@ export default createRule<Options, MessageIds>({
           node.computed
         ) {
           // for perf reasons - only fetch symbols if we have to
+          const propertyName = getStaticStringValue(node.property);
           const propertySymbol =
             services.getSymbolAtLocation(node.property) ??
-            services
-              .getTypeAtLocation(node.object)
-              .getNonNullableType()
-              .getProperties()
-              .find(
-                propertySymbol =>
-                  node.property.type === AST_NODE_TYPES.Literal &&
-                  propertySymbol.escapedName === node.property.value,
-              );
+            (propertyName == null
+              ? undefined
+              : services
+                  .getTypeAtLocation(node.object)
+                  .getNonNullableType()
+                  .getProperty(propertyName));
           const modifierKind = getModifiers(
             propertySymbol?.getDeclarations()?.[0],
           )?.[0].kind;
