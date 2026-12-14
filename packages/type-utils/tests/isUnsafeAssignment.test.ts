@@ -101,6 +101,27 @@ describe(isUnsafeAssignment, () => {
       });
     });
 
+    it('any in a property to a string index signature', () => {
+      expect(
+        'const test: Record<string, string> = {} as { a: any };',
+      ).toHaveTypes({
+        pathStr: 'a',
+        receiverStr: 'Record<string, string>',
+        senderStr: '{ a: any; }',
+      });
+    });
+
+    it('any in a property next to a recursive property', () => {
+      expect(`type A = { self: A; value: any };
+        type B = { self: B; value: string };
+        const test: B = {} as A;`).toHaveTypes({
+        declarationIndex: 2,
+        pathStr: 'value',
+        receiverStr: 'B',
+        senderStr: 'A',
+      });
+    });
+
     it('any in a property of a union member', () => {
       expect(
         'const test: { a: string } | undefined = {} as { a: any } | undefined;',
@@ -227,6 +248,28 @@ describe(isUnsafeAssignment, () => {
           f(a: 'x'): { v: string };
           f(a: 'y'): { v: any };
         } = {} as O;`).toBeSafeAssignment({ declarationIndex: 1 });
+    });
+
+    it('any in a property of an object literal', () => {
+      expect('const test: { a: string } = { a: 1 as any };').toBeSafeAssignment(
+        { passSenderNode: true },
+      );
+    });
+
+    it('safe union members to a union', () => {
+      expect(
+        'const test: { a: string } | null = {} as { a: string; b: number } | null;',
+      ).toBeSafeAssignment();
+    });
+
+    it('any in a property to a union with an any member', () => {
+      expect(
+        'const test: { a: number } | { a: any } = {} as { a: any };',
+      ).toBeSafeAssignment();
+    });
+
+    it('any in a property to object', () => {
+      expect('const test: object = {} as { a: any };').toBeSafeAssignment();
     });
 
     it('Function to a function type', () => {

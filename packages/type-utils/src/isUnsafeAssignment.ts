@@ -31,6 +31,15 @@ interface WalkState {
   visited: Map<ts.Type, Set<ts.Type>>;
 }
 
+// Literals are checked per property, element or return statement by the
+// rules themselves, so walking them here would report the same `any` twice.
+const CHECKED_LITERAL_TYPES = new Set<AST_NODE_TYPES>([
+  AST_NODE_TYPES.ArrowFunctionExpression,
+  AST_NODE_TYPES.ClassExpression,
+  AST_NODE_TYPES.FunctionExpression,
+  AST_NODE_TYPES.ObjectExpression,
+]);
+
 type PathSegment =
   | { kind: 'index'; keyType: string }
   | { kind: 'property'; name: string }
@@ -154,9 +163,7 @@ function isUnsafeAssignmentWorker(
     return false;
   }
 
-  // Literals are checked per property, element or return statement by the
-  // rules themselves, so walking them here would report the same `any` twice.
-  if (senderNode && isCheckedLiteral(senderNode)) {
+  if (senderNode && CHECKED_LITERAL_TYPES.has(senderNode.type)) {
     return false;
   }
 
@@ -391,18 +398,6 @@ function isPropertyCoveredByIndex(
     property.name !== '' &&
     !Number.isNaN(Number(property.name))
   );
-}
-
-function isCheckedLiteral(node: TSESTree.Node): boolean {
-  switch (node.type) {
-    case AST_NODE_TYPES.ArrowFunctionExpression:
-    case AST_NODE_TYPES.ClassExpression:
-    case AST_NODE_TYPES.FunctionExpression:
-    case AST_NODE_TYPES.ObjectExpression:
-      return true;
-    default:
-      return false;
-  }
 }
 
 function formatPath(path: PathSegment[]): string {
