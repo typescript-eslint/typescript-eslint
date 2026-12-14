@@ -1246,6 +1246,16 @@ declare const fn: (a: string, b: number) => void;
 )('', 0, 0);
     `,
     `
+declare const fn: {
+  (a: string): void;
+  (a: number): void;
+};
+fn as {
+  (a: number): void;
+  (a: string): void;
+};
+    `,
+    `
 declare const Overloaded: {
   new (a: string, b: number): object;
   new (a: string, b: number, c: number): object;
@@ -4384,6 +4394,34 @@ const value = get<string>() as string;
       output: `
 declare function get<T>(): T;
 const value = get<string>();
+      `,
+    },
+    {
+      code: `
+declare const fn: {
+  (a: string): void;
+  (a: number): void;
+};
+fn as {
+  (a: string): void;
+  (a: number): void;
+};
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 2,
+          endLine: 9,
+          line: 6,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+declare const fn: {
+  (a: string): void;
+  (a: number): void;
+};
+fn;
       `,
     },
     {
