@@ -308,7 +308,7 @@ export default createRule<Options, MessageIds>({
       }
 
       if (
-        !hasSameTypeArguments(uncast, cast) ||
+        !haveSameTypeArguments(uncast, cast) ||
         !hasSameProperties(uncast, cast) ||
         !hasSameSignatures(uncast, cast, nextComparisonStack)
       ) {
@@ -451,7 +451,7 @@ export default createRule<Options, MessageIds>({
       });
     }
 
-    function hasSameTypeArguments(uncast: ts.Type, cast: ts.Type): boolean {
+    function haveSameTypeArguments(uncast: ts.Type, cast: ts.Type): boolean {
       const uncastArgs = getTypeArguments(uncast);
       const castArgs = getTypeArguments(cast);
       return (
@@ -886,7 +886,7 @@ export default createRule<Options, MessageIds>({
         isInGenericContext(node) &&
         (hasPhantomTypeArguments(uncastType) ||
           hasPhantomTypeArguments(contextualType)) &&
-        !hasSameTypeArguments(uncastType, contextualType)
+        !haveSameTypeArguments(uncastType, contextualType)
       );
     }
 
