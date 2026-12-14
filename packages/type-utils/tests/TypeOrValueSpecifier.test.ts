@@ -282,7 +282,7 @@ describe('TypeOrValueSpecifier', () => {
       // A `g` regex remembers where its last match ended, so both `FooA` and `FooB` must still match.
       [
         'interface FooA {}; interface FooB {}; type Test = FooA | FooB;',
-        { from: 'file', name: /^Foo/g },
+        { from: 'file', name: '/^Foo/g' },
       ],
     ] as const satisfies [string, TypeOrValueSpecifier][])(
       'matches a matching file specifier: %s\n\t%s',
@@ -365,7 +365,7 @@ describe('TypeOrValueSpecifier', () => {
     it.for([
       ['type Test = RegExp;', { from: 'lib', name: 'RegExp' }],
       ['type Test = RegExp;', { from: 'lib', name: ['RegExp', 'BigInt'] }],
-      ['type Test = RegExp;', { from: 'lib', name: /^Reg/ }],
+      ['type Test = RegExp;', { from: 'lib', name: '/^Reg/' }],
       ['type Test = RegExp;', { from: 'lib', name: ['Foo', '/Exp$/u'] }],
     ] as const satisfies [string, TypeOrValueSpecifier][])(
       'matches a matching lib specifier: %s\n\t%s',
@@ -378,7 +378,7 @@ describe('TypeOrValueSpecifier', () => {
       ['type Test = RegExp;', { from: 'lib', name: 'BigInt' }],
       ['type Test = RegExp | BigInt;', { from: 'lib', name: 'BigInt' }],
       ['type Test = RegExp;', { from: 'lib', name: ['BigInt', 'Date'] }],
-      ['type Test = RegExp;', { from: 'lib', name: /^Exp/ }],
+      ['type Test = RegExp;', { from: 'lib', name: '/^Exp/' }],
       // Only whole regex literal strings are regexes
       ['type Test = RegExp;', { from: 'lib', name: '/RegExp' }],
     ] as const satisfies [string, TypeOrValueSpecifier][])(
@@ -588,18 +588,18 @@ describe('TypeOrValueSpecifier', () => {
       ],
       [
         'import {SemVer} from "semver"; type Test = SemVer;',
-        { from: 'package', name: 'SemVer', package: /^semver$/ },
+        { from: 'package', name: 'SemVer', package: '/^semver$/' },
       ],
       [
         'import {SemVer} from "semver"; type Test = SemVer;',
-        { from: 'package', name: 'SemVer', package: /^@types\/semver$/ },
+        { from: 'package', name: 'SemVer', package: '/^@types\\/semver$/' },
       ],
       [
         'import {BabelCodeFrameOptions} from "@babel/code-frame"; type Test = BabelCodeFrameOptions;',
         {
           from: 'package',
           name: 'BabelCodeFrameOptions',
-          package: /^@babel\//,
+          package: '/^@babel\\//',
         },
       ],
       [
@@ -611,7 +611,7 @@ describe('TypeOrValueSpecifier', () => {
           }
           type Test = GlobalType;
         `,
-        { from: 'package', name: 'GlobalType', package: /declarer$/ },
+        { from: 'package', name: 'GlobalType', package: '/declarer$/' },
       ],
     ] as const satisfies [string, TypeOrValueSpecifier][])(
       'matches a matching package specifier: %s\n\t%s',
@@ -830,7 +830,7 @@ describe('TypeOrValueSpecifier', () => {
       // Only the package name is matched, not the path inside the package.
       [
         'import type {Node} from "typescript"; type Test = Node;',
-        { from: 'package', name: 'Node', package: /lib/ },
+        { from: 'package', name: 'Node', package: '/lib/' },
       ],
     ] as const satisfies [string, TypeOrValueSpecifier][])(
       "doesn't match a mismatched package specifier: %s\n\t%s",
@@ -992,7 +992,7 @@ describe('TypeOrValueSpecifier', () => {
         ],
         [
           'const value = 45; const hoge = value;',
-          { from: 'file', name: /^val/ },
+          { from: 'file', name: '/^val/' },
         ],
         [
           'let value = 45; const hoge = value;',
