@@ -1262,6 +1262,10 @@ declare const required: (a: string | undefined) => void;
 (required as (a?: string) => void)();
     `,
     `
+declare const fn: ((x?: string) => void) | ((x?: number) => void);
+fn as ((x: string | undefined) => void) | ((x: number | undefined) => void);
+    `,
+    `
 declare const fn: <T>(x: unknown) => void;
 const plain = fn as (x: unknown) => void;
     `,
