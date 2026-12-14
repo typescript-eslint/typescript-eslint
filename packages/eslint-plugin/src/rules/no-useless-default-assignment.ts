@@ -214,6 +214,7 @@ export default createRule<Options, MessageId>({
       }
 
       if (parent.type === AST_NODE_TYPES.Property) {
+        // A computed key can point to more than one property, so we need to check all of them.
         const propertyTypes = getPropertyNames(parent)?.map(propertyName =>
           getTypeOfProperty(parent, propertyName),
         );
@@ -290,7 +291,7 @@ export default createRule<Options, MessageId>({
         if (parent.type === AST_NODE_TYPES.Property) {
           steps.unshift({
             name: nullThrows(
-              getPropertyName(parent),
+              getStaticPropertyName(parent),
               NullThrowsReasons.MissingToken('property name', 'property'),
             ),
             type: 'property',
@@ -355,7 +356,7 @@ export default createRule<Options, MessageId>({
       }
 
       if (parent.type === AST_NODE_TYPES.Property) {
-        const propertyName = getPropertyName(parent);
+        const propertyName = getStaticPropertyName(parent);
 
         return propertyName ? getTypeOfProperty(parent, propertyName) : null;
       }
@@ -374,21 +375,20 @@ export default createRule<Options, MessageId>({
       return null;
     }
 
-    function getPropertyName(node: TSESTree.Property): string | null {
-      return !node.computed && node.key.type === AST_NODE_TYPES.Identifier
-        ? node.key.name
-        : getStaticStringValue(node.key);
-    }
-
-    // `{ [key]: value }` can be any of the literals in the type of `key`
     function getPropertyNames(node: TSESTree.Property): string[] | null {
-      const propertyName = getPropertyName(node);
+      const staticName = getStaticPropertyName(node);
 
-      return propertyName
-        ? [propertyName]
+      return staticName
+        ? [staticName]
         : getLiteralPropertyNames(
             getConstrainedTypeAtLocation(services, node.key),
           );
+    }
+
+    function getStaticPropertyName(node: TSESTree.Property): string | null {
+      return !node.computed && node.key.type === AST_NODE_TYPES.Identifier
+        ? node.key.name
+        : getStaticStringValue(node.key);
     }
 
     function reportUselessDefaultAssignment(
@@ -486,7 +486,7 @@ export default createRule<Options, MessageId>({
           expression.properties.some(
             prop =>
               prop.type === AST_NODE_TYPES.Property &&
-              getPropertyName(prop) === step.name &&
+              getStaticPropertyName(prop) === step.name &&
               hasConditionalAlongPath(prop.value, steps, stepIndex + 1),
           )
         );
@@ -523,7 +523,7 @@ export default createRule<Options, MessageId>({
           expression.properties.some(
             prop =>
               prop.type === AST_NODE_TYPES.Property &&
-              getPropertyName(prop) === step.name &&
+              getStaticPropertyName(prop) === step.name &&
               (stepIndex === steps.length - 1 ||
                 hasPropertyAlongPath(prop.value, steps, stepIndex + 1)),
           )
