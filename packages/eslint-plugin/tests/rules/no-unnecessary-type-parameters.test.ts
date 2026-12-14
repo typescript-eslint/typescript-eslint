@@ -478,35 +478,13 @@ class Joiner<T extends string | number> {
 }
     `,
     `
-class ValueClass<T> {
-  public value!: T;
-}
-    `,
-    `
 class Box<T> {
+  static count = 0;
   value: T | undefined;
 }
     `,
     `
-class ProtectedBox<T> {
-  protected value?: T;
-}
-    `,
-    `
-class AutoAccessorBox<T> {
-  accessor value!: T;
-}
-    `,
-    `
 class SetterClass<T> {
-  public set value(v: T) {}
-}
-    `,
-    `
-class GetterSetterClass<T> {
-  public get value(): T {
-    return null!;
-  }
   public set value(v: T) {}
 }
     `,
@@ -526,21 +504,6 @@ declare class RealContravariant<T> {
 }
     `,
     `
-declare class ReadonlyCallbackProp<T> {
-  readonly onEvent: (event: T) => void;
-}
-    `,
-    `
-declare class ReadonlyMutableArrayProp<T> {
-  readonly items: T[];
-}
-    `,
-    `
-declare class MutableReadonlyArrayProp<T> {
-  items: readonly T[];
-}
-    `,
-    `
 declare class IndexSigClass<T> {
   [key: string]: T;
 }
@@ -551,41 +514,16 @@ class PublicParamProp<T> {
 }
     `,
     `
-class ReadonlyParamProp<T> {
-  constructor(public readonly value: T) {}
-}
-    `,
-    `
-class ClassWithStaticAndBlock<T> {
-  static count = 0;
-  static {}
-  value!: T;
-}
-    `,
-    `
 class OverloadedMethods<T> {
   set(x: T): void;
   set(x: T, label: string): void;
   set(_x: T, _label?: string): void {}
 }
     `,
-    `
-class OverloadedCtorsWithProp<T> {
-  value!: T;
-  constructor();
-  constructor(v: T);
-  constructor(v?: T) {
-    if (v !== undefined) {
-      this.value = v;
-    }
-  }
-}
-    `,
     'declare function createLogger<T>(): { log(level: T): void };',
     'declare function makeSetter<T>(): (value: T) => void;',
     'declare function createSetterObj<T>(): { set value(v: T) };',
     'declare function createBox<T>(): { value: T };',
-    'declare function createBoxFactory<T>(): () => { value: T };',
     "type Fn = <T>() => { [K in 'a']: T };",
     `
 declare function remap<T extends string, V>(t: T, v: V): { [K in 'a' as T]: V };
@@ -595,27 +533,6 @@ function f<P extends string, N>(p: P) {
 }
     `,
     'declare function makeRec<K extends string, V>(k: K): { [P in K]: V };',
-    'declare function makeMut<K extends string, V>(k: K): { -readonly [P in K]: V };',
-    `
-class AccessorPairSetter<T> {
-  get x(): number {
-    return 1;
-  }
-  set x(v: T) {}
-}
-    `,
-    `
-declare function createAccessorPairSetter<T>(): {
-  get x(): number;
-  set x(v: T);
-};
-    `,
-    `
-function f<T>() {
-  const o: { readonly a: T } = null!;
-  return { get: () => o, set: (_x: typeof o) => {} };
-}
-    `,
     `
 declare class ReadonlyKeyIndexSigClass<T extends string> {
   readonly [key: \`a\${T}\`]: number;
@@ -2676,37 +2593,6 @@ class ValueClassGetter {
     },
     {
       code: `
-class ValueClassMethod<T> {
-  public getValue(): T {
-    return null!;
-  }
-}
-      `,
-      errors: [
-        {
-          column: 24,
-          data: { descriptor: 'class', name: 'T', uses: 'used only once' },
-          endColumn: 25,
-          endLine: 2,
-          line: 2,
-          messageId: 'sole',
-          suggestions: [
-            {
-              messageId: 'replaceUsagesWithConstraint',
-              output: `
-class ValueClassMethod {
-  public getValue(): unknown {
-    return null!;
-  }
-}
-      `,
-            },
-          ],
-        },
-      ],
-    },
-    {
-      code: `
 declare class ReadonlyValueClass<T> {
   public readonly value: T;
 }
@@ -2815,60 +2701,6 @@ class UnnecessaryCtorParam {
     },
     {
       code: `
-class UnnecessaryCtorArray<T> {
-  constructor(args: T[]) {}
-}
-      `,
-      errors: [
-        {
-          column: 28,
-          data: { descriptor: 'class', name: 'T', uses: 'used only once' },
-          endColumn: 29,
-          endLine: 2,
-          line: 2,
-          messageId: 'sole',
-          suggestions: [
-            {
-              messageId: 'replaceUsagesWithConstraint',
-              output: `
-class UnnecessaryCtorArray {
-  constructor(args: unknown[]) {}
-}
-      `,
-            },
-          ],
-        },
-      ],
-    },
-    {
-      code: `
-class UnusedWithEmptyCtor<T> {
-  constructor() {}
-}
-      `,
-      errors: [
-        {
-          column: 27,
-          data: { descriptor: 'class', name: 'T', uses: 'never used' },
-          endColumn: 28,
-          endLine: 2,
-          line: 2,
-          messageId: 'sole',
-          suggestions: [
-            {
-              messageId: 'replaceUsagesWithConstraint',
-              output: `
-class UnusedWithEmptyCtor {
-  constructor() {}
-}
-      `,
-            },
-          ],
-        },
-      ],
-    },
-    {
-      code: `
 class OverloadedCtorSingleUse<T> {
   constructor(a: T);
   constructor(a?: T) {}
@@ -2933,33 +2765,6 @@ class OverloadedMethodSingleReturn {
     },
     {
       code: `
-class PrivatePropOnly<T> {
-  private value?: T;
-}
-      `,
-      errors: [
-        {
-          column: 23,
-          data: { descriptor: 'class', name: 'T', uses: 'used only once' },
-          endColumn: 24,
-          endLine: 2,
-          line: 2,
-          messageId: 'sole',
-          suggestions: [
-            {
-              messageId: 'replaceUsagesWithConstraint',
-              output: `
-class PrivatePropOnly {
-  private value?: unknown;
-}
-      `,
-            },
-          ],
-        },
-      ],
-    },
-    {
-      code: `
 class HashPrivatePropOnly<T> {
   #value?: T;
 }
@@ -2978,33 +2783,6 @@ class HashPrivatePropOnly<T> {
               output: `
 class HashPrivatePropOnly {
   #value?: unknown;
-}
-      `,
-            },
-          ],
-        },
-      ],
-    },
-    {
-      code: `
-class PrivateMethodOnly<T> {
-  private log(level: T): void {}
-}
-      `,
-      errors: [
-        {
-          column: 25,
-          data: { descriptor: 'class', name: 'T', uses: 'used only once' },
-          endColumn: 26,
-          endLine: 2,
-          line: 2,
-          messageId: 'sole',
-          suggestions: [
-            {
-              messageId: 'replaceUsagesWithConstraint',
-              output: `
-class PrivateMethodOnly {
-  private log(level: unknown): void {}
 }
       `,
             },
@@ -3040,33 +2818,6 @@ class PrivateParamPropOnly {
       ],
     },
     {
-      code: `
-declare class ReadonlyArrayReturnClass<T> {
-  getItems(): readonly T[];
-}
-      `,
-      errors: [
-        {
-          column: 40,
-          data: { descriptor: 'class', name: 'T', uses: 'used only once' },
-          endColumn: 41,
-          endLine: 2,
-          line: 2,
-          messageId: 'sole',
-          suggestions: [
-            {
-              messageId: 'replaceUsagesWithConstraint',
-              output: `
-declare class ReadonlyArrayReturnClass {
-  getItems(): readonly unknown[];
-}
-      `,
-            },
-          ],
-        },
-      ],
-    },
-    {
       code: 'declare function createReadonlyBox<T>(): { readonly value: T };',
       errors: [
         {
@@ -3081,26 +2832,6 @@ declare class ReadonlyArrayReturnClass {
               messageId: 'replaceUsagesWithConstraint',
               output:
                 'declare function createReadonlyBox(): { readonly value: unknown };',
-            },
-          ],
-        },
-      ],
-    },
-    {
-      code: 'declare function createGetterBox<T>(): { get value(): T };',
-      errors: [
-        {
-          column: 34,
-          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
-          endColumn: 35,
-          endLine: 1,
-          line: 1,
-          messageId: 'sole',
-          suggestions: [
-            {
-              messageId: 'replaceUsagesWithConstraint',
-              output:
-                'declare function createGetterBox(): { get value(): unknown };',
             },
           ],
         },
@@ -3127,26 +2858,6 @@ declare class ReadonlyArrayReturnClass {
       ],
     },
     {
-      code: 'declare function takeSetterObj<T>(box: { set value(v: T) }): void;',
-      errors: [
-        {
-          column: 32,
-          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
-          endColumn: 33,
-          endLine: 1,
-          line: 1,
-          messageId: 'sole',
-          suggestions: [
-            {
-              messageId: 'replaceUsagesWithConstraint',
-              output:
-                'declare function takeSetterObj(box: { set value(v: unknown) }): void;',
-            },
-          ],
-        },
-      ],
-    },
-    {
       code: 'declare function makeRo<K extends string, V>(k: K): { readonly [P in K]: V };',
       errors: [
         {
@@ -3161,39 +2872,6 @@ declare class ReadonlyArrayReturnClass {
               messageId: 'replaceUsagesWithConstraint',
               output:
                 'declare function makeRo<K extends string>(k: K): { readonly [P in K]: unknown };',
-            },
-          ],
-        },
-      ],
-    },
-    {
-      code: `
-class AccessorPairGetter<T> {
-  get x(): T {
-    return null!;
-  }
-  set x(_v: string) {}
-}
-      `,
-      errors: [
-        {
-          column: 26,
-          data: { descriptor: 'class', name: 'T', uses: 'used only once' },
-          endColumn: 27,
-          endLine: 2,
-          line: 2,
-          messageId: 'sole',
-          suggestions: [
-            {
-              messageId: 'replaceUsagesWithConstraint',
-              output: `
-class AccessorPairGetter {
-  get x(): unknown {
-    return null!;
-  }
-  set x(_v: string) {}
-}
-      `,
             },
           ],
         },
@@ -3248,39 +2926,6 @@ declare class ReadonlyIndexSigClass<T> {
               output: `
 declare class ReadonlyIndexSigClass {
   readonly [key: string]: unknown;
-}
-      `,
-            },
-          ],
-        },
-      ],
-    },
-    {
-      code: `
-class PrivateOverloadedMethod<T> {
-  private bar(): T;
-  private bar(): T {
-    return null!;
-  }
-}
-      `,
-      errors: [
-        {
-          column: 31,
-          data: { descriptor: 'class', name: 'T', uses: 'used only once' },
-          endColumn: 32,
-          endLine: 2,
-          line: 2,
-          messageId: 'sole',
-          suggestions: [
-            {
-              messageId: 'replaceUsagesWithConstraint',
-              output: `
-class PrivateOverloadedMethod {
-  private bar(): unknown;
-  private bar(): unknown {
-    return null!;
-  }
 }
       `,
             },

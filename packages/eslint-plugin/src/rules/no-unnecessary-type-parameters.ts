@@ -726,144 +726,111 @@ function collectClassTypeParameterUsageCounts(
   },
   counts: Map<ts.Identifier, number>,
 ): void {
-  for (const typeParameter of node.typeParameters) {
+  const visit = (
+    target: ts.Node,
+    polarity: Polarity,
+    assumeMultipleUses = false,
+  ): void => {
     collectTypeParameterUsageCounts(
       checker,
-      typeParameter,
+      target,
       counts,
-      'input',
-      false,
+      polarity,
+      assumeMultipleUses,
     );
+  };
+  const isReadonly = (target: ts.HasModifiers): boolean =>
+    tsutils.includesModifier(
+      ts.getModifiers(target),
+      ts.SyntaxKind.ReadonlyKeyword,
+    );
+  const isPrivateMember = (
+    member: ts.HasModifiers & {
+      readonly name: ts.BindingName | ts.PropertyName;
+    },
+  ): boolean =>
+    tsutils.includesModifier(
+      ts.getModifiers(member),
+      ts.SyntaxKind.PrivateKeyword,
+    ) || ts.isPrivateIdentifier(member.name);
+
+  for (const typeParameter of node.typeParameters) {
+    visit(typeParameter, 'input');
   }
+
   const hasConstructorOverloads = node.members.some(
     (member): member is ts.ConstructorDeclaration =>
       ts.isConstructorDeclaration(member) && !member.body,
   );
+
   for (const member of node.members) {
     if (ts.isConstructorDeclaration(member)) {
       for (const parameter of member.parameters) {
         if (!hasConstructorOverloads || !member.body) {
-          collectTypeParameterUsageCounts(
-            checker,
-            parameter,
-            counts,
-            'input',
-            false,
-          );
+          visit(parameter, 'input');
         }
         if (
           ts.isParameterPropertyDeclaration(parameter, member) &&
           !isPrivateMember(parameter)
         ) {
-          const isReadonly = hasModifier(
-            parameter,
-            ts.SyntaxKind.ReadonlyKeyword,
-          );
-          collectTypeParameterUsageCounts(
-            checker,
-            parameter,
-            counts,
-            'output-covariant',
-            !isReadonly,
-          );
+          visit(parameter, 'output-covariant', !isReadonly(parameter));
         }
       }
-    } else if (ts.isIndexSignatureDeclaration(member)) {
-      const isReadonly = hasModifier(member, ts.SyntaxKind.ReadonlyKeyword);
-      for (const parameter of member.parameters) {
-        collectTypeParameterUsageCounts(
-          checker,
-          parameter,
-          counts,
-          'output-contravariant',
-          false,
-        );
-      }
-      collectTypeParameterUsageCounts(
-        checker,
-        member.type,
-        counts,
-        'output-covariant',
-        !isReadonly,
-      );
-    } else if (
-      ts.isPropertyDeclaration(member) ||
-      ts.isMethodDeclaration(member) ||
-      ts.isGetAccessorDeclaration(member) ||
-      ts.isSetAccessorDeclaration(member)
-    ) {
-      if (hasModifier(member, ts.SyntaxKind.StaticKeyword)) {
-        continue;
-      }
-      if (ts.isMethodDeclaration(member)) {
-        const isOverloadImplementation =
-          member.body != null &&
-          node.members.some(
-            other =>
-              other !== member &&
-              ts.isMethodDeclaration(other) &&
-              !other.body &&
-              checker.getSymbolAtLocation(other.name) ===
-                checker.getSymbolAtLocation(member.name),
-          );
-        if (isOverloadImplementation) {
-          continue;
-        }
-      }
-      if (ts.isSetAccessorDeclaration(member)) {
-        const setterParam = member.parameters.at(0);
-        if (setterParam) {
-          collectTypeParameterUsageCounts(
-            checker,
-            setterParam,
-            counts,
-            isPrivateMember(member) ? 'input' : 'output-contravariant',
-            false,
-          );
-        }
-      } else if (isPrivateMember(member)) {
-        collectTypeParameterUsageCounts(
-          checker,
-          member,
-          counts,
-          'input',
-          false,
-        );
-      } else if (ts.isPropertyDeclaration(member)) {
-        const isReadonly = hasModifier(member, ts.SyntaxKind.ReadonlyKeyword);
-        collectTypeParameterUsageCounts(
-          checker,
-          member,
-          counts,
-          'output-covariant',
-          !isReadonly,
-        );
-      } else {
-        collectTypeParameterUsageCounts(
-          checker,
-          member,
-          counts,
-          'output-covariant',
-          false,
-        );
-      }
+      continue;
     }
-  }
 
-  function hasModifier(node: ts.HasModifiers, kind: ts.SyntaxKind): boolean {
-    return (
-      ts.getModifiers(node)?.some(modifier => modifier.kind === kind) ?? false
-    );
-  }
+    if (ts.isIndexSignatureDeclaration(member)) {
+      for (const parameter of member.parameters) {
+        visit(parameter, 'output-contravariant');
+      }
+      visit(member.type, 'output-covariant', !isReadonly(member));
+      continue;
+    }
 
-  function isPrivateMember(
-    member: ts.HasModifiers & {
-      readonly name: ts.BindingName | ts.PropertyName;
-    },
-  ): boolean {
-    return (
-      hasModifier(member, ts.SyntaxKind.PrivateKeyword) ||
-      ts.isPrivateIdentifier(member.name)
-    );
+    if (
+      !(
+        ts.isPropertyDeclaration(member) ||
+        ts.isMethodDeclaration(member) ||
+        ts.isGetAccessorDeclaration(member) ||
+        ts.isSetAccessorDeclaration(member)
+      ) ||
+      tsutils.includesModifier(
+        ts.getModifiers(member),
+        ts.SyntaxKind.StaticKeyword,
+      )
+    ) {
+      continue;
+    }
+
+    if (
+      ts.isMethodDeclaration(member) &&
+      member.body != null &&
+      node.members.some(
+        other =>
+          other !== member &&
+          ts.isMethodDeclaration(other) &&
+          !other.body &&
+          checker.getSymbolAtLocation(other.name) ===
+            checker.getSymbolAtLocation(member.name),
+      )
+    ) {
+      continue;
+    }
+
+    if (ts.isSetAccessorDeclaration(member)) {
+      const setterParam = member.parameters.at(0);
+      if (setterParam) {
+        visit(
+          setterParam,
+          isPrivateMember(member) ? 'input' : 'output-contravariant',
+        );
+      }
+    } else if (isPrivateMember(member)) {
+      visit(member, 'input');
+    } else if (ts.isPropertyDeclaration(member)) {
+      visit(member, 'output-covariant', !isReadonly(member));
+    } else {
+      visit(member, 'output-covariant');
+    }
   }
 }
