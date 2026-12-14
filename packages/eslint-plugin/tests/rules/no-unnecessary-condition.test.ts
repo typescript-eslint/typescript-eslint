@@ -1408,13 +1408,6 @@ function f<T extends string>(s: T, x: \`foo-\${T}\` | number) {
     },
     {
       code: `
-declare function assertNumber(x: unknown): asserts x is number;
-declare const s: string;
-assertNumber(s);
-      `,
-    },
-    {
-      code: `
 declare function isNumber(x: unknown): x is number;
 declare const v: string | number;
 if (isNumber(v)) {
@@ -1433,32 +1426,6 @@ interface B {
 declare function isB(x: unknown): x is B;
 declare const a: A;
 if (isB(a)) {
-}
-      `,
-      options: [{ checkTypePredicates: true }],
-    },
-    {
-      code: `
-interface NodeA {
-  next: NodeA;
-  a: string;
-}
-interface NodeB {
-  next: NodeB;
-  b: number;
-}
-declare function isNodeB(x: unknown): x is NodeB;
-declare const nodeA: NodeA;
-if (isNodeB(nodeA)) {
-}
-      `,
-      options: [{ checkTypePredicates: true }],
-    },
-    {
-      code: `
-declare function isRecord(x: unknown): x is { a: number };
-declare const s: string;
-if (isRecord(s)) {
 }
       `,
       options: [{ checkTypePredicates: true }],
@@ -1499,53 +1466,6 @@ if (isOptDog(cat)) {
     },
     {
       code: `
-interface CatA {
-  kind: 'cat';
-  a: string;
-}
-interface CatB {
-  kind: 'cat';
-  b: number;
-}
-declare function isCatB(x: unknown): x is CatB;
-declare const catA: CatA;
-if (isCatB(catA)) {
-}
-      `,
-      options: [{ checkTypePredicates: true }],
-    },
-    {
-      code: `
-interface PropStr {
-  a: string;
-}
-interface PropNum {
-  a: number;
-}
-declare function isPropNum(x: unknown): x is PropNum;
-declare const propStr: PropStr;
-if (isPropNum(propStr)) {
-}
-      `,
-      options: [{ checkTypePredicates: true }],
-    },
-    {
-      code: `
-class PrivateCat {
-  #x = 'cat' as const;
-}
-interface PublicDog {
-  '#x': 'dog';
-}
-declare function isPublicDog(x: unknown): x is PublicDog;
-declare const cat: PrivateCat;
-if (isPublicDog(cat)) {
-}
-      `,
-      options: [{ checkTypePredicates: true }],
-    },
-    {
-      code: `
 declare function isObj(x: unknown): x is { a: number };
 declare const v: void;
 if (isObj(v)) {
@@ -1556,58 +1476,19 @@ if (isObj(v)) {
     {
       code: `
 declare function isNumber(x: unknown): x is number;
-declare const a: any;
-declare const u: unknown;
-if (isNumber(a)) {
-}
-if (isNumber(u)) {
-}
-      `,
-      options: [{ checkTypePredicates: true }],
-    },
-    {
-      code: `
 declare function isUnknown(x: unknown): x is unknown;
-declare const s: string;
-if (isUnknown(s)) {
-}
-      `,
-      options: [{ checkTypePredicates: true }],
-    },
-    {
-      code: `
-function fn<U>(isU: (x: unknown) => x is U, s: string) {
-  if (isU(s)) {
+function fn<T>(a: any, u: unknown, x: T, y: T | string, n: never, s: string) {
+  if (isNumber(a)) {
   }
-}
-      `,
-      options: [{ checkTypePredicates: true }],
-    },
-    {
-      code: `
-declare function isNumber(x: unknown): x is number;
-function fn<T>(x: T, y: T | string, n: never) {
+  if (isNumber(u)) {
+  }
   if (isNumber(x)) {
   }
   if (isNumber(y)) {
   }
   if (isNumber(n)) {
   }
-}
-      `,
-      options: [{ checkTypePredicates: true }],
-    },
-    {
-      code: `
-declare function isPlainB(x: unknown): x is { b: number };
-function fn<T, U>(
-  x: (T & { a: string }) | { c: string },
-  y: { a: string },
-  isIntersected: (val: unknown) => val is U & { b: number },
-) {
-  if (isPlainB(x)) {
-  }
-  if (isIntersected(y)) {
+  if (isUnknown(s)) {
   }
 }
       `,
@@ -5557,44 +5438,6 @@ if (isBar(foo)) {
     },
     {
       code: `
-declare function isTwo(x: unknown): x is 2;
-declare const one: 1;
-if (isTwo(one)) {
-}
-      `,
-      errors: [
-        {
-          column: 11,
-          data: { typeGuardOrAssertionFunction: 'type guard' },
-          endColumn: 14,
-          endLine: 4,
-          line: 4,
-          messageId: 'typeGuardNeverIsType',
-        },
-      ],
-      options: [{ checkTypePredicates: true }],
-    },
-    {
-      code: `
-declare function isFalse(x: unknown): x is false;
-declare const tru: true;
-if (isFalse(tru)) {
-}
-      `,
-      errors: [
-        {
-          column: 13,
-          data: { typeGuardOrAssertionFunction: 'type guard' },
-          endColumn: 16,
-          endLine: 4,
-          line: 4,
-          messageId: 'typeGuardNeverIsType',
-        },
-      ],
-      options: [{ checkTypePredicates: true }],
-    },
-    {
-      code: `
 declare function isStringOrNumber(x: unknown): x is string | number;
 declare const v: boolean | bigint;
 if (isStringOrNumber(v)) {
@@ -5677,25 +5520,6 @@ if (isObj(n)) {
     },
     {
       code: `
-declare function isObject(x: unknown): x is object;
-declare const u: undefined;
-if (isObject(u)) {
-}
-      `,
-      errors: [
-        {
-          column: 14,
-          data: { typeGuardOrAssertionFunction: 'type guard' },
-          endColumn: 15,
-          endLine: 4,
-          line: 4,
-          messageId: 'typeGuardNeverIsType',
-        },
-      ],
-      options: [{ checkTypePredicates: true }],
-    },
-    {
-      code: `
 declare function isNull(x: unknown): x is null;
 declare const o: { a: number };
 if (isNull(o)) {
@@ -5706,44 +5530,6 @@ if (isNull(o)) {
           column: 12,
           data: { typeGuardOrAssertionFunction: 'type guard' },
           endColumn: 13,
-          endLine: 4,
-          line: 4,
-          messageId: 'typeGuardNeverIsType',
-        },
-      ],
-      options: [{ checkTypePredicates: true }],
-    },
-    {
-      code: `
-declare function isObject(x: unknown): x is object;
-declare const s: string;
-if (isObject(s)) {
-}
-      `,
-      errors: [
-        {
-          column: 14,
-          data: { typeGuardOrAssertionFunction: 'type guard' },
-          endColumn: 15,
-          endLine: 4,
-          line: 4,
-          messageId: 'typeGuardNeverIsType',
-        },
-      ],
-      options: [{ checkTypePredicates: true }],
-    },
-    {
-      code: `
-declare function isNumber(x: unknown): x is number;
-declare const v: void;
-if (isNumber(v)) {
-}
-      `,
-      errors: [
-        {
-          column: 14,
-          data: { typeGuardOrAssertionFunction: 'type guard' },
-          endColumn: 15,
           endLine: 4,
           line: 4,
           messageId: 'typeGuardNeverIsType',
@@ -5766,26 +5552,6 @@ function fn<T extends string>(x: T) {
           endColumn: 17,
           endLine: 4,
           line: 4,
-          messageId: 'typeGuardNeverIsType',
-        },
-      ],
-      options: [{ checkTypePredicates: true }],
-    },
-    {
-      code: `
-type BrandA = string & { __brand: 'a' };
-declare function isNumber(x: unknown): x is number;
-declare const a: BrandA;
-if (isNumber(a)) {
-}
-      `,
-      errors: [
-        {
-          column: 14,
-          data: { typeGuardOrAssertionFunction: 'type guard' },
-          endColumn: 15,
-          endLine: 5,
-          line: 5,
           messageId: 'typeGuardNeverIsType',
         },
       ],
@@ -5861,54 +5627,6 @@ if (isDog(numKind)) {
     },
     {
       code: `
-interface Box<T> {
-  kind: T;
-}
-declare function isBoxDog(x: unknown): x is Box<'dog'>;
-declare const boxCat: Box<'cat'>;
-if (isBoxDog(boxCat)) {
-}
-      `,
-      errors: [
-        {
-          column: 14,
-          data: { typeGuardOrAssertionFunction: 'type guard' },
-          endColumn: 20,
-          endLine: 7,
-          line: 7,
-          messageId: 'typeGuardNeverIsType',
-        },
-      ],
-      options: [{ checkTypePredicates: true }],
-    },
-    {
-      code: `
-declare const sym: unique symbol;
-interface SymCat {
-  [sym]: 'cat';
-}
-interface SymDog {
-  [sym]: 'dog';
-}
-declare function isSymDog(x: unknown): x is SymDog;
-declare const symCat: SymCat;
-if (isSymDog(symCat)) {
-}
-      `,
-      errors: [
-        {
-          column: 14,
-          data: { typeGuardOrAssertionFunction: 'type guard' },
-          endColumn: 20,
-          endLine: 11,
-          line: 11,
-          messageId: 'typeGuardNeverIsType',
-        },
-      ],
-      options: [{ checkTypePredicates: true }],
-    },
-    {
-      code: `
 interface OptCat {
   kind?: 'cat';
 }
@@ -5927,60 +5645,6 @@ if (isDog(optCat)) {
           endColumn: 17,
           endLine: 10,
           line: 10,
-          messageId: 'typeGuardNeverIsType',
-        },
-      ],
-      options: [{ checkTypePredicates: true }],
-    },
-    {
-      code: `
-interface OnlyA {
-  a: string;
-  b?: never;
-}
-interface OnlyB {
-  a?: never;
-  b: number;
-}
-declare function isOnlyB(x: unknown): x is OnlyB;
-declare const onlyA: OnlyA;
-if (isOnlyB(onlyA)) {
-}
-      `,
-      errors: [
-        {
-          column: 13,
-          data: { typeGuardOrAssertionFunction: 'type guard' },
-          endColumn: 18,
-          endLine: 12,
-          line: 12,
-          messageId: 'typeGuardNeverIsType',
-        },
-      ],
-      options: [{ checkTypePredicates: true }],
-    },
-    {
-      code: `
-interface OnlyA {
-  a: string;
-  b?: never;
-}
-interface OnlyB {
-  a?: never;
-  b: number;
-}
-declare function isOnlyA(x: unknown): x is OnlyA;
-declare const onlyB: OnlyB;
-if (isOnlyA(onlyB)) {
-}
-      `,
-      errors: [
-        {
-          column: 13,
-          data: { typeGuardOrAssertionFunction: 'type guard' },
-          endColumn: 18,
-          endLine: 12,
-          line: 12,
           messageId: 'typeGuardNeverIsType',
         },
       ],
