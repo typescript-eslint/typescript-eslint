@@ -9,6 +9,7 @@ import {
   getParserServices,
   getThisExpression,
   isTypeAnyType,
+  defineRuleListener,
 } from '../util';
 
 const enum State {
@@ -160,7 +161,7 @@ export default createRule<Options, MessageIds>({
       return state;
     }
 
-    return {
+    return defineRuleListener({
       // ignore MemberExpressions with ancestors of type `TSClassImplements` or `TSInterfaceHeritage`
       'MemberExpression:not(TSClassImplements MemberExpression, TSInterfaceHeritage MemberExpression)':
         checkMemberExpression,
@@ -201,6 +202,6 @@ export default createRule<Options, MessageIds>({
           });
         }
       },
-    };
+    });
   },
 });

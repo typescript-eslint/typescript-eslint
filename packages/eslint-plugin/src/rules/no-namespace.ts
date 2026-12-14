@@ -2,7 +2,7 @@ import type { TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule, isDefinitionFile } from '../util';
+import { createRule, isDefinitionFile, defineRuleListener } from '../util';
 
 export type Options = [
   {
@@ -59,10 +59,8 @@ export default createRule<Options, MessageIds>({
       return node.parent != null && isDeclaration(node.parent);
     }
 
-    return {
-      "TSModuleDeclaration[global!=true][id.type!='Literal']"(
-        node: TSESTree.TSModuleDeclaration,
-      ): void {
+    return defineRuleListener({
+      "TSModuleDeclaration[global!=true][id.type!='Literal']"(node): void {
         if (
           node.parent.type === AST_NODE_TYPES.TSModuleDeclaration ||
           (allowDefinitionFiles && isDefinitionFile(context.filename)) ||
@@ -76,6 +74,6 @@ export default createRule<Options, MessageIds>({
           messageId: 'moduleSyntaxIsPreferred',
         });
       },
-    };
+    });
   },
 });

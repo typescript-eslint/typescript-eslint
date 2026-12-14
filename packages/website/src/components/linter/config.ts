@@ -3,6 +3,7 @@ import type { FlatConfig } from '@typescript-eslint/utils/ts-eslint';
 
 export const defaultParseSettings: ParseSettings = {
   allowInvalidAST: false,
+  backend: 'classic',
   code: '',
   codeFullText: '',
   comment: true,
@@ -23,6 +24,7 @@ export const defaultParseSettings: ParseSettings = {
   projects: new Map(),
   projectService: undefined,
   range: true,
+  runExternalCode: false,
   singleRun: false,
   suppressDeprecatedPropertyWarnings: false,
   tokens: [],

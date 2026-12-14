@@ -1,3 +1,5 @@
+import * as path from 'node:path';
+
 import rule from '../../src/rules/no-base-to-string';
 import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
 
@@ -138,6 +140,38 @@ declare const a: {
 };
 
 \`\${a}\`;
+    `,
+    `
+class Foo {
+  [Symbol.toPrimitive](): string {
+    return 'bar';
+  }
+}
+
+String(new Foo());
+    `,
+    `
+class Foo {
+  [Symbol.toPrimitive] = (): string => 'bar';
+}
+
+String(new Foo());
+    `,
+    `
+const foo = {
+  [Symbol.toPrimitive](): string {
+    return 'bar';
+  },
+};
+
+String(foo);
+    `,
+    `
+declare const a: {
+  [Symbol.toPrimitive]: () => string;
+};
+
+a.toString();
     `,
     `
 declare const a: {
@@ -839,6 +873,27 @@ declare const x: any;
   invalid: [
     {
       code: `
+class Foo {
+  [Symbol.iterator](): Iterator<string> {
+    return [][Symbol.iterator]();
+  }
+}
+
+String(new Foo());
+      `,
+      errors: [
+        {
+          column: 8,
+          data: { certainty: 'will', name: 'new Foo()' },
+          endColumn: 17,
+          endLine: 8,
+          line: 8,
+          messageId: 'baseToString',
+        },
+      ],
+    },
+    {
+      code: `
 declare const x: unknown;
 \`\${x})\`;
       `,
@@ -1453,9 +1508,7 @@ array.join('');
       ],
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.noUncheckedIndexedAccess.json',
-          projectService: false,
-          tsconfigRootDir: rootDir,
+          tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
         },
       },
     },
@@ -1718,9 +1771,7 @@ String(array);
       ],
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.noUncheckedIndexedAccess.json',
-          projectService: false,
-          tsconfigRootDir: rootDir,
+          tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
         },
       },
     },
@@ -2028,9 +2079,7 @@ array.toString();
       ],
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.noUncheckedIndexedAccess.json',
-          projectService: false,
-          tsconfigRootDir: rootDir,
+          tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
         },
       },
     },
@@ -2293,9 +2342,7 @@ const array = ['string', { foo: 'bar' }];
       ],
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.noUncheckedIndexedAccess.json',
-          projectService: false,
-          tsconfigRootDir: rootDir,
+          tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
         },
       },
     },

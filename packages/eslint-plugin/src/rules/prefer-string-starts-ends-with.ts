@@ -18,6 +18,7 @@ import {
   nullThrows,
   NullThrowsReasons,
   skipChainExpression,
+  defineRuleListener,
 } from '../util';
 
 const EQ_OPERATORS = /^[=!]=/;
@@ -251,12 +252,13 @@ export default createRule<Options, MessageIds>({
     /**
      * Parse a given `RegExp` pattern to that string if it's a static string.
      * @param pattern The RegExp pattern text to parse.
-     * @param unicode Whether the RegExp is unicode.
+     * @param flags The RegExp's flags, of which `u` and `v` change how the pattern parses.
      */
-    function parseRegExpText(pattern: string, unicode: boolean): string | null {
+    function parseRegExpText(pattern: string, flags: string): string | null {
       // Parse it.
       const ast = regexpp.parsePattern(pattern, undefined, undefined, {
-        unicode,
+        unicode: flags.includes('u'),
+        unicodeSets: flags.includes('v'),
       });
       if (ast.alternatives.length !== 1) {
         return null;
@@ -304,7 +306,7 @@ export default createRule<Options, MessageIds>({
         return null;
       }
 
-      const text = parseRegExpText(source, flags.includes('u'));
+      const text = parseRegExpText(source, flags);
       if (text == null) {
         return null;
       }
@@ -388,7 +390,7 @@ export default createRule<Options, MessageIds>({
         : node.parent;
     }
 
-    return {
+    return defineRuleListener({
       // foo[0] === "a"
       // foo.charAt(0) === "a"
       // foo[foo.length - 1] === "a"
@@ -682,7 +684,7 @@ export default createRule<Options, MessageIds>({
       // /^bar/.test(foo)
       // /bar$/.test(foo)
       'CallExpression > MemberExpression.callee[property.name="test"][computed=false]'(
-        node: TSESTree.MemberExpression,
+        node,
       ): void {
         const callNode = getParent(node) as TSESTree.CallExpression;
         const parsed =
@@ -720,6 +722,6 @@ export default createRule<Options, MessageIds>({
           },
         });
       },
-    };
+    });
   },
 });

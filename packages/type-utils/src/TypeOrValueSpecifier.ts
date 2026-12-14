@@ -4,6 +4,7 @@ import type * as ts from 'typescript';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 import * as tsutils from 'ts-api-utils';
 
+import { patternMatches } from './typeOrValueSpecifiers/patternMatches';
 import { specifierNameMatches } from './typeOrValueSpecifiers/specifierNameMatches';
 import { specifierSourceMatches } from './typeOrValueSpecifiers/specifierSourceMatches';
 import { typeDeclaredInPackageDeclarationFile } from './typeOrValueSpecifiers/typeDeclaredInPackageDeclarationFile';
@@ -16,7 +17,7 @@ export interface FileSpecifier {
   from: 'file';
 
   /**
-   * Type or value name(s) to match on.
+   * Type or value name(s) to match on, as exact strings or regex literal strings such as `"/^Foo/u"`.
    */
   name: string | string[];
 
@@ -34,7 +35,7 @@ export interface LibSpecifier {
   from: 'lib';
 
   /**
-   * Type or value name(s) to match on.
+   * Type or value name(s) to match on, as exact strings or regex literal strings such as `"/^Foo/u"`.
    */
   name: string | string[];
 }
@@ -47,12 +48,12 @@ export interface PackageSpecifier {
   from: 'package';
 
   /**
-   * Type or value name(s) to match on.
+   * Type or value name(s) to match on, as exact strings or regex literal strings such as `"/^Foo/u"`.
    */
   name: string | string[];
 
   /**
-   * Package name the type or value must be declared in.
+   * Package name the type or value must be declared in, or a regex literal string tested against package names.
    */
   package: string;
 }
@@ -261,10 +262,6 @@ export const typeMatchesSomeSpecifier = (
 ): boolean =>
   specifiers.some(specifier => typeMatchesSpecifier(type, specifier, program));
 
-const getSpecifierNames = (specifierName: string | string[]): string[] => {
-  return typeof specifierName === 'string' ? [specifierName] : specifierName;
-};
-
 const getStaticName = (node: TSESTree.Node): string | undefined => {
   if (
     node.type === AST_NODE_TYPES.Identifier ||
@@ -293,10 +290,10 @@ export function valueMatchesSpecifier(
   }
 
   if (typeof specifier === 'string') {
-    return specifier === staticName;
+    return patternMatches(specifier, staticName);
   }
 
-  if (!getSpecifierNames(specifier.name).includes(staticName)) {
+  if (!patternMatches(specifier.name, staticName)) {
     return false;
   }
 
