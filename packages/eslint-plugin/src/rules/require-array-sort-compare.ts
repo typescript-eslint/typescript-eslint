@@ -9,6 +9,7 @@ import {
   getParserServices,
   getTypeName,
   isStaticMemberAccessOfValue,
+  defineRuleListener,
 } from '../util';
 
 export type Options = [
@@ -98,10 +99,10 @@ export default createRule<Options, MessageIds>({
       }
     }
 
-    return {
+    return defineRuleListener({
       'CallExpression[arguments.length=0] > MemberExpression':
         checkSortArgument,
-    };
+    });
   },
 });
 

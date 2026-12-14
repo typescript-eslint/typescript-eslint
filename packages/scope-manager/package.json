@@ -1,6 +1,6 @@
 {
   "name": "@typescript-eslint/scope-manager",
-  "version": "8.72.2",
+  "version": "8.75.0",
   "description": "TypeScript scope analyser for ESLint",
   "files": [
     "dist",
@@ -27,7 +27,7 @@
   "bugs": {
     "url": "https://github.com/typescript-eslint/typescript-eslint/issues"
   },
-  "homepage": "https://typescript-eslint.io/packages/scope-manager",
+  "homepage": "https://typescript-eslint.io/packages/scope-manager/",
   "license": "MIT",
   "keywords": [
     "eslint",
@@ -44,6 +44,7 @@
     "test": "pnpm -w exec nx test",
     "typecheck": "pnpm -w exec nx typecheck",
     "typecheck:tsc6": "pnpm -w exec nx typecheck:tsc6",
+    "typecheck:tsrs": "pnpm -w exec nx typecheck:tsrs",
     "attw-check": "pnpm -w exec nx attw-check"
   },
   "dependencies": {
@@ -53,7 +54,6 @@
   "devDependencies": {
     "@typescript-eslint/typescript-estree": "workspace:*",
     "@typescript/native": "catalog:",
-    "@vitest/coverage-v8": "catalog:",
     "@vitest/pretty-format": "catalog:",
     "eslint": "catalog:",
     "glob": "catalog:",
@@ -76,6 +76,7 @@
         "command": "eslint"
       },
       "typecheck:tsc6": {},
+      "typecheck:tsrs": {},
       "attw-check": {}
     }
   }
