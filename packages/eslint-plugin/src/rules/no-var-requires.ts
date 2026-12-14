@@ -2,7 +2,7 @@ import type { TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES, ASTUtils } from '@typescript-eslint/utils';
 
-import { createRule, getStaticStringValue } from '../util';
+import { createRule, getStaticStringValue, defineRuleListener } from '../util';
 
 export type Options = [
   {
@@ -67,10 +67,8 @@ export default createRule<Options, MessageIds>({
       );
     }
 
-    return {
-      'CallExpression[callee.name="require"]'(
-        node: TSESTree.CallExpression,
-      ): void {
+    return defineRuleListener({
+      'CallExpression[callee.name="require"]'(node): void {
         if (node.arguments[0] && isStringOrTemplateLiteral(node.arguments[0])) {
           const argValue = getStaticStringValue(node.arguments[0]);
           if (typeof argValue === 'string' && isImportPathAllowed(argValue)) {
@@ -105,6 +103,6 @@ export default createRule<Options, MessageIds>({
           }
         }
       },
-    };
+    });
   },
 });

@@ -4,7 +4,12 @@ import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
-import { createRule, getParserServices, matchesTypeOrBaseType } from '../util';
+import {
+  createRule,
+  getParserServices,
+  matchesTypeOrBaseType,
+  defineRuleListener,
+} from '../util';
 
 export default createRule({
   name: 'no-unsafe-class-instance-assignment',
@@ -308,7 +313,7 @@ export default createRule({
       }
     }
 
-    return {
+    return defineRuleListener({
       ArrayExpression(node) {
         for (const element of node.elements) {
           if (element && element.type !== AST_NODE_TYPES.SpreadElement) {
@@ -347,9 +352,7 @@ export default createRule({
       'ObjectExpression > Property'(node: TSESTree.ObjectExpressionProperty) {
         checkSite(node.value);
       },
-      'PropertyDefinition, AccessorProperty'(
-        node: TSESTree.AccessorProperty | TSESTree.PropertyDefinition,
-      ) {
+      'PropertyDefinition, AccessorProperty'(node) {
         if (node.value) {
           checkSite(node.value);
         }
@@ -362,12 +365,7 @@ export default createRule({
       SequenceExpression(node) {
         checkSite(node.expressions[node.expressions.length - 1]);
       },
-      'TSAsExpression, TSSatisfiesExpression, TSTypeAssertion'(
-        node:
-          | TSESTree.TSAsExpression
-          | TSESTree.TSSatisfiesExpression
-          | TSESTree.TSTypeAssertion,
-      ) {
+      'TSAsExpression, TSSatisfiesExpression, TSTypeAssertion'(node) {
         checkSite(node.expression);
       },
       VariableDeclarator(node) {
@@ -380,6 +378,6 @@ export default createRule({
           checkSite(node.argument);
         }
       },
-    };
+    });
   },
 });
