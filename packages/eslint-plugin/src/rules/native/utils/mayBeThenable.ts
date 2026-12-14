@@ -4,10 +4,12 @@ import type {
   Type,
 } from '@typescript/native/sync';
 
-import { all } from '@typescript/native/sync';
+import { EXPERIMENTAL_getNativeModules } from '@typescript-eslint/utils';
 
 import { getUnionConstituents } from './constituents';
 import { getApparentType, getThenProperty } from './typeGetters';
+
+const { all } = EXPERIMENTAL_getNativeModules().sync;
 
 /**
  * A loose `tsutils.isThenableType` (only checks for a `then` property), never

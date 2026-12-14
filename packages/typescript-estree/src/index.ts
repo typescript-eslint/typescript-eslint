@@ -1,6 +1,10 @@
 export * from './clear-caches';
 export * from './create-program/getScriptKind';
 export { getCanonicalFileName } from './create-program/shared';
+export {
+  EXPERIMENTAL_getNativeModules,
+  type NativeModules as EXPERIMENTAL_NativeModules,
+} from './native/nativeModules';
 export { createProgramFromConfigFile as createProgram } from './create-program/useProvidedPrograms';
 export * from './getModifiers';
 export { TSError } from './node-utils';

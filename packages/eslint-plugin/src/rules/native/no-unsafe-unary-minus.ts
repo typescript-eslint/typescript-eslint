@@ -1,12 +1,16 @@
 import type { TSESTree, ESLintUtils } from '@typescript-eslint/utils';
 
-import { AST_NODE_TYPES } from '@typescript-eslint/utils';
-import { TypeFlags } from '@typescript/native/sync';
+import {
+  AST_NODE_TYPES,
+  EXPERIMENTAL_getNativeModules,
+} from '@typescript-eslint/utils';
 
 import type { MessageIds, Options } from '../no-unsafe-unary-minus';
 
 import { getUnionConstituents } from './utils/constituents';
 import { deferListenersByType } from './utils/deferListenersByType';
+
+const { TypeFlags } = EXPERIMENTAL_getNativeModules().sync;
 
 type Create = ESLintUtils.RuleCreateAndOptions<Options, MessageIds>['create'];
 

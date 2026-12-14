@@ -1,6 +1,8 @@
 import type { Type } from '@typescript/native/sync';
 
-import { TypeFlags } from '@typescript/native/sync';
+import { EXPERIMENTAL_getNativeModules } from '@typescript-eslint/utils';
+
+const { TypeFlags } = EXPERIMENTAL_getNativeModules().sync;
 
 export function isTypeAnyType(type: Type): boolean {
   return !!(type.flags & TypeFlags.Any);

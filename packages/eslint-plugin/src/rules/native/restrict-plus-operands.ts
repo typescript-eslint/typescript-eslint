@@ -1,16 +1,21 @@
 import type { TSESTree, ESLintUtils } from '@typescript-eslint/utils';
-import type { Type } from '@typescript/native/sync';
+import type {
+  Type,
+  TypeFlags as NativeTypeFlags,
+} from '@typescript/native/sync';
 
-import { TypeFlags } from '@typescript/native/sync';
+import { EXPERIMENTAL_getNativeModules } from '@typescript-eslint/utils';
 
 import type { MessageIds, Options } from '../restrict-plus-operands';
 
 import { EXPERIMENTAL_getNativeParserServices } from '../../util';
 import { deferListeners } from './utils/deferListeners';
 
+const { TypeFlags } = EXPERIMENTAL_getNativeModules().sync;
+
 type Create = ESLintUtils.RuleCreateAndOptions<Options, MessageIds>['create'];
 
-const KINDS: readonly TypeFlags[] = [
+const KINDS: readonly NativeTypeFlags[] = [
   TypeFlags.BigInt | TypeFlags.BigIntLiteral,
   TypeFlags.Number | TypeFlags.NumberLiteral,
   TypeFlags.String | TypeFlags.StringLiteral,
@@ -59,6 +64,6 @@ export function createNative(createDefault: Create): Create {
 }
 
 /** Which of `KINDS` the type's base literal type is, if one of them. */
-function getKind(type: Type): TypeFlags | undefined {
+function getKind(type: Type): NativeTypeFlags | undefined {
   return KINDS.find(kind => type.flags & kind && !(type.flags & ~kind));
 }

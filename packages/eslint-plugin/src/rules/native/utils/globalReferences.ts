@@ -5,9 +5,11 @@ import type {
   Type,
 } from '@typescript/native/sync';
 
-import { SymbolFlags } from '@typescript/native/sync';
+import { EXPERIMENTAL_getNativeModules } from '@typescript-eslint/utils';
 
 import { getSymbol } from './typeGetters';
+
+const { SymbolFlags } = EXPERIMENTAL_getNativeModules().sync;
 
 // Global type symbols by name (e.g. `Promise`), resolved once per checker.
 const globalSymbolsByChecker = new WeakMap<

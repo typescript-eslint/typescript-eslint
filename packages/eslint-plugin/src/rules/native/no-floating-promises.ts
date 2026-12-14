@@ -1,7 +1,9 @@
 import type { TSESTree, ESLintUtils } from '@typescript-eslint/utils';
 
-import { AST_NODE_TYPES } from '@typescript-eslint/utils';
-import { all } from '@typescript/native/sync';
+import {
+  AST_NODE_TYPES,
+  EXPERIMENTAL_getNativeModules,
+} from '@typescript-eslint/utils';
 
 import type { MessageId, Options } from '../no-floating-promises';
 
@@ -13,6 +15,8 @@ import { getUnionConstituents } from './utils/constituents';
 import { deferListenersByType } from './utils/deferListenersByType';
 import { mayBeThenable } from './utils/mayBeThenable';
 import { getApparentType } from './utils/typeGetters';
+
+const { all } = EXPERIMENTAL_getNativeModules().sync;
 
 type Create = ESLintUtils.RuleCreateAndOptions<Options, MessageId>['create'];
 

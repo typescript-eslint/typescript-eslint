@@ -6,8 +6,10 @@ import type {
   Type,
 } from '@typescript/native/sync';
 
-import { AST_NODE_TYPES } from '@typescript-eslint/utils';
-import { all } from '@typescript/native/sync';
+import {
+  AST_NODE_TYPES,
+  EXPERIMENTAL_getNativeModules,
+} from '@typescript-eslint/utils';
 
 import type { MessageId, Options } from '../no-misused-promises';
 
@@ -18,6 +20,8 @@ import { getUnionConstituents } from './utils/constituents';
 import { deferListeners } from './utils/deferListeners';
 import { mayBeThenable } from './utils/mayBeThenable';
 import { getApparentType } from './utils/typeGetters';
+
+const { all } = EXPERIMENTAL_getNativeModules().sync;
 
 type Create = ESLintUtils.RuleCreateAndOptions<Options, MessageId>['create'];
 

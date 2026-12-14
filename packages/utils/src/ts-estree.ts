@@ -13,3 +13,6 @@ export type {
   ParserServicesWithoutTypeInformation,
   ParserServicesWithTypeInformation,
 } from '@typescript-eslint/typescript-estree';
+
+export { EXPERIMENTAL_getNativeModules } from '@typescript-eslint/typescript-estree';
+export type { EXPERIMENTAL_NativeModules } from '@typescript-eslint/typescript-estree';

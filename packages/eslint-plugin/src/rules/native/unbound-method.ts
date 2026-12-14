@@ -1,9 +1,11 @@
 import type { TSESTree, ESLintUtils } from '@typescript-eslint/utils';
+import type { SyntaxKind as NativeSyntaxKind } from '@typescript/native/ast';
 import type { APIRequestGenerator, Type } from '@typescript/native/sync';
 
-import { AST_NODE_TYPES } from '@typescript-eslint/utils';
-import { SyntaxKind } from '@typescript/native/ast';
-import { all } from '@typescript/native/sync';
+import {
+  AST_NODE_TYPES,
+  EXPERIMENTAL_getNativeModules,
+} from '@typescript-eslint/utils';
 
 import type { MessageIds, Options } from '../unbound-method';
 
@@ -14,6 +16,9 @@ import {
   getUnionConstituents,
 } from './utils/constituents';
 import { deferListeners } from './utils/deferListeners';
+
+const { SyntaxKind } = EXPERIMENTAL_getNativeModules().ast;
+const { all } = EXPERIMENTAL_getNativeModules().sync;
 
 type Create = ESLintUtils.RuleCreateAndOptions<Options, MessageIds>['create'];
 
@@ -81,7 +86,7 @@ export function createNative(createDefault: Create): Create {
 }
 
 /** Declarations the rule may report: methods, and properties that may hold a function. */
-const METHOD_LIKE_KINDS = new Set<SyntaxKind>([
+const METHOD_LIKE_KINDS = new Set<NativeSyntaxKind>([
   SyntaxKind.MethodDeclaration,
   SyntaxKind.MethodSignature,
   SyntaxKind.PropertyAssignment,
