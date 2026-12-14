@@ -6,7 +6,7 @@ interface UnitTestsGroup {
 }
 
 interface ProjectServiceGroup {
-  backend: 'classic' | 'tsgo';
+  backend: 'classic' | 'tsgo' | 'tsrs';
   os: 'ubuntu-latest' | 'windows-latest';
   projects: string[];
 }
@@ -24,8 +24,8 @@ const PROJECT_SERVICE_PACKAGES = [
   'typescript-estree',
 ];
 
-// Packages that should also be tested with the experimental tsgo backend, alongside `eslint-plugin`.
-const TSGO_PACKAGES = [...PROJECT_SERVICE_PACKAGES, 'type-utils'];
+// Packages that should also be tested with the experimental native backends, alongside `eslint-plugin`.
+const NATIVE_PACKAGES = [...PROJECT_SERVICE_PACKAGES, 'type-utils'];
 
 // Packages whose fixture snapshots are regenerated from scratch to check that they're clean.
 const SNAPSHOT_CHECK_PACKAGES = ['ast-spec', 'scope-manager'];
@@ -92,7 +92,7 @@ const toMatrix = (
     }));
 
 function toProjectServiceMatrix(affected: string[]): ProjectServiceGroup[] {
-  const tsgoPackages = TSGO_PACKAGES.filter(pkg => affected.includes(pkg));
+  const nativePackages = NATIVE_PACKAGES.filter(pkg => affected.includes(pkg));
   const groups: ProjectServiceGroup[] = [
     {
       backend: 'classic',
@@ -102,12 +102,17 @@ function toProjectServiceMatrix(affected: string[]): ProjectServiceGroup[] {
     {
       backend: 'tsgo',
       os: 'ubuntu-latest',
-      projects: tsgoPackages,
+      projects: nativePackages,
+    },
+    {
+      backend: 'tsrs',
+      os: 'ubuntu-latest',
+      projects: nativePackages,
     },
     {
       backend: 'tsgo',
       os: 'windows-latest',
-      projects: tsgoPackages.filter(
+      projects: nativePackages.filter(
         pkg => !WINDOWS_EXCLUDED_PACKAGES.includes(pkg),
       ),
     },
