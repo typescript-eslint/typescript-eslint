@@ -232,7 +232,6 @@ export default createRule({
                 !tsutils.isIntrinsicStringType(indexKeyType) &&
                 (keyMatchesType(key, indexKeyType) ||
                   (tsutils.isIntrinsicNumberType(indexKeyType) &&
-                    !key.numeric &&
                     typeof name === 'string' &&
                     isNumericLiteralName(name))),
               tsutils.isIntrinsicStringType,
@@ -314,14 +313,8 @@ export default createRule({
     ): Generator<UnusedMember> {
       const keysNode = typeNode.typeArguments?.params.at(0);
       const valueNode = typeNode.typeArguments?.params.at(1);
-      const keyConstituents =
-        keysNode?.type === AST_NODE_TYPES.TSUnionType
-          ? keysNode.types
-          : keysNode?.type === AST_NODE_TYPES.TSLiteralType
-            ? [keysNode]
-            : undefined;
       if (
-        !keyConstituents ||
+        !keysNode ||
         !valueNode ||
         !isBuiltinTypeAliasLike(
           services.program,
@@ -338,6 +331,10 @@ export default createRule({
       }
 
       const destructuredKeys = [...keys.values()].flat();
+      const keyConstituents =
+        keysNode.type === AST_NODE_TYPES.TSUnionType
+          ? keysNode.types
+          : [keysNode];
 
       for (const constituent of keyConstituents) {
         if (constituent.type !== AST_NODE_TYPES.TSLiteralType) {
@@ -383,11 +380,8 @@ export default createRule({
     ): Generator<UnusedMember> {
       for (const [index, element] of pattern.elements.entries()) {
         const member = typeNode.elementTypes.at(index);
-        // Pattern positions stop lining up with tuple elements after a rest.
-        if (
-          member?.type === AST_NODE_TYPES.TSRestType ||
-          element?.type === AST_NODE_TYPES.RestElement
-        ) {
+        // Tuple elements after a rest element don't have fixed positions.
+        if (member?.type === AST_NODE_TYPES.TSRestType) {
           return;
         }
 
