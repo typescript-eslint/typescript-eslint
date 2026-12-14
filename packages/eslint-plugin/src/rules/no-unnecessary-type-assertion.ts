@@ -461,23 +461,6 @@ export default createRule<Options, MessageIds>({
       cast: ts.Type,
       comparisonStack: [ts.Type, ts.Type][] = [],
     ): boolean {
-      const hasSameOptionality = (
-        uncast: ts.Symbol,
-        cast: ts.Symbol,
-      ): boolean => {
-        const uncastDeclaration = uncast.valueDeclaration;
-        const castDeclaration = cast.valueDeclaration;
-
-        if (!uncastDeclaration || !castDeclaration) {
-          return false;
-        }
-
-        return (
-          isOptionalParameterDeclaration(uncastDeclaration) ===
-          isOptionalParameterDeclaration(castDeclaration)
-        );
-      };
-
       const isSignatureEquivalent = (
         uncast: ts.Signature,
         cast: ts.Signature,
@@ -1315,6 +1298,20 @@ export default createRule<Options, MessageIds>({
     };
   },
 });
+
+function hasSameOptionality(uncast: ts.Symbol, cast: ts.Symbol): boolean {
+  const uncastDeclaration = uncast.valueDeclaration;
+  const castDeclaration = cast.valueDeclaration;
+
+  if (!uncastDeclaration || !castDeclaration) {
+    return false;
+  }
+
+  return (
+    isOptionalParameterDeclaration(uncastDeclaration) ===
+    isOptionalParameterDeclaration(castDeclaration)
+  );
+}
 
 function isOptionalParameterDeclaration(decl: ts.Declaration): boolean {
   return (
