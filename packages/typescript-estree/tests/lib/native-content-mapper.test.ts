@@ -1,6 +1,7 @@
 import type { TSESTree } from '@typescript-eslint/types';
 
 import { parseAndGenerateServices } from '../../src/index.js';
+import { nativeBackendName } from '../test-utils/nativeBackend.js';
 import { isolateNativeBackend, nativePath } from './nativeTestUtils';
 
 isolateNativeBackend();
@@ -17,7 +18,7 @@ function totalType(runExternalCode: boolean) {
     {
       filePath: nativePath(fixtures, 'file.ts'),
       projectService: {
-        EXPERIMENTAL_backend: { runExternalCode, type: 'tsgo' },
+        EXPERIMENTAL_backend: { runExternalCode, type: nativeBackendName },
       },
       tsconfigRootDir: fixtures,
     },
