@@ -138,7 +138,7 @@ export default createRule({
       typeParameter: ts.TypeParameter,
     ): number {
       const cached = typeParameterVarianceCache.get(typeParameter);
-      if (cached !== undefined) {
+      if (cached != null) {
         return cached;
       }
 
