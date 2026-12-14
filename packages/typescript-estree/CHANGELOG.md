@@ -1,3 +1,26 @@
+## 8.76.0 (2026-12-14)
+
+### 🚀 Features
+
+- **typescript-estree:** add tsrs as an experimental native backend ([#13359](https://github.com/typescript-eslint/typescript-eslint/pull/13359))
+- **typescript-estree:** add `runExternalCode` option to `projectService.EXPERIMENTAL_backend` for tsgo ([#13174](https://github.com/typescript-eslint/typescript-eslint/pull/13174))
+
+### 🩹 Fixes
+
+- **eslint-plugin:** [no-deprecated] handle overloads and declaration merging ([#13316](https://github.com/typescript-eslint/typescript-eslint/pull/13316))
+- **typescript-estree:** don't reload project service when extraFileExtensions differ between files ([#13323](https://github.com/typescript-eslint/typescript-eslint/pull/13323))
+- **typescript-estree:** don't force allowJs and checkJs on watch programs ([#13115](https://github.com/typescript-eslint/typescript-eslint/pull/13115))
+
+### ❤️ Thank You
+
+- Anders Kaseorg @andersk
+- Evyatar Daud @StyleShit
+- Josh Goldberg
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.76.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning/) and [releases](https://typescript-eslint.io/users/releases/) on our website.
+
 ## 8.75.0 (2026-12-07)
 
 ### 🩹 Fixes
