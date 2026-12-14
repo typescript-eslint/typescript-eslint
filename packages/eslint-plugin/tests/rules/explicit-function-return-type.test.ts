@@ -703,6 +703,21 @@ const f = (gotcha: ObjectWithCallback = { callback: () => {} }): void => {};
   invalid: [
     {
       code: `
+declare const obj: { fn: () => void };
+[obj.fn = () => {}] = [];
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 16,
+          endLine: 3,
+          line: 3,
+          messageId: 'missingReturnType',
+        },
+      ],
+    },
+    {
+      code: `
 function test(a: number, b: number) {
   return;
 }
