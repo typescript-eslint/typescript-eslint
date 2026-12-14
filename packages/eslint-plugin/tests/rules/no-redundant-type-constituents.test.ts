@@ -184,6 +184,30 @@ type T = string[] | Strings;
     'type T = ({ value: string } | number)[] | [{ value: any }];',
     'type T = string[] | [unknown];',
     'type T = never[] | [string];',
+    'type T = { value: string }[] | [{ value: string }];',
+    'type T = (string | number)[] | [string];',
+    'type T = unknown[] | [string];',
+    'type T = string[] | [never];',
+    'type T = (new () => string)[] | [new () => any];',
+    `
+interface A {
+  a: A;
+  b: A;
+  c: A;
+  d: A;
+  e: A;
+  v: string;
+}
+interface B {
+  a: B;
+  b: B;
+  c: B;
+  d: B;
+  e: B;
+  v: string;
+}
+type T = B[] | [A];
+    `,
   ],
 
   invalid: [
@@ -194,32 +218,6 @@ type T = string[] | Strings;
           column: 23,
           data: { container: 'union', typeName: '[string[]]' },
           endColumn: 33,
-          endLine: 1,
-          line: 1,
-          messageId: 'overridden',
-        },
-      ],
-    },
-    {
-      code: 'type T = { value: string }[] | [{ value: string }];',
-      errors: [
-        {
-          column: 32,
-          data: { container: 'union', typeName: '[{ value: string; }]' },
-          endColumn: 51,
-          endLine: 1,
-          line: 1,
-          messageId: 'overridden',
-        },
-      ],
-    },
-    {
-      code: 'type T = (string | number)[] | [string];',
-      errors: [
-        {
-          column: 32,
-          data: { container: 'union', typeName: '[string]' },
-          endColumn: 40,
           endLine: 1,
           line: 1,
           messageId: 'overridden',
@@ -481,32 +479,6 @@ type T = string[] | U;
           endColumn: 22,
           endLine: 3,
           line: 3,
-          messageId: 'overridden',
-        },
-      ],
-    },
-    {
-      code: 'type T = unknown[] | [string];',
-      errors: [
-        {
-          column: 22,
-          data: { container: 'union', typeName: '[string]' },
-          endColumn: 30,
-          endLine: 1,
-          line: 1,
-          messageId: 'overridden',
-        },
-      ],
-    },
-    {
-      code: 'type T = string[] | [never];',
-      errors: [
-        {
-          column: 21,
-          data: { container: 'union', typeName: '[never]' },
-          endColumn: 28,
-          endLine: 1,
-          line: 1,
           messageId: 'overridden',
         },
       ],
