@@ -178,6 +178,20 @@ function describeLiteralTypeNode(typeNode: TSESTree.TypeNode): string {
   return 'literal type';
 }
 
+/**
+ * A tuple in a type parameter constraint makes TypeScript infer a tuple instead of an array
+ * (`T extends readonly unknown[] | []`), so it isn't redundant there.
+ */
+function isInTypeParameterConstraint(node: TSESTree.Node): boolean {
+  for (let current = node; current.parent; current = current.parent) {
+    if (current.parent.type === AST_NODE_TYPES.TSTypeParameter) {
+      return current.parent.constraint === current;
+    }
+  }
+
+  return false;
+}
+
 function isNodeInsideReturnType(node: TSESTree.TSUnionType): boolean {
   return (
     node.parent.type === AST_NODE_TYPES.TSTypeAnnotation &&
