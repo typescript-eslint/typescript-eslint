@@ -11,6 +11,7 @@ import {
   getThisExpression,
   isBuiltinSymbolLike,
   isTypeAnyType,
+  defineRuleListener,
 } from '../util';
 
 export type MessageIds =
@@ -137,19 +138,17 @@ export default createRule<[], MessageIds>({
       }
     }
 
-    return {
-      'CallExpression > *.callee'(
-        node: TSESTree.CallExpression['callee'],
-      ): void {
+    return defineRuleListener({
+      'CallExpression > *.callee'(node): void {
         checkCall(node, node, 'unsafeCall', 'errorCall');
       },
       NewExpression(node): void {
         checkCall(node.callee, node, 'unsafeNew', 'errorNew');
       },
-      'TaggedTemplateExpression > *.tag'(node: TSESTree.Node): void {
+      'TaggedTemplateExpression > *.tag'(node): void {
         checkCall(node, node, 'unsafeTemplateTag', 'errorTemplateTag');
       },
-    };
+    });
   },
 
   EXPERIMENTAL_createNative: createDefault => {

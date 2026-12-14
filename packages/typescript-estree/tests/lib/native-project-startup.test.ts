@@ -14,6 +14,7 @@ afterEach(() => {
 async function importWithNative(API: unknown) {
   vi.resetModules();
   vi.doMock('@typescript/native/sync', () => ({ API }));
+  await import('../../src/native/backends/tsgoModules.js');
   return (await import('../../src/native/createNativeProjectService.js'))
     .createNativeProjectService;
 }
@@ -32,6 +33,57 @@ it.each([
 
   expect(options).toHaveLength(1);
   expect((options[0] as { cwd: string }).cwd).toBe(expected);
+});
+
+it.each([
+  [undefined, false],
+  [false, false],
+  [true, true],
+])(
+  'passes runExternalCode to the compiler process when requested as %s',
+  async (requested, expected) => {
+    const options: unknown[] = [];
+    function API(apiOptions: unknown): void {
+      options.push(apiOptions);
+    }
+    const createNativeProjectService = await importWithNative(API);
+
+    createNativeProjectService(undefined, requested);
+
+    expect(options).toHaveLength(1);
+    expect((options[0] as { runExternalCode: boolean }).runExternalCode).toBe(
+      expected,
+    );
+  },
+);
+
+it('passes runExternalCode from the backend options to the compiler process', async () => {
+  const options: unknown[] = [];
+  function API(apiOptions: unknown): void {
+    options.push(apiOptions);
+    throw new Error('Stopped after recording options.');
+  }
+  vi.resetModules();
+  vi.doMock('@typescript/native/sync', async importOriginal => ({
+    ...(await importOriginal<typeof NativeSync>()),
+    API,
+  }));
+  await import('../../src/native/backends/tsgoModules.js');
+  const { parseAndGenerateNativeServices } =
+    await import('../../src/native/parseAndGenerateNativeServices.js');
+  const { createParseSettings } =
+    await import('../../src/parseSettings/createParseSettings.js');
+  const parseSettings = createParseSettings('', {
+    filePath: path.join(fixtures, 'file.ts'),
+    projectService: {
+      EXPERIMENTAL_backend: { runExternalCode: true, type: 'tsgo' },
+    },
+  });
+
+  expect(() => parseAndGenerateNativeServices(parseSettings)).toThrow(
+    'Stopped after recording options.',
+  );
+  expect(options).toEqual([expect.objectContaining({ runExternalCode: true })]);
 });
 
 it('opens the next file after the native process exits between files', async () => {

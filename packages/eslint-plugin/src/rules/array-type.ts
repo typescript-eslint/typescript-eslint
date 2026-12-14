@@ -2,7 +2,7 @@ import type { TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule, isParenthesized } from '../util';
+import { createRule, isParenthesized, defineRuleListener } from '../util';
 
 /**
  * Check whatever node can be considered as simple
@@ -156,7 +156,7 @@ export default createRule<Options, MessageIds>({
       return 'T';
     }
 
-    return {
+    return defineRuleListener({
       TSArrayType(node): void {
         const isReadonly =
           node.parent.type === AST_NODE_TYPES.TSTypeOperator &&
@@ -293,6 +293,6 @@ export default createRule<Options, MessageIds>({
           },
         });
       },
-    };
+    });
   },
 });

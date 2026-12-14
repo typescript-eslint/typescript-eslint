@@ -15,6 +15,7 @@ import {
   MemberNameType,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 
 export type MessageIds =
@@ -1184,7 +1185,7 @@ export default createRule<Options, MessageIds>({
 
     // https://github.com/typescript-eslint/typescript-eslint/issues/5439
     /* eslint-disable @typescript-eslint/no-non-null-assertion */
-    return {
+    return defineRuleListener({
       ClassDeclaration(node): void {
         validateMembersOrder(
           node.body.body,
@@ -1218,7 +1219,7 @@ export default createRule<Options, MessageIds>({
           false,
         );
       },
-    };
+    });
     /* eslint-enable @typescript-eslint/no-non-null-assertion */
   },
 });

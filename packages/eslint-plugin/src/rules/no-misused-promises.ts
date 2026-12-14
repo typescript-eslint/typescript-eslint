@@ -15,6 +15,7 @@ import {
   isFunction,
   isPromiseLike,
   isRestParameterDeclaration,
+  defineRuleListener,
 } from '../util';
 import { parseFinallyCall } from '../util/promiseUtils';
 
@@ -210,18 +211,18 @@ export default createRule<Options, MessageId>({
 
     const flagUnionsOption = normalizeFlagUnionsOption(checksConditionals);
 
-    const conditionalChecks: TSESLint.RuleListener = {
+    const conditionalChecks: TSESLint.RuleListener = defineRuleListener({
       'CallExpression > MemberExpression': checkArrayPredicates,
       ConditionalExpression: checkTestConditional,
       DoWhileStatement: checkTestConditional,
       ForStatement: checkTestConditional,
       IfStatement: checkTestConditional,
       LogicalExpression: checkConditional,
-      'UnaryExpression[operator="!"]'(node: TSESTree.UnaryExpression) {
+      'UnaryExpression[operator="!"]'(node) {
         checkConditional(node.argument, true);
       },
       WhileStatement: checkTestConditional,
-    };
+    });
 
     checksVoidReturn = parseChecksVoidReturn(checksVoidReturn);
 
@@ -782,11 +783,11 @@ export default createRule<Options, MessageId>({
       }
     }
 
-    return {
+    return defineRuleListener({
       ...(checksConditionals ? conditionalChecks : {}),
       ...(checksVoidReturn ? voidReturnChecks : {}),
       ...(checksSpreads ? spreadChecks : {}),
-    };
+    });
   },
 
   EXPERIMENTAL_createNative: createDefault => {

@@ -2,7 +2,7 @@ import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule, isAssignee } from '../util';
+import { createRule, isAssignee, defineRuleListener } from '../util';
 
 export default createRule({
   name: 'prefer-for-of',
@@ -126,8 +126,8 @@ export default createRule({
       });
     }
 
-    return {
-      'ForStatement:exit'(node: TSESTree.ForStatement): void {
+    return defineRuleListener({
+      'ForStatement:exit'(node): void {
         if (!isSingleVariableDeclaration(node.init)) {
           return;
         }
@@ -162,6 +162,6 @@ export default createRule({
           });
         }
       },
-    };
+    });
   },
 });

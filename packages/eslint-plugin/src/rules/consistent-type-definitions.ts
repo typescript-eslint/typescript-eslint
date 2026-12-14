@@ -2,7 +2,12 @@ import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule, nullThrows, NullThrowsReasons } from '../util';
+import {
+  createRule,
+  nullThrows,
+  NullThrowsReasons,
+  defineRuleListener,
+} from '../util';
 
 export default createRule({
   name: 'consistent-type-definitions',
@@ -46,58 +51,59 @@ export default createRule({
         );
     }
 
-    return {
-      ...(option === 'interface' && {
-        "TSTypeAliasDeclaration[typeAnnotation.type='TSTypeLiteral']"(
-          node: TSESTree.TSTypeAliasDeclaration,
-        ): void {
-          context.report({
-            node: node.id,
-            messageId: 'interfaceOverType',
-            fix(fixer) {
-              const typeToken = nullThrows(
-                context.sourceCode.getTokenBefore(
-                  node.id,
-                  token => token.value === 'type',
-                ),
-                NullThrowsReasons.MissingToken('type keyword', 'type alias'),
-              );
+    return defineRuleListener({
+      ...(option === 'interface' &&
+        defineRuleListener({
+          "TSTypeAliasDeclaration[typeAnnotation.type='TSTypeLiteral']"(
+            node,
+          ): void {
+            context.report({
+              node: node.id,
+              messageId: 'interfaceOverType',
+              fix(fixer) {
+                const typeToken = nullThrows(
+                  context.sourceCode.getTokenBefore(
+                    node.id,
+                    token => token.value === 'type',
+                  ),
+                  NullThrowsReasons.MissingToken('type keyword', 'type alias'),
+                );
 
-              const equalsToken = nullThrows(
-                context.sourceCode.getTokenBefore(
-                  node.typeAnnotation,
-                  token => token.value === '=',
-                ),
-                NullThrowsReasons.MissingToken('=', 'type alias'),
-              );
+                const equalsToken = nullThrows(
+                  context.sourceCode.getTokenBefore(
+                    node.typeAnnotation,
+                    token => token.value === '=',
+                  ),
+                  NullThrowsReasons.MissingToken('=', 'type alias'),
+                );
 
-              const beforeEqualsToken = nullThrows(
-                context.sourceCode.getTokenBefore(equalsToken, {
-                  includeComments: true,
-                }),
-                NullThrowsReasons.MissingToken('before =', 'type alias'),
-              );
+                const beforeEqualsToken = nullThrows(
+                  context.sourceCode.getTokenBefore(equalsToken, {
+                    includeComments: true,
+                  }),
+                  NullThrowsReasons.MissingToken('before =', 'type alias'),
+                );
 
-              return [
-                // replace 'type' with 'interface'.
-                fixer.replaceText(typeToken, 'interface'),
+                return [
+                  // replace 'type' with 'interface'.
+                  fixer.replaceText(typeToken, 'interface'),
 
-                // delete from the = to the { of the type, and put a space to be pretty.
-                fixer.replaceTextRange(
-                  [beforeEqualsToken.range[1], node.typeAnnotation.range[0]],
-                  ' ',
-                ),
+                  // delete from the = to the { of the type, and put a space to be pretty.
+                  fixer.replaceTextRange(
+                    [beforeEqualsToken.range[1], node.typeAnnotation.range[0]],
+                    ' ',
+                  ),
 
-                // remove from the closing } through the end of the statement.
-                fixer.removeRange([
-                  node.typeAnnotation.range[1],
-                  node.range[1],
-                ]),
-              ];
-            },
-          });
-        },
-      }),
+                  // remove from the closing } through the end of the statement.
+                  fixer.removeRange([
+                    node.typeAnnotation.range[1],
+                    node.range[1],
+                  ]),
+                ];
+              },
+            });
+          },
+        })),
       ...(option === 'type' && {
         TSInterfaceDeclaration(node): void {
           const fix = isCurrentlyTraversedNodeWithinModuleDeclaration(node)
@@ -149,6 +155,6 @@ export default createRule({
           });
         },
       }),
-    };
+    });
   },
 });

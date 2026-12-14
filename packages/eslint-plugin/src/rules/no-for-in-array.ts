@@ -7,6 +7,7 @@ import {
   createRule,
   getConstrainedTypeAtLocation,
   getParserServices,
+  defineRuleListener,
 } from '../util';
 import { getForStatementHeadLoc } from '../util/getForStatementHeadLoc';
 
@@ -31,7 +32,7 @@ export default createRule<[], MessageIds>({
   defaultOptions: [],
 
   create(context) {
-    return {
+    return defineRuleListener({
       ForInStatement(node): void {
         const services = getParserServices(context);
         const checker = services.program.getTypeChecker();
@@ -45,7 +46,7 @@ export default createRule<[], MessageIds>({
           });
         }
       },
-    };
+    });
   },
 
   EXPERIMENTAL_createNative: createDefault => {

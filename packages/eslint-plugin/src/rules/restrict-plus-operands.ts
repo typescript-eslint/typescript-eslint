@@ -12,6 +12,7 @@ import {
   getTypeName,
   isTypeAnyType,
   isTypeFlagSet,
+  defineRuleListener,
 } from '../util';
 
 export type Options = [
@@ -254,14 +255,15 @@ export default createRule<Options, MessageIds>({
       }
     }
 
-    return {
+    return defineRuleListener({
       "BinaryExpression[operator='+']": checkPlusOperands,
-      ...(!skipCompoundAssignments && {
-        "AssignmentExpression[operator='+=']"(node): void {
-          checkPlusOperands(node);
-        },
-      }),
-    };
+      ...(!skipCompoundAssignments &&
+        defineRuleListener({
+          "AssignmentExpression[operator='+=']"(node): void {
+            checkPlusOperands(node);
+          },
+        })),
+    });
   },
 
   EXPERIMENTAL_createNative: createDefault => {

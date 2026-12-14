@@ -4,6 +4,7 @@ import * as ts from 'typescript';
 import type * as NativeNoUnsafeUnaryMinus from './native/no-unsafe-unary-minus';
 
 import * as util from '../util';
+import { defineRuleListener } from '../util';
 
 export type Options = [];
 export type MessageIds = 'unaryMinus';
@@ -27,7 +28,7 @@ export default util.createRule<Options, MessageIds>({
   defaultOptions: [],
 
   create(context) {
-    return {
+    return defineRuleListener({
       UnaryExpression(node): void {
         if (node.operator !== '-') {
           return;
@@ -59,7 +60,7 @@ export default util.createRule<Options, MessageIds>({
           });
         }
       },
-    };
+    });
   },
 
   EXPERIMENTAL_createNative: createDefault => {
