@@ -478,7 +478,9 @@ export default createRule({
         }
       },
       'TSUnionType:exit'(node): void {
-        checkArrayAndTupleTypes(node);
+        if (!isInTypeParameterConstraint(node)) {
+          checkArrayAndTupleTypes(node);
+        }
 
         const seenLiteralTypes = new Map<
           PrimitiveTypeFlag,
