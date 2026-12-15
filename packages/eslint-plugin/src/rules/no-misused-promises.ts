@@ -1126,9 +1126,17 @@ function indexKeysOverlap(
   a: ts.Type,
   b: ts.Type,
 ): boolean {
-  return (
-    isApplicableIndexKey(checker, a, b) || isApplicableIndexKey(checker, b, a)
-  );
+  return tsutils
+    .unionConstituents(a)
+    .some(aPart =>
+      tsutils
+        .unionConstituents(b)
+        .some(
+          bPart =>
+            isApplicableIndexKey(checker, aPart, bPart) ||
+            isApplicableIndexKey(checker, bPart, aPart),
+        ),
+    );
 }
 
 /**

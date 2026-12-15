@@ -1369,6 +1369,14 @@ class Derived extends Base {
   static [key: string]: () => Promise<void>;
 }
     `,
+    `
+interface Base {
+  [key: number]: () => void;
+}
+interface Derived extends Base {
+  [key: symbol | \`async\${string}\`]: () => Promise<void>;
+}
+    `,
   ],
 
   invalid: [
@@ -3901,6 +3909,26 @@ class AsyncHandlers implements EventHandlers {
           column: 3,
           data: { heritageTypeName: 'EventHandlers' },
           endColumn: 38,
+          endLine: 6,
+          line: 6,
+          messageId: 'voidReturnInheritedMethod',
+        },
+      ],
+    },
+    {
+      code: `
+interface StringHandlers {
+  [key: string]: () => void;
+}
+interface Derived extends StringHandlers {
+  [key: number | symbol]: () => Promise<void>;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { heritageTypeName: 'StringHandlers' },
+          endColumn: 47,
           endLine: 6,
           line: 6,
           messageId: 'voidReturnInheritedMethod',
