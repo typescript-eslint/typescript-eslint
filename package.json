@@ -126,6 +126,24 @@
           "eslint-plugin:build"
         ]
       },
+      "post-build-checks": {
+        "executor": "nx:noop",
+        "dependsOn": [
+          "generate-configs",
+          {
+            "projects": [
+              "tag:npm:public"
+            ],
+            "target": "attw-check"
+          },
+          {
+            "projects": [
+              "integration-tests"
+            ],
+            "target": "test"
+          }
+        ]
+      },
       "generate-lib": {
         "dependsOn": [
           "typescript-eslint:build",

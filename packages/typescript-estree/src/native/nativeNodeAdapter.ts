@@ -2,18 +2,22 @@ import type {
   Node as NativeNode,
   NodeArray as NativeNodeArray,
   SourceFile as NativeSourceFile,
+  SyntaxKind as NativeSyntaxKindEnum,
 } from '@typescript/native/ast';
 import type { Diagnostic as NativeDiagnostic } from '@typescript/native/sync';
 
-import {
-  isAsExpression,
-  isSatisfiesExpression,
-  NodeFlags as NativeNodeFlags,
-  SyntaxKind as NativeSyntaxKind,
-} from '@typescript/native/ast';
 import * as ts from 'typescript';
 
+import { getNativeModules } from './nativeModules';
 import { createFlagTranslations, translateFlags } from './translateFlags';
+
+const {
+  isAsExpression,
+  isSatisfiesExpression,
+  NodeFlags: NativeNodeFlags,
+  SyntaxKind: NativeSyntaxKind,
+} = getNativeModules().ast;
+type NativeSyntaxKind = NativeSyntaxKindEnum;
 
 export interface NativeNodeAdapter {
   releaseChildren(sourceFile: NativeSourceFile): void;
