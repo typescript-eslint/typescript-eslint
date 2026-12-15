@@ -1,8 +1,8 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
+import type * as ts from 'typescript';
 
 import { AST_NODE_TYPES, AST_TOKEN_TYPES } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
-import * as ts from 'typescript';
 
 import {
   createRule,
@@ -39,8 +39,8 @@ interface Key {
 type NestedPatterns = Map<TSESTree.TypeNode, Set<TSESTree.Node>>;
 
 interface UnusedMember {
-  /** The type that removing the member changes, if wider than the member. */
-  extent?: TSESTree.Node;
+  /** The nodes whose types change when the member is removed. */
+  affected: TSESTree.Node[];
   fix: TSESLint.ReportFixFunction | undefined;
   key: string;
   /** Whether removing the member leaves only optional members. */
@@ -139,10 +139,7 @@ export default createRule({
           indexSignatures.set(
             member,
             tsutils.unionConstituents(
-              getConstrainedTypeAtLocation(
-                services,
-                getIndexSignatureKeyNode(member),
-              ),
+              services.getTypeAtLocation(getIndexSignatureKeyNode(member)),
             ),
           );
         } else if (
@@ -240,16 +237,29 @@ export default createRule({
         }
       }
 
-      for (const member of propertyMembers.keys()) {
+      // Accessor pairs and method overloads declare one property many times.
+      const unusedProperties = new Map<
+        PropertyName | undefined,
+        PropertyMember[]
+      >();
+      for (const [member, { name }] of propertyMembers) {
         if (!used.has(member)) {
-          yield {
-            node: member,
-            type: 'property',
-            fix: getMemberRemoval(member),
-            key: getMemberKeyText(member),
-            leavesWeakType: leavesWeakType(typeNode, member),
-          };
+          unusedProperties.set(name, [
+            ...(unusedProperties.get(name) ?? []),
+            member,
+          ]);
         }
+      }
+
+      for (const members of unusedProperties.values()) {
+        yield {
+          node: members[0],
+          type: 'property',
+          fix: getMembersRemoval(members),
+          affected: members,
+          key: getMemberKeyText(members[0]),
+          leavesWeakType: leavesWeakType(typeNode, members),
+        };
       }
 
       for (const member of indexSignatures.keys()) {
@@ -257,9 +267,10 @@ export default createRule({
           yield {
             node: member,
             type: 'index signature',
-            fix: getMemberRemoval(member),
+            fix: getMembersRemoval([member]),
+            affected: [member],
             key: getIndexSignatureKeyText(member),
-            leavesWeakType: leavesWeakType(typeNode, member),
+            leavesWeakType: leavesWeakType(typeNode, [member]),
           };
         }
       }
@@ -359,7 +370,7 @@ export default createRule({
               keyConstituents.length > 1
                 ? getConstituentRemoval(constituent)
                 : undefined,
-            extent: typeNode,
+            affected: [typeNode],
             key:
               getStaticKeyText(constituent.literal) ??
               sourceCode.getText(constituent.literal),
@@ -395,18 +406,8 @@ export default createRule({
       const keys = new Map<TSESTree.Property, Key[]>();
 
       for (const property of pattern.properties) {
-        // A rest element reads every member, and an error type means the key
-        // couldn't be resolved.
-        if (
-          property.type === AST_NODE_TYPES.RestElement ||
-          tsutils.isIntrinsicErrorType(
-            services.getTypeAtLocation(
-              property.value.type === AST_NODE_TYPES.AssignmentPattern
-                ? property.value.left
-                : property.value,
-            ),
-          )
-        ) {
+        // A rest element reads every member.
+        if (property.type === AST_NODE_TYPES.RestElement) {
           return undefined;
         }
 
@@ -533,19 +534,42 @@ export default createRule({
         );
     }
 
-    function getMemberRemoval(
-      member: TSESTree.TypeElement,
+    function getMembersRemoval(
+      members: TSESTree.TypeElement[],
     ): TSESLint.ReportFixFunction | undefined {
+      const ranges: TSESTree.Range[] = [];
+      for (const member of members) {
+        const range = getMemberRemovalRange(member);
+        if (!range) {
+          return undefined;
+        }
+
+        // Both members' ranges can include the whitespace between them.
+        ranges.push([
+          Math.max(range[0], ranges.at(-1)?.[1] ?? range[0]),
+          range[1],
+        ]);
+      }
+
+      return fixer => ranges.map(range => fixer.removeRange(range));
+    }
+
+    function getMemberRemovalRange(
+      member: TSESTree.TypeElement,
+    ): TSESTree.Range | undefined {
       const tokenBefore = nullThrows(
         sourceCode.getTokenBefore(member),
         'Expected a token before a type member.',
       );
-      const tokenAfter = sourceCode.getTokenAfter(member);
+      const tokenAfter = nullThrows(
+        sourceCode.getTokenAfter(member),
+        'Expected a token after a type member.',
+      );
 
       // Without a separator before it, a following call or construct
       // signature would join the previous member through ASI.
       if (
-        (tokenAfter?.value === '(' || tokenAfter?.value === '<') &&
+        (tokenAfter.value === '(' || tokenAfter.value === '<') &&
         !['{', ',', ';'].includes(tokenBefore.value)
       ) {
         return undefined;
@@ -575,19 +599,16 @@ export default createRule({
         (trailingComment ?? member).range[1],
       ]);
       if (fullLinesRange) {
-        return fixer => fixer.removeRange(fullLinesRange);
+        return fullLinesRange;
       }
 
       if (trailingComment) {
         return undefined;
       }
 
-      return fixer =>
-        fixer.removeRange(
-          tokenBefore.loc.end.line === member.loc.start.line || !tokenAfter
-            ? [tokenBefore.range[1], member.range[1]]
-            : [member.range[0], tokenAfter.range[0]],
-        );
+      return tokenBefore.loc.end.line === member.loc.start.line
+        ? [tokenBefore.range[1], member.range[1]]
+        : [member.range[0], tokenAfter.range[0]];
     }
 
     function getInferenceReferences(owner: PatternOwner) {
@@ -641,13 +662,20 @@ export default createRule({
 
         const inferenceReferences = getInferenceReferences(owner);
 
-        for (const { node: member, type, fix, extent, key } of unusedMembers) {
-          const { range } = extent ?? member;
+        for (const {
+          node: member,
+          type,
+          fix,
+          affected,
+          key,
+        } of unusedMembers) {
           if (
-            inferenceReferences.some(
-              reference =>
-                range[0] <= reference.range[0] &&
-                reference.range[1] <= range[1],
+            inferenceReferences.some(reference =>
+              affected.some(
+                ({ range }) =>
+                  range[0] <= reference.range[0] &&
+                  reference.range[1] <= range[1],
+              ),
             )
           ) {
             continue;
@@ -684,9 +712,11 @@ function* withInitializer(
 
 function leavesWeakType(
   typeNode: TSESTree.TSTypeLiteral,
-  removed: TSESTree.TypeElement,
+  removed: TSESTree.TypeElement[],
 ) {
-  const remaining = typeNode.members.filter(member => member !== removed);
+  const remaining = typeNode.members.filter(
+    member => !removed.includes(member),
+  );
   return (
     remaining.length > 0 &&
     remaining.every(
@@ -775,10 +805,8 @@ function nameMatchesType(
     return type.types.every(part => nameMatchesType(name, numeric, part));
   }
 
-  if (
-    tsutils.isIntrinsicAnyType(type) ||
-    tsutils.isIntrinsicUnknownType(type)
-  ) {
+  // `string` index signatures apply to numeric keys too.
+  if (tsutils.isIntrinsicAnyType(type) || tsutils.isIntrinsicStringType(type)) {
     return true;
   }
 
@@ -792,9 +820,40 @@ function nameMatchesType(
 
   return (
     !numeric &&
-    (tsutils.isIntrinsicStringType(type) ||
-      tsutils.isTypeFlagSet(type, ts.TypeFlags.StringMapping))
+    tsutils.isStringMappingType(type) &&
+    matchesStringMapping(name, type)
   );
+}
+
+/**
+ * Matches text against an intrinsic string mapping such as `Uppercase<string>`:
+ * applying the mappings must leave it unchanged.
+ */
+function matchesStringMapping(text: string, type: ts.StringMappingType) {
+  const mappings: string[] = [];
+  let target: ts.Type = type;
+  while (tsutils.isStringMappingType(target)) {
+    mappings.unshift(target.symbol.name);
+    target = target.type;
+  }
+
+  return (
+    mappings.reduce(applyStringMapping, text) === text &&
+    nameMatchesType(text, false, target)
+  );
+}
+
+function applyStringMapping(text: string, mapping: string) {
+  switch (mapping) {
+    case 'Capitalize':
+      return text.charAt(0).toUpperCase() + text.slice(1);
+    case 'Lowercase':
+      return text.toLowerCase();
+    case 'Uncapitalize':
+      return text.charAt(0).toLowerCase() + text.slice(1);
+    default:
+      return text.toUpperCase();
+  }
 }
 
 /**
@@ -848,7 +907,9 @@ function matchesPlaceholder(text: string, type: ts.Type): boolean {
   }
 
   if (tsutils.isIntrinsicBigIntType(type)) {
-    return /^-?(?:\d+|0[bB][01]+|0[oO][0-7]+|0[xX][\da-fA-F]+)$/.test(text);
+    return /^-?(?:0|[1-9]\d*|0[bB][01]+|0[oO][0-7]+|0[xX][\da-fA-F]+)$/.test(
+      text,
+    );
   }
 
   return nameMatchesType(text, false, type);
