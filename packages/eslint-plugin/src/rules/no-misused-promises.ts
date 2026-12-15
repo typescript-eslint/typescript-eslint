@@ -740,7 +740,7 @@ export default createRule<Options, MessageId>({
           .getIndexInfosOfType(heritageType)
           .some(
             indexInfo =>
-              isApplicableIndexKey(checker, keyType, indexInfo.keyType) &&
+              indexKeysOverlap(checker, keyType, indexInfo.keyType) &&
               isVoidReturningFunctionType(checker, nodeMember, indexInfo.type),
           );
         if (hasVoidReturningIndexSignature) {
@@ -1116,6 +1116,19 @@ function typeReturnsThenable(
   return tsutils
     .unionConstituents(checker.getApparentType(type))
     .some(t => anySignatureIsThenableType(checker, node, t));
+}
+
+/**
+ * @returns Whether some keys are covered by index signatures keyed by both `a` and `b`.
+ */
+function indexKeysOverlap(
+  checker: ts.TypeChecker,
+  a: ts.Type,
+  b: ts.Type,
+): boolean {
+  return (
+    isApplicableIndexKey(checker, a, b) || isApplicableIndexKey(checker, b, a)
+  );
 }
 
 /**

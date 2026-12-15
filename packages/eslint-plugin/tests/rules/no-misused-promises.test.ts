@@ -3867,5 +3867,45 @@ interface Derived extends StringHandlers, NumberHandlers {
         },
       ],
     },
+    {
+      code: `
+interface NumberHandlers {
+  [key: number]: () => void;
+}
+class AsyncHandlers implements NumberHandlers {
+  [key: string]: () => Promise<void>;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { heritageTypeName: 'NumberHandlers' },
+          endColumn: 38,
+          endLine: 6,
+          line: 6,
+          messageId: 'voidReturnInheritedMethod',
+        },
+      ],
+    },
+    {
+      code: `
+interface EventHandlers {
+  [key: \`on\${string}\`]: () => void;
+}
+class AsyncHandlers implements EventHandlers {
+  [key: string]: () => Promise<void>;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { heritageTypeName: 'EventHandlers' },
+          endColumn: 38,
+          endLine: 6,
+          line: 6,
+          messageId: 'voidReturnInheritedMethod',
+        },
+      ],
+    },
   ],
 });
