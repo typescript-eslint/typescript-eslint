@@ -44,7 +44,7 @@
     "url": "https://opencollective.com/typescript-eslint"
   },
   "devDependencies": {
-    "@babel/code-frame": "^8.0.0",
+    "@babel/code-frame": "^8.1.5",
     "@babel/core": "^8.1.0",
     "@babel/eslint-parser": "^8.1.2",
     "@babel/parser": "^8.1.0",
