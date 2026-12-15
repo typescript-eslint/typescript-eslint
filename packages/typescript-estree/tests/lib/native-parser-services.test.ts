@@ -7,6 +7,7 @@ import * as ts from 'typescript';
 import type { NativeQueryContext } from './nativeTestUtils';
 
 import { parseAndGenerateServices } from '../../src/index.js';
+import { nativeBackendName } from '../test-utils/nativeBackend.js';
 import {
   isolateNativeBackend,
   nativeFilePath as filePath,
@@ -191,7 +192,7 @@ describe('native parser services', () => {
       {
         comment: true,
         filePath,
-        projectService: { EXPERIMENTAL_backend: 'tsgo' },
+        projectService: { EXPERIMENTAL_backend: nativeBackendName },
         tokens: true,
       },
     );
@@ -313,7 +314,7 @@ describe('native parser services', () => {
       parseAndGenerateServices(code, {
         errorOnTypeScriptSyntacticAndSemanticIssues: true,
         filePath,
-        projectService: { EXPERIMENTAL_backend: 'tsgo' },
+        projectService: { EXPERIMENTAL_backend: nativeBackendName },
       }),
     ).toThrow(message);
   });
@@ -345,7 +346,7 @@ describe('native parser services', () => {
         : program) as unknown as Record<string, unknown>;
 
       expect(() => api[member]).toThrow(
-        `${name} is not available on the tsgo API.`,
+        `${name} is not available on the ${nativeBackendName} API.`,
       );
     },
   );

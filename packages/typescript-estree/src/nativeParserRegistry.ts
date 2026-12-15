@@ -2,6 +2,8 @@ import type { ParseAndGenerateServicesResult } from './parser';
 import type { TSESTreeOptions } from './parser-options';
 import type { ParseSettings } from './parseSettings';
 
+export type NativeBackendName = 'tsgo' | 'tsrs';
+
 export type ParseAndGenerateNativeServices = <T extends TSESTreeOptions>(
   parseSettings: ParseSettings,
 ) => ParseAndGenerateServicesResult<T>;
@@ -11,25 +13,39 @@ export interface NativeBackend {
   parse: ParseAndGenerateNativeServices;
 }
 
-// Bundlers follow literal require() paths, which would pull in the optional @typescript/native.
-const tsgoBackendPath = './native';
+// Bundlers follow literal and template literal require() paths into the optional native packages.
+const nativeBackendPaths: Record<NativeBackendName, string> = {
+  tsgo: './native/backends/tsgo',
+  tsrs: './native/backends/tsrs',
+};
 
 let backend: NativeBackend | undefined;
+let backendName: NativeBackendName | undefined;
 let loadError: unknown;
-let loaded = false;
 
-export function registerNativeBackend(registered: NativeBackend): void {
+export function registerNativeBackend(
+  name: NativeBackendName,
+  registered: NativeBackend,
+): void {
   backend = registered;
+  backendName = name;
   loadError = undefined;
-  loaded = true;
 }
 
-export function getNativeParser(): ParseAndGenerateNativeServices | undefined {
-  if (!loaded) {
-    loaded = true;
+export function getNativeParser(
+  name: NativeBackendName,
+): ParseAndGenerateNativeServices | undefined {
+  if (backendName && backendName !== name) {
+    throw new Error(
+      `The experimental ${name} backend can't run in the same process as the experimental ${backendName} backend.`,
+    );
+  }
+
+  if (!backendName) {
+    backendName = name;
     try {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
-      require(tsgoBackendPath);
+      require(nativeBackendPaths[name]);
     } catch (error) {
       backend = undefined;
       loadError = error;

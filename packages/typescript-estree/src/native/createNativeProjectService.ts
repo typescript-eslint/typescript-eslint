@@ -1,19 +1,24 @@
 import type { CreateSnapshotParams, Snapshot } from '@typescript/native/sync';
 
-import { createFileSystemLayer } from '@typescript/native/fs';
-import { API } from '@typescript/native/sync';
 import fs from 'node:fs';
 import path from 'node:path';
 
 import type { NativeProjectContext, NativeProjectService } from './types';
 
 import { getCanonicalFileName } from '../create-program/shared';
+import { getNativeBackendName, getNativeModules } from './nativeModules';
 
-const CLOSED_ERROR = 'The tsgo project service is closed.';
+const {
+  fs: { createFileSystemLayer },
+  sync: { API },
+} = getNativeModules();
+const backendName = getNativeBackendName();
+
+const CLOSED_ERROR = `The ${backendName} project service is closed.`;
 
 function startupError(error: unknown): Error {
   return new Error(
-    `Failed to start the tsgo project service: ${error instanceof Error ? error.message : String(error)}`,
+    `Failed to start the ${backendName} project service: ${error instanceof Error ? error.message : String(error)}`,
     { cause: error },
   );
 }
@@ -142,7 +147,9 @@ export function createNativeProjectService(
     const project = nextSnapshot.getConfiguredProject(configFileName);
     const sourceFile = project?.program.getSourceFile(compilerPath);
     if (!project || !sourceFile) {
-      throw new Error(`The tsgo project did not contain '${compilerPath}'.`);
+      throw new Error(
+        `The ${backendName} project did not contain '${compilerPath}'.`,
+      );
     }
     const context = { api, configFileName, project, sourceFile };
     fileContexts.set(getCanonicalFileName(compilerPath), context);
