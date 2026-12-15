@@ -125,24 +125,20 @@ jobs:
         with:
           node-version: ${{ env.PRIMARY_NODE_VERSION }}
 
-      # Nx Cloud's client fails when multiple Nx processes start at once, so these can't be parallel steps
-      - name: Generate Configs
-        run: |
-          pnpm exec nx run generate-configs || {
-            echo "::error::Outdated result detected from pnpm run generate-configs. Please check in any file changes."
-            exit 1
-          }
-          git status --porcelain
-
-      - name: Are The Types Wrong?
-        if: ${{ !cancelled() }}
-        run: pnpm attw-check
-
-      - name: Run integration tests
-        if: ${{ !cancelled() }}
-        run: pnpm run test-integration
+      - name: Generate configs, check types, and run integration tests
+        run: pnpm exec nx run repo:post-build-checks
         env:
           CI: true
+
+      - name: Fail if generated configs are outdated
+        if: ${{ !cancelled() }}
+        run: |
+          changes="$(git status --porcelain -- packages/eslint-plugin/src/configs)"
+          if [ -n "$changes" ]; then
+            echo "$changes"
+            echo "::error::Outdated result detected from pnpm run generate-configs. Please check in any file changes."
+            exit 1
+          fi
 
       - name: Delete all ast-spec fixture snapshots
         id: ast_spec_clean
