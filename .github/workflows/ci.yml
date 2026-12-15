@@ -237,12 +237,12 @@ jobs:
       - name: Build
         run: pnpm build
 
-      - parallel:
-          - name: Lint packages other than eslint-plugin
-            run: pnpm lint --exclude=eslint-plugin
+      - name: Lint packages other than eslint-plugin
+        run: pnpm lint --exclude=eslint-plugin
 
-          - name: Run knip
-            run: pnpm knip
+      - name: Run knip
+        if: ${{ !cancelled() }}
+        run: pnpm knip
 
       - name: Typecheck
         if: ${{ !cancelled() }}
