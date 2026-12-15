@@ -2,6 +2,16 @@ packages:
   - packages/*
 
 minimumReleaseAge: 10080 # 7 days in minutes, matches renovate
+minimumReleaseAgeExclude:
+  - tsrs@7.1.0-rc.1
+  - '@tsrs/darwin-arm64@7.1.0-rc.1'
+  - '@tsrs/darwin-x64@7.1.0-rc.1'
+  - '@tsrs/linux-arm64-gnu@7.1.0-rc.1'
+  - '@tsrs/linux-arm64-musl@7.1.0-rc.1'
+  - '@tsrs/linux-x64-gnu@7.1.0-rc.1'
+  - '@tsrs/linux-x64-musl@7.1.0-rc.1'
+  - '@tsrs/win32-arm64@7.1.0-rc.1'
+  - '@tsrs/win32-x64@7.1.0-rc.1'
 blockExoticSubdeps: true
 
 allowBuilds:
@@ -16,6 +26,7 @@ trustPolicyExclude:
   - detect-port@1.6.1
   - semver@6.3.1
   - tinyexec@1.2.2
+  - tsrs@7.1.0-rc.1
   - '@trickfilm400/rollup-plugin-off-main-thread@3.0.0-pre1'
 
 catalog:
@@ -40,6 +51,7 @@ catalog:
   mdast-util-mdx: ^3.0.0
   prettier: 3.10.1
   rimraf: ^5.0.10
+  tsrs: 7.1.0-rc.1
   tsx: ^4.7.2
   typescript: '>=4.8.4 <6.1.0'
   vite: ^7.3.0

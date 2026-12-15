@@ -10,6 +10,7 @@ import {
   getParserServices,
   getTypeConstituentTokens,
   isFunctionOrFunctionType,
+  defineRuleListener,
 } from '../util';
 
 export type Options = [
@@ -233,7 +234,7 @@ export default createRule<Options, MessageIds>({
       }
     }
 
-    return {
+    return defineRuleListener({
       ...(!ignoreIntersections && {
         TSIntersectionType(node) {
           if (node.parent.type === AST_NODE_TYPES.TSIntersectionType) {
@@ -271,6 +272,6 @@ export default createRule<Options, MessageIds>({
           });
         },
       }),
-    };
+    });
   },
 });

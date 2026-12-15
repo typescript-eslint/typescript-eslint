@@ -6,6 +6,7 @@ import * as tsutils from 'ts-api-utils';
 
 import {
   createRule,
+  defineRuleListener,
   getConstrainedTypeAtLocation,
   getFullLinesRange,
   getParserServices,
@@ -633,12 +634,8 @@ export default createRule({
       );
     }
 
-    return {
-      ':matches(ArrayPattern, ObjectPattern)[typeAnnotation]'(
-        node: (TSESTree.ArrayPattern | TSESTree.ObjectPattern) & {
-          typeAnnotation: TSESTree.TSTypeAnnotation;
-        },
-      ) {
+    return defineRuleListener({
+      'ArrayPattern[typeAnnotation], ObjectPattern[typeAnnotation]'(node) {
         const owner = getImplementationOwner(node);
         if (!owner) {
           return;
@@ -691,7 +688,7 @@ export default createRule({
           });
         }
       },
-    };
+    });
   },
 });
 

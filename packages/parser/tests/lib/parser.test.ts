@@ -235,7 +235,7 @@ describe('parser', () => {
         services: {
           program: {
             // Explicitly not setting a target so that the default is used
-            getCompilerOptions: () => ({ target: undefined }),
+            getCompilerOptions: () => ({}),
           },
         },
       } as typescriptESTree.ParseAndGenerateServicesResult<typescriptESTree.TSESTreeOptions>);
@@ -285,7 +285,7 @@ describe('parser', () => {
       const spy = vi.spyOn(scopeManager, 'analyze');
       const config: ParserOptions = {
         filePath: 'isolated-file.src.ts',
-        jsxPragma: providedJsxPragma,
+        ...(providedJsxPragma && { jsxPragma: providedJsxPragma }),
         project: 'tsconfig.json',
         tsconfigRootDir: FIXTURES_DIR,
       };
