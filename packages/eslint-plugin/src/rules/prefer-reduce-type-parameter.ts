@@ -9,6 +9,7 @@ import {
   getParserServices,
   isStaticMemberAccessOfValue,
   isTypeAssertion,
+  defineRuleListener,
 } from '../util';
 
 type MemberExpressionWithCallExpressionParent = {
@@ -48,7 +49,7 @@ export default createRule({
         );
     }
 
-    return {
+    return defineRuleListener({
       'CallExpression > MemberExpression.callee'(
         callee: MemberExpressionWithCallExpressionParent,
       ): void {
@@ -123,6 +124,6 @@ export default createRule({
           return;
         }
       },
-    };
+    });
   },
 });

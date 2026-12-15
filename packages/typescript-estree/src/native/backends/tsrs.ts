@@ -1,0 +1,2 @@
+import './tsrsModules';
+import '../index';
