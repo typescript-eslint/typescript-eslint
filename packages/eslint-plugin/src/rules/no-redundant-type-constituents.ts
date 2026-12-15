@@ -75,6 +75,11 @@ interface TypeNodeWithValue {
   typeNode: TSESTree.TypeNode;
 }
 
+interface TypeNodeWithType {
+  type: ts.TypeReference;
+  typeNode: TSESTree.TypeNode;
+}
+
 function addToMapGroup<Key, Value>(
   map: Map<Key, Value[]>,
   key: Key,
@@ -173,6 +178,22 @@ function describeLiteralTypeNode(typeNode: TSESTree.TypeNode): string {
   return 'literal type';
 }
 
+/**
+ * A tuple in a constraint makes TS infer tuples, so it isn't redundant there,
+ * e.g. `T extends unknown[] | []`.
+ * We skip the whole constraint since finding the exact spots would mean
+ * reimplementing TS's inference, and we only miss a few rare cases.
+ */
+function isInTypeParameterConstraint(node: TSESTree.Node): boolean {
+  for (let current = node; current.parent; current = current.parent) {
+    if (current.parent.type === AST_NODE_TYPES.TSTypeParameter) {
+      return current.parent.constraint === current;
+    }
+  }
+
+  return false;
+}
+
 function isNodeInsideReturnType(node: TSESTree.TSUnionType): boolean {
   return (
     node.parent.type === AST_NODE_TYPES.TSTypeAnnotation &&
@@ -215,6 +236,7 @@ export default createRule({
   defaultOptions: [],
   create(context) {
     const services = getParserServices(context);
+    const checker = services.program.getTypeChecker();
     const typesCache = new Map<TSESTree.TypeNode, TypeFlagsWithName[]>();
 
     function getTypeNodeTypePartFlags(
@@ -272,8 +294,70 @@ export default createRule({
       return created;
     }
 
+    /**
+     * A tuple whose elements are all the array's element type, and that is assignable to the array,
+     * is overridden by it in a union (`string[] | [string]`) and overrides it in an intersection
+     * (`string[] & [string]`).
+     */
+    function checkArrayAndTupleTypes(
+      node: TSESTree.TSIntersectionType | TSESTree.TSUnionType,
+    ): void {
+      const isUnion = node.type === AST_NODE_TYPES.TSUnionType;
+      const arrays: TypeNodeWithType[] = [];
+      const tuples: TypeNodeWithType[] = [];
+
+      for (const typeNode of node.types) {
+        const nodeType = services.getTypeAtLocation(typeNode);
+        const typeParts = isUnion
+          ? tsutils.unionConstituents(nodeType)
+          : tsutils.intersectionConstituents(nodeType);
+
+        for (const type of typeParts) {
+          if (checker.isArrayType(type)) {
+            arrays.push({ type, typeNode });
+          } else if (checker.isTupleType(type)) {
+            tuples.push({ type, typeNode });
+          }
+        }
+      }
+
+      const overridden = new Map<TSESTree.TypeNode, Set<string>>();
+
+      for (const tuple of tuples) {
+        for (const array of arrays) {
+          const [arrayElement] = checker.getTypeArguments(array.type);
+
+          if (
+            tuple.typeNode !== array.typeNode &&
+            checker.isTypeAssignableTo(tuple.type, array.type) &&
+            checker
+              .getTypeArguments(tuple.type)
+              .every(element => element === arrayElement)
+          ) {
+            const { type, typeNode } = isUnion ? tuple : array;
+            const typeNames = overridden.get(typeNode) ?? new Set();
+            typeNames.add(checker.typeToString(type));
+            overridden.set(typeNode, typeNames);
+          }
+        }
+      }
+
+      for (const [typeNode, typeNames] of overridden) {
+        context.report({
+          node: typeNode,
+          messageId: 'overridden',
+          data: {
+            container: isUnion ? 'union' : 'intersection',
+            typeName: [...typeNames].join(isUnion ? ' | ' : ' & '),
+          },
+        });
+      }
+    }
+
     return defineRuleListener({
       'TSIntersectionType:exit'(node): void {
+        checkArrayAndTupleTypes(node);
+
         const seenLiteralTypes = new Map<PrimitiveTypeFlag, string[]>();
         const seenPrimitiveTypes = new Map<
           PrimitiveTypeFlag,
@@ -410,6 +494,10 @@ export default createRule({
         }
       },
       'TSUnionType:exit'(node): void {
+        if (!isInTypeParameterConstraint(node)) {
+          checkArrayAndTupleTypes(node);
+        }
+
         const seenLiteralTypes = new Map<
           PrimitiveTypeFlag,
           TypeNodeWithValue[]
