@@ -5,7 +5,7 @@ import type {
   InferOptionsTypeFromRule,
 } from '../util';
 
-import { createRule } from '../util';
+import { createRule, defineRuleListener } from '../util';
 import { getESLintCoreRule } from '../util/getESLintCoreRule';
 
 const baseRule = getESLintCoreRule('no-unused-expressions');
@@ -57,7 +57,7 @@ export default createRule<Options, MessageIds>({
       );
     }
 
-    return {
+    return defineRuleListener({
       ExpressionStatement(node): void {
         if (node.directive || isValidExpression(node.expression)) {
           return;
@@ -81,6 +81,6 @@ export default createRule<Options, MessageIds>({
 
         rules.ExpressionStatement(node);
       },
-    };
+    });
   },
 });

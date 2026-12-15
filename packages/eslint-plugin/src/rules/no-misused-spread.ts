@@ -17,6 +17,7 @@ import {
   readonlynessOptionsSchema,
   typeMatchesSomeSpecifier,
   isHigherPrecedenceThanAwait,
+  defineRuleListener,
 } from '../util';
 
 type Options = [
@@ -250,12 +251,12 @@ export default createRule<Options, MessageIds>({
       }
     }
 
-    return {
+    return defineRuleListener({
       'ArrayExpression > SpreadElement': checkArrayOrCallSpread,
       'CallExpression > SpreadElement': checkArrayOrCallSpread,
       JSXSpreadAttribute: checkObjectSpread,
       'ObjectExpression > SpreadElement': checkObjectSpread,
-    };
+    });
   },
 });
 

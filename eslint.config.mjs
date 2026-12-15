@@ -756,6 +756,31 @@ export default defineConfig(
     },
   },
   {
+    name: 'typescript-estree/native-backend-imports',
+    files: ['packages/typescript-estree/src/**/*.ts'],
+    ignores: ['packages/typescript-estree/src/native/backends/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              allowTypeImports: true,
+              group: [
+                '@typescript/native',
+                '@typescript/native/*',
+                'tsrs',
+                'tsrs/*',
+              ],
+              message:
+                'Only native backend entry points may load a native package at runtime. Use getNativeModules() instead.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     name: 'eslint-config-sorting',
     files: ['**/eslint.config.mjs'],
     rules: {

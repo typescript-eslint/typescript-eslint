@@ -4,7 +4,12 @@ import { AST_NODE_TYPES, AST_TOKEN_TYPES } from '@typescript-eslint/utils';
 
 import type { Equal } from '../util';
 
-import { arraysAreEqual, createRule, nullThrows } from '../util';
+import {
+  arraysAreEqual,
+  createRule,
+  nullThrows,
+  defineRuleListener,
+} from '../util';
 
 interface Failure {
   only2: boolean;
@@ -666,7 +671,7 @@ export default createRule<Options, MessageIds>({
     // Public
     //----------------------------------------------------------------------
 
-    return {
+    return defineRuleListener({
       ClassDeclaration(node): void {
         createScope(node.body, node.typeParameters);
       },
@@ -706,7 +711,7 @@ export default createRule<Options, MessageIds>({
       'TSInterfaceDeclaration:exit': checkScope,
       'TSModuleBlock:exit': checkScope,
       'TSTypeLiteral:exit': checkScope,
-    };
+    });
   },
 });
 

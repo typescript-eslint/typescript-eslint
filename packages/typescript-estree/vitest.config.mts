@@ -43,7 +43,7 @@ const vitestConfig = mergeConfig(
       root: import.meta.dirname,
       setupFiles: [
         './tests/test-utils/custom-matchers/custom-matchers.ts',
-        './tests/test-utils/tsgo-backend.mts',
+        './tests/test-utils/native-backend.mts',
         './tests/test-utils/unstub.ts',
       ],
       testTimeout: 15_000,
