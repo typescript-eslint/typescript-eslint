@@ -1,3 +1,5 @@
+import { getNativeBackendName } from './nativeModules';
+
 export function throwOnUnsupportedMembers<T extends object>(
   label: string,
   unsupported: ReadonlySet<string>,
@@ -7,7 +9,7 @@ export function throwOnUnsupportedMembers<T extends object>(
     Object.defineProperty(implementation, property, {
       get() {
         throw new Error(
-          `${label}#${property} is not available on the tsgo API.`,
+          `${label}#${property} is not available on the ${getNativeBackendName()} API.`,
         );
       },
     });

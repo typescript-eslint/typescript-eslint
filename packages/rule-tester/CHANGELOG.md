@@ -1,3 +1,20 @@
+## 8.76.0 (2026-12-14)
+
+### 🩹 Fixes
+
+- **rule-tester:** resolve relative tsconfigRootDir paths ([#13076](https://github.com/typescript-eslint/typescript-eslint/pull/13076))
+- **rule-tester:** improve performance by reducing per-test-case overhead ([#13241](https://github.com/typescript-eslint/typescript-eslint/pull/13241))
+
+### ❤️ Thank You
+
+- Evyatar Daud @StyleShit
+- Josh Goldberg
+- Younsang Na @nayounsang
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.76.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning/) and [releases](https://typescript-eslint.io/users/releases/) on our website.
+
 ## 8.75.0 (2026-12-07)
 
 ### 🩹 Fixes

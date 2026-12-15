@@ -1,0 +1,10 @@
+{
+  "compilerOptions": {
+    "noEmit": true,
+    "strict": true
+  },
+  "contentMappers": [
+    { "extensions": [".vue"], "package": "test-content-mapper" }
+  ],
+  "include": ["*.ts", "*.vue"]
+}
