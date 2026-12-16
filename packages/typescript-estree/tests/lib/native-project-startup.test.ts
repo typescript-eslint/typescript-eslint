@@ -14,6 +14,7 @@ afterEach(() => {
 async function importWithNative(API: unknown) {
   vi.resetModules();
   vi.doMock('@typescript/native/sync', () => ({ API }));
+  await import('../../src/native/backends/tsgoModules.js');
   return (await import('../../src/native/createNativeProjectService.js'))
     .createNativeProjectService;
 }
@@ -67,6 +68,7 @@ it('passes runExternalCode from the backend options to the compiler process', as
     ...(await importOriginal<typeof NativeSync>()),
     API,
   }));
+  await import('../../src/native/backends/tsgoModules.js');
   const { parseAndGenerateNativeServices } =
     await import('../../src/native/parseAndGenerateNativeServices.js');
   const { createParseSettings } =
