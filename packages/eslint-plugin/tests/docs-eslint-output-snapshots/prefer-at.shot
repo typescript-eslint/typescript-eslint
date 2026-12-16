@@ -1,0 +1,32 @@
+Incorrect
+
+declare const array: string[];
+declare const text: string;
+declare const offset: number;
+
+array[array.length - 1];
+~~~~~~~~~~~~~~~~~~~~~~~ Prefer using `.at()` with a negative index over subtracting from `.length`.
+array[array.length - offset];
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~ Prefer using `.at()` with a negative index over subtracting from `.length`.
+text[text.length - 1];
+~~~~~~~~~~~~~~~~~~~~~ Prefer using `.at()` with a negative index over subtracting from `.length`.
+
+Correct
+
+declare const array: string[];
+declare const text: string;
+declare const offset: number;
+
+array.at(-1);
+array.at(-offset);
+text.at(-1);
+
+// Non-negative indices are allowed.
+array[0];
+
+// .at() can't be assigned to.
+array[array.length - 1] = 'new value';
+
+// Each call might return a different array.
+declare const getArray: () => string[];
+getArray()[getArray().length - 1];

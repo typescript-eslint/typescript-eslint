@@ -1,0 +1,77 @@
+---
+description: 'Enforce using `.at()` with a negative index over subtracting from `.length`.'
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+> 🛑 This file is source code, not the primary documentation location! 🛑
+>
+> See **https://typescript-eslint.io/rules/prefer-at/** for documentation.
+
+There are two common ways to get an element by its distance from the end of an array:
+
+- `array[array.length - 1]`: subtracting from the array's length
+- `array.at(-1)`: passing a negative index to the [`.at()` method](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/at)
+
+Using `.at()` is shorter and doesn't repeat the array.
+
+This rule reports on the first form when used on an array, tuple, string, or typed array.
+
+## Examples
+
+<Tabs>
+<TabItem value="❌ Incorrect">
+
+```ts
+declare const array: string[];
+declare const text: string;
+declare const offset: number;
+
+array[array.length - 1];
+array[array.length - offset];
+text[text.length - 1];
+```
+
+</TabItem>
+<TabItem value="✅ Correct">
+
+```ts
+declare const array: string[];
+declare const text: string;
+declare const offset: number;
+
+array.at(-1);
+array.at(-offset);
+text.at(-1);
+
+// Non-negative indices are allowed.
+array[0];
+
+// .at() can't be assigned to.
+array[array.length - 1] = 'new value';
+
+// Each call might return a different array.
+declare const getArray: () => string[];
+getArray()[getArray().length - 1];
+```
+
+</TabItem>
+</Tabs>
+
+## Differences in Behavior
+
+This rule provides suggestions rather than automatic fixes because `.at()` isn't always a drop-in replacement:
+
+- The type of `.at()` includes `undefined`, even if [`noUncheckedIndexedAccess`](https://www.typescriptlang.org/tsconfig#noUncheckedIndexedAccess) is disabled.
+- `array[array.length - offset]` is `undefined` if `offset` is `0`, but `array.at(-offset)` is the first element.
+- Calling an element directly, such as `callbacks[callbacks.length - 1]()`, sets `this` to the array. `callbacks.at(-1)()` doesn't.
+
+## When Not To Use It
+
+If you support environments that don't include [ES2022's `.at()`](https://caniuse.com/mdn-javascript_builtins_array_at) and don't use a polyfill, you should not use this rule.
+The rule doesn't report if `.at()` is missing from your types, such as when your TSConfig [`lib`](https://www.typescriptlang.org/tsconfig#lib) is older than `es2022`.
+
+## Related To
+
+- [`prefer-string-starts-ends-with`](./prefer-string-starts-ends-with.mdx): reports comparing the last character of a string, such as `text[text.length - 1] === 'a'`.

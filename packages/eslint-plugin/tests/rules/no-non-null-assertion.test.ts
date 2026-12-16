@@ -19,6 +19,45 @@ ruleTester.run('no-non-null-assertion', rule, {
   ],
   invalid: [
     {
+      code: '({ a: x!.y } = z);',
+      errors: [
+        {
+          column: 7,
+          endColumn: 9,
+          endLine: 1,
+          line: 1,
+          messageId: 'noNonNull',
+          suggestions: undefined,
+        },
+      ],
+    },
+    {
+      code: '[x!.y = 1] = z;',
+      errors: [
+        {
+          column: 2,
+          endColumn: 4,
+          endLine: 1,
+          line: 1,
+          messageId: 'noNonNull',
+          suggestions: undefined,
+        },
+      ],
+    },
+    {
+      code: 'for (x!.y of z);',
+      errors: [
+        {
+          column: 6,
+          endColumn: 8,
+          endLine: 1,
+          line: 1,
+          messageId: 'noNonNull',
+          suggestions: undefined,
+        },
+      ],
+    },
+    {
       code: 'x!;',
       errors: [
         {
