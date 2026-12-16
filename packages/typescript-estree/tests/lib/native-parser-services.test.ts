@@ -156,6 +156,39 @@ describe('native parser services', () => {
 
       expect(native).toEqual(classic);
     });
+
+    it('answers the JSDoc tags of a node', () => {
+      const { classic, native } = onBothBackends(
+        `
+          /**
+           * @see g
+           * @deprecated
+           * @param value
+           * @returns
+           * @throws {Error}
+           * @custom
+           */
+          export function f(value: string) {}
+        `,
+        ({ ast, tsNode }) => {
+          const declaration = ast.body[0] as TSESTree.ExportNamedDeclaration;
+
+          return ts
+            .getJSDocTags(tsNode(declaration.declaration!))
+            .map(tag => tag.kind);
+        },
+      );
+
+      expect(native).toEqual([
+        ts.SyntaxKind.JSDocSeeTag,
+        ts.SyntaxKind.JSDocDeprecatedTag,
+        ts.SyntaxKind.JSDocParameterTag,
+        ts.SyntaxKind.JSDocReturnTag,
+        ts.SyntaxKind.JSDocThrowsTag,
+        ts.SyntaxKind.JSDocTag,
+      ]);
+      expect(native).toEqual(classic);
+    });
   });
 
   it('releases checkers that wrapped symbols of unchanged files', async () => {

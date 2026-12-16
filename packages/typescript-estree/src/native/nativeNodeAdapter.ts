@@ -421,6 +421,12 @@ export function createNativeNodeAdapter({
         ? undefined
         : adapted;
     }
+
+    // Native keeps some node lists, such as `jsDoc`, in plain arrays.
+    if (Array.isArray(value) && value.every(isNativeNode)) {
+      return value.map(node => wrapNode(node));
+    }
+
     return value;
   }
 
