@@ -1181,6 +1181,49 @@ type T = typeof Type.foo;
         },
         {
           code: `
+import defer * as foo from './foo';
+
+export type Bar = foo.Bar;
+          `,
+          errors: [
+            {
+              column: 1,
+              endColumn: 36,
+              endLine: 2,
+              line: 2,
+              messageId: 'typeOverValue',
+            },
+          ],
+          output: `
+import type * as foo from './foo';
+
+export type Bar = foo.Bar;
+          `,
+        },
+        {
+          code: `
+import defer * as foo from './foo';
+
+export type Bar = foo.Bar;
+          `,
+          errors: [
+            {
+              column: 1,
+              endColumn: 36,
+              endLine: 2,
+              line: 2,
+              messageId: 'typeOverValue',
+            },
+          ],
+          options: [{ fixStyle: 'inline-type-imports' }],
+          output: `
+import type * as foo from './foo';
+
+export type Bar = foo.Bar;
+          `,
+        },
+        {
+          code: `
 import type Type from 'foo';
 
 type T = typeof Type;
