@@ -4,6 +4,7 @@ import * as tsutils from 'ts-api-utils';
 
 import {
   createRule,
+  defineRuleListener,
   getConstrainedTypeAtLocation,
   getParserServices,
   isTypeAnyType,
@@ -77,10 +78,8 @@ export default createRule({
       }
     };
 
-    return {
-      'AssignmentExpression, BinaryExpression'(
-        node: TSESTree.AssignmentExpression | TSESTree.BinaryExpression,
-      ) {
+    return defineRuleListener({
+      'AssignmentExpression, BinaryExpression'(node) {
         if (CHECKED_BINARY_AND_ASSIGNMENT_OPERATORS.has(node.operator)) {
           checkOperand(node.left, node.operator);
           checkOperand(node.right, node.operator);
@@ -94,6 +93,6 @@ export default createRule({
       UpdateExpression(node) {
         checkOperand(node.argument, node.operator);
       },
-    };
+    });
   },
 });
