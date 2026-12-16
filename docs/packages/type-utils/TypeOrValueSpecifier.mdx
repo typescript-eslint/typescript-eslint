@@ -45,7 +45,8 @@ interface FileSpecifier {
 Describes specific types or values declared in local files.
 
 `path` may be used to specify a file the types or values must be declared in.
-If omitted, all files will be matched.
+If omitted, all local files will be matched, excluding packages and TypeScript's built-in lib files.
+To match them, use [`PackageSpecifier`](#packagespecifier) and [`LibSpecifier`](#libspecifier) respectively.
 
 ### FileSpecifier Examples
 
@@ -121,6 +122,18 @@ Matching the `describe`, `it`, and `test` values from `vitest`:
 ```json
 { "from": "package", "name": ["describe", "it", "test"], "package": "vitest" }
 ```
+
+## Regular Expressions
+
+`name` and `package` also accept regular expressions, written as regex literal strings such as `"/^Mutable/u"`.
+
+For example, matching all types from any `@foo/*` package:
+
+```json
+{ "from": "package", "name": "/.*/", "package": "/^@foo\\//" }
+```
+
+`package` patterns are tested against the package name only, such as `@types/semver` and `semver`, not the path of the declaration file inside it.
 
 ## Universal String Specifiers
 

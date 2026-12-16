@@ -60,8 +60,8 @@ export function arrayGroupByToMap<T, Key extends number | string>(
 export type Equal<T> = (a: T, b: T) => boolean;
 
 export function arraysAreEqual<T>(
-  a: T[] | undefined,
-  b: T[] | undefined,
+  a: readonly T[] | undefined,
+  b: readonly T[] | undefined,
   eq: (a: T, b: T) => boolean,
 ): boolean {
   return (
