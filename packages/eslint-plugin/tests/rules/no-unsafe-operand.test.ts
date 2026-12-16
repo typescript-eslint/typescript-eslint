@@ -260,6 +260,118 @@ a >>> 1;
     {
       code: `
 declare const a: any;
+a / 2;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { operator: '/' },
+          endColumn: 2,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeOperand',
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: any;
+a % 2;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { operator: '%' },
+          endColumn: 2,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeOperand',
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: any;
+a | 2;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { operator: '|' },
+          endColumn: 2,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeOperand',
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: any;
+a ^ 2;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { operator: '^' },
+          endColumn: 2,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeOperand',
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: any;
+a >> 2;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { operator: '>>' },
+          endColumn: 2,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeOperand',
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: any;
+a <= 2;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { operator: '<=' },
+          endColumn: 2,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeOperand',
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: any;
+a > 2;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { operator: '>' },
+          endColumn: 2,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeOperand',
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: any;
 a < 1;
       `,
       errors: [
@@ -318,6 +430,150 @@ total -= a;
           endColumn: 11,
           endLine: 4,
           line: 4,
+          messageId: 'unsafeOperand',
+        },
+      ],
+    },
+    {
+      code: `
+declare let a: any;
+a /= 2;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { operator: '/=' },
+          endColumn: 2,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeOperand',
+        },
+      ],
+    },
+    {
+      code: `
+declare let a: any;
+a %= 2;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { operator: '%=' },
+          endColumn: 2,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeOperand',
+        },
+      ],
+    },
+    {
+      code: `
+declare let a: any;
+a **= 2;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { operator: '**=' },
+          endColumn: 2,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeOperand',
+        },
+      ],
+    },
+    {
+      code: `
+declare let a: any;
+a &= 2;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { operator: '&=' },
+          endColumn: 2,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeOperand',
+        },
+      ],
+    },
+    {
+      code: `
+declare let a: any;
+a |= 2;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { operator: '|=' },
+          endColumn: 2,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeOperand',
+        },
+      ],
+    },
+    {
+      code: `
+declare let a: any;
+a ^= 2;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { operator: '^=' },
+          endColumn: 2,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeOperand',
+        },
+      ],
+    },
+    {
+      code: `
+declare let a: any;
+a <<= 2;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { operator: '<<=' },
+          endColumn: 2,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeOperand',
+        },
+      ],
+    },
+    {
+      code: `
+declare let a: any;
+a >>= 2;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { operator: '>>=' },
+          endColumn: 2,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeOperand',
+        },
+      ],
+    },
+    {
+      code: `
+declare let a: any;
+a >>>= 2;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { operator: '>>>=' },
+          endColumn: 2,
+          endLine: 3,
+          line: 3,
           messageId: 'unsafeOperand',
         },
       ],

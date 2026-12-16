@@ -38,6 +38,9 @@ const CHECKED_BINARY_AND_ASSIGNMENT_OPERATORS = new Set([
   '>>>=',
 ]);
 
+// Unary `+` is an explicit conversion to a number, so it is allowed
+const CHECKED_UNARY_OPERATORS = new Set(['-', '~']);
+
 export default createRule({
   name: 'no-unsafe-operand',
   meta: {
@@ -84,8 +87,7 @@ export default createRule({
         }
       },
       UnaryExpression(node) {
-        // Unary `+` is an explicit conversion to a number, so it is allowed
-        if (node.operator === '-' || node.operator === '~') {
+        if (CHECKED_UNARY_OPERATORS.has(node.operator)) {
           checkOperand(node.argument, node.operator);
         }
       },
