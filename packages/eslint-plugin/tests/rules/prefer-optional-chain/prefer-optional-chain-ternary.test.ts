@@ -1,3 +1,5 @@
+import { noFormat } from '@typescript-eslint/rule-tester';
+
 import rule from '../../../src/rules/prefer-optional-chain';
 import { createRuleTesterWithTypes } from '../../RuleTester';
 
@@ -303,6 +305,102 @@ foo == null /* nothing */ ? undefined : foo.bar;
         {
           column: 1,
           endColumn: 48,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferOptionalChain',
+          suggestions: null,
+        },
+      ],
+      output: null,
+    },
+    // keeps the `?.` of the checked node
+    {
+      code: `
+declare const foo: { bar: { baz: number } | null } | null;
+foo?.bar == null ? undefined : foo.bar.baz;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 43,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferOptionalChain',
+          suggestions: null,
+        },
+      ],
+      output: `
+declare const foo: { bar: { baz: number } | null } | null;
+foo?.bar?.baz;
+      `,
+    },
+    {
+      code: `
+declare const foo: { bar: { baz: number } | null } | null;
+foo?.bar != null ? foo.bar?.baz : undefined;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 44,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferOptionalChain',
+          suggestions: null,
+        },
+      ],
+      output: `
+declare const foo: { bar: { baz: number } | null } | null;
+foo?.bar?.baz;
+      `,
+    },
+    {
+      code: noFormat`
+declare const foo: { bar: { baz: number } | null } | null;
+foo?.bar == null ? undefined : (foo.bar).baz;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 45,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferOptionalChain',
+          suggestions: null,
+        },
+      ],
+      output: `
+declare const foo: { bar: { baz: number } | null } | null;
+(foo?.bar)?.baz;
+      `,
+    },
+    // parentheses would end the chain too early
+    {
+      code: noFormat`
+declare const foo: { bar: { baz: number } | null } | null;
+foo == null ? undefined : (foo.bar).baz;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 40,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferOptionalChain',
+          suggestions: null,
+        },
+      ],
+      output: null,
+    },
+    {
+      code: noFormat`
+declare const foo: { bar: { baz: number } | null } | null;
+foo == null ? undefined : (foo.bar.toString)();
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 47,
           endLine: 3,
           line: 3,
           messageId: 'preferOptionalChain',

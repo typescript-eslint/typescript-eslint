@@ -13,6 +13,7 @@ import {
   createRule,
   getOperatorPrecedence,
   getParserServices,
+  isParenthesized,
   isUndefinedIdentifier,
   nullThrows,
   NullThrowsReasons,
@@ -61,32 +62,37 @@ function findLinkOnTarget(
 }
 
 /**
- * Gets the token that starts `link`: `.` or `[` for a member access, `<` or `(` for a call.
+ * Checks for parentheses that end the chain between `link` and the end of `chain`,
+ * e.g. `(foo.bar).baz` when `link` is `foo.bar`.
+ */
+function hasParenthesizedLink(
+  sourceCode: Readonly<SourceCode>,
+  chain: TSESTree.Node,
+  link: TSESTree.Node,
+): boolean {
+  let node: TSESTree.Node = link;
+  while (node !== chain) {
+    if (isParenthesized(node, sourceCode)) {
+      return true;
+    }
+    node = nullThrows(node.parent, NullThrowsReasons.MissingParent);
+  }
+  return false;
+}
+
+/**
+ * Gets the token that starts `link`: `?.`, `.` or `[` for a member access, `?.`, `<` or `(` for a call.
  */
 function getLinkStartToken(
-  sourceCode: SourceCode,
+  sourceCode: Readonly<SourceCode>,
   link: TSESTree.CallExpression | TSESTree.MemberExpression,
 ): TSESTree.Token {
-  if (link.type === AST_NODE_TYPES.MemberExpression) {
-    const punctuator = link.computed ? '[' : '.';
-    return nullThrows(
-      sourceCode.getTokenAfter(link.object, {
-        filter: token => token.value === punctuator,
-      }),
-      NullThrowsReasons.MissingToken(punctuator, 'member expression'),
-    );
-  }
-  if (link.typeArguments) {
-    return nullThrows(
-      sourceCode.getFirstToken(link.typeArguments),
-      NullThrowsReasons.MissingToken('<', 'type arguments'),
-    );
-  }
+  const target =
+    link.type === AST_NODE_TYPES.MemberExpression ? link.object : link.callee;
   return nullThrows(
-    sourceCode.getTokenAfter(link.callee, {
-      filter: token => token.value === '(',
-    }),
-    NullThrowsReasons.MissingToken('(', 'call expression'),
+    // skips the closing parentheses of `(foo).bar`
+    sourceCode.getTokenAfter(target, { filter: token => token.value !== ')' }),
+    NullThrowsReasons.MissingToken('link', 'chain'),
   );
 }
 
@@ -227,18 +233,28 @@ export default createRule<
               return null;
             }
 
-            const chainText = sourceCode.getText(chain);
-            if (link.optional) {
-              return fixer.replaceText(node, chainText);
+            // `(foo?.bar).baz` would still access `.baz` when `foo` is nullish
+            if (hasParenthesizedLink(sourceCode, chain, link)) {
+              return null;
             }
 
+            const target =
+              link.type === AST_NODE_TYPES.MemberExpression
+                ? link.object
+                : link.callee;
             const linkStart = getLinkStartToken(sourceCode, link);
-            const start = linkStart.range[0] - chain.range[0];
-            const end = linkStart.range[1] - chain.range[0];
-            const optionalChainText =
-              linkStart.value === '.'
-                ? `${chainText.slice(0, start)}?.${chainText.slice(end)}`
-                : `${chainText.slice(0, start)}?.${chainText.slice(start)}`;
+            const { text } = sourceCode;
+            const optionalChainText = [
+              text.slice(chain.range[0], target.range[0]),
+              // the checked node can have its own `?.`, as in `foo?.bar == null ? undefined : foo.bar.baz`
+              sourceCode.getText(comparedNode),
+              text.slice(target.range[1], linkStart.range[0]),
+              linkStart.value === '?.' ? '' : '?.',
+              text.slice(
+                linkStart.range[linkStart.value === '.' ? 1 : 0],
+                chain.range[1],
+              ),
+            ].join('');
             return fixer.replaceText(node, optionalChainText);
           },
         });
