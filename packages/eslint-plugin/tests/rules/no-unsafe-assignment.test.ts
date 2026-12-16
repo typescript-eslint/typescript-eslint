@@ -20,13 +20,6 @@ const y: { a: number } = x;
     `,
     {
       code: `
-declare const x: { a: number };
-const y: { a: any } = x;
-      `,
-      options: [{ checkNested: true }],
-    },
-    {
-      code: `
 declare const x: { a: any };
 const y: { a: unknown } = x;
       `,

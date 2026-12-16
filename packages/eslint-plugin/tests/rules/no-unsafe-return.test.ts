@@ -101,7 +101,7 @@ function foo(): object {
   return Promise.resolve({} as any);
 }
     `,
-    // only reported with `checkNested`
+    // TODO - this should error, but it's hard to detect, as the type references are different
     `
 function foo(): ReadonlySet<number> {
   return new Set<any>();
@@ -876,21 +876,22 @@ async function foo() {
     },
     {
       code: `
-function foo(): ReadonlySet<number> {
-  return new Set<any>();
+declare const x: { a: any };
+function foo(): { a: number } {
+  return x;
 }
       `,
       errors: [
         {
           column: 3,
           data: {
-            path: 'entries()',
-            receiver: 'ReadonlySet<number>',
-            sender: 'Set<any>',
+            path: 'a',
+            receiver: '{ a: number; }',
+            sender: '{ a: any; }',
           },
-          endColumn: 25,
-          endLine: 3,
-          line: 3,
+          endColumn: 12,
+          endLine: 4,
+          line: 4,
           messageId: 'unsafeNestedReturnAssignment',
         },
       ],
@@ -899,7 +900,7 @@ function foo(): ReadonlySet<number> {
     {
       code: `
 declare const x: { a: any };
-function foo(): { a: number } {
+async function foo(): Promise<{ a: number }> {
   return x;
 }
       `,

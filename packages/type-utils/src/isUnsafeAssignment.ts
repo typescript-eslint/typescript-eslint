@@ -8,9 +8,8 @@ import { isTypeAnyType, isTypeUnknownType } from './predicates';
 
 export interface UnsafeAssignment {
   /**
-   * Where the unsafe `any` sits inside the sender, e.g. `bar.a` or `fn()`.
-   * Only set when the `any` is nested in a property, index signature or
-   * signature return type rather than the sender itself or a type argument.
+   * Where the unsafe `any` sits inside the sender, e.g. `bar.a`.
+   * Only set when the `any` is nested in a property or index signature.
    */
   path?: string;
   receiver: ts.Type;
@@ -19,31 +18,22 @@ export interface UnsafeAssignment {
 
 export interface IsUnsafeAssignmentOptions {
   /**
-   * Whether to also look for `any` nested in object types: their properties,
-   * index signatures and signature return types.
+   * Whether to also look for `any` nested in the properties and index
+   * signatures of object types.
    * @default false
    */
   checkNested?: boolean | undefined;
 }
 
+// Types like `type Foo<T> = { next: Foo<{ x: T }> }` never repeat, so the
+// visited pairs alone don't stop the walk.
+const MAX_DEPTH = 5;
+
 interface WalkState {
   checkNested: boolean;
-  visited: Map<ts.Type, Set<ts.Type>>;
+  literals: TSESTree.ObjectExpression[];
+  visited: Map<ts.Type, Map<ts.Type, false | string[]>>;
 }
-
-// Literals are checked per property, element or return statement by the
-// rules themselves, so walking them here would report the same `any` twice.
-const CHECKED_LITERAL_TYPES = new Set<AST_NODE_TYPES>([
-  AST_NODE_TYPES.ArrowFunctionExpression,
-  AST_NODE_TYPES.ClassExpression,
-  AST_NODE_TYPES.FunctionExpression,
-  AST_NODE_TYPES.ObjectExpression,
-]);
-
-type PathSegment =
-  | { kind: 'index'; keyType: string }
-  | { kind: 'property'; name: string }
-  | { kind: 'return' };
 
 /**
  * Does a simple check to see if there is an any being assigned to a non-any type.
@@ -51,9 +41,9 @@ type PathSegment =
  * This also checks generic positions to ensure there's no unsafe sub-assignments.
  * Note: in the case of generic positions, it makes the assumption that the two types are the same.
  *
- * With `checkNested`, it also walks the properties, index signatures and
- * signature return types of object types, so `{ a: any }` assigned to
- * `{ a: number }` is reported.
+ * With `checkNested`, it also walks the properties and index signatures of
+ * object types, so `{ a: any }` assigned to `{ a: number }` is reported.
+ * Signatures aren't compared.
  *
  * @example See tests for examples
  *
@@ -68,6 +58,7 @@ export function isUnsafeAssignment(
 ): false | UnsafeAssignment {
   const path = isUnsafeAssignmentWorker(type, receiver, checker, senderNode, {
     checkNested,
+    literals: checkNested ? getObjectLiterals(senderNode) : [],
     visited: new Map(),
   });
 
@@ -76,7 +67,7 @@ export function isUnsafeAssignment(
   }
 
   return path.length > 0
-    ? { path: formatPath(path), receiver, sender: type }
+    ? { path: path.join('').replace(/^\./, ''), receiver, sender: type }
     : { receiver, sender: type };
 }
 
@@ -86,7 +77,8 @@ function isUnsafeAssignmentWorker(
   checker: ts.TypeChecker,
   senderNode: TSESTree.Node | null,
   state: WalkState,
-): false | PathSegment[] {
+  depth = 0,
+): false | string[] {
   if (isTypeAnyType(type)) {
     // Allow assignment of any ==> unknown.
     if (isTypeUnknownType(receiver)) {
@@ -106,17 +98,39 @@ function isUnsafeAssignmentWorker(
     return false;
   }
 
-  const typeAlreadyVisited = state.visited.get(type);
-
-  if (typeAlreadyVisited) {
-    if (typeAlreadyVisited.has(receiver)) {
-      return false;
-    }
-    typeAlreadyVisited.add(receiver);
-  } else {
-    state.visited.set(type, new Set([receiver]));
+  let results = state.visited.get(type);
+  if (!results) {
+    results = new Map();
+    state.visited.set(type, results);
   }
 
+  const previous = results.get(receiver);
+  if (previous != null) {
+    return previous;
+  }
+
+  // a pair that is reached again while it's being compared adds nothing new
+  results.set(receiver, false);
+  const result = compareTypes(
+    type,
+    receiver,
+    checker,
+    senderNode,
+    state,
+    depth,
+  );
+  results.set(receiver, result);
+  return result;
+}
+
+function compareTypes(
+  type: ts.Type,
+  receiver: ts.Type,
+  checker: ts.TypeChecker,
+  senderNode: TSESTree.Node | null,
+  state: WalkState,
+  depth: number,
+): false | string[] {
   if (
     senderNode?.type === AST_NODE_TYPES.NewExpression &&
     senderNode.callee.type === AST_NODE_TYPES.Identifier &&
@@ -148,6 +162,7 @@ function isUnsafeAssignmentWorker(
         checker,
         senderNode,
         state,
+        depth,
       );
       if (unsafe) {
         return [];
@@ -157,227 +172,208 @@ function isUnsafeAssignmentWorker(
     return false;
   }
 
-  // Different type references (e.g. `Set<any>` to `ReadonlySet<number>`) and
-  // other object types are only compared structurally with `checkNested`.
-  if (!state.checkNested) {
+  if (!state.checkNested || depth >= MAX_DEPTH) {
     return false;
   }
 
-  if (senderNode && CHECKED_LITERAL_TYPES.has(senderNode.type)) {
-    return false;
+  const compare = (
+    sender: ts.Type,
+    target: ts.Type,
+    nextDepth = depth,
+  ): false | string[] =>
+    isUnsafeAssignmentWorker(sender, target, checker, null, state, nextDepth);
+
+  const sender = tsutils.isTypeParameter(type)
+    ? (checker.getBaseConstraintOfType(type) ?? type)
+    : type;
+
+  if (sender.isUnion()) {
+    return findUnsafe(sender.types.filter(isStructuredType), member =>
+      compare(member, receiver),
+    );
   }
 
-  if (type.isUnion()) {
-    for (const member of type.types) {
-      if (!isStructuredType(member)) {
-        continue;
-      }
-      const unsafe = isUnsafeAssignmentWorker(
-        member,
-        receiver,
-        checker,
-        null,
-        state,
-      );
-      if (unsafe) {
-        return unsafe;
-      }
-    }
-    return false;
-  }
-
-  if (!isStructuredType(type)) {
+  if (!isStructuredType(sender)) {
     return false;
   }
 
   if (receiver.isUnion()) {
-    // The sender is only unsafe if it is unsafe for every member it could be
-    // assigned to, e.g. `{ a: any }` is fine for `{ a: number } | { a: any }`.
-    let unsafe: false | PathSegment[] = false;
-    for (const member of receiver.types) {
-      if (
-        !isStructuredType(member) ||
-        !checker.isTypeAssignableTo(type, member)
-      ) {
-        continue;
-      }
-      const memberUnsafe = isUnsafeAssignmentWorker(
-        type,
-        member,
-        checker,
-        null,
-        state,
+    const members = receiver.types.filter(isStructuredType);
+    const accepting = members.filter(member =>
+      isAssignableTo(sender, member, checker),
+    );
+    if (accepting.length === 0) {
+      // TypeScript splits the sender on its discriminant when no single member accepts it
+      return findUnsafe(
+        members.filter(member => isAssignableTo(member, sender, checker)),
+        member => compare(sender, member),
       );
-      if (!memberUnsafe) {
-        return false;
-      }
-      unsafe ||= memberUnsafe;
     }
-    return unsafe;
+
+    // `{ a: any }` is fine for `{ a: number } | { a: any }`
+    const results = accepting.map(member => compare(sender, member));
+    return results.every(result => result !== false) && results[0];
   }
 
   if (!isStructuredType(receiver)) {
     return false;
   }
 
-  return (
-    checkProperties(type, receiver, checker, state) ||
-    checkIndexSignatures(type, receiver, checker, state) ||
-    checkSignatureReturns(type, receiver, checker, state)
+  return compareMembers(
+    sender,
+    receiver,
+    checker,
+    state.literals,
+    (member, target) => compare(member, target, depth + 1),
   );
 }
 
-function checkProperties(
-  type: ts.Type,
+function findUnsafe(
+  types: ts.Type[],
+  check: (type: ts.Type) => false | string[],
+): false | string[] {
+  for (const type of types) {
+    const unsafe = check(type);
+    if (unsafe) {
+      return unsafe;
+    }
+  }
+  return false;
+}
+
+function compareMembers(
+  sender: ts.Type,
   receiver: ts.Type,
   checker: ts.TypeChecker,
-  state: WalkState,
-): false | PathSegment[] {
-  const receiverIndexInfos = checker.getIndexInfosOfType(receiver);
+  literals: TSESTree.ObjectExpression[],
+  compare: (sender: ts.Type, receiver: ts.Type) => false | string[],
+): false | string[] {
+  const senderProperties = getPropertiesByName(sender, checker);
+  const receiverProperties = getPropertiesByName(receiver, checker);
 
-  for (const senderProperty of checker.getPropertiesOfType(type)) {
-    const receiverProperty = checker.getPropertyOfType(
+  for (const [name, property] of [...receiverProperties, ...senderProperties]) {
+    const senderProperty = senderProperties.get(name);
+    if (senderProperty && isWrittenInLiteral(senderProperty, literals)) {
+      continue;
+    }
+
+    const senderType = getMemberType(sender, senderProperty, property, checker);
+    const receiverType = getMemberType(
       receiver,
-      senderProperty.name,
-    );
-    if (receiverProperty === senderProperty) {
-      continue;
-    }
-
-    const receiverPropertyType = receiverProperty
-      ? checker.getTypeOfSymbol(receiverProperty)
-      : receiverIndexInfos.find(info =>
-          isPropertyCoveredByIndex(senderProperty, info),
-        )?.type;
-    if (!receiverPropertyType) {
-      continue;
-    }
-
-    const unsafe = isUnsafeAssignmentWorker(
-      checker.getTypeOfSymbol(senderProperty),
-      receiverPropertyType,
+      receiverProperties.get(name),
+      property,
       checker,
-      null,
-      state,
     );
+    const unsafe =
+      senderType && receiverType && compare(senderType, receiverType);
     if (unsafe) {
-      return [{ kind: 'property', name: senderProperty.name }, ...unsafe];
+      return [formatProperty(property, checker), ...unsafe];
+    }
+  }
+
+  const senderString = sender.getStringIndexType();
+  for (const [key, senderType, receiverType] of [
+    ['string', senderString, receiver.getStringIndexType()],
+    // a string index signature also applies to number keys
+    [
+      'number',
+      sender.getNumberIndexType() ?? senderString,
+      receiver.getNumberIndexType(),
+    ],
+  ] as const) {
+    const unsafe =
+      senderType && receiverType && compare(senderType, receiverType);
+    if (unsafe) {
+      return [`[${key}]`, ...unsafe];
     }
   }
 
   return false;
 }
 
-function checkIndexSignatures(
+function getPropertiesByName(
   type: ts.Type,
-  receiver: ts.Type,
   checker: ts.TypeChecker,
-  state: WalkState,
-): false | PathSegment[] {
-  const senderIndexInfos = checker.getIndexInfosOfType(type);
-
-  for (const receiverIndexInfo of checker.getIndexInfosOfType(receiver)) {
-    const senderIndexInfo = senderIndexInfos.find(
-      info => info.keyType === receiverIndexInfo.keyType,
-    );
-    if (!senderIndexInfo) {
-      continue;
-    }
-
-    const unsafe = isUnsafeAssignmentWorker(
-      senderIndexInfo.type,
-      receiverIndexInfo.type,
-      checker,
-      null,
-      state,
-    );
-    if (unsafe) {
-      return [
-        {
-          keyType: checker.typeToString(receiverIndexInfo.keyType),
-          kind: 'index',
-        },
-        ...unsafe,
-      ];
-    }
-  }
-
-  return false;
+): Map<ts.__String, ts.Symbol> {
+  return new Map(
+    checker
+      .getPropertiesOfType(type)
+      // the `prototype` of a generic class has `any` for its type parameters
+      .filter(
+        property =>
+          !tsutils.isSymbolFlagSet(property, ts.SymbolFlags.Prototype),
+      )
+      .map(property => [property.escapedName, property]),
+  );
 }
 
-function checkSignatureReturns(
+function getMemberType(
   type: ts.Type,
-  receiver: ts.Type,
+  ownProperty: ts.Symbol | undefined,
+  property: ts.Symbol,
   checker: ts.TypeChecker,
-  state: WalkState,
-): false | PathSegment[] {
-  for (const kind of [ts.SignatureKind.Call, ts.SignatureKind.Construct]) {
-    const senderSignatures = checker.getSignaturesOfType(type, kind);
-    if (senderSignatures.length === 0) {
-      continue;
-    }
-
-    for (const receiverSignature of checker.getSignaturesOfType(
-      receiver,
-      kind,
-    )) {
-      // a generic return type is only known once the signature is called
-      if (receiverSignature.getTypeParameters()?.length) {
-        continue;
-      }
-
-      const receiverReturnType = receiverSignature.getReturnType();
-      // a `void` return means the caller ignores the value
-      if (tsutils.isTypeFlagSet(receiverReturnType, ts.TypeFlags.Void)) {
-        continue;
-      }
-
-      for (const senderSignature of senderSignatures) {
-        if (!acceptsParameters(senderSignature, receiverSignature, checker)) {
-          continue;
-        }
-        const unsafe = isUnsafeAssignmentWorker(
-          senderSignature.getReturnType(),
-          receiverReturnType,
-          checker,
-          null,
-          state,
-        );
-        if (unsafe) {
-          return [{ kind: 'return' }, ...unsafe];
-        }
-      }
-    }
+): ts.Type | undefined {
+  if (ownProperty) {
+    return checker.getTypeOfSymbol(ownProperty);
   }
-
-  return false;
+  if (isSymbolKeyed(property)) {
+    return undefined;
+  }
+  const isNumeric =
+    property.name !== '' && !Number.isNaN(Number(property.name));
+  return (
+    (isNumeric ? type.getNumberIndexType() : undefined) ??
+    type.getStringIndexType()
+  );
 }
 
 /**
- * Whether the sender signature can be called with the receiver signature's
- * parameters, so overloads are only compared with the ones they line up with.
+ * Finds the object literals that make up the sender's value. The rules already
+ * check what's written in them, so reporting it here would duplicate that.
  */
-function acceptsParameters(
-  senderSignature: ts.Signature,
-  receiverSignature: ts.Signature,
+function getObjectLiterals(
+  node: TSESTree.Node | null,
+): TSESTree.ObjectExpression[] {
+  switch (node?.type) {
+    case AST_NODE_TYPES.ArrayExpression:
+      return node.elements.flatMap(getObjectLiterals);
+    case AST_NODE_TYPES.ConditionalExpression:
+      return [node.consequent, node.alternate].flatMap(getObjectLiterals);
+    case AST_NODE_TYPES.LogicalExpression:
+      return [node.left, node.right].flatMap(getObjectLiterals);
+    case AST_NODE_TYPES.ObjectExpression:
+      return [node];
+    default:
+      return [];
+  }
+}
+
+function isWrittenInLiteral(
+  property: ts.Symbol,
+  literals: TSESTree.ObjectExpression[],
+): boolean {
+  const parent = property.valueDeclaration?.parent;
+  return (
+    parent != null &&
+    ts.isObjectLiteralExpression(parent) &&
+    literals.some(
+      ({ range }) => range[0] === parent.getStart() && range[1] === parent.end,
+    )
+  );
+}
+
+function isAssignableTo(
+  source: ts.Type,
+  target: ts.Type,
   checker: ts.TypeChecker,
 ): boolean {
-  const senderParameters = senderSignature.getParameters();
-  const receiverParameters = receiverSignature.getParameters();
-  const count = Math.min(senderParameters.length, receiverParameters.length);
-
-  for (let i = 0; i < count; i += 1) {
-    if (
-      !checker.isTypeAssignableTo(
-        checker.getTypeOfSymbol(receiverParameters[i]),
-        checker.getTypeOfSymbol(senderParameters[i]),
-      )
-    ) {
-      return false;
-    }
+  try {
+    return checker.isTypeAssignableTo(source, target);
+  } catch {
+    // TypeScript can overflow the stack on recursive types
+    // https://github.com/microsoft/TypeScript/issues/62933
+    return false;
   }
-
-  return true;
 }
 
 function isStructuredType(type: ts.Type): boolean {
@@ -386,36 +382,16 @@ function isStructuredType(type: ts.Type): boolean {
   );
 }
 
-function isPropertyCoveredByIndex(
-  property: ts.Symbol,
-  indexInfo: ts.IndexInfo,
-): boolean {
-  if (tsutils.isTypeFlagSet(indexInfo.keyType, ts.TypeFlags.String)) {
-    return true;
-  }
-  return (
-    tsutils.isTypeFlagSet(indexInfo.keyType, ts.TypeFlags.Number) &&
-    property.name !== '' &&
-    !Number.isNaN(Number(property.name))
-  );
+// symbols and private names have internal names like `__@iterator@123`
+function isSymbolKeyed(property: ts.Symbol): boolean {
+  return /^__[#@]/.test(property.name);
 }
 
-function formatPath(path: PathSegment[]): string {
-  let result = '';
-  for (const segment of path) {
-    switch (segment.kind) {
-      case 'index':
-        result += `[${segment.keyType}]`;
-        break;
-      case 'property':
-        result += /^[$A-Z_a-z][\w$]*$/.test(segment.name)
-          ? `${result ? '.' : ''}${segment.name}`
-          : `[${JSON.stringify(segment.name)}]`;
-        break;
-      case 'return':
-        result += '()';
-        break;
-    }
+function formatProperty(property: ts.Symbol, checker: ts.TypeChecker): string {
+  if (isSymbolKeyed(property)) {
+    return checker.symbolToString(property);
   }
-  return result;
+  return /^[$A-Z_a-z][\w$]*$/.test(property.name)
+    ? `.${property.name}`
+    : `[${JSON.stringify(property.name)}]`;
 }

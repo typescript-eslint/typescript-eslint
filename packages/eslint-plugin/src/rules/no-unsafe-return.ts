@@ -60,7 +60,7 @@ export default createRule<Options, MessageIds>({
           checkNested: {
             type: 'boolean',
             description:
-              'Whether to also check for `any` nested in object types: their properties, index signatures and method return types.',
+              'Whether to also check for `any` nested in the properties and index signatures of object types.',
           },
         },
       },
@@ -222,9 +222,12 @@ export default createRule<Options, MessageIds>({
       const signature = functionType.getCallSignatures().at(0);
       if (signature) {
         const functionReturnType = signature.getReturnType();
+        const unwrapPromise = (type: ts.Type): ts.Type =>
+          (checkNested && functionNode.async && checker.getAwaitedType(type)) ||
+          type;
         const result = isUnsafeAssignment(
-          returnNodeType,
-          functionReturnType,
+          unwrapPromise(returnNodeType),
+          unwrapPromise(functionReturnType),
           checker,
           returnNode,
           { checkNested },

@@ -80,7 +80,7 @@ export default createRule<Options, MessageIds>({
           checkNested: {
             type: 'boolean',
             description:
-              'Whether to also check for `any` nested in object types: their properties, index signatures and method return types.',
+              'Whether to also check for `any` nested in the properties and index signatures of object types.',
           },
         },
       },

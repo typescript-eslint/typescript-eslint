@@ -1415,6 +1415,24 @@ a as { b: unknown };
         `,
         options: [{ checkNested: true }],
       },
+      // same crash as #11824, through a union member
+      {
+        code: `
+type A<T extends string> = T extends \`\${infer F}\${infer R}\`
+  ? \`\${F}b\${A<R>}\`
+  : '';
+
+type B<T extends string> = T extends \`\${infer F}\${infer R}\`
+  ? \`\${F}b\${B<R>}\`
+  : '';
+
+function foo<T extends string>(source: { v: A<T> }) {
+  source as { v: B<T> } | null;
+}
+        `,
+        dependencyConstraints: { typescript: '5.5' },
+        options: [{ checkNested: true }],
+      },
     ],
     invalid: [
       {
