@@ -1185,6 +1185,8 @@ import defer * as foo from './foo';
 
 export type Bar = foo.Bar;
           `,
+          // `import defer` syntax requires TS 5.9
+          dependencyConstraints: { typescript: '5.9' },
           errors: [
             {
               column: 1,
@@ -1206,6 +1208,8 @@ import defer * as foo from './foo';
 
 export type Bar = foo.Bar;
           `,
+          // `import defer` syntax requires TS 5.9
+          dependencyConstraints: { typescript: '5.9' },
           errors: [
             {
               column: 1,
