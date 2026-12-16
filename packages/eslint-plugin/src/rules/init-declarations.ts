@@ -7,7 +7,7 @@ import type {
   InferOptionsTypeFromRule,
 } from '../util';
 
-import { createRule } from '../util';
+import { createRule, defineRuleListener } from '../util';
 import { getESLintCoreRule } from '../util/getESLintCoreRule';
 
 const baseRule = getESLintCoreRule('init-declarations');
@@ -79,8 +79,8 @@ export default createRule<Options, MessageIds>({
 
     const rules = baseRule.create(getBaseContextOverride());
 
-    return {
-      'VariableDeclaration:exit'(node: TSESTree.VariableDeclaration): void {
+    return defineRuleListener({
+      'VariableDeclaration:exit'(node): void {
         if (mode === 'always') {
           if (node.declare) {
             return;
@@ -92,7 +92,7 @@ export default createRule<Options, MessageIds>({
 
         rules['VariableDeclaration:exit'](node);
       },
-    };
+    });
 
     function isAncestorNamespaceDeclared(
       node: TSESTree.VariableDeclaration,

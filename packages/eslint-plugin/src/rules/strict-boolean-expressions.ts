@@ -17,6 +17,7 @@ import {
   isParenlessArrowFunction,
   isTypeArrayTypeOrUnionOfArrayTypes,
   nullThrows,
+  defineRuleListener,
 } from '../util';
 import { findTruthinessAssertedArgument } from '../util/assertionFunctionUtils';
 
@@ -239,7 +240,7 @@ export default createRule<Options, MessageId>({
 
     const traversedNodes = new Set<TSESTree.Node>();
 
-    return {
+    return defineRuleListener({
       CallExpression: traverseCallExpression,
       ConditionalExpression: traverseTestExpression,
       DoWhileStatement: traverseTestExpression,
@@ -248,7 +249,7 @@ export default createRule<Options, MessageId>({
       'LogicalExpression[operator!="??"]': traverseLogicalExpression,
       'UnaryExpression[operator="!"]': traverseUnaryLogicalExpression,
       WhileStatement: traverseTestExpression,
-    };
+    });
 
     type TestExpression =
       | TSESTree.ConditionalExpression

@@ -16,6 +16,7 @@ import {
   getParserServices,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 import { getParentFunctionNode } from '../util/getParentFunctionNode';
 
@@ -110,13 +111,8 @@ export default createRule<Options, MessageId>({
   create(context, [options]) {
     const services = getParserServices(context);
 
-    return {
-      'AwaitExpression, CallExpression, TaggedTemplateExpression'(
-        node:
-          | TSESTree.AwaitExpression
-          | TSESTree.CallExpression
-          | TSESTree.TaggedTemplateExpression,
-      ): void {
+    return defineRuleListener({
+      'AwaitExpression, CallExpression, TaggedTemplateExpression'(node): void {
         const invalidAncestor = findInvalidAncestor(node);
         if (invalidAncestor == null) {
           // void expression is in valid position
@@ -271,7 +267,7 @@ export default createRule<Options, MessageId>({
           messageId: 'invalidVoidExpr',
         });
       },
-    };
+    });
 
     type ReturnStatementWithArgument = MakeRequired<
       TSESTree.ReturnStatement,

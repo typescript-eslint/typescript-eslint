@@ -8,6 +8,7 @@ import {
   isNonNullAssertionPunctuator,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 
 export type MessageIds = 'noNonNull' | 'suggestOptionalChain';
@@ -32,7 +33,7 @@ export default createRule<[], MessageIds>({
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
   create(context) {
-    return {
+    return defineRuleListener({
       TSNonNullExpression(node): void {
         const suggest: TSESLint.ReportSuggestionArray<MessageIds> = [];
 
@@ -115,6 +116,6 @@ export default createRule<[], MessageIds>({
           suggest,
         });
       },
-    };
+    });
   },
 });
