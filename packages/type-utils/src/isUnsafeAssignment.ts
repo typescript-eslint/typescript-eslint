@@ -267,7 +267,7 @@ function compareMembers(
     const unsafe =
       senderType && receiverType && compare(senderType, receiverType);
     if (unsafe) {
-      return [formatProperty(property, checker), ...unsafe];
+      return [formatProperty(property), ...unsafe];
     }
   }
 
@@ -387,9 +387,9 @@ function isSymbolKeyed(property: ts.Symbol): boolean {
   return /^__[#@]/.test(property.name);
 }
 
-function formatProperty(property: ts.Symbol, checker: ts.TypeChecker): string {
+function formatProperty(property: ts.Symbol): string {
   if (isSymbolKeyed(property)) {
-    return checker.symbolToString(property);
+    return `[${property.name.split('@')[1]}]`;
   }
   return /^[$A-Z_a-z][\w$]*$/.test(property.name)
     ? `.${property.name}`

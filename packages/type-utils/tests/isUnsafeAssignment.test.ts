@@ -121,7 +121,7 @@ describe(isUnsafeAssignment, () => {
       expect(
         `const test: { [Symbol.toStringTag]: string } = {} as { [Symbol.toStringTag]: any };`,
       ).toHaveTypes({
-        pathStr: '[Symbol.toStringTag]',
+        pathStr: '[toStringTag]',
         receiverStr: '{ [Symbol.toStringTag]: string; }',
         senderStr: '{ [Symbol.toStringTag]: any; }',
       });

@@ -595,19 +595,19 @@ foo(x);
     },
     {
       code: `
-declare function foo(arg: { a: number; b: number }): void;
+declare function foo(arg: { a: number }): void;
 declare const x: { a: any };
-foo({ ...x, b: 1 });
+foo({ ...x });
       `,
       errors: [
         {
           column: 5,
           data: {
             path: 'a',
-            receiver: '`{ a: number; b: number; }`',
-            sender: '`{ a: any; b: number; }`',
+            receiver: '`{ a: number; }`',
+            sender: '`{ a: any; }`',
           },
-          endColumn: 19,
+          endColumn: 13,
           endLine: 4,
           line: 4,
           messageId: 'unsafeNestedArgument',
