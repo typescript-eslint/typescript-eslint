@@ -9,6 +9,10 @@ const ruleTester = createRuleTesterWithTypes();
 ruleTester.run('prefer-at', rule, {
   valid: [
     `
+declare const getArray: (key: string) => string[];
+getArray('a')[getArray('b').length - 1];
+    `,
+    `
 declare const array: string[];
 array.at(-1);
     `,
@@ -69,37 +73,21 @@ class Box {
   }
 }
     `,
-    `
-declare const getArray: () => string[];
-getArray()[getArray().length - 1];
-    `,
-    `
-declare class Box {
-  getValue(): number[];
-}
-declare const box: Box;
-box.getValue()[box.getValue().length - 1];
-    `,
-    `
-declare const getBox: () => { value: number[] };
-getBox().value[getBox().value.length - 1];
-    `,
-    `
-declare const promise: Promise<string[]>;
-(await promise)[(await promise).length - 1];
-    `,
-    `
-new Array(3)[new Array(3).length - 1];
-    `,
-    `
+    {
+      code: `
 declare const arrays: string[][];
 let i = 0;
 arrays[i++][arrays[i++].length - 1];
-    `,
-    `
+      `,
+      options: [{ ignoreFunctionCalls: true }],
+    },
+    {
+      code: `
 let text = '';
 (text += 'a')[(text += 'a').length - 1];
-    `,
+      `,
+      options: [{ ignoreFunctionCalls: true }],
+    },
     `
 declare const array: string[];
 array[array.length - 0];
@@ -250,6 +238,43 @@ array[array.length - 1];
           tsconfigRootDir: path.join(getFixturesRootDir(), 'lib-es2021'),
         },
       },
+    },
+    {
+      code: `
+declare const getArray: () => string[];
+getArray()[getArray().length - 1];
+      `,
+      options: [{ ignoreFunctionCalls: true }],
+    },
+    {
+      code: `
+declare class Box {
+  getValue(): number[];
+}
+declare const box: Box;
+box.getValue()[box.getValue().length - 1];
+      `,
+      options: [{ ignoreFunctionCalls: true }],
+    },
+    {
+      code: `
+declare const getBox: () => { value: number[] };
+getBox().value[getBox().value.length - 1];
+      `,
+      options: [{ ignoreFunctionCalls: true }],
+    },
+    {
+      code: `
+declare const promise: Promise<string[]>;
+(await promise)[(await promise).length - 1];
+      `,
+      options: [{ ignoreFunctionCalls: true }],
+    },
+    {
+      code: `
+new Array(3)[new Array(3).length - 1];
+      `,
+      options: [{ ignoreFunctionCalls: true }],
     },
   ],
   invalid: [
@@ -1563,6 +1588,203 @@ export {};
           tsconfigRootDir: path.join(getFixturesRootDir(), 'lib-es2021'),
         },
       },
+    },
+    {
+      code: `
+declare const getArray: () => string[];
+getArray()[getArray().length - 1];
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 34,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferAt',
+          suggestions: [
+            {
+              messageId: 'preferAtSuggestion',
+              output: `
+declare const getArray: () => string[];
+getArray().at(-1);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare class Box {
+  getValue(): number[];
+}
+declare const box: Box;
+box.getValue()[box.getValue().length - 1];
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 42,
+          endLine: 6,
+          line: 6,
+          messageId: 'preferAt',
+          suggestions: [
+            {
+              messageId: 'preferAtSuggestion',
+              output: `
+declare class Box {
+  getValue(): number[];
+}
+declare const box: Box;
+box.getValue().at(-1);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const getBox: () => { value: number[] };
+getBox().value[getBox().value.length - 1];
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 42,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferAt',
+          suggestions: [
+            {
+              messageId: 'preferAtSuggestion',
+              output: `
+declare const getBox: () => { value: number[] };
+getBox().value.at(-1);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const promise: Promise<string[]>;
+(await promise)[(await promise).length - 1];
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 44,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferAt',
+          suggestions: [
+            {
+              messageId: 'preferAtSuggestion',
+              output: `
+declare const promise: Promise<string[]>;
+(await promise).at(-1);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+new Array(3)[new Array(3).length - 1];
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 38,
+          endLine: 2,
+          line: 2,
+          messageId: 'preferAt',
+          suggestions: [
+            {
+              messageId: 'preferAtSuggestion',
+              output: `
+new Array(3).at(-1);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const getArray: (key: string) => string[];
+getArray('a')[getArray('a').length - 1];
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 40,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferAt',
+          suggestions: [
+            {
+              messageId: 'preferAtSuggestion',
+              output: `
+declare const getArray: (key: string) => string[];
+getArray('a').at(-1);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: noFormat`
+declare const getClasses: () => (new () => object)[];
+new (getClasses())[getClasses().length - 1]();
+      `,
+      errors: [
+        {
+          column: 5,
+          endColumn: 44,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferAt',
+          suggestions: [
+            {
+              messageId: 'preferAtSuggestion',
+              output: `
+declare const getClasses: () => (new () => object)[];
+new ((getClasses()).at(-1))();
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const array: string[];
+array[array.length - 1];
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 24,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferAt',
+          suggestions: [
+            {
+              messageId: 'preferAtSuggestion',
+              output: `
+declare const array: string[];
+array.at(-1);
+      `,
+            },
+          ],
+        },
+      ],
+      options: [{ ignoreFunctionCalls: true }],
     },
   ],
 });

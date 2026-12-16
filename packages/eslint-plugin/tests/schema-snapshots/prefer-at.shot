@@ -1,10 +1,25 @@
 
 # SCHEMA:
 
-[]
+[
+  {
+    "additionalProperties": false,
+    "properties": {
+      "ignoreFunctionCalls": {
+        "description": "Whether to ignore values that come from function calls, which might differ between calls.",
+        "type": "boolean"
+      }
+    },
+    "type": "object"
+  }
+]
 
 
 # TYPES:
 
-/** No options declared */
-type Options = [];
+type Options = [
+  {
+    /** Whether to ignore values that come from function calls, which might differ between calls. */
+    ignoreFunctionCalls?: boolean;
+  },
+];

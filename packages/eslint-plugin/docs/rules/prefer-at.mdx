@@ -31,6 +31,9 @@ declare const offset: number;
 array[array.length - 1];
 array[array.length - offset];
 text[text.length - 1];
+
+declare const getArray: () => string[];
+getArray()[getArray().length - 1];
 ```
 
 </TabItem>
@@ -51,7 +54,37 @@ array[0];
 // .at() can't be assigned to.
 array[array.length - 1] = 'new value';
 
-// Each call might return a different array.
+declare const getArray: () => string[];
+getArray().at(-1);
+```
+
+</TabItem>
+</Tabs>
+
+## Options
+
+### `ignoreFunctionCalls`
+
+{/* insert option description */}
+
+By default, this rule assumes that evaluating the same expression twice gives the same value.
+Enable this option if your code calls functions that might return a different value each time.
+It also ignores other expressions with side effects, such as `await` and `new`.
+
+Examples of code for this rule with `{ ignoreFunctionCalls: true }`:
+
+<Tabs>
+<TabItem value="❌ Incorrect">
+
+```ts option='{ "ignoreFunctionCalls": true }'
+declare const array: string[];
+array[array.length - 1];
+```
+
+</TabItem>
+<TabItem value="✅ Correct">
+
+```ts option='{ "ignoreFunctionCalls": true }'
 declare const getArray: () => string[];
 getArray()[getArray().length - 1];
 ```
@@ -65,6 +98,7 @@ This rule provides suggestions rather than automatic fixes because `.at()` isn't
 
 - The type of `.at()` includes `undefined`, even if [`noUncheckedIndexedAccess`](https://www.typescriptlang.org/tsconfig#noUncheckedIndexedAccess) is disabled.
 - `array[array.length - offset]` is `undefined` if `offset` is `0`, but `array.at(-offset)` is the first element.
+- `getArray()[getArray().length - 1]` calls `getArray` twice, but `getArray().at(-1)` calls it once.
 - Calling an element directly, such as `callbacks[callbacks.length - 1]()`, sets `this` to the array. `callbacks.at(-1)()` doesn't.
 
 ## When Not To Use It

@@ -41,7 +41,15 @@ const builtinIndexedTypes = [
   'Uint8ClampedArray',
 ];
 
-export default createRule({
+export type MessageIds = 'preferAt' | 'preferAtSuggestion';
+
+export type Options = [
+  {
+    ignoreFunctionCalls?: boolean;
+  },
+];
+
+export default createRule<Options, MessageIds>({
   name: 'prefer-at',
   meta: {
     type: 'suggestion',
@@ -56,13 +64,29 @@ export default createRule({
         'Prefer using `.at()` with a negative index over subtracting from `.length`.',
       preferAtSuggestion: 'Use `.at()` with a negative index instead.',
     },
-    schema: [],
+    schema: [
+      {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          ignoreFunctionCalls: {
+            type: 'boolean',
+            description:
+              'Whether to ignore values that come from function calls, which might differ between calls.',
+          },
+        },
+      },
+    ],
   },
 
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
-  defaultOptions: [],
+  defaultOptions: [
+    {
+      ignoreFunctionCalls: false,
+    },
+  ],
 
-  create(context) {
+  create(context, [{ ignoreFunctionCalls }]) {
     const { sourceCode } = context;
     const services = getParserServices(context);
     const checker = services.program.getTypeChecker();
@@ -149,7 +173,7 @@ export default createRule({
           getPropertyName(property.left, sourceCode.getScope(node)) !==
             'length' ||
           !isSameTokens(object, property.left.object, sourceCode) ||
-          hasSideEffect(object, sourceCode) ||
+          (ignoreFunctionCalls && hasSideEffect(object, sourceCode)) ||
           isAssignee(node) ||
           !canBePositiveInteger(property.right) ||
           !isBuiltinWithAt(object)

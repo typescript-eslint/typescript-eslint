@@ -11,6 +11,10 @@ array[array.length - offset];
 text[text.length - 1];
 ~~~~~~~~~~~~~~~~~~~~~ Prefer using `.at()` with a negative index over subtracting from `.length`.
 
+declare const getArray: () => string[];
+getArray()[getArray().length - 1];
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ Prefer using `.at()` with a negative index over subtracting from `.length`.
+
 Correct
 
 declare const array: string[];
@@ -27,6 +31,18 @@ array[0];
 // .at() can't be assigned to.
 array[array.length - 1] = 'new value';
 
-// Each call might return a different array.
+declare const getArray: () => string[];
+getArray().at(-1);
+
+Incorrect
+Options: { "ignoreFunctionCalls": true }
+
+declare const array: string[];
+array[array.length - 1];
+~~~~~~~~~~~~~~~~~~~~~~~ Prefer using `.at()` with a negative index over subtracting from `.length`.
+
+Correct
+Options: { "ignoreFunctionCalls": true }
+
 declare const getArray: () => string[];
 getArray()[getArray().length - 1];
