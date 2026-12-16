@@ -1,0 +1,35 @@
+Incorrect
+
+declare const price: any;
+declare let total: number;
+declare const input: unknown;
+
+const doubled: number = price * 2;
+                        ~~~~~ Unsafe `any` typed operand of the `*` operator.
+const isCheap = price < 100;
+                ~~~~~ Unsafe `any` typed operand of the `<` operator.
+total -= price;
+         ~~~~~ Unsafe `any` typed operand of the `-=` operator.
+
+if (Array.isArray(input)) {
+  // `Array.isArray` narrows `input` to `any[]`
+  input.map(item => item * 2);
+                    ~~~~ Unsafe `any` typed operand of the `*` operator.
+}
+
+Correct
+
+declare const price: any;
+declare let total: number;
+declare const input: unknown;
+
+const doubled: number = typeof price === 'number' ? price * 2 : 0;
+const isCheap = typeof price === 'number' && price < 100;
+
+if (typeof price === 'number') {
+  total -= price;
+}
+
+if (Array.isArray(input)) {
+  input.map((item: unknown) => (typeof item === 'number' ? item * 2 : 0));
+}

@@ -5,6 +5,7 @@ import path from 'node:path';
 
 import { clearCaches } from '../../src/clear-caches';
 import { parseAndGenerateServices } from '../../src/parser';
+import { isNativeBackendRun } from '../test-utils/nativeBackend.js';
 
 const CODE = 'export const value = 1;';
 const directoryLinkType = process.platform === 'win32' ? 'junction' : 'dir';
@@ -196,8 +197,8 @@ describe('symlinked directories', () => {
     expect(createdNewFile).toBe(true);
   });
 
-  // tsgo keeps the file under its symlinked path, so its real path isn't found.
-  it.skipIf(process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsgo')(
+  // Native backends keep the file under its symlinked path, so its real path isn't found.
+  it.skipIf(isNativeBackendRun)(
     'returns a program when the project service is enabled and the file is only in the project under a symlinked path',
     async () => {
       const tmpDir = await createProjectWithSymlinkedDirectory();

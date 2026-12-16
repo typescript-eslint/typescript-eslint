@@ -69,30 +69,27 @@ export default createRule({
                   NullThrowsReasons.MissingToken('type keyword', 'type alias'),
                 );
 
-                const equalsToken = nullThrows(
-                  context.sourceCode.getTokenBefore(
-                    node.typeAnnotation,
-                    token => token.value === '=',
-                  ),
-                  NullThrowsReasons.MissingToken('=', 'type alias'),
-                );
-
-                const beforeEqualsToken = nullThrows(
-                  context.sourceCode.getTokenBefore(equalsToken, {
-                    includeComments: true,
-                  }),
-                  NullThrowsReasons.MissingToken('before =', 'type alias'),
-                );
-
                 return [
                   // replace 'type' with 'interface'.
                   fixer.replaceText(typeToken, 'interface'),
 
-                  // delete from the = to the { of the type, and put a space to be pretty.
-                  fixer.replaceTextRange(
-                    [beforeEqualsToken.range[1], node.typeAnnotation.range[0]],
-                    ' ',
-                  ),
+                  // remove `=` and `(`, keeping comments and line breaks.
+                  ...context.sourceCode
+                    .getTokensBetween(
+                      node.typeParameters ?? node.id,
+                      node.typeAnnotation,
+                    )
+                    .map(token =>
+                      fixer.removeRange([
+                        token.range[0],
+                        nullThrows(
+                          context.sourceCode.getTokenAfter(token, {
+                            includeComments: true,
+                          }),
+                          NullThrowsReasons.MissingToken('token', 'type alias'),
+                        ).range[0],
+                      ]),
+                    ),
 
                   // remove from the closing } through the end of the statement.
                   fixer.removeRange([
