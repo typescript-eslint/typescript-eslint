@@ -1,0 +1,47 @@
+name: tsrs Backend Nightly
+
+on:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+env:
+  NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
+
+defaults:
+  run:
+    shell: bash
+
+permissions:
+  contents: read # to fetch code (actions/checkout)
+
+jobs:
+  plugin_unit_tests_tsrs:
+    name: Run Unit Tests with Project Service (eslint-plugin, tsrs, ${{ matrix.shard }})
+    if: github.repository == 'typescript-eslint/typescript-eslint'
+    environment: ${{ github.ref == 'refs/heads/main' && 'main' || '' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['1/4', '2/4', '3/4', '4/4']
+    env:
+      NX_CI_EXECUTION_ENV: 'ubuntu-latest - tsrs'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Install
+        uses: ./.github/actions/prepare-install
+        with:
+          node-version: 22
+
+      - name: Run eslint-plugin unit tests with the tsrs backend
+        run: pnpm exec nx test eslint-plugin -- --shard=${{ matrix.shard }} --coverage=false --testTimeout=30000
+        env:
+          CI: true
+          TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND: tsrs
+          TYPESCRIPT_ESLINT_PROJECT_SERVICE: true
