@@ -12,6 +12,7 @@ import {
   forEachChildESTree,
   getParserServices,
   isRestParameterDeclaration,
+  skipChainExpression,
 } from '../util';
 import { createCircularInferenceChecker } from './no-unnecessary-type-annotations-utils/createCircularInferenceChecker';
 
@@ -254,10 +255,6 @@ export default createRule<[], MessageIds>({
         : type;
     }
 
-    function affectsControlFlow(signature: ts.Signature): boolean {
-      return isAssertion(signature) || returnsNever(signature);
-    }
-
     function isAssertion(signature: ts.Signature): boolean {
       const predicate = checker.getTypePredicateOfSignature(signature);
       return (
@@ -274,38 +271,59 @@ export default createRule<[], MessageIds>({
     }
 
     /**
-     * Whether a type is or directly contains an assertion function or function
-     * returning `never`, both of which need to be called on something with an
-     * explicit annotation to affect control flow (TS2775).
+     * Whether a variable's annotation might be needed for control flow:
+     * assertion functions and functions returning `never` need to be called
+     * on something with an explicit annotation to affect it (TS2775).
      */
-    function containsControlFlowFunction(type: ts.Type): boolean {
+    function isRequiredForControlFlow(
+      type: ts.Type,
+      variables: readonly ScopeVariable[],
+    ): boolean {
       return (
-        type.getCallSignatures().some(affectsControlFlow) ||
-        checker
-          .getPropertiesOfType(type)
-          .some(property =>
-            checker
-              .getTypeOfSymbol(property)
-              .getCallSignatures()
-              .some(affectsControlFlow),
-          )
+        variables
+          .flatMap(variable => variable.references)
+          .some(({ identifier }) => isUsedForControlFlow(identifier)) ||
+        [
+          type,
+          ...checker
+            .getPropertiesOfType(type)
+            .map(property => checker.getTypeOfSymbol(property)),
+        ].some(part =>
+          part
+            .getCallSignatures()
+            .some(
+              signature => isAssertion(signature) || returnsNever(signature),
+            ),
+        )
       );
     }
 
     /**
      * Whether a reference is part of a statement such as `assert(value)` or
-     * `value.assert.isOk(other)`.
+     * `value.assert.isOk(other)`, or is iterated over by a `for...of` loop
+     * whose variable is required for control flow.
      */
     function isUsedForControlFlow(
       identifier: TSESTree.Identifier | TSESTree.JSXIdentifier,
     ): boolean {
+      const access = getOutermostAccess(identifier);
+      const { parent } = access;
+      if (parent.type === AST_NODE_TYPES.ForOfStatement) {
+        return (
+          parent.left.type === AST_NODE_TYPES.VariableDeclaration &&
+          // The same `var` might be declared by multiple loops over each other.
+          (parent.left.kind === 'var' ||
+            isRequiredForControlFlow(
+              services.getTypeAtLocation(parent.left.declarations[0].id),
+              sourceCode.getDeclaredVariables(parent.left),
+            ))
+        );
+      }
+
       let node: TSESTree.Node = identifier;
       while (node.parent && !ASTUtils.isFunction(node)) {
         if (node.parent.type === AST_NODE_TYPES.ExpressionStatement) {
-          const call =
-            node.type === AST_NODE_TYPES.ChainExpression
-              ? node.expression
-              : node;
+          const call = skipChainExpression(node);
           if (call.type !== AST_NODE_TYPES.CallExpression) {
             return false;
           }
@@ -313,49 +331,12 @@ export default createRule<[], MessageIds>({
           return (
             signature != null &&
             (isAssertion(signature) ||
-              (returnsNever(signature) &&
-                call.callee === getOutermostAccess(identifier)))
+              (returnsNever(signature) && call.callee === access))
           );
         }
         node = node.parent;
       }
       return false;
-    }
-
-    /**
-     * Whether a reference is iterated over by a `for...of` loop whose variable
-     * is required for control flow.
-     */
-    function isIteratedForControlFlow(
-      identifier: TSESTree.Identifier | TSESTree.JSXIdentifier,
-    ): boolean {
-      const node = getOutermostAccess(identifier);
-      const { parent } = node;
-      return (
-        parent.type === AST_NODE_TYPES.ForOfStatement &&
-        parent.left.type === AST_NODE_TYPES.VariableDeclaration &&
-        // The same `var` might be declared by multiple loops over each other.
-        (parent.left.kind === 'var' ||
-          isRequiredForControlFlow(
-            services.getTypeAtLocation(parent.left.declarations[0].id),
-            sourceCode.getDeclaredVariables(parent.left),
-          ))
-      );
-    }
-
-    function isRequiredForControlFlow(
-      type: ts.Type,
-      variables: readonly ScopeVariable[],
-    ): boolean {
-      return (
-        variables.some(variable =>
-          variable.references.some(
-            ({ identifier }) =>
-              isUsedForControlFlow(identifier) ||
-              isIteratedForControlFlow(identifier),
-          ),
-        ) || containsControlFlowFunction(type)
-      );
     }
 
     function report(
@@ -413,26 +394,20 @@ export default createRule<[], MessageIds>({
       }
 
       const signatures = getSignatures(parent);
+      const genericSignatures = signatures.filter(hasTypeParameters);
       if (
         // TypeScript infers type arguments from fully annotated functions first.
         // Without annotations, it would infer from the other arguments first.
-        parent.arguments.length > 1 &&
-        !node.params.some(isMissingAnnotation) &&
-        signatures.some(hasTypeParameters)
-      ) {
-        return [];
-      }
-
-      // Functions calling themselves use their own type parameters by name, which
-      // wouldn't be inferred without an annotation.
-      if (
-        signatures.some(
-          signature =>
-            hasTypeParameters(signature) &&
-            ts.findAncestor(
-              services.esTreeNodeToTSNodeMap.get(node),
-              ancestor => ancestor === signature.declaration,
-            ),
+        (genericSignatures.length &&
+          parent.arguments.length > 1 &&
+          !node.params.some(isMissingAnnotation)) ||
+        // Functions calling themselves use their own type parameters by name,
+        // which wouldn't be inferred without an annotation.
+        genericSignatures.some(signature =>
+          ts.findAncestor(
+            services.esTreeNodeToTSNodeMap.get(node),
+            ancestor => ancestor === signature.declaration,
+          ),
         )
       ) {
         return [];
@@ -538,11 +513,9 @@ export default createRule<[], MessageIds>({
           node.parent.kind !== 'let' &&
           node.parent.kind !== 'var' &&
           canNarrow(init, type) &&
-          variables.some(variable =>
-            variable.references.some(reference =>
-              isNarrowingPosition(reference.identifier, type),
-            ),
-          )
+          variables
+            .flatMap(variable => variable.references)
+            .some(({ identifier }) => isNarrowingPosition(identifier, type))
         ) {
           return;
         }

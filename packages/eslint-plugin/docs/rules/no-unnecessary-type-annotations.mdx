@@ -181,6 +181,26 @@ It also skips values whose type might be inferred from the annotation:
 - Calls to generic functions or classes without explicit type arguments, such as `users.map(user => user.name)`
 - Functions passed to a generic function from inside that same function
 
+### Circular Inference Across Files
+
+This rule only looks for [circular inference](#circular-inference) within the file being linted.
+It might report an annotation that's needed because another file's types depend on it, such as when two files import from each other.
+Removing the annotation on `current` here would cause type errors, because the types of `current` and `getNext` would each depend on the other:
+
+```ts
+// a.ts
+import { getNext } from './b';
+
+export const current: number = getNext();
+
+// b.ts
+import { current } from './a';
+
+export function getNext() {
+  return current + 1;
+}
+```
+
 ### `isolatedDeclarations`
 
 The [`isolatedDeclarations`](https://www.typescriptlang.org/tsconfig/#isolatedDeclarations) compiler option requires explicit types on exports.

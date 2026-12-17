@@ -80,25 +80,6 @@ export function createCircularInferenceChecker(
       }
 
       switch (node.type) {
-        case AST_NODE_TYPES.AssignmentExpression:
-          addSources(getMentionedNames(node.left), node.right);
-          break;
-
-        case AST_NODE_TYPES.CallExpression:
-          // `[]` variables evolve as values are pushed to them
-          if (
-            node.callee.type === AST_NODE_TYPES.MemberExpression &&
-            node.callee.property.type === AST_NODE_TYPES.Identifier &&
-            (node.callee.property.name === 'push' ||
-              node.callee.property.name === 'unshift')
-          ) {
-            addSources(
-              getMentionedNames(node.callee.object),
-              ...node.arguments,
-            );
-          }
-          break;
-
         case AST_NODE_TYPES.ClassDeclaration:
         case AST_NODE_TYPES.ClassExpression:
           addSources(
@@ -115,52 +96,17 @@ export function createCircularInferenceChecker(
           addSources([getThisName(node)], ...node.properties);
           break;
 
-        case AST_NODE_TYPES.ForInStatement:
-        case AST_NODE_TYPES.ForOfStatement:
-          addSources(getMentionedNames(node.left), node.right);
-          break;
-
-        case AST_NODE_TYPES.FunctionDeclaration:
-        case AST_NODE_TYPES.FunctionExpression:
-        case AST_NODE_TYPES.TSDeclareFunction:
-          if (node.id) {
-            addSources([node.id.name], getTypeSource(node));
-          }
-          break;
-
-        case AST_NODE_TYPES.AccessorProperty:
-        case AST_NODE_TYPES.MethodDefinition:
-        case AST_NODE_TYPES.Property:
-        case AST_NODE_TYPES.PropertyDefinition:
-        case AST_NODE_TYPES.TSAbstractAccessorProperty:
-        case AST_NODE_TYPES.TSAbstractMethodDefinition:
-        case AST_NODE_TYPES.TSAbstractPropertyDefinition:
-          addSources(getMentionedNames(node.key), getTypeSource(node));
-          break;
-
-        case AST_NODE_TYPES.TSImportEqualsDeclaration:
-        case AST_NODE_TYPES.TSInterfaceDeclaration:
-        case AST_NODE_TYPES.TSTypeAliasDeclaration:
-          addSources([node.id.name], node);
-          break;
-
-        case AST_NODE_TYPES.TSMethodSignature:
-        case AST_NODE_TYPES.TSPropertySignature:
-          addSources(getMentionedNames(node.key), node);
-          break;
-
-        case AST_NODE_TYPES.TSModuleDeclaration:
-          addSources(getMentionedNames(node.id), node.body);
-          break;
-
-        case AST_NODE_TYPES.TSTypeParameter:
-          addSources([node.name.name], node);
-          break;
-
         case AST_NODE_TYPES.VariableDeclarator:
           // As with parameters, other variables' annotations might be removed too.
           addSources(getDeclaredNames(node), node.id, node.init);
           break;
+
+        default: {
+          const [name, ...sources] = getNamedTypeSources(node) ?? [];
+          if (name) {
+            addSources(getMentionedNames(name), ...sources);
+          }
+        }
       }
       return undefined;
     });
@@ -224,16 +170,74 @@ function addToSet<Key, Value>(
 }
 
 /**
+ * Gets a node that names something whose type might be inferred from other
+ * nodes, followed by those nodes.
+ */
+function getNamedTypeSources(
+  node: TSESTree.Node,
+): (TSESTree.Node | null | undefined)[] | undefined {
+  switch (node.type) {
+    case AST_NODE_TYPES.AssignmentExpression:
+    case AST_NODE_TYPES.ForInStatement:
+    case AST_NODE_TYPES.ForOfStatement:
+      return [node.left, node.right];
+
+    case AST_NODE_TYPES.CallExpression:
+      // `[]` variables evolve as values are pushed to them
+      return node.callee.type === AST_NODE_TYPES.MemberExpression &&
+        node.callee.property.type === AST_NODE_TYPES.Identifier &&
+        (node.callee.property.name === 'push' ||
+          node.callee.property.name === 'unshift')
+        ? [node.callee.object, ...node.arguments]
+        : undefined;
+
+    case AST_NODE_TYPES.FunctionDeclaration:
+    case AST_NODE_TYPES.FunctionExpression:
+    case AST_NODE_TYPES.TSDeclareFunction:
+      return [node.id, getTypeSource(node)];
+
+    case AST_NODE_TYPES.AccessorProperty:
+    case AST_NODE_TYPES.MethodDefinition:
+    case AST_NODE_TYPES.Property:
+    case AST_NODE_TYPES.PropertyDefinition:
+    case AST_NODE_TYPES.TSAbstractAccessorProperty:
+    case AST_NODE_TYPES.TSAbstractMethodDefinition:
+    case AST_NODE_TYPES.TSAbstractPropertyDefinition:
+    case AST_NODE_TYPES.TSMethodSignature:
+    case AST_NODE_TYPES.TSPropertySignature:
+      return [node.key, getTypeSource(node)];
+
+    case AST_NODE_TYPES.TSImportEqualsDeclaration:
+    case AST_NODE_TYPES.TSInterfaceDeclaration:
+    case AST_NODE_TYPES.TSModuleDeclaration:
+    case AST_NODE_TYPES.TSTypeAliasDeclaration:
+      return [node.id, node];
+
+    case AST_NODE_TYPES.TSTypeParameter:
+      return [node.name, node];
+
+    default:
+      return undefined;
+  }
+}
+
+/**
  * Gets what TypeScript infers the type of a function or member from, which is
  * its annotation if it has one.
  */
 function getTypeSource(
-  node: TSESTree.ClassElement | TSESTree.FunctionLike | TSESTree.Property,
+  node:
+    | TSESTree.ClassElement
+    | TSESTree.FunctionLike
+    | TSESTree.Property
+    | TSESTree.TypeElement,
 ): TSESTree.Node | null | undefined {
   switch (node.type) {
     case AST_NODE_TYPES.StaticBlock:
       return undefined;
     case AST_NODE_TYPES.TSIndexSignature:
+    case AST_NODE_TYPES.TSMethodSignature:
+    case AST_NODE_TYPES.TSPropertySignature:
       return node;
     case AST_NODE_TYPES.AccessorProperty:
     case AST_NODE_TYPES.PropertyDefinition:
