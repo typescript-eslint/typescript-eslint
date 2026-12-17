@@ -23,9 +23,13 @@ declare function create<T = number>(): T;
 let counter = new Counter();
 const userName = getUserName();
 
-// These annotations change the variable's type
+// Without the annotation, the type would be just `Counter`
 let possibleCounter: Counter | undefined = new Counter();
+
+// Without the annotation, the type would be `0`
 const count: number = 0;
+
+// Without the annotation, `create` would return its default, `number`
 const created: string = create();
 
 Incorrect
@@ -36,6 +40,7 @@ interface User {
 
 declare const users: User[];
 
+// `forEach` already tells TypeScript that `user` is a `User`
 users.forEach((user: User) => {
                    ~~~~~~ This type annotation is unnecessary because it is the same as the type TypeScript infers from how the function is used.
   console.log(user.name);
@@ -43,6 +48,7 @@ users.forEach((user: User) => {
 
 type Greet = (user: User) => string;
 
+// `Greet` already tells TypeScript that `user` is a `User`
 const greet: Greet = (user: User) => `Hello, ${user.name}!`;
                           ~~~~~~ This type annotation is unnecessary because it is the same as the type TypeScript infers from how the function is used.
 
@@ -62,5 +68,5 @@ type Greet = (user: User) => string;
 
 const greet: Greet = user => `Hello, ${user.name}!`;
 
-// There is nothing to infer this parameter's type from
+// Nothing else says what `user` is, so the annotation is needed
 const getLength = (user: User) => user.name.length;
