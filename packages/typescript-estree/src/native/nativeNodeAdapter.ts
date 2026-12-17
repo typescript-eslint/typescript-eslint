@@ -17,7 +17,7 @@ const {
   NodeFlags: NativeNodeFlags,
   SyntaxKind: NativeSyntaxKind,
 } = getNativeModules().ast;
-type NativeSyntaxKind = NativeSyntaxKindEnum;
+export type NativeSyntaxKind = NativeSyntaxKindEnum;
 
 export interface NativeNodeAdapter {
   releaseChildren(sourceFile: NativeSourceFile): void;
@@ -25,7 +25,7 @@ export interface NativeNodeAdapter {
   wrapNode(node: NativeNode): ts.Node;
 }
 
-interface NativeNodeAdapterOptions {
+export interface NativeNodeAdapterOptions {
   getSyntacticDiagnostics: (fileName: string) => readonly NativeDiagnostic[];
 }
 

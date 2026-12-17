@@ -29,14 +29,15 @@ declare class FlatESLintBase extends Shared.ESLintBase<
   findConfigFile(): Promise<string | undefined>;
 }
 
+const FlatESLintClass = (useAtYourOwnRisk.FlatESLint ??
+  ESLint) as typeof FlatESLintBase;
 /**
  * The ESLint class is the primary class to use in Node.js applications.
  * This class depends on the Node.js fs module and the file system, so you cannot use it in browsers.
  *
  * If you want to lint code on browsers, use the Linter class instead.
  */
-export class FlatESLint extends ((useAtYourOwnRisk.FlatESLint ??
-  ESLint) as typeof FlatESLintBase) {}
+export class FlatESLint extends FlatESLintClass {}
 export namespace FlatESLint {
   export interface ESLintOptions extends Shared.ESLintOptions<FlatConfig.ConfigArray> {
     /**
@@ -90,8 +91,9 @@ export namespace FlatESLint {
   export type LintStatsTimePass = Shared.LintStatsTimePass;
   export type LintTextOptions = Shared.LintTextOptions;
   export type SuppressedLintMessage = Shared.SuppressedLintMessage;
-  export type RuleFilter = (rule: {
+  export interface RuleFilterRule {
     ruleId: string;
     severity: number;
-  }) => boolean;
+  }
+  export type RuleFilter = (rule: RuleFilterRule) => boolean;
 }

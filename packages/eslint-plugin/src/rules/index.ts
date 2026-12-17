@@ -162,6 +162,7 @@ const rules = lazyRules({
   'related-getter-setter-pairs': () => require('./related-getter-setter-pairs'),
   'require-array-sort-compare': () => require('./require-array-sort-compare'),
   'require-await': () => require('./require-await'),
+  'require-types-exports': () => require('./require-types-exports'),
   'restrict-plus-operands': () => require('./restrict-plus-operands'),
   'restrict-template-expressions': () =>
     require('./restrict-template-expressions'),

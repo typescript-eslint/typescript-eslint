@@ -105,6 +105,11 @@ export enum MemberNameType {
   Expression = 4,
 }
 
+export interface MemberName {
+  name: string;
+  type: MemberNameType;
+}
+
 /**
  * Gets a string name representation of the name of the given MethodDefinition
  * or PropertyDefinition node, with handling for computed property names.
@@ -121,7 +126,7 @@ export function getNameFromMember(
     | TSESTree.TSMethodSignature
     | TSESTree.TSPropertySignature,
   sourceCode: TSESLint.SourceCode,
-): { name: string; type: MemberNameType } {
+): MemberName {
   if (member.key.type === AST_NODE_TYPES.Identifier) {
     return {
       name: member.key.name,

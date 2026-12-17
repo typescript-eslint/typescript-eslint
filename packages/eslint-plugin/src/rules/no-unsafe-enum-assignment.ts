@@ -17,7 +17,7 @@ import {
 import { getParentFunctionNode } from '../util/getParentFunctionNode';
 import { getEnumTypes, getEnumValueType } from './enum-utils/shared';
 
-type MessageIds =
+export type MessageIds =
   | 'unsafeEnumAccess'
   | 'unsafeEnumArgument'
   | 'unsafeEnumAssertion'
