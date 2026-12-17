@@ -1,0 +1,8 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`AST Fixtures > type > TSQualifiedName > _error_ > private-identifier-type-reference > Babel - Error`]
+BabelError
+> 1 | type T = C.#a;
+    |            ^ Unexpected token (1:11)
+  2 |
+  

@@ -91,6 +91,10 @@ describe.for([
     'modules named global',
     'declare global { declare module global {} declare namespace global {} }',
   ],
+  [
+    'private identifiers in type queries',
+    'class C { #a = 1; method(other: C): typeof other.#a { return other.#a; } }\ntype Chain = typeof other.#a.value;\ntype Nested = typeof other.#a.#b;\ntype Escaped = typeof other.#\\u0061;\ntype ThisField = typeof this.#a;',
+  ],
 ])('%s', ([, code]) => {
   it('converts identically on both backends', () => {
     expect(convert(code, true)).toStrictEqual(convert(code, false));
@@ -138,6 +142,20 @@ describe('invalid modifiers on object properties', () => {
     expect(() => convert(code, false)).toThrow(
       "'abstract' modifier cannot be used here.",
     );
+  });
+});
+
+describe('private identifiers outside a qualified type query name', () => {
+  it.each([
+    'type T = typeof #a;',
+    'type T = typeof #a.b;',
+    'type T = typeof #a.#b;',
+    'type T = C.#a;',
+    "type T = typeof import('./dependency').C.#a;",
+    'type T = typeof obj.#;',
+  ])('rejects %s on both backends', code => {
+    expect(() => convert(code, true)).toThrow();
+    expect(() => convert(code, false)).toThrow();
   });
 });
 

@@ -1,0 +1,7 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`AST Fixtures > type > TSQualifiedName > _error_ > private-identifier-direct-type-query > TSESTree - Error`]
+TSError
+> 1 | type T = typeof #a;
+    |                 ^^ Private identifiers are only allowed after a '.' in a type query.
+  2 |

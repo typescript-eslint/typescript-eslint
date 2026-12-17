@@ -1,0 +1,7 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`AST Fixtures > type > TSQualifiedName > _error_ > private-identifier-import-type-query > TSESTree - Error`]
+TSError
+> 1 | type T = typeof import('./dependency').C.#a;
+    |                                            ^ Identifier expected.
+  2 |

@@ -23,6 +23,7 @@ import {
   getLineAndCharacterFor,
   getLocFor,
   getNamespaceModifiers,
+  getPrivateIdentifierName,
   getRange,
   getTextForTokenKind,
   getTSNodeAccessibility,
@@ -43,6 +44,7 @@ const SyntaxKind = ts.SyntaxKind;
 export interface ConverterOptions {
   allowInvalidAST?: boolean;
   errorOnUnknownASTType?: boolean;
+  privateTypeQueryIdentifiers?: ReadonlyMap<ts.QualifiedName, ts.Node>;
   shouldPreserveNodeMaps?: boolean;
   suppressDeprecatedPropertyWarnings?: boolean;
 }
@@ -561,6 +563,17 @@ export class Converter {
     }
 
     return this.convertJSXIdentifier(node);
+  }
+
+  private convertPrivateIdentifierToken(
+    node: ts.Node,
+  ): TSESTree.PrivateIdentifier {
+    const result = this.createNode<TSESTree.PrivateIdentifier>(node, {
+      type: AST_NODE_TYPES.PrivateIdentifier,
+      name: getPrivateIdentifierName(node, this.ast),
+    });
+    this.registerTSNodeInNodeMap(node, result);
+    return result;
   }
 
   /**
@@ -2196,10 +2209,14 @@ export class Converter {
         });
 
       case SyntaxKind.QualifiedName: {
+        const privateIdentifier =
+          this.options.privateTypeQueryIdentifiers?.get(node);
         return this.createNode<TSESTree.TSQualifiedName>(node, {
           type: AST_NODE_TYPES.TSQualifiedName,
           left: this.convertChild(node.left),
-          right: this.convertChild(node.right),
+          right: privateIdentifier
+            ? this.convertPrivateIdentifierToken(privateIdentifier)
+            : this.convertChild(node.right),
         });
       }
 

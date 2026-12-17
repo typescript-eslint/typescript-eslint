@@ -43,6 +43,15 @@ namespace X {
 }
     `,
     'const x: A.B = 3;',
+    // eslint-disable-next-line @typescript-eslint/internal/plugin-test-formatting -- Prettier cannot parse private identifiers in type queries yet
+    `
+class Foo {
+  #bar = 1;
+  method(other: Foo): typeof other.#bar {
+    return other.#bar;
+  }
+}
+    `,
     `
 namespace X {
   const z = X.y;

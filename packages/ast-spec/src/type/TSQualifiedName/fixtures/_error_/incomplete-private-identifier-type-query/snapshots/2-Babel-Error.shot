@@ -1,0 +1,8 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`AST Fixtures > type > TSQualifiedName > _error_ > incomplete-private-identifier-type-query > Babel - Error`]
+BabelError
+> 1 | type T = typeof obj.#;
+    |                     ^ Unexpected token (1:20)
+  2 |
+  

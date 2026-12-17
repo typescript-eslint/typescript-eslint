@@ -623,6 +623,12 @@ export function convertTokens(ast: ts.SourceFile): TSESTree.Token[] {
       return;
     }
 
+    // TypeScript leaves an empty identifier where it recovered from a syntax
+    // error, such as the right side of `typeof a.#b`.
+    if (node.kind === SyntaxKind.Identifier && node.pos === node.end) {
+      return;
+    }
+
     const { kind } = node;
     if (isToken(node) && kind !== SyntaxKind.EndOfFileToken) {
       const token = convertToken(node, ast);
@@ -822,6 +828,63 @@ export function isThisInTypeQuery(node: ts.Node): boolean {
   }
 
   return node.parent.kind === SyntaxKind.TypeQuery;
+}
+
+function isTypeQueryQualifiedName(node: ts.QualifiedName): boolean {
+  let current: ts.Node = node;
+  while (ts.isQualifiedName(current.parent)) {
+    current = current.parent;
+  }
+  return current.parent.kind === SyntaxKind.TypeQuery;
+}
+
+/**
+ * TypeScript parses `typeof a.#b` as a qualified name with an empty right
+ * identifier, keeping `#b` only as a token between its children. Find those
+ * qualified names so the converter can build the private identifier node.
+ */
+export function getPrivateTypeQueryIdentifiers(
+  ast: ts.SourceFile,
+): Map<ts.QualifiedName, ts.Node> {
+  const identifiers = new Map<ts.QualifiedName, ts.Node>();
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isQualifiedName(node) &&
+      node.right.pos === node.right.end &&
+      isTypeQueryQualifiedName(node)
+    ) {
+      const privateIdentifier = node
+        .getChildren(ast)
+        .find(
+          child =>
+            child.kind === SyntaxKind.PrivateIdentifier &&
+            child.end === node.right.pos &&
+            child.getText(ast).length > 1,
+        );
+      if (privateIdentifier) {
+        identifiers.set(node, privateIdentifier);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(ast);
+  return identifiers;
+}
+
+export function getPrivateIdentifierName(
+  node: ts.Node,
+  ast: ts.SourceFile,
+): string {
+  const text = ast.text.slice(node.getStart(ast), node.end);
+  const scanner = ts.createScanner(
+    ts.ScriptTarget.Latest,
+    false,
+    ts.LanguageVariant.Standard,
+    text,
+  );
+  scanner.scan();
+  // The scanner unescapes identifiers such as `#\u0061` to `#a`.
+  return scanner.getTokenValue().slice(1);
 }
 
 export function isValidAssignmentTarget(node: ts.Node): boolean {

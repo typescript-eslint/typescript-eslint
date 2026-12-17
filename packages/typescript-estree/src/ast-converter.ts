@@ -6,7 +6,7 @@ import type { TSESTree } from './ts-estree';
 
 import { Converter, convertError } from './convert';
 import { convertComments } from './convert-comments';
-import { convertTokens } from './node-utils';
+import { convertTokens, getPrivateTypeQueryIdentifiers } from './node-utils';
 import { simpleTraverse } from './simple-traverse';
 
 export function astConverter(
@@ -19,8 +19,29 @@ export function astConverter(
    * source.
    */
   const { parseDiagnostics } = ast;
-  if (parseDiagnostics.length) {
-    throw convertError(parseDiagnostics[0]);
+  let remainingDiagnostics = parseDiagnostics;
+  let privateTypeQueryIdentifiers:
+    ReturnType<typeof getPrivateTypeQueryIdentifiers> | undefined;
+  if (
+    parseDiagnostics.some(
+      diagnostic => diagnostic.code === 1003 && diagnostic.length === 0,
+    )
+  ) {
+    privateTypeQueryIdentifiers = getPrivateTypeQueryIdentifiers(ast);
+    if (privateTypeQueryIdentifiers.size > 0) {
+      const positions = new Set(
+        Array.from(privateTypeQueryIdentifiers.keys(), node => node.right.pos),
+      );
+      remainingDiagnostics = parseDiagnostics.filter(
+        diagnostic =>
+          diagnostic.code !== 1003 ||
+          diagnostic.length !== 0 ||
+          !positions.has(diagnostic.start),
+      );
+    }
+  }
+  if (remainingDiagnostics.length) {
+    throw convertError(remainingDiagnostics[0]);
   }
 
   /**
@@ -29,6 +50,7 @@ export function astConverter(
   const instance = new Converter(ast, {
     allowInvalidAST: parseSettings.allowInvalidAST,
     errorOnUnknownASTType: parseSettings.errorOnUnknownASTType,
+    ...(privateTypeQueryIdentifiers && { privateTypeQueryIdentifiers }),
     shouldPreserveNodeMaps,
     suppressDeprecatedPropertyWarnings:
       parseSettings.suppressDeprecatedPropertyWarnings,

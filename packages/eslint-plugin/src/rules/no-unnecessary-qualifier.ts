@@ -181,6 +181,9 @@ export default createRule({
         enterDeclaration(node.parent);
       },
       TSQualifiedName(node): void {
+        if (node.right.type === AST_NODE_TYPES.PrivateIdentifier) {
+          return;
+        }
         visitNamespaceAccess(node, node.left, node.right);
       },
       'TSQualifiedName:exit': resetCurrentNamespaceExpression,

@@ -757,6 +757,20 @@ export function checkSyntaxError(
       break;
     }
 
+    case SyntaxKind.TypeQuery: {
+      let name = node.exprName;
+      while (name.kind === SyntaxKind.QualifiedName) {
+        name = name.left;
+      }
+      if (name.text.startsWith('#')) {
+        throw createError(
+          name,
+          "Private identifiers are only allowed after a '.' in a type query.",
+        );
+      }
+      break;
+    }
+
     case SyntaxKind.ForInStatement:
     case SyntaxKind.ForOfStatement: {
       checkForStatementDeclaration(node);
