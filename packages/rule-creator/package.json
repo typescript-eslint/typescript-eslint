@@ -47,6 +47,7 @@
     "attw-check": "pnpm -w exec nx attw-check"
   },
   "dependencies": {
+    "@typescript-eslint/types": "workspace:*",
     "@typescript-eslint/types-eslint": "workspace:*"
   },
   "peerDependencies": {

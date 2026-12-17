@@ -709,6 +709,9 @@ importers:
 
   packages/rule-creator:
     dependencies:
+      '@typescript-eslint/types':
+        specifier: workspace:*
+        version: link:../types
       '@typescript-eslint/types-eslint':
         specifier: workspace:*
         version: link:../types-eslint
