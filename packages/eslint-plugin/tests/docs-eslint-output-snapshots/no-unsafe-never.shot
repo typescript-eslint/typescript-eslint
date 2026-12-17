@@ -1,0 +1,70 @@
+Incorrect
+
+declare function useLength(value: { length: number }): number;
+
+function getLength(value: string | number) {
+  if (typeof value === 'boolean') {
+    return useLength(value);
+                     ~~~~~ Unsafe use of a `never`-typed value where type `{ length: number; }` is expected.
+  }
+  return 0;
+}
+
+type Shape = 'circle' | 'square';
+
+function getSides(shape: Shape): number {
+  switch (shape) {
+    case 'circle':
+      return 0;
+    case 'square':
+      return 4;
+    default:
+      return shape;
+             ~~~~~ Unsafe use of a `never`-typed value where type `number` is expected.
+  }
+}
+
+declare const impossible: never;
+
+const name: string = impossible;
+                     ~~~~~~~~~~ Unsafe use of a `never`-typed value where type `string` is expected.
+impossible['key'];
+~~~~~~~~~~ Unsafe member access ['key'] on a `never`-typed value.
+impossible * 2;
+~~~~~~~~~~ Unsafe `never`-typed operand of the `*` operator.
+const { key } = impossible;
+                ~~~~~~~~~~ Unsafe destructuring of a `never`-typed value.
+
+Correct
+
+declare function useLength(value: { length: number }): number;
+
+function getLength(value: string | number) {
+  if (typeof value === 'string') {
+    return useLength(value);
+  }
+  return 0;
+}
+
+function assertNever(value: never): never {
+  throw new Error(`Unexpected value: ${JSON.stringify(value)}`);
+}
+
+type Shape = 'circle' | 'square';
+
+function getSides(shape: Shape): number {
+  switch (shape) {
+    case 'circle':
+      return 0;
+    case 'square':
+      return 4;
+    default:
+      return assertNever(shape);
+  }
+}
+
+declare const impossible: never;
+
+const name: never = impossible;
+const unknownValue: unknown = impossible;
+impossible satisfies never;
