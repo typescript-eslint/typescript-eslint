@@ -795,9 +795,7 @@ export default createRule<[], MessageIds>({
         params = params.slice(1);
         const annotation = first.typeAnnotation?.typeAnnotation;
         if (annotation && !reported.has(first)) {
-          const declared = checker.getTypeFromTypeNode(
-            services.esTreeNodeToTSNodeMap.get(annotation),
-          );
+          const declared = services.getTypeFromTypeNode(annotation);
           for (const signature of signatures) {
             const path =
               signature.thisParameter &&
@@ -833,9 +831,7 @@ export default createRule<[], MessageIds>({
         const { annotation, isRest, target } = declaration;
 
         if (annotation) {
-          const declared = checker.getTypeFromTypeNode(
-            services.esTreeNodeToTSNodeMap.get(annotation),
-          );
+          const declared = services.getTypeFromTypeNode(annotation);
           for (const provided of providedBySignature) {
             const path = findParameterLeak(
               provided,
