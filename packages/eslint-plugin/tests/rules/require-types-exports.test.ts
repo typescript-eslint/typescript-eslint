@@ -4,246 +4,427 @@ import rule from '../../src/rules/require-types-exports';
 
 const ruleTester = new RuleTester();
 
-describe('functions', () => {
-  ruleTester.run('require-types-exports', rule, {
-    valid: [
-      `
+ruleTester.run('require-types-exports', rule, {
+  valid: [
+    'export function f<T extends string, U = T>(a: T, b?: U | null): any {}',
+    `
 type Local = number;
 
-export type Fn = () => void;
+function notExported(a: Local): void {}
 
-export const f = (): Fn => (a: Local) => {};
-      `,
-      'export function f(a: number, b?: string | null, ...c: unknown[]): any {}',
-      'export function f<T extends string, U = T>(a: T): U {}',
-      `
-type Arg = number;
-
-function f(a: Arg): void {}
-      `,
-      `
-export type Arg = number;
-
-export function f(a: Arg): void {}
-      `,
-      `
-export default interface Arg {}
-
-export function f(a: Arg): void {}
-      `,
-      `
-type Local = number;
-
-export function f() {
+export function f(a: number = 1 as Local) {
   const local: Local = 1;
   return local;
 }
-      `,
-      `
-type Local = number;
 
-export function f(a: number = 1 as Local): void {}
-      `,
-      `
-type Local = number;
-
-export function f() {
+export function g() {
   return Math.random() ? (a: Local) => a : undefined;
 }
+    `,
+    `
+enum Fruit {}
+
+type Local = number;
+
+const local: Local = 1;
+
+declare function call(a: Local): string;
+
+function tag(a: Local): string {}
+
+export type Fn = () => void;
+
+export const annotated: unknown = (a: Local) => {};
+export const argument = undeclared((a: Local) => {});
+export const asserted = local as number;
+export const called = call(1);
+export const fruits = { Fruit };
+export const returned = (): Fn => (a: Local) => {};
+export const tagged = tag\`\`;
+    `,
+    {
+      code: `
+type Local = number;
+
+export const value = 1 satisfies Local;
       `,
-      `
+      dependencyConstraints: { typescript: '4.9' },
+    },
+    `
+export * from './a';
+export { b } from './b';
+export type { Undeclared };
+
+export let empty;
+export const array = [undeclared, , ...undeclared];
+export const object = { undeclared, ...undeclared };
+export default undeclared;
+    `,
+    `
+const a = { b };
+const b = { a };
+
+export { a, b };
+    `,
+    {
+      code: `
+export function f(a, b = 1, { c } = {}, ...d) {
+  return <div>{a}</div>;
+}
+      `,
+      filename: 'react.jsx',
+      languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+    },
+    `
+export type Modifier = number;
+type Specifier = number;
+type Renamed = number;
+type InlineTypeOnly = number;
+type TypeOnly = number;
+interface Default {}
+
+export function f(
+  a: Modifier,
+  b: Specifier,
+  c: Renamed,
+  d: InlineTypeOnly,
+  e: TypeOnly,
+  f: Default,
+): void {}
+
+export { Specifier, Renamed as Other, type InlineTypeOnly };
+export type { TypeOnly };
+export default Default;
+    `,
+    `
+export const modifier = 1;
+const { specifier } = undeclared;
+const typeOnly = 1;
+
+export function f(
+  a: typeof modifier,
+  b: typeof specifier,
+  c: typeof typeOnly,
+): void {}
+
+export { specifier };
+export type { typeOnly };
+    `,
+    `
+export type A = number;
+const A = 1;
+
+type B = number;
+export const B = 1;
+
+type C = number;
+const C = 1;
+
+export function f(a: A, b: typeof B, c: C, d: typeof C): void {}
+
+export type { C };
+    `,
+    `
+import type { A } from './a';
+import B, { C, value } from './b';
+import * as d from './d';
+import e = require('./e');
+import F = d.F;
+
+export function f(a: A, b: B, c: C, d: d.D, e: e.E, f: F): typeof value {}
+
+export const values = { value };
+    `,
+    `
+declare global {
+  interface Global {}
+}
+
+export function f(
+  a: Global,
+  b: HTMLElement,
+  c: import('types').Type,
+  d: typeof import('types'),
+  e: typeof undeclared.property,
+): void {}
+    `,
+    `
 type Implementation = number | string;
 
 export function f(a: number): void;
 export function f(a: string): void;
 export function f(a: Implementation): void {}
-      `,
-      `
-type Implementation = number | string;
 
-function f(a: number): void;
-function f(a: string): void;
-function f(a: Implementation): void {}
+function g(a: number): void;
+function g(a: string): void;
+function g(a: Implementation): void {}
 
-export { f };
-      `,
-      `
-type Implementation = number | string;
+export { g };
 
 export default function (a: number): void;
 export default function (a: string): void;
 export default function (a: Implementation): void {}
-      `,
-      {
-        code: `
-export function f(a, b = 1, { c } = {}, ...d) {
-  return <div>{a}</div>;
+
+export class A {
+  method(a: number): void;
+  method(a: string): void;
+  method(a: Implementation): void {}
 }
-        `,
-        filename: 'react.jsx',
-        languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
-      },
-    ],
-    invalid: [
-      {
-        code: `
-type Arg = number;
+    `,
+    `
+export class Node {
+  parent: Node;
+  work(other: this): typeof this {}
+}
+    `,
+    `
+type Local = number;
 
-export const f = () => {
-  const helper = (b: Arg) => b;
-  return (a = helper) => {};
-};
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Arg' },
-            endColumn: 9,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
+const Base = mixin();
+
+export class A extends Base {
+  @Decorator<Local>() decorated: string;
+  private a: Local;
+  #b: Local;
+  private c(d: Local): Local {}
+  #e(f: Local): Local {}
+  private constructor(g: Local) {}
+  static {
+    const h: Local = 1;
+  }
+}
+    `,
+    `
+declare const key: unique symbol;
+
+export interface A<T> {
+  [key]: string;
+  inferred: T extends Promise<infer U> ? U : never;
+  mapped: { [K in keyof T]: T[K] };
+}
+    `,
+    `
+export const value: { a: string } = { a: '' };
+
+export type A = { a: { b: string } };
+
+export class B {
+  a: { b: string };
+}
+
+export function f<T extends { a: string }>(
+  a: <U extends { b: string }>(c: U) => void,
+): void {}
+    `,
+    `
+export function f(
+  a: {},
+  b: 'b' | (string & {}),
+  c: { [K in 'd']: string },
+): void {}
+    `,
+    `
+export type A<T> = T extends (a: { b: infer U }) => void ? U : never;
+
+export type B<T> = T extends { method(a: { b: string }): void } ? true : false;
+
+export type C<T> =
+  T extends <U extends (a: { b: string }) => void>() => void ? true : false;
+    `,
+    `
+const fruits = { apple: 'apple' };
+
+export type Fruits = typeof fruits;
+
+export type Getters = { get(key: keyof typeof fruits): void };
+    `,
+    `
+function f(a: string): typeof a {}
+
+export { f };
+    `,
+    `
+const createFruit = (): createFruit.Fruit => ({ name: 'apple' });
+
+declare namespace createFruit {
+  interface Fruit {
+    name: string;
+  }
+}
+
+export = createFruit;
+    `,
+    `
+type Local = number;
+
+export namespace A {
+  export type B = number;
+
+  const hidden: Local = 1;
+
+  export function f(a: B): void {}
+}
+
+export declare namespace C {
+  type D = number;
+
+  namespace Nested {
+    type E = number;
+
+    export function f(a: D, b: E): void;
+  }
+}
+
+export function f(a: A.B): void {}
+    `,
+    `
+namespace A.B {
+  export type C = number;
+}
+
+export function f(a: A.B.C): void {}
+    `,
+    `
+declare module 'shorthand';
+
+declare module 'named' {
+  interface Options {}
+
+  export function f(options: Options): void;
+}
+
+declare module 'default' {
+  interface Options {}
+
+  export default function f(options: Options): void;
+}
+    `,
+    `
+type Local = number;
+
+declare global {
+  function f(a: Local): void;
+}
+
+export {};
+    `,
+    `
+import Alias = Outer.Inner;
+
+interface Global {}
+
+declare module 'library' {
+  export const value: Global;
+}
+    `,
+    {
+      code: `
+interface Options {}
+
+export default class A {
+  constructor(options: Options);
+}
+      `,
+      filename: 'file.d.ts',
+    },
+    {
+      code: `
+interface Options {}
+
+export default interface A {
+  options: Options;
+}
+      `,
+      filename: 'file.d.ts',
+    },
+    {
+      code: `
+import type { A } from './a';
+
+interface Options {}
+
+export default function f(options: Options, a: A): void;
+export import B = A.B;
+export as namespace Library;
+      `,
+      filename: 'file.d.ts',
+    },
+    {
+      code: `
+interface Global {
+  method(options: { a: string }): void;
+}
+
+declare namespace Globals {
+  interface Hidden {}
+  export interface Shown {
+    hidden: Hidden;
+  }
+  export {};
+}
+      `,
+      filename: 'file.d.ts',
+    },
+    {
+      code: `
+import 'library';
+
+declare global {
+  interface Global {
+    method(options: { a: string }): void;
+  }
+}
+
+declare module 'library' {
+  global {
+    interface Global {
+      method(options: { a: string }): void;
+    }
+  }
+}
+      `,
+      filename: 'file.d.ts',
+    },
+  ],
+  invalid: [
+    {
+      code: `
 type Arg = number;
 
 export function f(a: Arg): void {}
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Arg' },
-            endColumn: 9,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-class Arg {}
-
-export function f(a: Arg): void {}
-        `,
-        errors: [
-          {
-            column: 7,
-            data: { name: 'Arg' },
-            endColumn: 10,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Arg = number;
-
-export const f = (a: Arg): void => {};
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Arg' },
-            endColumn: 9,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Arg = number;
-
-export default function (a: Arg): void {}
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Arg' },
-            endColumn: 9,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Arg = number;
-
-export default (a: Arg): void => {};
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Arg' },
-            endColumn: 9,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Arg = number;
-
-export declare function f(a: Arg): void;
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Arg' },
-            endColumn: 9,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Arg = number;
-
+      `,
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Arg' },
+          endColumn: 9,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
 export function f(a: Arg, b: Arg): Arg {}
+
 export function g(a: Arg): void {}
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Arg' },
-            endColumn: 9,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-export function f(a: Arg): void {}
 
 type Arg = number;
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Arg' },
-            endColumn: 9,
-            endLine: 4,
-            line: 4,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
+      `,
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Arg' },
+          endColumn: 9,
+          endLine: 6,
+          line: 6,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
 interface Arg {
   a: string;
 }
@@ -252,232 +433,76 @@ interface Arg {
   b: string;
 }
 
-export function f(a: Arg): void {}
-        `,
-        errors: [
-          {
-            column: 11,
-            data: { name: 'Arg' },
-            endColumn: 14,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Arg = number;
-
 export function f(...args: Arg[]): void {}
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Arg' },
-            endColumn: 9,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { name: 'Arg' },
+          endColumn: 14,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
 type Arg = number;
 
-export function f(a: Arg = 1): void {}
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Arg' },
-            endColumn: 9,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Arg = number;
-
-export function f(a = 1 as Arg): void {}
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Arg' },
-            endColumn: 9,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Arg = number;
-
-export function f([a]: [Arg]): void {}
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Arg' },
-            endColumn: 9,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Return = number;
-
-export function f(): Return {}
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Return' },
-            endColumn: 12,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Return = number;
-
-export function f(a: unknown): a is Return {}
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Return' },
-            endColumn: 12,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Constraint = number;
-
-export function f<T extends Constraint>(a: T): void {}
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Constraint' },
-            endColumn: 16,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Default = number;
-
-export function f<T = Default>(a: T): void {}
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Default' },
-            endColumn: 13,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-export type First = number;
-type Second = string;
-
-export function f(a: First): void;
-export function f(a: Second): void;
-export function f(a: First | Second): void {}
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Second' },
-            endColumn: 12,
-            endLine: 3,
-            line: 3,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Arg = number;
-
-export function f(a: Arg) {
+export function f<T extends Arg>(a: T) {
   type Arg = string;
 }
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Arg' },
-            endColumn: 9,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Inner = number;
+      `,
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Arg' },
+          endColumn: 9,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+type Second = string;
 
-export const f = () => (a: Inner) => {};
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Inner' },
-            endColumn: 11,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Inner = number;
+export function f(a: number): void;
+export function f(a: Second): void;
+export function f(a: number | string): void {}
+      `,
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Second' },
+          endColumn: 12,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+type Arg = number;
 
-export function f() {
-  return function (a: Inner) {};
-}
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Inner' },
-            endColumn: 11,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
+export default () => (a: Arg) => {};
+      `,
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Arg' },
+          endColumn: 9,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
 type Arg = number;
 
 export function f(kind: string) {
@@ -487,903 +512,658 @@ export function f(kind: string) {
       return (b = helper) => {};
   }
 }
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Arg' },
-            endColumn: 9,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-    ],
-  });
-});
-
-describe('wrappers', () => {
-  ruleTester.run('require-types-exports', rule, {
-    valid: ["export function f(a: import('types').Type): void {}"],
-    invalid: [
-      {
-        code: `
-type A = number;
-
-export declare function f(): A[];
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'A' },
-            endColumn: 7,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type A = number;
-
-export declare function f(): () => A;
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'A' },
-            endColumn: 7,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type A = number;
-
-export declare function f(): Record<string, A>;
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'A' },
-            endColumn: 7,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type A = number;
-
-export declare function f(): A | null;
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'A' },
-            endColumn: 7,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
+      `,
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Arg' },
+          endColumn: 9,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
 type A = { key: string };
 
-export declare function f(): import('types').Type<
-  readonly [first: \`\${keyof A & string}\`, second: string]['length']
+export declare function f(): (
+  a: unknown,
+) => a is import('types').Type<
+  readonly [...first: { [K in 'a']: \`\${keyof A & string}\` }[]]['length'] | null
 >;
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'A' },
-            endColumn: 7,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-    ],
-  });
-});
-
-describe('imports and globals', () => {
-  ruleTester.run('require-types-exports', rule, {
-    valid: [
-      `
-import type { Arg } from './types';
-
-export function f(a: Arg): void {}
       `,
-      `
-import Arg, { Other } from './types';
-
-export function f(a: Arg, b: Other): void {}
-      `,
-      `
-import types = require('./types');
-
-export function f(a: types.Arg): void {}
-      `,
-      `
-import * as types from './types';
-import Arg = types.Arg;
-
-export function f(a: Arg, b: types.Other): void {}
-      `,
-      `
-import { value } from './values';
-
-export function f(a: typeof value): void {}
-      `,
-      "export { f } from './f';",
-      "export * from './f';",
-      'export function f(a: HTMLElement): HTMLElement {}',
-      `
-declare global {
-  interface ExternalGlobal {}
+      errors: [
+        {
+          column: 6,
+          data: { name: 'A' },
+          endColumn: 7,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+enum Fruit {
+  Apple,
 }
 
-export function f(a: ExternalGlobal): void {}
+export function f(a: Fruit.Apple): void {}
       `,
-    ],
-    invalid: [],
-  });
-});
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Fruit' },
+          endColumn: 11,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+type A = number;
 
-describe('variables and expressions', () => {
-  ruleTester.run('require-types-exports', rule, {
-    valid: [
-      'export let value;',
-      'export default undeclared;',
-      'export const value = [undeclared, , ...undeclared];',
-      'export const value = { undeclared, ...undeclared };',
-      `
-type Local = number;
-
-export const value: unknown = (a: Local) => {};
+export type Conditional<T> = T extends A ? true : false;
       `,
-      `
-type Local = number;
+      errors: [
+        {
+          column: 6,
+          data: { name: 'A' },
+          endColumn: 7,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+type A<T = B> = T[];
+type B = C[];
+type C = string;
 
-export const value = undeclared((a: Local) => {});
+export { A };
       `,
-      `
-type Local = number;
+      errors: [
+        {
+          column: 6,
+          data: { name: 'B' },
+          endColumn: 7,
+          endLine: 3,
+          line: 3,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+type Key = string;
 
-function tag(a: Local): string {}
-
-export const value = tag\`\`;
+export interface A<T = { [K in Fruits[Key]]: string }> {}
       `,
-      `
-type Local = number;
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Key' },
+          endColumn: 9,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+interface Base {}
 
-declare function create(a: Local): string;
-
-export const value = create(1);
+export interface A extends Base {}
       `,
-      {
-        code: `
-type Local = number;
+      errors: [
+        {
+          column: 11,
+          data: { name: 'Base' },
+          endColumn: 15,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+export interface Base {}
 
-export const value = 1 satisfies Local;
-        `,
-        dependencyConstraints: { typescript: '4.9' },
-      },
-      `
-type Local = number;
+interface Arg {}
 
-const local: Local = 1;
-
-export const value = local as number;
+export interface A extends Base, Partial<Arg> {}
       `,
-      `
-const a = { b };
-const b = { a };
+      errors: [
+        {
+          column: 11,
+          data: { name: 'Arg' },
+          endColumn: 14,
+          endLine: 4,
+          line: 4,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+type A = number;
+export const A = 1;
 
-export { a, b };
+export function f(a: A): void {}
       `,
-      `
-enum Fruit {}
+      errors: [
+        {
+          column: 6,
+          data: { name: 'A' },
+          endColumn: 7,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+export type A = number;
+const A = 1;
 
-export const fruits = { Fruit };
+export function f(a: typeof A): void {}
       `,
-      `
-import { imported } from './values';
+      errors: [
+        {
+          column: 7,
+          data: { name: 'A' },
+          endColumn: 8,
+          endLine: 3,
+          line: 3,
+          messageId: 'requireTypeQueryExport',
+        },
+      ],
+    },
+    {
+      code: `
+type Second = string;
 
-export const values = { imported };
+export const first = 1,
+  second: Second = '';
       `,
-    ],
-    invalid: [
-      {
-        code: `
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Second' },
+          endColumn: 12,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+type Value = number;
+
+export const value = <Value>1;
+      `,
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Value' },
+          endColumn: 11,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+type Value = number;
+
+export const value = [1 as Value] as const;
+      `,
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Value' },
+          endColumn: 11,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+type Value = number;
+
+export const value = (1 as Value)!;
+      `,
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Value' },
+          endColumn: 11,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+type Value = number;
+
+export const value = 1 as Value satisfies number;
+      `,
+      dependencyConstraints: { typescript: '4.9' },
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Value' },
+          endColumn: 11,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+type Arg = number;
+
+const func = (a: Arg) => {};
+
+export const functions = { path: { ...{ func } } };
+      `,
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Arg' },
+          endColumn: 9,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+type Value = number;
+
+export const map = new Map<string, Value>();
+      `,
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Value' },
+          endColumn: 11,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+interface State {}
+
+export const useStore = create<State>()(() => ({}));
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { name: 'State' },
+          endColumn: 16,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+interface Props {}
+
+export const Button = undeclared<Props>\`red\`;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { name: 'Props' },
+          endColumn: 16,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+interface Props {}
+
+export const Button = undeclared<Props>({})\`red\`;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { name: 'Props' },
+          endColumn: 16,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+interface Box {}
+
+export const makeBox = identity<Box>;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { name: 'Box' },
+          endColumn: 14,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
 type Arg = number;
 
 const identity = <T,>(a: T, b: Arg): T => a;
 
 export const identityString = identity<string>;
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Arg' },
-            endColumn: 9,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Value = number;
-
-export const value: Value = 1;
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Value' },
-            endColumn: 11,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Second = string;
-
-export const first = 1,
-  second: Second = '';
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Second' },
-            endColumn: 12,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Value = number;
-
-export const value = 1 as Value;
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Value' },
-            endColumn: 11,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Value = number;
-
-export const value = <Value>1;
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Value' },
-            endColumn: 11,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Value = number;
-
-export const value = [1 as Value] as const;
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Value' },
-            endColumn: 11,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Value = number;
-
-export const value = (1 as Value)!;
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Value' },
-            endColumn: 11,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Value = number;
-
-export const value = 1 as Value satisfies number;
-        `,
-        dependencyConstraints: { typescript: '4.9' },
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Value' },
-            endColumn: 11,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Arg = number;
-
-const func = (a: Arg) => {};
-
-export const functions = { path: { to: { func } } };
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Arg' },
-            endColumn: 9,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Value = number;
-
-const value: Value = 1;
-
-export const values = { ...{ value } };
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Value' },
-            endColumn: 11,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Arg = number;
-
-export default {
-  method(a: Arg) {},
-};
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Arg' },
-            endColumn: 9,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Value = number;
-
-export const map = new Map<string, Value>();
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Value' },
-            endColumn: 11,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-interface State {}
-
-export const useStore = create<State>()(() => ({}));
-        `,
-        errors: [
-          {
-            column: 11,
-            data: { name: 'State' },
-            endColumn: 16,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-interface Props {}
-
-export const Button = undeclared<Props>\`red\`;
-        `,
-        errors: [
-          {
-            column: 11,
-            data: { name: 'Props' },
-            endColumn: 16,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-interface Props {}
-
-export const Button = undeclared<Props>({})\`red\`;
-        `,
-        errors: [
-          {
-            column: 11,
-            data: { name: 'Props' },
-            endColumn: 16,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-interface Box {}
-
-export const makeBox = identity<Box>;
-        `,
-        errors: [
-          {
-            column: 11,
-            data: { name: 'Box' },
-            endColumn: 14,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Options = [];
-
-export default createRule<Options, 'messageId'>({});
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Options' },
-            endColumn: 13,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-    ],
-  });
-});
-
-describe('classes', () => {
-  ruleTester.run('require-types-exports', rule, {
-    valid: [
-      `
-export class Node {
-  parent: Node;
-  work(other: this): typeof this {}
-}
       `,
-      `
-class Builder {
-  build(): Builder {}
-}
-
-export default Builder;
-      `,
-      `
-type Local = number;
-
-export class A {
-  private a: Local;
-  #b: Local;
-  private c(d: Local): Local {}
-  #e(f: Local): Local {}
-  private constructor(g: Local) {}
-  static {
-    const i: Local = 1;
-  }
-}
-      `,
-      `
-type Implementation = number | string;
-
-export class A {
-  method(a: number): void;
-  method(a: string): void;
-  method(a: Implementation): void {}
-}
-      `,
-      `
-const Base = mixin();
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Arg' },
+          endColumn: 9,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+class Base {}
 
 export class A extends Base {}
       `,
-      `
-type Local = number;
+      errors: [
+        {
+          column: 7,
+          data: { name: 'Base' },
+          endColumn: 11,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+namespace Bases {
+  export class Base {}
+}
+
+export class A extends Bases.Base {}
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { name: 'Bases' },
+          endColumn: 16,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+import { Base } from './base';
+
+type Arg = number;
+
+export class A extends Base<Arg> {}
+      `,
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Arg' },
+          endColumn: 9,
+          endLine: 4,
+          line: 4,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+interface State {}
+
+export class A extends mixin<State>() {}
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { name: 'State' },
+          endColumn: 16,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+export interface First {}
+
+interface Second {}
+
+export class A implements First, Second {}
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { name: 'Second' },
+          endColumn: 17,
+          endLine: 4,
+          line: 4,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+type Default = number;
+
+export class A<T = Default> {}
+      `,
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Default' },
+          endColumn: 13,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+type Prop = number;
 
 export class A {
-  @Decorator<Local>() a: string;
+  protected static readonly a = 1 as Prop;
 }
       `,
-    ],
-    invalid: [
-      {
-        code: `
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Prop' },
+          endColumn: 10,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+type Prop = number;
+
+export class A {
+  accessor a: Prop;
+}
+      `,
+      dependencyConstraints: { typescript: '4.9' },
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Prop' },
+          endColumn: 10,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+type Prop = number;
+
+export abstract class A {
+  abstract a: Prop;
+}
+      `,
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Prop' },
+          endColumn: 10,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+type Prop = number;
+
+export abstract class A {
+  abstract accessor a: Prop;
+}
+      `,
+      dependencyConstraints: { typescript: '4.9' },
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Prop' },
+          endColumn: 10,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+type Arg = number;
+
+export abstract class A {
+  abstract b(c: Arg): void;
+}
+      `,
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Arg' },
+          endColumn: 9,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+type Value = number;
+
+export class A {
+  [key: string]: Value;
+}
+      `,
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Value' },
+          endColumn: 11,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+type Value = number;
+
+export const A = class {
+  get a(): Value {}
+};
+      `,
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Value' },
+          endColumn: 11,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
 type Arg = number;
 
 export class A {
   method(a: Arg): void;
   method(a: unknown): void {}
 }
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Arg' },
-            endColumn: 9,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-class Base {}
-
-export class A extends Base {}
-        `,
-        errors: [
-          {
-            column: 7,
-            data: { name: 'Base' },
-            endColumn: 11,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-namespace Bases {
-  export class Base {}
-}
-
-export class A extends Bases.Base {}
-        `,
-        errors: [
-          {
-            column: 11,
-            data: { name: 'Bases' },
-            endColumn: 16,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-import { Base } from './base';
-
-type Arg = number;
-
-export class A extends Base<Arg> {}
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Arg' },
-            endColumn: 9,
-            endLine: 4,
-            line: 4,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-interface State {}
-
-export class A extends mixin<State>() {}
-        `,
-        errors: [
-          {
-            column: 11,
-            data: { name: 'State' },
-            endColumn: 16,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-export interface First {}
-
-interface Second {}
-
-export class A implements First, Second {}
-        `,
-        errors: [
-          {
-            column: 11,
-            data: { name: 'Second' },
-            endColumn: 17,
-            endLine: 4,
-            line: 4,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Constraint = number;
-
-export class A<T extends Constraint> {}
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Constraint' },
-            endColumn: 16,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Prop = number;
-
-export class A {
-  a: Prop;
-}
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Prop' },
-            endColumn: 10,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Prop = number;
-
-export class A {
-  protected static readonly a = 1 as Prop;
-}
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Prop' },
-            endColumn: 10,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Prop = number;
-
-export class A {
-  accessor a: Prop;
-}
-        `,
-        dependencyConstraints: { typescript: '4.9' },
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Prop' },
-            endColumn: 10,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Prop = number;
-
-export abstract class A {
-  abstract a: Prop;
-}
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Prop' },
-            endColumn: 10,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Arg = number;
-
-export abstract class A {
-  abstract b(c: Arg): void;
-}
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Arg' },
-            endColumn: 9,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Prop = number;
-
-export abstract class A {
-  abstract accessor a: Prop;
-}
-        `,
-        dependencyConstraints: { typescript: '4.9' },
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Prop' },
-            endColumn: 10,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Value = number;
-
-export class A {
-  [key: string]: Value;
-}
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Value' },
-            endColumn: 11,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Arg = number;
-
-export class A {
-  method(a: Arg) {}
-}
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Arg' },
-            endColumn: 9,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Value = number;
-
-export class A {
-  get a(): Value {}
-}
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Value' },
-            endColumn: 11,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Arg = number;
-
-export class A {
-  constructor(private a: Arg) {}
-}
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Arg' },
-            endColumn: 9,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
+      `,
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Arg' },
+          endColumn: 9,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
 type Public = number;
 type Private = number;
 
@@ -1394,1186 +1174,288 @@ export class A {
     c: Private,
   ) {}
 }
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Public' },
-            endColumn: 12,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Arg = number;
-
-export class A {
-  private constructor(readonly a: Arg) {}
-}
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Arg' },
-            endColumn: 9,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
+      `,
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Public' },
+          endColumn: 12,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
 type Arg = number;
 
 export class A {
   constructor(a: number);
   constructor(a: string);
-  constructor(public a: Arg) {}
-}
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Arg' },
-            endColumn: 9,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Arg = number;
-
-export const A = class {
-  method(a: Arg): void {}
-};
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Arg' },
-            endColumn: 9,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-    ],
-  });
-});
-
-describe('types', () => {
-  ruleTester.run('require-types-exports', rule, {
-    valid: [
-      'export type Unwrap<T> = T extends Promise<infer U> ? U : never;',
-      'export type Copy<T> = { [K in keyof T]: T[K] };',
-      `
-export interface Node {
-  children: Node[];
+  constructor(readonly a: Arg) {}
 }
       `,
-      `
-type Unused = number;
-
-export type A = string;
-      `,
-      `
-declare const key: unique symbol;
-
-export interface A {
-  [key]: string;
-}
-      `,
-    ],
-    invalid: [
-      {
-        code: `
-enum Fruit {
-  Apple,
-}
-
-export function f(a: Fruit.Apple): void {}
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Fruit' },
-            endColumn: 11,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Checked = number;
-
-export type Conditional<T> = Checked extends T ? true : false;
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Checked' },
-            endColumn: 13,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type A = number;
-
-export type Conditional<T> = T extends A ? true : false;
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'A' },
-            endColumn: 7,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type A = number;
-
-export type Conditional<T> = T extends string ? A : never;
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'A' },
-            endColumn: 7,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type A = number;
-
-export type Conditional<T> = T extends string ? never : A;
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'A' },
-            endColumn: 7,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type A = string;
-
-export type Mapped = { [K in A]: string };
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'A' },
-            endColumn: 7,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type A = number;
-
-export type Mapped = { [K in 'key']: A };
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'A' },
-            endColumn: 7,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Base = 'abc';
-
-export type A = Base | Base[];
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Base' },
-            endColumn: 10,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type A = B[];
-type B = C[];
-type C = string;
-
-export { A };
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'B' },
-            endColumn: 7,
-            endLine: 3,
-            line: 3,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-interface Prop {}
-
-export interface A {
-  property: Prop;
-}
-        `,
-        errors: [
-          {
-            column: 11,
-            data: { name: 'Prop' },
-            endColumn: 15,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-interface Arg {}
-
-export interface A {
-  method(a: Arg): void;
-}
-        `,
-        errors: [
-          {
-            column: 11,
-            data: { name: 'Arg' },
-            endColumn: 14,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-interface Value {}
-
-export interface A {
-  [key: string]: Value;
-}
-        `,
-        errors: [
-          {
-            column: 11,
-            data: { name: 'Value' },
-            endColumn: 16,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-interface Base {}
-
-export interface A extends Base {}
-        `,
-        errors: [
-          {
-            column: 11,
-            data: { name: 'Base' },
-            endColumn: 15,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-export interface Base {}
-
-interface Arg {}
-
-export interface A extends Base, Partial<Arg> {}
-        `,
-        errors: [
-          {
-            column: 11,
-            data: { name: 'Arg' },
-            endColumn: 14,
-            endLine: 4,
-            line: 4,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Constraint = number;
-
-export interface A<T extends Constraint> {}
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Constraint' },
-            endColumn: 16,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-    ],
-  });
-});
-
-describe('merged declarations', () => {
-  ruleTester.run('require-types-exports', rule, {
-    valid: [
-      `
-export type A = number;
-const A = 1;
-
-export function f(a: A): void {}
-      `,
-      `
-type A = number;
-export const A = 1;
-
-export function f(a: typeof A): void {}
-      `,
-      `
-type A = number;
-const A = 1;
-
-export function f(a: A, b: typeof A): void {}
-
-export { A };
-      `,
-    ],
-    invalid: [
-      {
-        code: `
-type A = number;
-export const A = 1;
-
-export function f(a: A): void {}
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'A' },
-            endColumn: 7,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-export type A = number;
-const A = 1;
-
-export function f(a: typeof A): void {}
-        `,
-        errors: [
-          {
-            column: 7,
-            data: { name: 'A' },
-            endColumn: 8,
-            endLine: 3,
-            line: 3,
-            messageId: 'requireTypeQueryExport',
-          },
-        ],
-      },
-    ],
-  });
-});
-
-describe('inline object types', () => {
-  ruleTester.run('require-types-exports', rule, {
-    valid: [
-      'export function f(a: <T extends { b: string }>(c: T) => void): void {}',
-      "export const value: { a: string } = { a: '' };",
-      'export type A = { a: { b: string } };',
-      `
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Arg' },
+          endColumn: 9,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
 export class A {
-  a: { b: string };
+  constructor(private a: { b: string }) {}
 }
       `,
-      'export function f<T extends { a: string }>(a: T): T {}',
-      'export function f(a: {}): void {}',
-      "export function f(a: 'b' | (string & {})): void {}",
-      "export function f(a: { [K in 'b']: string }): void {}",
-      'export type A<T> = T extends (a: { b: infer U }) => void ? U : never;',
-      `
-export type A<T> = T extends { method(a: { b: string }): void } ? true : false;
-      `,
-      `
-export type A<T> =
-  T extends <U extends (a: { b: string }) => void>() => void ? true : false;
-      `,
-    ],
-    invalid: [
-      {
-        code: 'export function f(a: { b: string }): void {}',
-        errors: [
-          {
-            column: 22,
-            endColumn: 35,
-            endLine: 1,
-            line: 1,
-            messageId: 'requireNamedType',
-          },
-        ],
-      },
-      {
-        code: 'export function f({ b }: { b: string }): void {}',
-        errors: [
-          {
-            column: 26,
-            endColumn: 39,
-            endLine: 1,
-            line: 1,
-            messageId: 'requireNamedType',
-          },
-        ],
-      },
-      {
-        code: 'export declare function f(): { a: string };',
-        errors: [
-          {
-            column: 30,
-            endColumn: 43,
-            endLine: 1,
-            line: 1,
-            messageId: 'requireNamedType',
-          },
-        ],
-      },
-      {
-        code: `
-export function f(a: { b: string } = { b: '' }): void {}
-        `,
-        errors: [
-          {
-            column: 22,
-            endColumn: 35,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireNamedType',
-          },
-        ],
-      },
-      {
-        code: 'export declare function f(): Promise<{ a: string }[]> | null;',
-        errors: [
-          {
-            column: 38,
-            endColumn: 51,
-            endLine: 1,
-            line: 1,
-            messageId: 'requireNamedType',
-          },
-        ],
-      },
-      {
-        code: `
-export declare function f<T>(
-  a: T,
-): T extends string ? { a: string } : { b: string };
-        `,
-        errors: [
-          {
-            column: 23,
-            endColumn: 36,
-            endLine: 4,
-            line: 4,
-            messageId: 'requireNamedType',
-          },
-          {
-            column: 39,
-            endColumn: 52,
-            endLine: 4,
-            line: 4,
-            messageId: 'requireNamedType',
-          },
-        ],
-      },
-      {
-        code: "export declare function f(): string & { __brand: 'custom' };",
-        errors: [
-          {
-            column: 39,
-            endColumn: 60,
-            endLine: 1,
-            line: 1,
-            messageId: 'requireNamedType',
-          },
-        ],
-      },
-      {
-        code: `
-export declare function f(): { a: string } extends string ? true : false;
-        `,
-        errors: [
-          {
-            column: 30,
-            endColumn: 43,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireNamedType',
-          },
-        ],
-      },
-      {
-        code: 'export function f(a: { b: { c: string } }): void {}',
-        errors: [
-          {
-            column: 22,
-            endColumn: 42,
-            endLine: 1,
-            line: 1,
-            messageId: 'requireNamedType',
-          },
-        ],
-      },
-      /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
-      {
-        code: `
-type User = string;
-type Time = number;
-
-export declare function query(): { user: User; time: Time };
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'User' },
-            endColumn: 10,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-          {
-            column: 6,
-            data: { name: 'Time' },
-            endColumn: 10,
-            endLine: 3,
-            line: 3,
-            messageId: 'requireTypeExport',
-          },
-          {
-            column: 34,
-            endColumn: 60,
-            endLine: 5,
-            line: 5,
-            messageId: 'requireNamedType',
-          },
-        ],
-      },
-      /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
-      {
-        code: 'export function f(a: { b(c: { d: string }): void }): void {}',
-        errors: [
-          {
-            column: 22,
-            endColumn: 51,
-            endLine: 1,
-            line: 1,
-            messageId: 'requireNamedType',
-          },
-          {
-            column: 29,
-            endColumn: 42,
-            endLine: 1,
-            line: 1,
-            messageId: 'requireNamedType',
-          },
-        ],
-      },
-      {
-        code: 'export type F = (a: { b: string }) => void;',
-        errors: [
-          {
-            column: 21,
-            endColumn: 34,
-            endLine: 1,
-            line: 1,
-            messageId: 'requireNamedType',
-          },
-        ],
-      },
-      {
-        code: `
-export interface A {
-  b(c: { d: string }): void;
-}
-        `,
-        errors: [
-          {
-            column: 8,
-            endColumn: 21,
-            endLine: 3,
-            line: 3,
-            messageId: 'requireNamedType',
-          },
-        ],
-      },
-      {
-        code: `
-export interface A {
-  (b: { c: string }): void;
-}
-        `,
-        errors: [
-          {
-            column: 7,
-            endColumn: 20,
-            endLine: 3,
-            line: 3,
-            messageId: 'requireNamedType',
-          },
-        ],
-      },
-      {
-        code: `
-export interface A {
-  new (b: { c: string }): A;
-}
-        `,
-        errors: [
-          {
-            column: 11,
-            endColumn: 24,
-            endLine: 3,
-            line: 3,
-            messageId: 'requireNamedType',
-          },
-        ],
-      },
-      {
-        code: `
-export type A = new (b: { c: string }) => unknown;
-        `,
-        errors: [
-          {
-            column: 25,
-            endColumn: 38,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireNamedType',
-          },
-        ],
-      },
-      {
-        code: `
-export class A {
-  constructor(a: { b: string }) {}
-}
-        `,
-        errors: [
-          {
-            column: 18,
-            endColumn: 31,
-            endLine: 3,
-            line: 3,
-            messageId: 'requireNamedType',
-          },
-        ],
-      },
-      {
-        code: `
-export class A {
-  constructor(public a: { b: string }) {}
-}
-        `,
-        errors: [
-          {
-            column: 25,
-            endColumn: 38,
-            endLine: 3,
-            line: 3,
-            messageId: 'requireNamedType',
-          },
-        ],
-      },
-      {
-        code: 'export type A<T> = T extends string ? (a: { b: string }) => void : never;',
-        errors: [
-          {
-            column: 43,
-            endColumn: 56,
-            endLine: 1,
-            line: 1,
-            messageId: 'requireNamedType',
-          },
-        ],
-      },
-    ],
-  });
-});
-
-describe('typeof', () => {
-  ruleTester.run('require-types-exports', rule, {
-    valid: [
-      `
-export const fruits = { apple: 'apple' };
-
-export function f(key: keyof typeof fruits): void {}
-      `,
-      `
-const fruits = { apple: 'apple' };
-
-export type Fruits = typeof fruits;
-
-export function f(key: keyof Fruits): void {}
-      `,
-      `
-const schema = undeclared();
-
-export type Schema = Infer<typeof schema>;
-      `,
-      'export function f(a: string): typeof a {}',
-      `
-function f(a: string): typeof a {}
-
-export { f };
-      `,
-      "export function f(a: typeof import('a')): void {}",
-      'export function f(a: typeof Missing.property): void {}',
-    ],
-    invalid: [
-      {
-        code: `
+      errors: [
+        {
+          column: 26,
+          endColumn: 39,
+          endLine: 3,
+          line: 3,
+          messageId: 'requireNamedType',
+        },
+      ],
+    },
+    {
+      code: 'export function f({ a }: { a: 1 }, b: { c: 1 } = { c: 1 }): void {}',
+      errors: [
+        {
+          column: 26,
+          endColumn: 34,
+          endLine: 1,
+          line: 1,
+          messageId: 'requireNamedType',
+        },
+        {
+          column: 39,
+          endColumn: 47,
+          endLine: 1,
+          line: 1,
+          messageId: 'requireNamedType',
+        },
+      ],
+    },
+    {
+      code: 'export declare function f(a: { b: { c: 1 } }): Promise<{ d: 1 }[]> | null;',
+      errors: [
+        {
+          column: 30,
+          endColumn: 45,
+          endLine: 1,
+          line: 1,
+          messageId: 'requireNamedType',
+        },
+        {
+          column: 56,
+          endColumn: 64,
+          endLine: 1,
+          line: 1,
+          messageId: 'requireNamedType',
+        },
+      ],
+    },
+    {
+      code: 'export function f(a: { b(c: { d: string }): void }): void {}',
+      errors: [
+        {
+          column: 22,
+          endColumn: 51,
+          endLine: 1,
+          line: 1,
+          messageId: 'requireNamedType',
+        },
+        {
+          column: 29,
+          endColumn: 42,
+          endLine: 1,
+          line: 1,
+          messageId: 'requireNamedType',
+        },
+      ],
+    },
+    {
+      code: 'export declare function f(): { a: 1 } extends string ? { b: 1 } : { c: 1 };',
+      errors: [
+        {
+          column: 30,
+          endColumn: 38,
+          endLine: 1,
+          line: 1,
+          messageId: 'requireNamedType',
+        },
+        {
+          column: 56,
+          endColumn: 64,
+          endLine: 1,
+          line: 1,
+          messageId: 'requireNamedType',
+        },
+        {
+          column: 67,
+          endColumn: 75,
+          endLine: 1,
+          line: 1,
+          messageId: 'requireNamedType',
+        },
+      ],
+    },
+    {
+      code: 'export type A = ((a: { b: 1 }) => void) | (new (a: { b: 1 }) => void);',
+      errors: [
+        {
+          column: 22,
+          endColumn: 30,
+          endLine: 1,
+          line: 1,
+          messageId: 'requireNamedType',
+        },
+        {
+          column: 52,
+          endColumn: 60,
+          endLine: 1,
+          line: 1,
+          messageId: 'requireNamedType',
+        },
+      ],
+    },
+    {
+      code: 'export type A = { (a: { b: 1 }): void; new (a: { b: 1 }): A };',
+      errors: [
+        {
+          column: 23,
+          endColumn: 31,
+          endLine: 1,
+          line: 1,
+          messageId: 'requireNamedType',
+        },
+        {
+          column: 48,
+          endColumn: 56,
+          endLine: 1,
+          line: 1,
+          messageId: 'requireNamedType',
+        },
+      ],
+    },
+    {
+      code: `
 const { apple, banana } = undeclared;
 
 export { apple };
+
 export function f(a: typeof banana): void {}
-        `,
-        errors: [
-          {
-            column: 16,
-            data: { name: 'banana' },
-            endColumn: 22,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeQueryExport',
-          },
-        ],
-      },
-      {
-        code: `
+      `,
+      errors: [
+        {
+          column: 16,
+          data: { name: 'banana' },
+          endColumn: 22,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeQueryExport',
+        },
+      ],
+    },
+    {
+      code: `
 const apple: string = 'apple';
 
-export function f(a: typeof apple): void {}
-        `,
-        errors: [
-          {
-            column: 7,
-            data: { name: 'apple' },
-            endColumn: 12,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeQueryExport',
-          },
-        ],
-      },
-      {
-        code: `
-const fruits = { apple: 'apple' };
-
-export function f<Key extends keyof typeof fruits>(
-  key: Key,
-): (typeof fruits)[Key] {}
-        `,
-        errors: [
-          {
-            column: 7,
-            data: { name: 'fruits' },
-            endColumn: 13,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeQueryExport',
-          },
-        ],
-      },
-      {
-        code: `
-const fruits = { apple: 'apple' };
-
-export function f(a: typeof fruits.apple): void {}
-        `,
-        errors: [
-          {
-            column: 7,
-            data: { name: 'fruits' },
-            endColumn: 13,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeQueryExport',
-          },
-        ],
-      },
-      {
-        code: `
-const fruits = { apple: 'apple' };
-
-export interface A {
-  key: keyof typeof fruits;
-}
-        `,
-        errors: [
-          {
-            column: 7,
-            data: { name: 'fruits' },
-            endColumn: 13,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeQueryExport',
-          },
-        ],
-      },
-      {
-        code: `
+export function f(a: typeof apple.length): void {}
+      `,
+      errors: [
+        {
+          column: 7,
+          data: { name: 'apple' },
+          endColumn: 12,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeQueryExport',
+        },
+      ],
+    },
+    {
+      code: `
 function callback() {}
 
-export function f(a: ReturnType<typeof callback>): void {}
-        `,
-        errors: [
-          {
-            column: 10,
-            data: { name: 'callback' },
-            endColumn: 18,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeQueryExport',
-          },
-        ],
-      },
-      {
-        code: `
+export interface A {
+  returned: ReturnType<typeof callback>;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { name: 'callback' },
+          endColumn: 18,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeQueryExport',
+        },
+      ],
+    },
+    {
+      code: `
 type Arg = string;
 
 export type A = typeof undeclared<Arg>;
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Arg' },
-            endColumn: 9,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-    ],
-  });
-});
-
-describe('separate exports', () => {
-  ruleTester.run('require-types-exports', rule, {
-    valid: [
-      `
-type Arg = number;
-
-export function f(a: Arg): void {}
-
-export { Arg };
       `,
-      `
-type Arg = number;
-
-export function f(a: Arg): void {}
-
-export { Arg as Renamed };
-      `,
-      `
-type Arg = number;
-
-export function f(a: Arg): void {}
-
-export type { Arg };
-      `,
-      `
-interface Arg {}
-
-export function f(a: Arg): void {}
-
-export default Arg;
-      `,
-      {
-        code: 'module.exports = function f(a) {};',
-        languageOptions: { parserOptions: { sourceType: 'script' } },
-      },
-      'export type { Missing };',
-      `
-const value = 1;
-
-export type { value };
-export const other: typeof value = value;
-      `,
-      `
-const value = 1;
-
-export { type value };
-export const other: typeof value = value;
-      `,
-      `
-type Both = number;
-const Both = 1;
-
-export type { Both };
-export const other: typeof Both = Both;
-      `,
-      `
-const createFruit = (): createFruit.Fruit => ({ name: 'apple' });
-
-declare namespace createFruit {
-  interface Fruit {
-    name: string;
-  }
-}
-
-export = createFruit;
-      `,
-      `
-class Fruit {
-  clone(): Fruit {
-    return this;
-  }
-}
-
-export = Fruit;
-      `,
-    ],
-    invalid: [
-      {
-        code: `
-type Arg = number;
-
-function f(a: Arg): void {}
-
-export { f };
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Arg' },
-            endColumn: 9,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Arg = number;
-
-function f(a: Arg): void {}
-
-export default f;
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Arg' },
-            endColumn: 9,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Arg = number;
-
-function f(a: Arg): void {}
-
-export = f;
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Arg' },
-            endColumn: 9,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Arg' },
+          endColumn: 9,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
 type Arg = number;
 
 function f(a: Arg): void {}
 
 export type { f };
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Arg' },
-            endColumn: 9,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-    ],
-  });
-});
-
-describe('namespaces and modules', () => {
-  ruleTester.run('require-types-exports', rule, {
-    valid: [
-      `
-export namespace Foo {
-  export type T = number;
-  export type U = number;
-}
-
-export function f(t: Foo.T, u: Foo.U): void {}
       `,
-      `
-export namespace Values {
-  export type Fruit = 'apple';
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Arg' },
+          endColumn: 9,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+export namespace A.B {
+  type Fruit = 'apple';
 
   export function f(a: Fruit): void {}
 }
       `,
-      `
-type Local = number;
-
-export namespace Values {
-  const value: Local = 1;
-}
-      `,
-      `
-export declare namespace Values {
-  type Fruit = 'apple';
-
-  namespace Nested {
-    type Vegetable = 'carrot';
-
-    export function f(a: Fruit, b: Vegetable): void;
-  }
-}
-      `,
-      `
-declare module 'implicit' {
-  interface Options {}
-
-  export function f(options: Options): void;
-}
-      `,
-      `
-declare module 'implicit' {
-  interface Options {}
-
-  export default function f(options: Options): void;
-}
-      `,
-      `
-type Local = number;
-
-declare global {
-  function f(a: Local): void;
-}
-
-export {};
-      `,
-      "declare module 'shorthand';",
-      `
-namespace A.B {
-  export type T = number;
-}
-
-export function f(a: A.B.T): void {}
-      `,
-      `
-import Alias = Outer.Inner;
-
-interface Global {}
-
-declare module 'library' {
-  export const value: Global;
-}
-      `,
-      `
-interface Global {}
-
-declare module 'library' {
-  export const value: Global;
-}
-      `,
-    ],
-    invalid: [
-      {
-        code: `
-type Local = number;
-
-export declare namespace Values {
-  const value: Local;
-}
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Local' },
-            endColumn: 11,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
+      errors: [
+        {
+          column: 8,
+          data: { name: 'Fruit' },
+          endColumn: 13,
+          endLine: 3,
+          line: 3,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
 type Local = number;
 
 export declare namespace Values {
@@ -2581,20 +1463,20 @@ export declare namespace Values {
     function f(a: Local): void;
   }
 }
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Local' },
-            endColumn: 11,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
+      `,
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Local' },
+          endColumn: 11,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
 type Local = number;
 
 declare module 'augmented' {
@@ -2604,140 +1486,20 @@ declare module 'augmented' {
 }
 
 export {};
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Local' },
-            endColumn: 11,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-namespace Foo {
-  export type T = number;
-}
-
-export function f(t: Foo.T): void {}
-        `,
-        errors: [
-          {
-            column: 11,
-            data: { name: 'Foo' },
-            endColumn: 14,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-namespace A {
-  export type B = number;
-}
-
-type B = string;
-
-export function f(a: B): void {}
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'B' },
-            endColumn: 7,
-            endLine: 6,
-            line: 6,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-export namespace Values {
-  type Fruit = 'apple';
-
-  export function f(a: Fruit): void {}
-}
-        `,
-        errors: [
-          {
-            column: 8,
-            data: { name: 'Fruit' },
-            endColumn: 13,
-            endLine: 3,
-            line: 3,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Local = number;
-
-namespace Values {
-  export const value: Local = 1;
-}
-
-export { Values };
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Local' },
-            endColumn: 11,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-type Local = number;
-
-export namespace A.B {
-  export const value: Local = 1;
-}
-        `,
-        errors: [
-          {
-            column: 6,
-            data: { name: 'Local' },
-            endColumn: 11,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
-declare module 'explicit' {
-  interface Options {}
-
-  export function f(options: Options): void;
-
-  export {};
-}
-        `,
-        errors: [
-          {
-            column: 13,
-            data: { name: 'Options' },
-            endColumn: 20,
-            endLine: 3,
-            line: 3,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
+      `,
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Local' },
+          endColumn: 11,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
 declare module 'explicit' {
   interface Options {}
 
@@ -2745,20 +1507,20 @@ declare module 'explicit' {
 
   export default f;
 }
-        `,
-        errors: [
-          {
-            column: 13,
-            data: { name: 'Options' },
-            endColumn: 20,
-            endLine: 3,
-            line: 3,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-      {
-        code: `
+      `,
+      errors: [
+        {
+          column: 13,
+          data: { name: 'Options' },
+          endColumn: 20,
+          endLine: 3,
+          line: 3,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
 export * from 'other';
 
 interface Local {}
@@ -2766,249 +1528,117 @@ interface Local {}
 declare module 'library' {
   export const value: Local;
 }
-        `,
-        errors: [
-          {
-            column: 11,
-            data: { name: 'Local' },
-            endColumn: 16,
-            endLine: 4,
-            line: 4,
-            messageId: 'requireTypeExport',
-          },
-        ],
-      },
-    ],
-  });
-});
-
-describe('definition files', () => {
-  ruleTester.run('require-types-exports', rule, {
-    valid: [
-      {
-        code: `
-interface Options {}
-
-export default class A {
-  constructor(options: Options);
-}
-        `,
-        filename: 'file.d.ts',
-      },
-      {
-        code: `
-interface Options {}
-
-export default interface A {
-  options: Options;
-}
-        `,
-        filename: 'file.d.ts',
-      },
-      {
-        code: `
-interface Options {}
-
-export declare function f(options: Options): void;
-        `,
-        filename: 'file.d.ts',
-      },
-      {
-        code: `
-import type { A } from './a';
-
-interface Options {}
-
-export default function f(options: Options, a: A): void;
-export import B = A.B;
-export as namespace Library;
-        `,
-        filename: 'file.d.ts',
-      },
-      {
-        code: `
-interface Global {
-  method(options: { a: string }): void;
-}
-        `,
-        filename: 'file.d.ts',
-      },
-      {
-        code: `
-declare namespace Global {
-  interface Hidden {}
-  export interface Shown {
-    hidden: Hidden;
-  }
-  export {};
-}
-        `,
-        filename: 'file.d.ts',
-      },
-      {
-        code: `
-import 'library';
-
-declare global {
-  interface Global {
-    method(options: { a: string }): void;
-  }
-}
-        `,
-        filename: 'file.d.ts',
-      },
-      {
-        code: `
-declare module 'library' {
-  global {
-    interface Global {
-      method(options: { a: string }): void;
-    }
-  }
-}
-        `,
-        filename: 'file.d.ts',
-      },
-    ],
-    invalid: [
-      {
-        code: `
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { name: 'Local' },
+          endColumn: 16,
+          endLine: 4,
+          line: 4,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
 interface Options {}
 
 export declare function f(options: Options): void;
 
-export {};
-        `,
-        errors: [
-          {
-            column: 11,
-            data: { name: 'Options' },
-            endColumn: 18,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-        filename: 'file.d.ts',
-      },
-      {
-        code: `
-interface Options {}
-
-export declare function f(options: Options): void;
 export * from './a';
-        `,
-        errors: [
-          {
-            column: 11,
-            data: { name: 'Options' },
-            endColumn: 18,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-        filename: 'file.d.ts',
-      },
-      {
-        code: `
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { name: 'Options' },
+          endColumn: 18,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+      filename: 'file.d.ts',
+    },
+    {
+      code: `
 interface Options {}
 
 declare function f(options: Options): void;
 
 export = f;
-        `,
-        errors: [
-          {
-            column: 11,
-            data: { name: 'Options' },
-            endColumn: 18,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-        filename: 'file.d.ts',
-      },
-      {
-        code: `
-interface Options {}
-
-declare function f(options: Options): void;
-
-export default f;
-        `,
-        errors: [
-          {
-            column: 11,
-            data: { name: 'Options' },
-            endColumn: 18,
-            endLine: 2,
-            line: 2,
-            messageId: 'requireTypeExport',
-          },
-        ],
-        filename: 'file.d.ts',
-      },
-      {
-        code: `
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { name: 'Options' },
+          endColumn: 18,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+      filename: 'file.d.ts',
+    },
+    {
+      code: `
 import 'library';
 
 interface Fruit {
   method(options: { a: string }): void;
 }
-        `,
-        errors: [
-          {
-            column: 19,
-            endColumn: 32,
-            endLine: 5,
-            line: 5,
-            messageId: 'requireNamedType',
-          },
-        ],
-        filename: 'file.d.ts',
-      },
-      {
-        code: `
+      `,
+      errors: [
+        {
+          column: 19,
+          endColumn: 32,
+          endLine: 5,
+          line: 5,
+          messageId: 'requireNamedType',
+        },
+      ],
+      filename: 'file.d.ts',
+    },
+    {
+      code: `
 import library = require('library');
 
 interface Fruit {
   method(options: { a: string }): void;
 }
-        `,
-        errors: [
-          {
-            column: 19,
-            endColumn: 32,
-            endLine: 5,
-            line: 5,
-            messageId: 'requireNamedType',
-          },
-        ],
-        filename: 'file.d.ts',
-      },
-      {
-        code: `
+      `,
+      errors: [
+        {
+          column: 19,
+          endColumn: 32,
+          endLine: 5,
+          line: 5,
+          messageId: 'requireNamedType',
+        },
+      ],
+      filename: 'file.d.ts',
+    },
+    {
+      code: `
 export as namespace Library;
 
 interface Fruit {
   method(options: { a: string }): void;
 }
-        `,
-        errors: [
-          {
-            column: 19,
-            endColumn: 32,
-            endLine: 5,
-            line: 5,
-            messageId: 'requireNamedType',
-          },
-        ],
-        filename: 'file.d.ts',
-      },
-      {
-        code: `
+      `,
+      errors: [
+        {
+          column: 19,
+          endColumn: 32,
+          endLine: 5,
+          line: 5,
+          messageId: 'requireNamedType',
+        },
+      ],
+      filename: 'file.d.ts',
+    },
+    {
+      code: `
 export interface Fruit {}
 
 declare namespace Fruits {
@@ -3018,19 +1648,18 @@ declare namespace Fruits {
   }
   export {};
 }
-        `,
-        errors: [
-          {
-            column: 13,
-            data: { name: 'Hidden' },
-            endColumn: 19,
-            endLine: 5,
-            line: 5,
-            messageId: 'requireTypeExport',
-          },
-        ],
-        filename: 'file.d.ts',
-      },
-    ],
-  });
+      `,
+      errors: [
+        {
+          column: 13,
+          data: { name: 'Hidden' },
+          endColumn: 19,
+          endLine: 5,
+          line: 5,
+          messageId: 'requireTypeExport',
+        },
+      ],
+      filename: 'file.d.ts',
+    },
+  ],
 });
