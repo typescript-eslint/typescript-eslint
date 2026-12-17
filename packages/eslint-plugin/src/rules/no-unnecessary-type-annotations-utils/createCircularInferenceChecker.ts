@@ -52,16 +52,22 @@ export function createCircularInferenceChecker(
 
   function collectSources(): InferenceSources {
     const namesByNode = new Map<TSESTree.Node, Set<string>>();
-    const nodesByName = new Map<string, Set<TSESTree.Node>>();
+    const namesByName = new Map<string, Set<string>>();
 
     function addSources(
       names: string[],
       ...nodes: (TSESTree.Node | null | undefined)[]
     ): void {
-      for (const node of nodes.filter(node => node != null)) {
+      for (const node of nodes) {
+        if (node == null) {
+          continue;
+        }
+        const mentioned = getMentionedNames(node);
         for (const name of names) {
           addToSet(namesByNode, node, name);
-          addToSet(nodesByName, name, node);
+          for (const other of mentioned) {
+            addToSet(namesByName, name, other);
+          }
         }
       }
     }
@@ -101,7 +107,7 @@ export function createCircularInferenceChecker(
             node.superTypeArguments,
             // Members might be used without being mentioned by name, such as by
             // `value[key]`, a loop over an iterable, or `new`.
-            ...node.body.body.map(getClassElementTypeSource),
+            ...node.body.body.map(getTypeSource),
           );
           break;
 
@@ -118,7 +124,7 @@ export function createCircularInferenceChecker(
         case AST_NODE_TYPES.FunctionExpression:
         case AST_NODE_TYPES.TSDeclareFunction:
           if (node.id) {
-            addSources([node.id.name], getFunctionTypeSource(node));
+            addSources([node.id.name], getTypeSource(node));
           }
           break;
 
@@ -129,7 +135,7 @@ export function createCircularInferenceChecker(
         case AST_NODE_TYPES.TSAbstractAccessorProperty:
         case AST_NODE_TYPES.TSAbstractMethodDefinition:
         case AST_NODE_TYPES.TSAbstractPropertyDefinition:
-          addSources(getMentionedNames(node.key), getMemberTypeSource(node));
+          addSources(getMentionedNames(node.key), getTypeSource(node));
           break;
 
         case AST_NODE_TYPES.TSImportEqualsDeclaration:
@@ -161,11 +167,8 @@ export function createCircularInferenceChecker(
 
     return {
       groupsByName: groupByCycle(
-        nodesByName.keys(),
-        name =>
-          new Set(
-            [...(nodesByName.get(name) ?? [])].flatMap(getMentionedNames),
-          ),
+        namesByName.keys(),
+        name => namesByName.get(name) ?? [],
       ),
       namesByNode,
     };
@@ -175,12 +178,13 @@ export function createCircularInferenceChecker(
     const { groupsByName, namesByNode } = (cachedSources ??= collectSources());
     const variables = sourceCode.getDeclaredVariables(declarator);
 
-    const uses: TSESTree.Node[] = variables
+    const uses = variables
       .flatMap(variable => variable.references)
       .filter(reference => !reference.init)
       .map(reference => reference.identifier);
 
-    // Variables in namespaces might also be used as properties: `Namespace.name`
+    // Variables in namespaces are visible by name to other declarations of the
+    // same namespace, which don't lead back to this one.
     const namesInferredFromVariable = new Set(
       variables
         .filter(variable => variable.scope.type === ScopeType.tsModule)
@@ -188,11 +192,7 @@ export function createCircularInferenceChecker(
     );
 
     for (const use of [declarator, ...uses]) {
-      for (
-        let node: TSESTree.Node | undefined = use;
-        node;
-        node = node.parent
-      ) {
+      for (const node of [use, ...sourceCode.getAncestors(use)]) {
         for (const name of namesByNode.get(node) ?? []) {
           namesInferredFromVariable.add(name);
         }
@@ -223,34 +223,18 @@ function addToSet<Key, Value>(
   }
 }
 
-function getClassElementTypeSource(
-  member: TSESTree.ClassElement,
+/**
+ * Gets what TypeScript infers the type of a function or member from, which is
+ * its annotation if it has one.
+ */
+function getTypeSource(
+  node: TSESTree.ClassElement | TSESTree.FunctionLike | TSESTree.Property,
 ): TSESTree.Node | null | undefined {
-  switch (member.type) {
+  switch (node.type) {
     case AST_NODE_TYPES.StaticBlock:
       return undefined;
     case AST_NODE_TYPES.TSIndexSignature:
-      return member;
-    default:
-      return getMemberTypeSource(member);
-  }
-}
-
-function getFunctionTypeSource(node: TSESTree.FunctionLike): TSESTree.Node {
-  return node.returnType ?? node;
-}
-
-function getMemberTypeSource(
-  node:
-    | TSESTree.AccessorProperty
-    | TSESTree.MethodDefinition
-    | TSESTree.Property
-    | TSESTree.PropertyDefinition
-    | TSESTree.TSAbstractAccessorProperty
-    | TSESTree.TSAbstractMethodDefinition
-    | TSESTree.TSAbstractPropertyDefinition,
-): TSESTree.Node | null | undefined {
-  switch (node.type) {
+      return node;
     case AST_NODE_TYPES.AccessorProperty:
     case AST_NODE_TYPES.PropertyDefinition:
     case AST_NODE_TYPES.TSAbstractAccessorProperty:
@@ -258,10 +242,16 @@ function getMemberTypeSource(
       if (node.typeAnnotation) {
         return node.typeAnnotation;
       }
+    // eslint-disable-next-line no-fallthrough -- unannotated, so inferred from the value
+    case AST_NODE_TYPES.MethodDefinition:
+    case AST_NODE_TYPES.Property:
+    case AST_NODE_TYPES.TSAbstractMethodDefinition:
+      return ASTUtils.isFunction(node.value)
+        ? getTypeSource(node.value)
+        : node.value;
+    default:
+      return node.returnType ?? node;
   }
-  return node.value && ASTUtils.isFunction(node.value)
-    ? getFunctionTypeSource(node.value)
-    : node.value;
 }
 
 /**
@@ -269,9 +259,7 @@ function getMemberTypeSource(
  * `this` can refer to without mentioning any of them by name.
  * A string literal with the same text would only cause extra missed reports.
  */
-function getThisName(
-  node: TSESTree.ClassBody | TSESTree.ObjectExpression,
-): string {
+function getThisName(node: TSESTree.Node): string {
   return `this:${node.range[0]}`;
 }
 
@@ -291,8 +279,7 @@ function getEnclosingThisName(
         if (current.parent.type === AST_NODE_TYPES.MethodDefinition) {
           continue;
         }
-        return current.parent.type === AST_NODE_TYPES.Property &&
-          current.parent.parent.type === AST_NODE_TYPES.ObjectExpression
+        return current.parent.type === AST_NODE_TYPES.Property
           ? getThisName(current.parent.parent)
           : undefined;
     }
@@ -306,7 +293,8 @@ function getMentionedName(node: TSESTree.Node): string | undefined {
     case AST_NODE_TYPES.PrivateIdentifier:
       return node.name;
     case AST_NODE_TYPES.Literal:
-      return typeof node.value === 'string' ? node.value : undefined;
+      // Numeric keys are the same properties as their string forms.
+      return String(node.value);
     case AST_NODE_TYPES.ThisExpression:
       // `this.name` already mentions `name`, but `[...this]` might use any member.
       return node.parent.type === AST_NODE_TYPES.MemberExpression

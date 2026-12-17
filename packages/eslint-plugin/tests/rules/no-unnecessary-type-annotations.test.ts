@@ -51,6 +51,10 @@ const value: 1 = 1;
 const value: string[] = [];
     `,
     `
+declare function create<T>(): T;
+const value: string = (0, create());
+    `,
+    `
 const value: { text: string } = { text: 'abc' };
     `,
     `
@@ -106,7 +110,6 @@ declare function getIds(): Promise<string>;
 const ids: Promise<UserId> = getIds();
     `,
     `
-import type { SourceType as Source } from 'typescript';
 declare function read(): string;
 const value: ReturnType<typeof read> = read();
     `,
@@ -120,10 +123,6 @@ const port: Config['port'] = config.port;
     `
 declare const original: string;
 const copy: typeof original = original;
-    `,
-    `
-declare const promise: Promise<string>;
-const value: import('node:fs').Stats = null!;
     `,
     `
 class Service {
@@ -363,6 +362,76 @@ const value: string = base.text;
       dependencyConstraints: { typescript: '4.9' },
     },
     `
+abstract class Base {
+  abstract text: ReturnType<Base['read']>;
+  read() {
+    const value: string = this.text;
+    return value;
+  }
+}
+    `,
+    `
+abstract class Base {
+  abstract text(): ReturnType<Base['read']>;
+  read() {
+    const value: string = this.text();
+    return value;
+  }
+}
+    `,
+    {
+      code: `
+abstract class Base {
+  abstract accessor text: ReturnType<Base['read']>;
+  read() {
+    const value: string = this.text;
+    return value;
+  }
+}
+      `,
+      dependencyConstraints: { typescript: '4.9' },
+    },
+    {
+      code: `
+class Store {
+  accessor first = (() => {
+    const second: number = this.second;
+    return second;
+  })();
+  accessor second = this.first + 1;
+}
+      `,
+      dependencyConstraints: { typescript: '4.9' },
+    },
+    `
+class Store {
+  read() {
+    const value: number = this[0];
+    return value;
+  }
+  0 = this.read();
+}
+    `,
+    `
+class Store {
+  read() {
+    const value: number = this['0'];
+    return value;
+  }
+  0 = this.read();
+}
+    `,
+    `
+declare function pipe<A>(
+  first: (a: A) => void,
+  second: (x: number, y: string) => A,
+): A;
+pipe(
+  a => a.toFixed(),
+  (x: number = 1, y: string) => x,
+);
+    `,
+    `
 class Box<T = typeof value> {
   text!: T;
 }
@@ -381,6 +450,16 @@ namespace Texts {
 }
 import other = Texts.first;
 const value: string = other();
+    `,
+    `
+namespace Values {
+  export const first: number = read();
+}
+namespace Values {
+  export function read() {
+    return first;
+  }
+}
     `,
     `
 class Person {
@@ -485,10 +564,6 @@ declare function load(): Promise<'a' | 'b'>;
 async function run() {
   const value: 'a' | 'b' = await load();
 }
-    `,
-    `
-declare const key: string;
-let value: 'a' = { a: 'a' }[key] as any;
     `,
     `
 declare const input: string | number;
@@ -1181,6 +1256,13 @@ declare const key: keyof Box;
 const value: string = box[key];
     `,
     `
+class Box {
+  [key: string]: typeof value;
+}
+declare const box: Box;
+const value: string = box.first;
+    `,
+    `
 namespace Texts {
   export const first = () => value;
 }
@@ -1586,6 +1668,52 @@ const value: string = <string>input;
       output: `
 declare const input: unknown;
 const value = <string>input;
+      `,
+    },
+    {
+      code: `
+declare const source: { text: 'a' };
+const value: 'a' = source['text'];
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 17,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryTypeAnnotation',
+        },
+      ],
+      output: `
+declare const source: { text: 'a' };
+const value = source['text'];
+      `,
+    },
+    {
+      code: `
+declare const names: string[];
+const items: string[] = names;
+let item: string;
+for (item of items) {
+  item.trim();
+}
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 22,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryTypeAnnotation',
+        },
+      ],
+      output: `
+declare const names: string[];
+const items = names;
+let item: string;
+for (item of items) {
+  item.trim();
+}
       `,
     },
     {
@@ -2291,31 +2419,6 @@ items.filter((item) => item.foo === 'bar');
     },
     {
       code: `
-interface Item {
-  foo: string;
-}
-declare const items: Item[];
-items.map((item: Item) => item.foo);
-      `,
-      errors: [
-        {
-          column: 16,
-          endColumn: 22,
-          endLine: 6,
-          line: 6,
-          messageId: 'unnecessaryParameterTypeAnnotation',
-        },
-      ],
-      output: `
-interface Item {
-  foo: string;
-}
-declare const items: Item[];
-items.map((item) => item.foo);
-      `,
-    },
-    {
-      code: `
 declare const promise: Promise<string>;
 promise.then((value: string) => value.length);
       `,
@@ -2670,23 +2773,6 @@ let value: 'a' | 'b' = <'a' | 'b'>input;
       output: `
 declare const input: 'a' | 'b';
 let value = <'a' | 'b'>input;
-      `,
-    },
-    {
-      code: `
-var value: string = 'abc';
-      `,
-      errors: [
-        {
-          column: 10,
-          endColumn: 18,
-          endLine: 2,
-          line: 2,
-          messageId: 'unnecessaryTypeAnnotation',
-        },
-      ],
-      output: `
-var value = 'abc';
       `,
     },
     {

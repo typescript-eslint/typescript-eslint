@@ -73,6 +73,28 @@ export default createRule<[], MessageIds>({
         : calleeType.getCallSignatures();
     }
 
+    function isInGenericDeclaration(node: TSESTree.Node): boolean {
+      return sourceCode
+        .getAncestors(node)
+        .some(
+          ancestor =>
+            (ASTUtils.isFunction(ancestor) ||
+              ancestor.type === AST_NODE_TYPES.ClassDeclaration ||
+              ancestor.type === AST_NODE_TYPES.ClassExpression) &&
+            ancestor.typeParameters,
+        );
+    }
+
+    function getInferredType(
+      init: TSESTree.Expression,
+      kind: TSESTree.VariableDeclaration['kind'],
+    ): ts.Type {
+      const type = services.getTypeAtLocation(init);
+      return (kind === 'let' || kind === 'var') && isLiteralSyntax(init)
+        ? checker.getBaseTypeOfLiteralType(type)
+        : type;
+    }
+
     /**
      * Gets the type an expression was declared with, as opposed to its type at
      * that location, which may be narrowed, depend on the type expected there,
@@ -110,13 +132,34 @@ export default createRule<[], MessageIds>({
 
     /**
      * Whether the type of an expression would stay the same if it wasn't
-     * expected to be of the annotation's type.
+     * expected to be of the annotation's type. Expressions not known to be
+     * independent of it, such as the last operand of a comma sequence, are
+     * assumed to depend on it.
      */
     function isIndependentOfAnnotation(
       node: TSESTree.Expression,
       annotationType: ts.Type,
     ): boolean {
       switch (node.type) {
+        case AST_NODE_TYPES.AwaitExpression:
+          return isIndependentOfAnnotation(node.argument, annotationType);
+
+        case AST_NODE_TYPES.ChainExpression:
+        case AST_NODE_TYPES.TSNonNullExpression:
+          return isIndependentOfAnnotation(node.expression, annotationType);
+
+        case AST_NODE_TYPES.ConditionalExpression:
+          return (
+            isIndependentOfAnnotation(node.consequent, annotationType) &&
+            isIndependentOfAnnotation(node.alternate, annotationType)
+          );
+
+        case AST_NODE_TYPES.LogicalExpression:
+          return (
+            isIndependentOfAnnotation(node.left, annotationType) &&
+            isIndependentOfAnnotation(node.right, annotationType)
+          );
+
         case AST_NODE_TYPES.CallExpression:
         case AST_NODE_TYPES.NewExpression:
         case AST_NODE_TYPES.TaggedTemplateExpression:
@@ -140,19 +183,18 @@ export default createRule<[], MessageIds>({
           );
         }
 
-        default:
+        case AST_NODE_TYPES.BinaryExpression:
+        case AST_NODE_TYPES.Literal:
+        case AST_NODE_TYPES.TemplateLiteral:
+        case AST_NODE_TYPES.TSAsExpression:
+        case AST_NODE_TYPES.TSTypeAssertion:
+        case AST_NODE_TYPES.UnaryExpression:
+        case AST_NODE_TYPES.UpdateExpression:
           return true;
-      }
-    }
 
-    function getInferredType(
-      init: TSESTree.Expression,
-      kind: TSESTree.VariableDeclaration['kind'],
-    ): ts.Type {
-      const type = services.getTypeAtLocation(init);
-      return (kind === 'let' || kind === 'var') && isLiteralSyntax(init)
-        ? checker.getBaseTypeOfLiteralType(type)
-        : type;
+        default:
+          return false;
+      }
     }
 
     /**
@@ -457,15 +499,7 @@ export default createRule<[], MessageIds>({
             ) &&
             !isRequiredForControlFlow(
               type,
-              sourceCode
-                .getDeclaredVariables(node)
-                .filter(variable =>
-                  variable.identifiers.some(
-                    identifier =>
-                      identifier.range[0] >= parameter.range[0] &&
-                      identifier.range[1] <= parameter.range[1],
-                  ),
-                ),
+              sourceCode.getDeclaredVariables(node),
             )
           ) {
             report(
@@ -483,11 +517,6 @@ export default createRule<[], MessageIds>({
           return;
         }
 
-        const values = getPossibleValues(init);
-        if (!values) {
-          return;
-        }
-
         const variables = sourceCode.getDeclaredVariables(node);
         if (services.isolatedDeclarations && variables.some(isModuleLevel)) {
           return;
@@ -496,11 +525,11 @@ export default createRule<[], MessageIds>({
         const type = getPossiblyUnnecessaryType(typeAnnotation.typeAnnotation);
         if (
           !type ||
+          !isIndependentOfAnnotation(init, type) ||
           getInferredType(init, node.parent.kind) !== type ||
           // Literals might be widened after being assigned to another variable.
           (checker.getBaseTypeOfLiteralType(type) !== type &&
-            getDeclaredType(init) !== type) ||
-          !values.every(value => isIndependentOfAnnotation(value, type))
+            getDeclaredType(init) !== type)
         ) {
           return;
         }
@@ -563,55 +592,6 @@ function containsTypeVariable(type: ts.Type): boolean {
 }
 
 /**
- * Gets the expressions a value's type might come from, or undefined if it
- * isn't known whether the type that's expected of the value affects its type.
- */
-function getPossibleValues(
-  node: TSESTree.Expression,
-): TSESTree.Expression[] | undefined {
-  switch (node.type) {
-    case AST_NODE_TYPES.AwaitExpression:
-      return getPossibleValues(node.argument);
-
-    case AST_NODE_TYPES.ChainExpression:
-    case AST_NODE_TYPES.TSNonNullExpression:
-      return getPossibleValues(node.expression);
-
-    case AST_NODE_TYPES.ConditionalExpression:
-      return combinePossibleValues(node.consequent, node.alternate);
-
-    case AST_NODE_TYPES.LogicalExpression:
-      return combinePossibleValues(node.left, node.right);
-
-    case AST_NODE_TYPES.BinaryExpression:
-    case AST_NODE_TYPES.CallExpression:
-    case AST_NODE_TYPES.Identifier:
-    case AST_NODE_TYPES.Literal:
-    case AST_NODE_TYPES.MemberExpression:
-    case AST_NODE_TYPES.NewExpression:
-    case AST_NODE_TYPES.TaggedTemplateExpression:
-    case AST_NODE_TYPES.TemplateLiteral:
-    case AST_NODE_TYPES.TSAsExpression:
-    case AST_NODE_TYPES.TSTypeAssertion:
-    case AST_NODE_TYPES.UnaryExpression:
-    case AST_NODE_TYPES.UpdateExpression:
-      return [node];
-
-    default:
-      return undefined;
-  }
-}
-
-function combinePossibleValues(
-  left: TSESTree.Expression,
-  right: TSESTree.Expression,
-): TSESTree.Expression[] | undefined {
-  const leftValues = getPossibleValues(left);
-  const rightValues = leftValues && getPossibleValues(right);
-  return rightValues && [...leftValues, ...rightValues];
-}
-
-/**
  * Gets the whole chain of property accesses that starts with an identifier,
  * such as `value.first?.second` for `value`.
  */
@@ -628,24 +608,6 @@ function getOutermostAccess(
 
 function hasTypeParameters(signature: ts.Signature): boolean {
   return !!signature.getTypeParameters()?.length;
-}
-
-function isInGenericDeclaration(node: TSESTree.Node): boolean {
-  for (
-    let current: TSESTree.Node | undefined = node.parent;
-    current;
-    current = current.parent
-  ) {
-    if (
-      (ASTUtils.isFunction(current) ||
-        current.type === AST_NODE_TYPES.ClassDeclaration ||
-        current.type === AST_NODE_TYPES.ClassExpression) &&
-      current.typeParameters
-    ) {
-      return true;
-    }
-  }
-  return false;
 }
 
 function isLiteralSyntax(node: TSESTree.Expression): boolean {
