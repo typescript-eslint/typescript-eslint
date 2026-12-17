@@ -8,10 +8,14 @@ toc_max_heading_level: 3
 
 <PackageLink packageName="parser-services" scope="@typescript-eslint" />
 
-> Types for the parser services typescript-eslint provides to lint rules ✨
+> Creates and describes the parser services typescript-eslint provides to lint rules ✨
 
-This package contains only types.
-It describes the `context.sourceCode.parserServices` object created by [`@typescript-eslint/typescript-estree`](./TypeScript_ESTree.mdx), including how `TSESTree` nodes map to TypeScript nodes.
+This package contains:
+
+- `createParserServices`: creates the `context.sourceCode.parserServices` object from a pair of node maps and an optional TypeScript program
+- `ParserServices` and related types: describe that object, including how `TSESTree` nodes map to TypeScript nodes
+
+[`@typescript-eslint/typescript-estree`](./TypeScript_ESTree.mdx) uses `createParserServices` when parsing a file.
 
 Rules should generally use `ESLintUtils.getParserServices` from [`@typescript-eslint/utils`](./Utils.mdx) instead of depending on this package.
 

@@ -1,6 +1,6 @@
 # `@typescript-eslint/parser-services`
 
-> Types for the parser services typescript-eslint provides to lint rules.
+> Creates and describes the parser services typescript-eslint provides to lint rules.
 
 [![NPM Version](https://img.shields.io/npm/v/@typescript-eslint/parser-services.svg?style=flat-square)](https://www.npmjs.com/package/@typescript-eslint/parser-services)
 [![NPM Downloads](https://img.shields.io/npm/dm/@typescript-eslint/parser-services.svg?style=flat-square)](https://www.npmjs.com/package/@typescript-eslint/parser-services)

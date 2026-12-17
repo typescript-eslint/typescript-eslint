@@ -1,6 +1,6 @@
 import type { SourceFile } from 'typescript';
 
-import type { ASTMaps } from './convert';
+import type { ParserServicesNodeMaps } from './parser-options';
 import type { ParseSettings } from './parseSettings';
 import type { TSESTree } from './ts-estree';
 
@@ -13,7 +13,7 @@ export function astConverter(
   ast: SourceFile,
   parseSettings: ParseSettings,
   shouldPreserveNodeMaps: boolean,
-): { astMaps: ASTMaps; estree: TSESTree.Program } {
+): { astMaps: ParserServicesNodeMaps; estree: TSESTree.Program } {
   /**
    * The TypeScript compiler produced fundamental parse errors when parsing the
    * source.

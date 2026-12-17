@@ -1,10 +1,15 @@
 import type * as ts from 'typescript';
 
-import type { ASTMaps } from './convert';
-import type { ParserServices } from './parser-options';
+import type { ParserServices, ParserServicesNodeMaps } from './parser-services';
 
+/**
+ * Creates the parser services that a parser provides to lint rules.
+ *
+ * @param nodeMaps Maps between ESTree nodes and their TypeScript nodes.
+ * @param program The TypeScript program the nodes are from, if type information is available.
+ */
 export function createParserServices(
-  astMaps: ASTMaps,
+  nodeMaps: ParserServicesNodeMaps,
   program: ts.Program | null,
 ): ParserServices {
   if (!program) {
@@ -16,7 +21,7 @@ export function createParserServices(
       // we always return the node maps because
       // (a) they don't require type info and
       // (b) they can be useful when using some of TS's internal non-type-aware AST utils
-      ...astMaps,
+      ...nodeMaps,
     };
   }
 
@@ -29,25 +34,25 @@ export function createParserServices(
     emitDecoratorMetadata: compilerOptions.emitDecoratorMetadata ?? false,
     experimentalDecorators: compilerOptions.experimentalDecorators ?? false,
     isolatedDeclarations: compilerOptions.isolatedDeclarations ?? false,
-    ...astMaps,
+    ...nodeMaps,
     getContextualType: node =>
       checker.getContextualType(
-        astMaps.esTreeNodeToTSNodeMap.get(node) as ts.Expression,
+        nodeMaps.esTreeNodeToTSNodeMap.get(node) as ts.Expression,
       ),
     getResolvedSignature: node =>
-      checker.getResolvedSignature(astMaps.esTreeNodeToTSNodeMap.get(node)),
+      checker.getResolvedSignature(nodeMaps.esTreeNodeToTSNodeMap.get(node)),
     getSymbolAtLocation: node =>
-      checker.getSymbolAtLocation(astMaps.esTreeNodeToTSNodeMap.get(node)),
+      checker.getSymbolAtLocation(nodeMaps.esTreeNodeToTSNodeMap.get(node)),
     getTypeAtLocation: node =>
-      checker.getTypeAtLocation(astMaps.esTreeNodeToTSNodeMap.get(node)),
+      checker.getTypeAtLocation(nodeMaps.esTreeNodeToTSNodeMap.get(node)),
     getTypeFromTypeNode: node =>
       checker.getTypeFromTypeNode(
-        astMaps.esTreeNodeToTSNodeMap.get(node) as ts.TypeNode,
+        nodeMaps.esTreeNodeToTSNodeMap.get(node) as ts.TypeNode,
       ),
     getTypeOfSymbolAtLocation: (symbol, node) =>
       checker.getTypeOfSymbolAtLocation(
         symbol,
-        astMaps.esTreeNodeToTSNodeMap.get(node),
+        nodeMaps.esTreeNodeToTSNodeMap.get(node),
       ),
   };
 }

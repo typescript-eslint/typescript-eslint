@@ -1,7 +1,7 @@
 {
   "name": "@typescript-eslint/parser-services",
   "version": "8.76.0",
-  "description": "Types for the parser services typescript-eslint provides to lint rules",
+  "description": "Creates and describes the parser services typescript-eslint provides to lint rules",
   "files": [
     "dist",
     "!**/*.js.map",
