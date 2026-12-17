@@ -1,0 +1,130 @@
+---
+description: "Disallow using a value as a type with an optional property that conflicts with the value's original type."
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+> 🛑 This file is source code, not the primary documentation location! 🛑
+>
+> See **https://typescript-eslint.io/rules/no-unsafe-optional-property-assignment/** for documentation.
+
+TypeScript allows a value to have more properties than its type mentions.
+It also allows assigning a value to a type with an optional property that the value's type doesn't mention.
+Together, those two behaviors can give a property the wrong type without any type error:
+
+```ts
+interface Named {
+  name: string;
+}
+
+interface Greeter extends Named {
+  greet?: () => void;
+}
+
+const data = { name: 'Ada', greet: 'hello' };
+const named: Named = data;
+const greeter: Greeter = named;
+
+greeter.greet?.(); // Runtime error: greeter.greet is not a function
+```
+
+This rule reports using a value as a type with an optional property when all of these are true:
+
+- The value's current type doesn't include that property.
+- The value was originally a type that does include that property.
+- The original property's type isn't assignable to the optional property's type.
+
+To find a value's original type, the rule looks at what its variable was assigned, including values spread into objects.
+
+## Examples
+
+<Tabs>
+<TabItem value="❌ Incorrect">
+
+```ts
+interface Named {
+  name: string;
+}
+
+interface Greeter extends Named {
+  greet?: () => void;
+}
+
+const data = { name: 'Ada', greet: 'hello' };
+const named: Named = data;
+
+const greeter: Greeter = named;
+
+const copied: Greeter = { ...named };
+
+const greeters: Greeter[] = [named];
+```
+
+</TabItem>
+<TabItem value="✅ Correct">
+
+```ts
+interface Named {
+  name: string;
+}
+
+interface Greeter extends Named {
+  greet?: () => void;
+}
+
+const data = { name: 'Ada', greet: 'hello' };
+const named: Named = data;
+
+const greeter: Greeter = { name: named.name };
+
+const copied: Greeter = { ...named, greet: undefined };
+
+declare const other: Named;
+
+const unknownOrigin: Greeter = other;
+```
+
+</TabItem>
+</Tabs>
+
+## Limitations
+
+This rule only reports values it can trace to a conflicting type within the same file.
+It doesn't trace function parameters, function return values, object properties, destructured variables, loop variables, or variables that are assigned more than once.
+
+```ts
+interface Named {
+  name: string;
+}
+
+interface Greeter extends Named {
+  greet?: () => void;
+}
+
+function toGreeter(named: Named): Greeter {
+  return named; // Not reported
+}
+
+const data = { name: 'Ada', greet: 'hello' };
+
+toGreeter(data);
+```
+
+It only compares the types of values themselves and of array elements, not of nested properties or of other generics such as `Promise` and `Map`.
+
+It also doesn't check:
+
+- `as` assertions, or values that came from one
+- `satisfies` expressions, because they don't change a value's type
+- Values spread into function arguments or JSX attributes
+
+## When Not To Use It
+
+If your project often gives values wider types and then narrower ones, and you're confident that their extra properties never conflict, you might not need this rule.
+You might consider using [ESLint disable comments](https://eslint.org/docs/latest/use/configure/rules#use-configuration-comments) for those specific situations instead of completely disabling this rule.
+
+## Related To
+
+- [`no-unsafe-assignment`](./no-unsafe-assignment.mdx)
+- [`no-unsafe-type-assertion`](./no-unsafe-type-assertion.mdx)

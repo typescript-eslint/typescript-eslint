@@ -1,0 +1,42 @@
+Incorrect
+
+interface Named {
+  name: string;
+}
+
+interface Greeter extends Named {
+  greet?: () => void;
+}
+
+const data = { name: 'Ada', greet: 'hello' };
+const named: Named = data;
+
+const greeter: Greeter = named;
+                         ~~~~~ Type `Named` hides that this value's original type includes `greet` of type `string`, which isn't assignable to the optional `greet` in type `Greeter`.
+
+const copied: Greeter = { ...named };
+                        ~~~~~~~~~~~~ Type `{ name: string; }` hides that this value's original type includes `greet` of type `string`, which isn't assignable to the optional `greet` in type `Greeter`.
+
+const greeters: Greeter[] = [named];
+                             ~~~~~ Type `Named` hides that this value's original type includes `greet` of type `string`, which isn't assignable to the optional `greet` in type `Greeter`.
+
+Correct
+
+interface Named {
+  name: string;
+}
+
+interface Greeter extends Named {
+  greet?: () => void;
+}
+
+const data = { name: 'Ada', greet: 'hello' };
+const named: Named = data;
+
+const greeter: Greeter = { name: named.name };
+
+const copied: Greeter = { ...named, greet: undefined };
+
+declare const other: Named;
+
+const unknownOrigin: Greeter = other;
