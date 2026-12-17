@@ -104,6 +104,13 @@
       "test": {
         "dependsOn": [
           "typecheck"
+        ],
+        "inputs": [
+          "...",
+          {
+            "dependentTasksOutputFiles": "**/*.js",
+            "transitive": true
+          }
         ]
       }
     }
