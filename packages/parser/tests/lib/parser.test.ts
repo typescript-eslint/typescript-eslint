@@ -423,6 +423,22 @@ describe('parser', () => {
       '/* @jsxImportSource preact */',
       null,
     ],
+    [
+      undefined,
+      'jsx: react-jsx` and the comment `@jsxRuntime classic',
+      { jsx: JsxEmit.ReactJSX },
+      undefined,
+      '/** @jsxRuntime classic */',
+      undefined,
+    ],
+    [
+      undefined,
+      'jsx: react` and the comments `@jsxImportSource preact` and `@jsxRuntime classic',
+      { jsx: JsxEmit.React },
+      undefined,
+      '/** @jsxImportSource preact */\n/** @jsxRuntime classic */',
+      undefined,
+    ],
   ] as const)(
     'calls analyze() with `jsxPragma: %s` when the compiler options have `%s`',
     (
