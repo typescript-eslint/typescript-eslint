@@ -72,3 +72,45 @@ class OtherClass {
 const { log } = OtherClass;
 
 log();
+
+Incorrect
+Options: { "checkImplementations": true }
+
+interface Callbacks {
+  onChange: () => void;
+}
+
+class Counter implements Callbacks {
+  count = 0;
+
+  onChange() {
+  ~~~~~~~~ 'onChange' uses `this`, but 'Callbacks' declares it as a function that can be called without its object, so it may be called unbound. Use an arrow function, or declare it as a method that can use `this`.
+    this.count += 1;
+  }
+}
+
+const callbacks: Callbacks = new Counter();
+
+// TypeError: Cannot read properties of undefined (reading 'count')
+const { onChange } = callbacks;
+onChange();
+
+Correct
+Options: { "checkImplementations": true }
+
+interface Callbacks {
+  onChange: () => void;
+}
+
+class Counter implements Callbacks {
+  count = 0;
+
+  onChange = () => {
+    this.count += 1;
+  };
+}
+
+const callbacks: Callbacks = new Counter();
+
+const { onChange } = callbacks;
+onChange();

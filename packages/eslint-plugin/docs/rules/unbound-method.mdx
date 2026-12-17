@@ -104,6 +104,67 @@ const { log } = OtherClass;
 log();
 ```
 
+### `checkImplementations`
+
+{/* insert option description */}
+
+This rule doesn't report referencing a member declared as a function-typed property (`bound: () => void`) or with `this: void`, because those declarations say the member can be called without its object.
+TypeScript doesn't check that implementations keep that promise, so a method that uses `this` can implement such a member and crash when called unbound.
+This option reports those implementations: class members implementing or overriding a member of a base type, object literal members with a contextual type, and functions assigned to class properties.
+
+Functions that don't use `this` are never reported.
+
+<Tabs>
+<TabItem value="❌ Incorrect">
+
+```ts option='{ "checkImplementations": true }'
+interface Callbacks {
+  onChange: () => void;
+}
+
+class Counter implements Callbacks {
+  count = 0;
+
+  onChange() {
+    this.count += 1;
+  }
+}
+
+const callbacks: Callbacks = new Counter();
+
+// TypeError: Cannot read properties of undefined (reading 'count')
+const { onChange } = callbacks;
+onChange();
+```
+
+</TabItem>
+<TabItem value="✅ Correct">
+
+```ts option='{ "checkImplementations": true }'
+interface Callbacks {
+  onChange: () => void;
+}
+
+class Counter implements Callbacks {
+  count = 0;
+
+  onChange = () => {
+    this.count += 1;
+  };
+}
+
+const callbacks: Callbacks = new Counter();
+
+const { onChange } = callbacks;
+onChange();
+```
+
+</TabItem>
+</Tabs>
+
+If you use [`method-signature-style`](./method-signature-style.mdx) with its default `'property'` style, most of your interfaces will declare members as function-typed properties, so this option will report every implementation of them that uses `this`.
+In that case, implement those members with arrow functions, or don't use `this` in them.
+
 ## When Not To Use It
 
 If your project dynamically changes `this` scopes around in a way TypeScript has difficulties modeling, this rule may not be viable to use.
