@@ -90,7 +90,7 @@ describe(createParserServices, () => {
 
   it('looks up type information using the mapped TypeScript nodes', () => {
     const { program, sourceFile } = createProgram(`
-      declare function fn(param: 'a'): 'b';
+      declare function fn(param: 'a' | 'b'): 'c';
       fn('a');
     `);
     const [declaration, statement] = sourceFile.statements as unknown as [
@@ -116,6 +116,7 @@ describe(createParserServices, () => {
     assert.isNotNull(services.program);
 
     const checker = program.getTypeChecker();
+    const getTypeFromTypeNode = vi.spyOn(checker, 'getTypeFromTypeNode');
     const symbol = services.getSymbolAtLocation(callee)!;
 
     expect(symbol.name).toBe('fn');
@@ -127,6 +128,9 @@ describe(createParserServices, () => {
         services.getTypeFromTypeNode(returnType),
         services.getTypeOfSymbolAtLocation(symbol, callee),
       ].map(type => checker.typeToString(type)),
-    ).toEqual(['"a"', '"b"', '"b"', '(param: "a") => "b"']);
+    ).toEqual(['"a" | "b"', '"c"', '"c"', '(param: "a" | "b") => "c"']);
+    expect(getTypeFromTypeNode).toHaveBeenCalledExactlyOnceWith(
+      declaration.type,
+    );
   });
 });
