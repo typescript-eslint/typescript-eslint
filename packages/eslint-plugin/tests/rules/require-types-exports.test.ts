@@ -1170,11 +1170,14 @@ declare function create(a: Local): string;
 
 export const value = create(1);
       `,
-      `
+      {
+        code: `
 type Local = number;
 
 export const value = 1 satisfies Local;
-      `,
+        `,
+        dependencyConstraints: { typescript: '4.9' },
+      },
       `
 type Local = number;
 
@@ -1384,6 +1387,7 @@ type Value = number;
 
 export const value = 1 as Value satisfies number;
         `,
+        dependencyConstraints: { typescript: '4.9' },
         errors: [
           {
             column: 6,
@@ -2027,6 +2031,7 @@ export class A {
   accessor a: Prop;
 }
         `,
+        dependencyConstraints: { typescript: '4.9' },
         errors: [
           {
             column: 6,
