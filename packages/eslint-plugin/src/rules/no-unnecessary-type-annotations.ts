@@ -164,7 +164,6 @@ export default createRule<[], MessageIds>({
         case AST_NODE_TYPES.CallExpression:
         case AST_NODE_TYPES.NewExpression:
         case AST_NODE_TYPES.TaggedTemplateExpression:
-          // Type arguments may be inferred from the annotation.
           return (
             node.typeArguments != null ||
             !getSignatures(node).some(hasTypeParameters)
@@ -502,7 +501,6 @@ export default createRule<[], MessageIds>({
           !type ||
           !isIndependentOfAnnotation(init, type) ||
           getInferredType(init, node.parent.kind) !== type ||
-          // Literals might be widened after being assigned to another variable.
           (checker.getBaseTypeOfLiteralType(type) !== type &&
             getDeclaredType(init) !== type)
         ) {

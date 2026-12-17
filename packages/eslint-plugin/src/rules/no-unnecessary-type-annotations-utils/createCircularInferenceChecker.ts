@@ -183,7 +183,6 @@ function getNamedTypeSources(
       return [node.left, node.right];
 
     case AST_NODE_TYPES.CallExpression:
-      // `[]` variables evolve as values are pushed to them
       return node.callee.type === AST_NODE_TYPES.MemberExpression &&
         node.callee.property.type === AST_NODE_TYPES.Identifier &&
         (node.callee.property.name === 'push' ||
@@ -297,7 +296,6 @@ function getMentionedName(node: TSESTree.Node): string | undefined {
     case AST_NODE_TYPES.PrivateIdentifier:
       return node.name;
     case AST_NODE_TYPES.Literal:
-      // Numeric keys are the same properties as their string forms.
       return String(node.value);
     case AST_NODE_TYPES.ThisExpression:
       // `this.name` already mentions `name`, but `[...this]` might use any member.
