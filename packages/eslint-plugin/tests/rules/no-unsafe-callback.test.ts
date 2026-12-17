@@ -187,7 +187,7 @@ declare function takes(cb: (x: any) => void): void;
 function g<T>(x?: T) {}
 takes(g);
     `,
-    // Unions with \`void\` accept anything, like \`void\`
+    // Unions with `void` accept anything, like `void`
     `
 declare function onFinish(cb: (...args: any[]) => void): void;
 new Promise<void>(resolve => {
