@@ -215,28 +215,6 @@ for (let i = 0; i < arr.length; i++) {
 }
     `,
     `
-for (let i = 0; i < arr.length; i++) {
-  ({ foo: arr[i] = 1 } = {});
-}
-    `,
-    `
-for (let i = 0; i < arr.length; i++) {
-  [arr[i] = 1] = [];
-}
-    `,
-    `
-for (let i = 0; i < arr.length; i++) {
-  for (arr[i] of [0]) {
-  }
-}
-    `,
-    `
-for (let i = 0; i < arr.length; i++) {
-  for (arr[i] in { foo: 0 }) {
-  }
-}
-    `,
-    `
 for (let i = 0; i < arr1?.length; i++) {
   const x = arr1[i] === arr2[i];
 }

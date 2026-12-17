@@ -1,6 +1,6 @@
 import type { TSESTree } from '@typescript-eslint/utils';
 
-import { AST_NODE_TYPES } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, AST_TOKEN_TYPES } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
@@ -13,6 +13,7 @@ import {
   hasSideEffect,
   isAssignee,
   isBuiltinSymbolLike,
+  isBuiltinSymbolLikeRecurser,
   isNumberLike,
   isOpeningBracketToken,
   isParenthesized,
@@ -99,22 +100,14 @@ export default createRule<Options, MessageIds>({
       return (
         // Older `lib` settings don't include `.at()`.
         type.getProperty('at') != null &&
-        tsutils
-          .unionConstituents(type)
-          .every(unionPart =>
-            tsutils
-              .intersectionConstituents(unionPart)
-              .some(
-                part =>
-                  tsutils.isTypeFlagSet(part, ts.TypeFlags.StringLike) ||
-                  checker.isTupleType(part) ||
-                  isBuiltinSymbolLike(
-                    services.program,
-                    part,
-                    builtinIndexedTypes,
-                  ),
-              ),
-          )
+        isBuiltinSymbolLikeRecurser(
+          services.program,
+          type,
+          part =>
+            tsutils.isTypeFlagSet(part, ts.TypeFlags.StringLike) ||
+            checker.isTupleType(part) ||
+            isBuiltinSymbolLike(services.program, part, builtinIndexedTypes),
+        )
       );
     }
 
@@ -153,6 +146,7 @@ export default createRule<Options, MessageIds>({
           return parent.object === node && isInNewCallee(parent);
         case AST_NODE_TYPES.NewExpression:
           return parent.callee === node;
+        case AST_NODE_TYPES.TaggedTemplateExpression:
         case AST_NODE_TYPES.TSNonNullExpression:
           return isInNewCallee(parent);
         default:
@@ -161,9 +155,7 @@ export default createRule<Options, MessageIds>({
     }
 
     return defineRuleListener({
-      'MemberExpression[computed=true]'(
-        node: TSESTree.MemberExpressionComputedName,
-      ): void {
+      MemberExpression(node): void {
         const { object, property } = node;
 
         if (
@@ -196,15 +188,28 @@ export default createRule<Options, MessageIds>({
                 const argument = isStrongPrecedenceNode(property.right)
                   ? `-${offset}`
                   : `-(${offset})`;
-                const call = `${node.optional ? '' : '.'}at(${argument})`;
-                const needsParentheses = isInNewCallee(node);
+                const comments = sourceCode
+                  .getCommentsInside(node)
+                  .filter(
+                    ({ range }) =>
+                      range[0] > openingBracket.range[0] &&
+                      (range[1] <= property.right.range[0] ||
+                        range[0] >= property.right.range[1]),
+                  )
+                  .map(
+                    comment =>
+                      sourceCode.getText(comment) +
+                      (comment.type === AST_TOKEN_TYPES.Line ? '\n' : ' '),
+                  )
+                  .join('');
 
-                if (needsParentheses) {
+                if (isInNewCallee(node)) {
                   yield fixer.insertTextBefore(node, '(');
+                  yield fixer.insertTextAfter(node, ')');
                 }
                 yield fixer.replaceTextRange(
                   [openingBracket.range[0], node.range[1]],
-                  needsParentheses ? `${call})` : call,
+                  `${node.optional ? '' : '.'}at(${comments}${argument})`,
                 );
               },
             },

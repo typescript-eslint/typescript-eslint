@@ -60,28 +60,19 @@ export function isAssignee(node: TSESTree.Node): boolean {
     return true;
   }
 
-  // ({ foo: a[i] } = { foo: 0 })
+  // ({ foo: a[i] } = { foo: 0 }), ({ foo: a[i] }) = { foo: 0 }
   if (
     parent.type === AST_NODE_TYPES.Property &&
     parent.value === node &&
-    parent.parent.type === AST_NODE_TYPES.ObjectPattern
-  ) {
-    return true;
-  }
-
-  // ({ foo: a[i] }) = { foo: 0 }
-  if (
-    parent.type === AST_NODE_TYPES.Property &&
-    parent.value === node &&
-    parent.parent.type === AST_NODE_TYPES.ObjectExpression &&
     isAssignee(parent.parent)
   ) {
     return true;
   }
 
-  // (a[i] as number)++, [...a[i]!] = [0], etc.
+  // (a[i] as number)++, [...a[i]!] = [0], delete a?.[i], etc.
   if (
-    (parent.type === AST_NODE_TYPES.TSNonNullExpression ||
+    (parent.type === AST_NODE_TYPES.ChainExpression ||
+      parent.type === AST_NODE_TYPES.TSNonNullExpression ||
       parent.type === AST_NODE_TYPES.TSAsExpression ||
       parent.type === AST_NODE_TYPES.TSTypeAssertion ||
       parent.type === AST_NODE_TYPES.TSSatisfiesExpression) &&
