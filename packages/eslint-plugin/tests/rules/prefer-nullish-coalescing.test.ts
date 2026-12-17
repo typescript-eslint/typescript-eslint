@@ -2,10 +2,19 @@ import { noFormat } from '@typescript-eslint/rule-tester';
 import * as path from 'node:path';
 
 import rule from '../../src/rules/prefer-nullish-coalescing';
-import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
+import {
+  createRuleTesterWithTypes,
+  createTSConfig,
+  getFixturesRootDir,
+} from '../RuleTester';
 
 const rootDir = getFixturesRootDir();
-const ruleTester = createRuleTesterWithTypes();
+const ruleTester = createRuleTesterWithTypes(
+  {},
+  {
+    'unstrict/tsconfig.json': createTSConfig({ strict: false }),
+  },
+);
 
 ruleTester.run('prefer-nullish-coalescing', rule, {
   assertionOptions: {

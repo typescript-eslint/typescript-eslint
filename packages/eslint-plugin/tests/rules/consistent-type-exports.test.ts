@@ -1,22 +1,74 @@
-import { noFormat, RuleTester } from '@typescript-eslint/rule-tester';
-import * as path from 'node:path';
+import { noFormat } from '@typescript-eslint/rule-tester';
 
 import rule from '../../src/rules/consistent-type-exports';
-import { getFixturesRootDir } from '../RuleTester';
+import { createRuleTesterWithTypes, createTSConfig } from '../RuleTester';
 
-const rootDir = getFixturesRootDir();
-const ruleTester = new RuleTester({
-  defaultFilenames: {
-    ts: path.join(rootDir, 'file.ts'),
-    tsx: path.join(rootDir, 'react.tsx'),
+const ruleTester = createRuleTesterWithTypes(
+  {},
+  {
+    'ambient.d.ts': `
+declare module 'ambient-module' {
+  export type TypeFoo = 1;
+}
+  `,
+    'consistent-type-exports/index.ts': `
+export type Type1 = 1;
+export type Type2 = 1;
+export const value1 = 2;
+export const value2 = 2;
+
+export class Class1 {}
+
+export type NAME = 'name';
+export const NAME = 'name';
+  `,
+    'consistent-type-exports/reexport-1.ts': `
+export type A = 1;
+  `,
+    'consistent-type-exports/reexport-2-named.ts': `
+import { A } from './reexport-1';
+const A = 1;
+export { A };
+  `,
+    'consistent-type-exports/reexport-2-namespace.ts': `
+import { A } from './reexport-1';
+namespace A {
+  export const b = 2;
+}
+export { A };
+  `,
+    'consistent-type-exports/type-only-exports.ts': `
+export type TypeFoo = 1;
+
+export interface InterfaceFoo {
+  foo: 'bar';
+}
+
+class LocalClass {}
+
+export type { LocalClass };
+  `,
+    'consistent-type-exports/type-only-reexport.ts': `
+export * from './type-only-exports';
+
+export type * as typeOnlyExports from './type-only-exports';
+
+export type * from './index';
+
+export type * as indexExports from './index';
+
+export { Type1 as AliasedType1 } from './index';
+
+import { Class1 } from './index';
+
+export { type Class1 as AliasedClass1 };
+  `,
+    'consistent-type-exports/value-reexport.ts': `
+export * from './index';
+  `,
+    'tsconfig.json': createTSConfig({}, ['ambient.d.ts']),
   },
-  languageOptions: {
-    parserOptions: {
-      projectService: true,
-      tsconfigRootDir: rootDir,
-    },
-  },
-});
+);
 
 ruleTester.run('consistent-type-exports', rule, {
   assertionOptions: {
@@ -507,6 +559,23 @@ export * from './consistent-type-exports/type-only-exports';
       ],
       output: `
 export type * from './consistent-type-exports/type-only-exports';
+      `,
+    },
+    {
+      code: `
+export * from 'ambient-module';
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 32,
+          endLine: 2,
+          line: 2,
+          messageId: 'typeOverValue',
+        },
+      ],
+      output: `
+export type * from 'ambient-module';
       `,
     },
     {

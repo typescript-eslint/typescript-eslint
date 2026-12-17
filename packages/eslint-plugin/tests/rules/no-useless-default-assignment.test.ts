@@ -1,10 +1,22 @@
 import * as path from 'node:path';
 
 import rule from '../../src/rules/no-useless-default-assignment';
-import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
+import {
+  createRuleTesterWithTypes,
+  createTSConfig,
+  getFixturesRootDir,
+} from '../RuleTester';
 
 const rootDir = getFixturesRootDir();
-const ruleTester = createRuleTesterWithTypes();
+const ruleTester = createRuleTesterWithTypes(
+  {},
+  {
+    'noUncheckedIndexedAccess/tsconfig.json': createTSConfig({
+      noUncheckedIndexedAccess: true,
+    }),
+    'unstrict/tsconfig.json': createTSConfig({ strict: false }),
+  },
+);
 
 ruleTester.run('no-useless-default-assignment', rule, {
   assertionOptions: {

@@ -6,15 +6,12 @@ import * as path from 'node:path';
 import * as tsutils from 'ts-api-utils';
 
 import { getConstraintInfo } from '../../src/util/getConstraintInfo.js';
-import { getFixturesRootDir } from '../RuleTester.js';
-
-const FIXTURES_DIR = getFixturesRootDir();
+import { createTypedParserOptions, getFixturesRootDir } from '../RuleTester.js';
 
 const DEFAULT_PARSER_OPTIONS = {
+  ...createTypedParserOptions(),
   disallowAutomaticSingleRunInference: true,
-  filePath: path.join(FIXTURES_DIR, 'file.ts'),
-  projectService: true,
-  tsconfigRootDir: FIXTURES_DIR,
+  filePath: path.join(getFixturesRootDir(), 'file.ts'),
 } as const satisfies ParserOptions;
 
 describe(getConstraintInfo, () => {

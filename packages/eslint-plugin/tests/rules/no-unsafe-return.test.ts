@@ -1,17 +1,10 @@
-import { RuleTester } from '@typescript-eslint/rule-tester';
-import * as path from 'node:path';
-
 import rule from '../../src/rules/no-unsafe-return';
-import { getFixturesRootDir } from '../RuleTester';
+import { createRuleTesterWithTypes, createTSConfig } from '../RuleTester';
 
-const ruleTester = new RuleTester({
-  languageOptions: {
-    parserOptions: {
-      projectService: true,
-      tsconfigRootDir: path.join(getFixturesRootDir(), 'noImplicitThis'),
-    },
-  },
-});
+const ruleTester = createRuleTesterWithTypes(
+  {},
+  { 'tsconfig.json': createTSConfig({ noImplicitThis: false }) },
+);
 
 ruleTester.run('no-unsafe-return', rule, {
   assertionOptions: {

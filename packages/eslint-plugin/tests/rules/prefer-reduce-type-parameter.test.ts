@@ -1,7 +1,16 @@
 import rule from '../../src/rules/prefer-reduce-type-parameter';
 import { createRuleTesterWithTypes } from '../RuleTester';
 
-const ruleTester = createRuleTesterWithTypes();
+const ruleTester = createRuleTesterWithTypes(
+  {},
+  {
+    'class.ts': `
+export class Reducable {
+  reduce() {}
+}
+    `,
+  },
+);
 
 ruleTester.run('prefer-reduce-type-parameter', rule, {
   assertionOptions: {

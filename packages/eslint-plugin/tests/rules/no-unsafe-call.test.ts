@@ -1,12 +1,17 @@
 import { noFormat } from '@typescript-eslint/rule-tester';
-import * as path from 'node:path';
 
 import rule from '../../src/rules/no-unsafe-call';
-import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
+import { createRuleTesterWithTypes, createTSConfig } from '../RuleTester';
 
-const ruleTester = createRuleTesterWithTypes({
-  tsconfigRootDir: path.join(getFixturesRootDir(), 'noImplicitThis'),
-});
+const ruleTester = createRuleTesterWithTypes(
+  {},
+  {
+    'foo.ts': `
+export type T = number;
+    `,
+    'tsconfig.json': createTSConfig({ noImplicitThis: false }),
+  },
+);
 
 ruleTester.run('no-unsafe-call', rule, {
   assertionOptions: {

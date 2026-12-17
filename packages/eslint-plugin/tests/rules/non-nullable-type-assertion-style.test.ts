@@ -1,9 +1,20 @@
 import * as path from 'node:path';
 
 import rule from '../../src/rules/non-nullable-type-assertion-style';
-import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
+import {
+  createRuleTesterWithTypes,
+  createTSConfig,
+  getFixturesRootDir,
+} from '../RuleTester';
 
-const ruleTester = createRuleTesterWithTypes();
+// Both testers share the file's project service, so they need the same files.
+const files = {
+  'noUncheckedIndexedAccess/tsconfig.json': createTSConfig({
+    noUncheckedIndexedAccess: true,
+  }),
+};
+
+const ruleTester = createRuleTesterWithTypes({}, files);
 
 ruleTester.run('non-nullable-type-assertion-style', rule, {
   assertionOptions: {
@@ -258,9 +269,15 @@ const b = (a || undefined)!;
   ],
 });
 
-const ruleTesterWithNoUncheckedIndexAccess = createRuleTesterWithTypes({
-  tsconfigRootDir: path.join(getFixturesRootDir(), 'noUncheckedIndexedAccess'),
-});
+const ruleTesterWithNoUncheckedIndexAccess = createRuleTesterWithTypes(
+  {
+    tsconfigRootDir: path.join(
+      getFixturesRootDir(),
+      'noUncheckedIndexedAccess',
+    ),
+  },
+  files,
+);
 
 ruleTesterWithNoUncheckedIndexAccess.run(
   'non-nullable-type-assertion-style - noUncheckedIndexedAccess',

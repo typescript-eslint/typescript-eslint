@@ -1,7 +1,14 @@
 import rule from '../../src/rules/unbound-method';
 import { createRuleTesterWithTypes } from '../RuleTester';
 
-const ruleTester = createRuleTesterWithTypes();
+const ruleTester = createRuleTesterWithTypes(
+  {},
+  {
+    'class.ts': `
+export const console = { log() {} };
+    `,
+  },
+);
 
 ruleTester.run('unbound-method', rule, {
   assertionOptions: {

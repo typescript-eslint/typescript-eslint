@@ -2,10 +2,29 @@ import { noFormat } from '@typescript-eslint/rule-tester';
 import * as path from 'node:path';
 
 import switchExhaustivenessCheck from '../../src/rules/switch-exhaustiveness-check';
-import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
+import {
+  createRuleTesterWithTypes,
+  createTSConfig,
+  getFixturesRootDir,
+} from '../RuleTester';
 
 const rootDir = getFixturesRootDir();
-const ruleTester = createRuleTesterWithTypes();
+const ruleTester = createRuleTesterWithTypes(
+  {},
+  {
+    'noUncheckedIndexedAccess/tsconfig.json': createTSConfig({
+      noUncheckedIndexedAccess: true,
+    }),
+    'switch-exhaustiveness-check.ts': `
+export namespace A {
+  export enum B {
+    C,
+    D,
+  }
+}
+    `,
+  },
+);
 
 ruleTester.run('switch-exhaustiveness-check', switchExhaustivenessCheck, {
   assertionOptions: {

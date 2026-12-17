@@ -403,7 +403,7 @@ See [#12803](https://github.com/typescript-eslint/typescript-eslint/pull/12803) 
 
 The native backends do not support the legacy `parserOptions.project` and `parserOptions.programs` configuration options.
 Use `projectService` instead.
-They also do not yet support `parserOptions.extraFileExtensions` or the `allowDefaultProject`, `defaultProject`, `loadTypeScriptPlugins`, and `maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING` project service options.
+They also do not yet support `parserOptions.extraFileExtensions` or the `allowDefaultProject`, `defaultProject`, `host`, `loadTypeScriptPlugins`, and `maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING` project service options.
 
 The native backends also differ from classic TypeScript in a few known ways:
 
@@ -464,6 +464,13 @@ Path to a TSConfig to use instead of TypeScript's default project configuration.
 It takes in a string path that will be resolved relative to the [`tsconfigRootDir`](#tsconfigrootdir).
 
 `projectService.defaultProject` only impacts the "out-of-project" files included by [`allowDefaultProject`](#allowdefaultproject).
+
+##### `host`
+
+> Default: `ts.sys` with stub watchers
+
+A custom TypeScript project service host, such as a virtual file system.
+Any method it doesn't provide falls back to the default.
 
 ##### `loadTypeScriptPlugins`
 

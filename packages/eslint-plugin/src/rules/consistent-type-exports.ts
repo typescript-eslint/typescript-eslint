@@ -113,22 +113,8 @@ export default createRule<Options, MessageIds>({
           return;
         }
 
-        const sourceModule = ts.resolveModuleName(
-          node.source.value,
-          context.filename,
-          services.program.getCompilerOptions(),
-          ts.sys,
-        );
-        if (sourceModule.resolvedModule == null) {
-          return;
-        }
-        const sourceFile = services.program.getSourceFile(
-          sourceModule.resolvedModule.resolvedFileName,
-        );
-        if (sourceFile == null) {
-          return;
-        }
-        const sourceFileSymbol = checker.getSymbolAtLocation(sourceFile);
+        const sourceFileSymbol = services.getSymbolAtLocation(node.source);
+
         if (sourceFileSymbol == null) {
           return;
         }
