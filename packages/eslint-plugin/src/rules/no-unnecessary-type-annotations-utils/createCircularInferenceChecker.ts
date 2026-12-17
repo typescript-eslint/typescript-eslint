@@ -1,12 +1,14 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
+import { ScopeType } from '@typescript-eslint/scope-manager';
 import { AST_NODE_TYPES, ASTUtils } from '@typescript-eslint/utils';
 
 import { forEachChildESTree } from '../../util';
+import { groupByCycle } from './groupByCycle';
 
 interface InferenceSources {
+  groupsByName: Map<string, string>;
   namesByNode: Map<TSESTree.Node, Set<string>>;
-  nodesByName: Map<string, Set<TSESTree.Node>>;
 }
 
 /**
@@ -31,7 +33,6 @@ export function createCircularInferenceChecker(
   sourceCode: Readonly<TSESLint.SourceCode>,
 ): (node: TSESTree.VariableDeclarator, init: TSESTree.Expression) => boolean {
   let cachedSources: InferenceSources | undefined;
-  const mentionedNamesCache = new Map<string, Set<string>>();
 
   function getDeclaredNames(node: TSESTree.Node): string[] {
     return sourceCode.getDeclaredVariables(node).map(({ name }) => name);
@@ -50,10 +51,8 @@ export function createCircularInferenceChecker(
   }
 
   function collectSources(): InferenceSources {
-    const sources: InferenceSources = {
-      namesByNode: new Map(),
-      nodesByName: new Map(),
-    };
+    const namesByNode = new Map<TSESTree.Node, Set<string>>();
+    const nodesByName = new Map<string, Set<TSESTree.Node>>();
 
     function addSources(
       names: string[],
@@ -61,8 +60,8 @@ export function createCircularInferenceChecker(
     ): void {
       for (const node of nodes.filter(node => node != null)) {
         for (const name of names) {
-          addToSet(sources.namesByNode, node, name);
-          addToSet(sources.nodesByName, name, node);
+          addToSet(namesByNode, node, name);
+          addToSet(nodesByName, name, node);
         }
       }
     }
@@ -127,10 +126,6 @@ export function createCircularInferenceChecker(
           addSources(getMentionedNames(node.key), getMemberTypeSource(node));
           break;
 
-        case AST_NODE_TYPES.TSEnumMember:
-          addSources(getMentionedNames(node.id), node.initializer);
-          break;
-
         case AST_NODE_TYPES.TSImportEqualsDeclaration:
         case AST_NODE_TYPES.TSInterfaceDeclaration:
         case AST_NODE_TYPES.TSTypeAliasDeclaration:
@@ -154,64 +149,54 @@ export function createCircularInferenceChecker(
       return undefined;
     });
 
-    return sources;
-  }
-
-  function getNamesMentionedBySources(
-    name: string,
-    { nodesByName }: InferenceSources,
-  ): Set<string> {
-    let mentionedNames = mentionedNamesCache.get(name);
-    if (!mentionedNames) {
-      mentionedNames = new Set(
-        [...(nodesByName.get(name) ?? [])].flatMap(getMentionedNames),
-      );
-      mentionedNamesCache.set(name, mentionedNames);
-    }
-    return mentionedNames;
+    return {
+      groupsByName: groupByCycle(
+        nodesByName.keys(),
+        name =>
+          new Set(
+            [...(nodesByName.get(name) ?? [])].flatMap(getMentionedNames),
+          ),
+      ),
+      namesByNode,
+    };
   }
 
   return (declarator, init) => {
-    const sources = (cachedSources ??= collectSources());
+    const { groupsByName, namesByNode } = (cachedSources ??= collectSources());
+    const variables = sourceCode.getDeclaredVariables(declarator);
 
-    const uses: TSESTree.Node[] = sourceCode
-      .getDeclaredVariables(declarator)
+    const uses: TSESTree.Node[] = variables
       .flatMap(variable => variable.references)
       .filter(reference => !reference.init)
       .map(reference => reference.identifier);
 
-    const namesInferredFromVariable = new Set<string>();
+    // Variables in namespaces might also be used as properties: `Namespace.name`
+    const namesInferredFromVariable = new Set(
+      variables
+        .filter(variable => variable.scope.type === ScopeType.tsModule)
+        .map(variable => variable.name),
+    );
+
     for (const use of [declarator, ...uses]) {
       for (
         let node: TSESTree.Node | undefined = use;
         node;
         node = node.parent
       ) {
-        if (node === init) {
-          return true;
-        }
-        for (const name of sources.namesByNode.get(node) ?? []) {
+        for (const name of namesByNode.get(node) ?? []) {
           namesInferredFromVariable.add(name);
         }
       }
     }
 
-    if (!namesInferredFromVariable.size) {
-      return false;
-    }
-
-    const followedNames = new Set(getMentionedNames(init));
-    // Names added to the set while iterating over it are iterated over too.
-    for (const name of followedNames) {
-      if (namesInferredFromVariable.has(name)) {
-        return true;
-      }
-      for (const mentioned of getNamesMentionedBySources(name, sources)) {
-        followedNames.add(mentioned);
-      }
-    }
-
-    return false;
+    // The variable's type is inferred from its value, so if its value's type is
+    // in turn inferred from the variable, their names are all in the same cycle.
+    const groups = new Set(
+      [...namesInferredFromVariable].map(name => groupsByName.get(name)),
+    );
+    return getMentionedNames(init).some(name =>
+      groups.has(groupsByName.get(name)),
+    );
   };
 }
 

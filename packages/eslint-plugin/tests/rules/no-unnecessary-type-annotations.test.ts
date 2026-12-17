@@ -774,15 +774,6 @@ function collect() {
 }
     `,
     `
-const total: number = Counter.total;
-class Counter extends createBase() {}
-function createBase() {
-  return class {
-    static total = total;
-  };
-}
-    `,
-    `
 const RUN = 'run';
 class Runner {
   [RUN]() {
@@ -791,13 +782,6 @@ class Runner {
 }
 declare const runner: Runner;
 const result: number = runner.run();
-    `,
-    `
-enum Level {
-  Low = 1,
-  High = level,
-}
-const level: number = Level.High + 1;
     `,
     `
 type Config = ReturnType<typeof loadConfig>;
@@ -1059,14 +1043,18 @@ function load() {
 interface Check {
   fail(): never;
 }
-declare const groups: { checks: Check[] }[];
+interface Group {
+  checks: Check[];
+}
+declare const groups: Group[];
 function read(input: string | undefined) {
-  const copies: { checks: Check[] }[] = groups;
+  const copies: Group[] = groups;
   for (const group of copies) {
     for (const check of group.checks) {
       if (!input) {
         check.fail();
       }
+      input.length;
     }
   }
 }
@@ -1113,6 +1101,76 @@ declare global {
 }
 const value: number = [1].total;
 export {};
+    `,
+    `
+interface Context {
+  nested: { assert(input: unknown): asserts input; fail(): never };
+}
+declare const original: Context;
+const context: Context = original;
+function read(input: string | undefined) {
+  context.nested?.assert(input);
+  return input.length;
+}
+    `,
+    `
+interface Context {
+  nested: { assert(input: unknown): asserts input; fail(): never };
+}
+declare const original: Context;
+const context: Context = original;
+function read(input: string | undefined) {
+  if (!input) {
+    context?.nested.fail();
+  }
+  return input.length;
+}
+    `,
+    `
+interface Context {
+  nested: { assert(input: unknown): asserts input; fail(): never };
+}
+declare const original: Context;
+const context: Context = original;
+function read(input: string | undefined) {
+  if (!input) {
+    (context?.nested).fail();
+  }
+  return input.length;
+}
+    `,
+    `
+interface Check {
+  fail(): never;
+}
+interface Group {
+  checks: Check[];
+}
+declare const original: Group;
+const copy: Group = original;
+function read(input: string | undefined) {
+  for (const check of copy?.checks) {
+    if (!input) {
+      check.fail();
+    }
+    input.length;
+  }
+}
+    `,
+    `
+namespace Texts {
+  export const first: string = getFirst();
+  export function getFirst() {
+    return Texts.first;
+  }
+}
+    `,
+    `
+interface Texts {
+  [key: string]: typeof value;
+}
+declare const texts: Texts;
+const value: string = texts.first;
     `,
   ],
 
@@ -2815,6 +2873,101 @@ declare const groups: string[][];
 const copy = groups;
 for (const index of copy[index]) {
 }
+      `,
+    },
+    {
+      code: `
+declare const run: ((callback: (text: string) => void) => void) | undefined;
+run?.((text: string) => {});
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 20,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryParameterTypeAnnotation',
+        },
+      ],
+      output: `
+declare const run: ((callback: (text: string) => void) => void) | undefined;
+run?.((text) => {});
+      `,
+    },
+    {
+      code: `
+declare function run<T>(
+  value: T,
+  callback: (text: string, count?: number) => void,
+): void;
+run(1, (text: string, count = 1) => {});
+      `,
+      errors: [
+        {
+          column: 13,
+          endColumn: 21,
+          endLine: 6,
+          line: 6,
+          messageId: 'unnecessaryParameterTypeAnnotation',
+        },
+      ],
+      output: `
+declare function run<T>(
+  value: T,
+  callback: (text: string, count?: number) => void,
+): void;
+run(1, (text, count = 1) => {});
+      `,
+    },
+    {
+      code: `
+namespace Texts {
+  export const first: string = getFirst();
+  export function getFirst() {
+    return 'abc';
+  }
+}
+      `,
+      errors: [
+        {
+          column: 21,
+          endColumn: 29,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryTypeAnnotation',
+        },
+      ],
+      output: `
+namespace Texts {
+  export const first = getFirst();
+  export function getFirst() {
+    return 'abc';
+  }
+}
+      `,
+    },
+    {
+      code: `
+class Person {
+  accessor text: string = [value][0];
+}
+const value: string = new Person().text;
+      `,
+      dependencyConstraints: { typescript: '4.9' },
+      errors: [
+        {
+          column: 12,
+          endColumn: 20,
+          endLine: 5,
+          line: 5,
+          messageId: 'unnecessaryTypeAnnotation',
+        },
+      ],
+      output: `
+class Person {
+  accessor text: string = [value][0];
+}
+const value = new Person().text;
       `,
     },
   ],

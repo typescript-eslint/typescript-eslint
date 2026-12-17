@@ -145,7 +145,10 @@ export default createRule<[], MessageIds>({
       }
     }
 
-    function getInferredType(init: TSESTree.Expression, kind: string): ts.Type {
+    function getInferredType(
+      init: TSESTree.Expression,
+      kind: TSESTree.VariableDeclaration['kind'],
+    ): ts.Type {
       const type = services.getTypeAtLocation(init);
       return (kind === 'let' || kind === 'var') && isLiteralSyntax(init)
         ? checker.getBaseTypeOfLiteralType(type)
@@ -257,15 +260,19 @@ export default createRule<[], MessageIds>({
       let node: TSESTree.Node = identifier;
       while (node.parent && !ASTUtils.isFunction(node)) {
         if (node.parent.type === AST_NODE_TYPES.ExpressionStatement) {
-          if (node.type !== AST_NODE_TYPES.CallExpression) {
+          const call =
+            node.type === AST_NODE_TYPES.ChainExpression
+              ? node.expression
+              : node;
+          if (call.type !== AST_NODE_TYPES.CallExpression) {
             return false;
           }
-          const signature = services.getResolvedSignature(node);
+          const signature = services.getResolvedSignature(call);
           return (
             signature != null &&
             (isAssertion(signature) ||
               (returnsNever(signature) &&
-                getRootObject(node.callee) === identifier))
+                call.callee === getOutermostAccess(identifier)))
           );
         }
         node = node.parent;
@@ -280,20 +287,14 @@ export default createRule<[], MessageIds>({
     function isIteratedForControlFlow(
       identifier: TSESTree.Identifier | TSESTree.JSXIdentifier,
     ): boolean {
-      let node: TSESTree.Node = identifier;
-      while (
-        node.parent.type === AST_NODE_TYPES.MemberExpression &&
-        node.parent.object === node
-      ) {
-        node = node.parent;
-      }
+      const node = getOutermostAccess(identifier);
+      const { parent } = node;
       return (
-        node.parent.type === AST_NODE_TYPES.ForOfStatement &&
-        node.parent.right === node &&
-        node.parent.left.type === AST_NODE_TYPES.VariableDeclaration &&
+        parent.type === AST_NODE_TYPES.ForOfStatement &&
+        parent.left.type === AST_NODE_TYPES.VariableDeclaration &&
         isRequiredForControlFlow(
-          services.getTypeAtLocation(node.parent.left.declarations[0].id),
-          sourceCode.getDeclaredVariables(node.parent.left),
+          services.getTypeAtLocation(parent.left.declarations[0].id),
+          sourceCode.getDeclaredVariables(parent.left),
         )
       );
     }
@@ -545,8 +546,8 @@ function containsTypeVariable(type: ts.Type): boolean {
 }
 
 /**
- * Gets the expressions a value's type might come from, or undefined if the type
- * is known to be affected by the type that's expected of the value.
+ * Gets the expressions a value's type might come from, or undefined if it
+ * isn't known whether the type that's expected of the value affects its type.
  */
 function getPossibleValues(
   node: TSESTree.Expression,
@@ -593,15 +594,19 @@ function combinePossibleValues(
   return rightValues && [...leftValues, ...rightValues];
 }
 
-function getRootObject(node: TSESTree.Expression): TSESTree.Expression {
-  switch (node.type) {
-    case AST_NODE_TYPES.MemberExpression:
-      return getRootObject(node.object);
-    case AST_NODE_TYPES.TSNonNullExpression:
-      return getRootObject(node.expression);
-    default:
-      return node;
-  }
+/**
+ * Gets the whole chain of property accesses that starts with an identifier,
+ * such as `value.first?.second` for `value`.
+ */
+function getOutermostAccess(
+  node: TSESTree.Expression | TSESTree.JSXIdentifier,
+): TSESTree.Expression | TSESTree.JSXIdentifier {
+  const { parent } = node;
+  return parent.type === AST_NODE_TYPES.ChainExpression ||
+    parent.type === AST_NODE_TYPES.TSNonNullExpression ||
+    (parent.type === AST_NODE_TYPES.MemberExpression && parent.object === node)
+    ? getOutermostAccess(parent)
+    : node;
 }
 
 function hasTypeParameters(signature: ts.Signature): boolean {

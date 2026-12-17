@@ -110,7 +110,7 @@ In particular, it ignores:
 
 - Function return types, class properties, and parameters with default values
 - Variables whose value is a function, object literal, array literal, or JSX
-- Variables whose value is a call to a generic function without explicit type arguments
+- Variables whose value is a call to a generic function or class without explicit type arguments
 - Parameters of functions that aren't directly a variable's value or a call's argument, such as those in an object literal
 - Type aliases whose name TypeScript wouldn't keep, such as `const id: UserId = getId()` with `type UserId = string`
 - Types written as `typeof value`, `import('module').Type`, or an indexed access such as `Config['port']`
