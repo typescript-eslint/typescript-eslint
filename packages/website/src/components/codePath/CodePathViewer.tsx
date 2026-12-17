@@ -20,7 +20,8 @@ export function CodePathViewer({
   const [index, setIndex] = useCodePathIndex(graphs, cursorPosition);
 
   // fall back to the first code path when the selected one was deleted
-  const graph = graphs.at(index) ?? graphs.at(0);
+  const selectedIndex = index < graphs.length ? index : 0;
+  const graph = graphs.at(selectedIndex);
 
   const { error, ref } = useGraphviz(graph?.dot);
 
@@ -30,7 +31,7 @@ export function CodePathViewer({
         name="codePath"
         onChange={setIndex}
         options={graphs.map((item, i) => ({ label: item.label, value: i }))}
-        value={graph ? graphs.indexOf(graph) : undefined}
+        value={graph ? selectedIndex : undefined}
       />
 
       {error && (

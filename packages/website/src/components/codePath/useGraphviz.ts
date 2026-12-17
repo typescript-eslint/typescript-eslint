@@ -13,6 +13,9 @@ export function useGraphviz(dot: string | undefined): {
 
   useEffect(() => {
     if (dot == null) {
+      ref.current?.replaceChildren();
+      setError(undefined);
+
       return;
     }
 
@@ -34,6 +37,7 @@ export function useGraphviz(dot: string | undefined): {
       })
       .catch((e: unknown) => {
         if (!cancelled) {
+          ref.current?.replaceChildren();
           setError(e instanceof Error ? e : new Error(String(e)));
         }
       });

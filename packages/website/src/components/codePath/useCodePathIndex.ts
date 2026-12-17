@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import type { CodePathGraph } from '../linter/createCodePathCollector';
 
-// The selected code path, which follows the cursor until another one is picked
+// The selected code path, which follows the cursor. A code path picked from the dropdown is kept until the cursor moves or the code changes
 export function useCodePathIndex(
   graphs: CodePathGraph[],
   cursorPosition: number | undefined,

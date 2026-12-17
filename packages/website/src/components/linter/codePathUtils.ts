@@ -34,7 +34,7 @@ export function nodeToString(
       return `${node.type}${suffix} (${node.name})`;
 
     case AST_NODE_TYPES.Literal:
-      return `${node.type}${suffix} (${String(node.value)})`;
+      return `${node.type}${suffix} (${node.raw})`;
 
     default:
       return `${node.type}${suffix}`;
@@ -119,13 +119,17 @@ export function toDot(
 }
 
 /**
- * Escapes `\\` and `"` so the text can go inside a quoted DOT label.
+ * Escapes `\\`, `"` and `&` so the text can go inside a quoted DOT label.
  *
  * @example
  * escapeDotLabelText('Literal (a"b)'); // `Literal (a\"b)`
+ * escapeDotLabelText('Literal (&lt;)'); // `Literal (&amp;lt;)`
  *
  * @see https://github.com/eslint/eslint/blob/v10.16.0/lib/linter/code-path-analysis/debug-helpers.js#L53-L55
  */
 function escapeDotLabelText(value: string): string {
-  return value.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
+  return value
+    .replaceAll('\\', '\\\\')
+    .replaceAll('"', '\\"')
+    .replaceAll('&', '&amp;');
 }
