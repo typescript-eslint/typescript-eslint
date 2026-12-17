@@ -9,11 +9,11 @@ import TabItem from '@theme/TabItem';
 >
 > See **https://typescript-eslint.io/rules/no-unnecessary-type-annotations/** for documentation.
 
-TypeScript infers a variable's type from its value, and a callback parameter's type from the function the callback is passed to.
+TypeScript infers parameter and variable types from their default or initial values.
 Annotating them with the type TypeScript would infer anyway adds code to read and keep up to date, without making any types stricter.
 
-This rule reports those annotations, and its fixer removes them.
-It only reports an annotation when removing it wouldn't change any types or cause type errors.
+This rule checks for those unnecessary annotations.
+It reports anny annotation when removing it wouldn't change any types or cause type errors.
 
 ## Examples
 
