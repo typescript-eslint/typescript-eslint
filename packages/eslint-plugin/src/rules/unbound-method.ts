@@ -4,6 +4,8 @@ import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
+import type * as NativeUnboundMethod from './native/unbound-method';
+
 import {
   createRule,
   getModifiers,
@@ -174,6 +176,7 @@ export default createRule<Options, MessageIds>({
       ignoreStatic: false,
     },
   ],
+
   create(context, [{ ignoreStatic }]) {
     const services = getParserServices(context);
     const currentSourceFile = services.program.getSourceFile(context.filename);
@@ -361,6 +364,14 @@ export default createRule<Options, MessageIds>({
       },
     });
   },
+
+  EXPERIMENTAL_createNative: createDefault => {
+    const native =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when a native backend is in use
+      require('./native/unbound-method') as typeof NativeUnboundMethod;
+
+    return native.createNative(createDefault);
+  },
 });
 
 function isNodeInsideTypeDeclaration(node: TSESTree.Node): boolean {
@@ -445,7 +456,7 @@ function checkMethod(
   };
 }
 
-function isSafeUse(node: TSESTree.Node): boolean {
+export function isSafeUse(node: TSESTree.Node): boolean {
   const parent = node.parent;
 
   switch (parent?.type) {

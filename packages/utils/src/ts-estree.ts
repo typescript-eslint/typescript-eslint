@@ -9,6 +9,10 @@ export type { NodeWithParent } from '@typescript-eslint/types';
 
 export type {
   ParserServices,
+  EXPERIMENTAL_ParserServicesWithNativeTypeInformation,
   ParserServicesWithoutTypeInformation,
   ParserServicesWithTypeInformation,
 } from '@typescript-eslint/typescript-estree';
+
+export { EXPERIMENTAL_getNativeModules } from '@typescript-eslint/typescript-estree';
+export type { EXPERIMENTAL_NativeModules } from '@typescript-eslint/typescript-estree';

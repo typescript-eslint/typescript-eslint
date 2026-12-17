@@ -120,4 +120,55 @@ describe(ESLintUtils.RuleCreator, () => {
     });
     expect(rule.name).toBe('some-name');
   });
+
+  describe('EXPERIMENTAL_createNative', () => {
+    function createRule() {
+      const create = vi.fn(() => ({}));
+      const createNative = vi.fn(() => ({}));
+      const loadNative = vi.fn(() => createNative);
+
+      const rule = ESLintUtils.RuleCreator.withoutDocs({
+        create,
+        EXPERIMENTAL_createNative: loadNative,
+        meta: {
+          docs: { description: 'some description' },
+          messages: {},
+          schema: [],
+          type: 'problem',
+        },
+      });
+
+      return { create, createNative, loadNative, rule };
+    }
+
+    function contextFor(backend: string | undefined) {
+      return {
+        options: [],
+        sourceCode: { parserServices: { EXPERIMENTAL_backend: backend } },
+      } as never;
+    }
+
+    it.for([['classic'], [undefined]] as const)(
+      'runs create when the backend is %s',
+      ([backend]) => {
+        const { create, loadNative, rule } = createRule();
+
+        rule.create(contextFor(backend));
+
+        expect(create).toHaveBeenCalledOnce();
+        expect(loadNative).not.toHaveBeenCalled();
+      },
+    );
+
+    it('runs the native create on tsgo, loading it once', () => {
+      const { create, createNative, loadNative, rule } = createRule();
+
+      rule.create(contextFor('tsgo'));
+      rule.create(contextFor('tsgo'));
+
+      expect(loadNative).toHaveBeenCalledExactlyOnceWith(create);
+      expect(createNative).toHaveBeenCalledTimes(2);
+      expect(create).not.toHaveBeenCalled();
+    });
+  });
 });

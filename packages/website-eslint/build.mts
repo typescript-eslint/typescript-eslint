@@ -104,6 +104,16 @@ async function buildPackage(name: string, file: string): Promise<void> {
               return { contents, loader: 'js' };
             },
           );
+          // The rules' native implementations only run on tsgo, and import
+          // `@typescript/native`, which needs Node.
+          //
+          // TODO: Check if/how we can use the wasm version of `@typescript/native` in the browser.
+          build.onLoad({ filter: /[\\/]rules[\\/]native[\\/]/ }, async args => {
+            console.log('onLoad:replace', args.path);
+            const contents = await requireMock('./src/mock/empty.js');
+
+            return { contents, loader: 'js' };
+          });
           build.onLoad(
             makeFilter('/eslint/lib/unsupported-api.js'),
             async args => {

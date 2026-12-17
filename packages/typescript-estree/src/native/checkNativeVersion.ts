@@ -2,7 +2,8 @@ import semver from 'semver';
 
 import type { NativeBackendName } from '../nativeParserRegistry';
 
-const SUPPORTED_VERSIONS = '>=7.1.0-dev.20261009.1 || >=7.1.0-beta <7.1.0-dev';
+const SUPPORTED_VERSIONS =
+  '>=7.1.0-dev.20261009.1 || >=7.1.0-beta <7.1.0-dev || >=7.1.1-rc';
 
 interface NativePackageJson {
   tsrs?: { typescriptVersion?: string };
