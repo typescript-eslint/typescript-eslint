@@ -106,6 +106,7 @@ export default createRule<[], MessageIds>({
     /**
      * Whether a binding accepts any value, ignoring `null` and `undefined`
      * (`T | undefined` for an unconstrained own `T` still accepts anything).
+     * A `void` in a union means the value may be ignored, like a `void` binding.
      */
     function acceptsAnything(binding: ts.Type, state: WalkState): boolean {
       if (isTopType(binding)) {
@@ -122,11 +123,14 @@ export default createRule<[], MessageIds>({
         );
       return (
         constituents.length > 0 &&
-        constituents.every(
-          constituent =>
-            isTopType(constituent) ||
-            isUnconstrainedOwnTypeParameter(constituent, state),
-        )
+        (constituents.some(constituent =>
+          tsutils.isTypeFlagSet(constituent, ts.TypeFlags.Void),
+        ) ||
+          constituents.every(
+            constituent =>
+              isTopType(constituent) ||
+              isUnconstrainedOwnTypeParameter(constituent, state),
+          ))
       );
     }
 
