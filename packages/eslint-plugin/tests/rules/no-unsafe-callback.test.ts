@@ -172,6 +172,21 @@ takes(function <T>(x: T) {});
 declare function takesF(cb: (f: (x: any) => void) => void): void;
 takesF(<T,>(f: (x: T) => void) => {});
     `,
+    // Own type parameters in nullable unions
+    `
+declare const anyArray: any[];
+anyArray.filter(Boolean);
+    `,
+    `
+declare function takes(cb: (x: any) => void): void;
+takes(<T,>(x: T | undefined) => {});
+takes(<T,>(x: T | null) => {});
+    `,
+    `
+declare function takes(cb: (x: any) => void): void;
+function g<T>(x?: T) {}
+takes(g);
+    `,
     // Depth cutoff
     `
 declare function takesDeep(
@@ -356,6 +371,72 @@ class H implements Handler {
     `,
   ],
   invalid: [
+    // Optional function values
+    {
+      code: `
+type Cb = (x: any) => void;
+declare const o: { f?: (x: string) => void };
+const a: Cb | undefined = o.f;
+      `,
+      errors: [
+        {
+          column: 27,
+          data: {
+            declared: 'string',
+            location: '',
+            parameter: 'parameter `x`',
+          },
+          endColumn: 30,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeFunction',
+        },
+      ],
+    },
+    {
+      code: `
+declare function takes(cb?: (x: any) => void): void;
+declare const o: { f?: (x: string) => void } | undefined;
+takes(o?.f);
+      `,
+      errors: [
+        {
+          column: 7,
+          data: {
+            declared: 'string',
+            location: '',
+            parameter: 'parameter `x`',
+          },
+          endColumn: 11,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeFunction',
+        },
+      ],
+    },
+    // Chained assignments report once
+    {
+      code: `
+type Cb = (x: any) => void;
+declare function f(x: string): void;
+let a: Cb, b: Cb;
+a = b = f;
+      `,
+      errors: [
+        {
+          column: 9,
+          data: {
+            declared: 'string',
+            location: '',
+            parameter: 'parameter `x`',
+          },
+          endColumn: 10,
+          endLine: 5,
+          line: 5,
+          messageId: 'unsafeFunction',
+        },
+      ],
+    },
     // The issue's examples
     {
       code: `

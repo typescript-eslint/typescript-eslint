@@ -103,6 +103,33 @@ export default createRule<[], MessageIds>({
       );
     }
 
+    /**
+     * Whether a binding accepts any value, ignoring `null` and `undefined`
+     * (`T | undefined` for an unconstrained own `T` still accepts anything).
+     */
+    function acceptsAnything(binding: ts.Type, state: WalkState): boolean {
+      if (isTopType(binding)) {
+        return true;
+      }
+      const constituents = tsutils
+        .unionConstituents(binding)
+        .filter(
+          constituent =>
+            !tsutils.isTypeFlagSet(
+              constituent,
+              ts.TypeFlags.Null | ts.TypeFlags.Undefined,
+            ),
+        );
+      return (
+        constituents.length > 0 &&
+        constituents.every(
+          constituent =>
+            isTopType(constituent) ||
+            isUnconstrainedOwnTypeParameter(constituent, state),
+        )
+      );
+    }
+
     function createWalkState(
       ownTypeParameters: ReadonlySet<ts.Type>,
     ): WalkState {
@@ -176,9 +203,7 @@ export default createRule<[], MessageIds>({
       }
 
       if (isAnyType(value)) {
-        return anyIsReceived &&
-          !isTopType(binding) &&
-          !isUnconstrainedOwnTypeParameter(binding, state)
+        return anyIsReceived && !acceptsAnything(binding, state)
           ? []
           : undefined;
       }
@@ -263,6 +288,9 @@ export default createRule<[], MessageIds>({
       }
 
       for (const bindingProperty of binding.getProperties()) {
+        if (state.budget.remaining <= 0) {
+          return undefined;
+        }
         if (tsutils.isSymbolFlagSet(bindingProperty, ts.SymbolFlags.Method)) {
           continue;
         }
@@ -627,16 +655,10 @@ export default createRule<[], MessageIds>({
           parent.type === AST_NODE_TYPES.NewExpression) &&
         parent.callee !== node
       ) {
-        const index = parent.arguments.indexOf(node);
-        if (
-          index === -1 ||
-          parent.arguments
-            .slice(0, index + 1)
-            .some(argument => argument.type === AST_NODE_TYPES.SpreadElement)
-        ) {
-          return undefined;
-        }
-        return getResolvedParameterType(parent, index);
+        const index = getArgumentIndex(parent, node);
+        return index == null
+          ? undefined
+          : getResolvedParameterType(parent, index);
       }
 
       if (
@@ -661,6 +683,32 @@ export default createRule<[], MessageIds>({
       return ts.isExpression(tsNode)
         ? checker.getContextualType(tsNode)
         : undefined;
+    }
+
+    const argumentIndexes = new WeakMap<
+      TSESTree.CallExpression | TSESTree.NewExpression,
+      Map<TSESTree.Node, number>
+    >();
+
+    /**
+     * Gets the index of an argument that comes before any spread arguments.
+     */
+    function getArgumentIndex(
+      call: TSESTree.CallExpression | TSESTree.NewExpression,
+      argument: TSESTree.Node,
+    ): number | undefined {
+      let indexes = argumentIndexes.get(call);
+      if (!indexes) {
+        indexes = new Map();
+        for (const [index, each] of call.arguments.entries()) {
+          if (each.type === AST_NODE_TYPES.SpreadElement) {
+            break;
+          }
+          indexes.set(each, index);
+        }
+        argumentIndexes.set(call, indexes);
+      }
+      return indexes.get(argument);
     }
 
     function getResolvedParameterType(
@@ -1000,8 +1048,8 @@ export default createRule<[], MessageIds>({
         return;
       }
 
-      const sourceType = checker.getTypeAtLocation(
-        services.esTreeNodeToTSNodeMap.get(node),
+      const sourceType = checker.getNonNullableType(
+        checker.getTypeAtLocation(services.esTreeNodeToTSNodeMap.get(node)),
       );
       let kind = ts.SignatureKind.Call;
       let sourceSignatures = sourceType.getCallSignatures();
@@ -1065,6 +1113,7 @@ export default createRule<[], MessageIds>({
           checkValueSite(node.expressions.at(-1));
           return;
         case AST_NODE_TYPES.ArrayExpression:
+        case AST_NODE_TYPES.AssignmentExpression:
         case AST_NODE_TYPES.ArrowFunctionExpression:
         case AST_NODE_TYPES.FunctionExpression:
         case AST_NODE_TYPES.JSXEmptyExpression:
