@@ -133,7 +133,6 @@ export default {
 
     'packages/types-eslint': {
       entry: ['src/index.ts', 'src/json-schema/index.ts'],
-      ignore: ['typings/eslint.d.ts'],
     },
 
     'packages/typescript-eslint': {

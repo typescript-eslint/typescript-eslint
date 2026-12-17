@@ -30,7 +30,7 @@ You should generally not need to import from `eslint` when writing custom typesc
 ### `RuleCreator`
 
 The recommended way to create custom ESLint rules that make use of typescript-eslint features and/or syntax is with the `ESLintUtils.RuleCreator` function exported by `@typescript-eslint/utils`.
-It is also exported by [`@typescript-eslint/rule-creator`](../packages/Rule_Creator.mdx), which has fewer dependencies.
+It is also exported by [`@typescript-eslint/rule-creator`](../packages/Rule_Creator.mdx), which does not depend on `@typescript-eslint/typescript-estree` or `typescript`.
 
 It takes in a function that transforms a rule name into its documentation URL, then returns a function that takes in a rule module object.
 `RuleCreator` will infer the allowed message IDs the rule is allowed to emit from the provided `meta.messages` object.
