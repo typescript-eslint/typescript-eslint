@@ -65,60 +65,7 @@ export interface PackageSpecifier {
 export type TypeOrValueSpecifier =
   string | FileSpecifier | LibSpecifier | PackageSpecifier;
 
-interface TypeOrValueSpecifierNameSchema {
-  readonly oneOf: [
-    { readonly type: 'string' },
-    {
-      readonly items: { readonly type: 'string' };
-      readonly minItems: 1;
-      readonly type: 'array';
-      readonly uniqueItems: true;
-    },
-  ];
-}
-
-interface TypeOrValueSpecifiersSchema {
-  readonly items: {
-    readonly oneOf: [
-      { readonly type: 'string' },
-      {
-        readonly additionalProperties: false;
-        readonly properties: {
-          readonly from: { readonly enum: ['file']; readonly type: 'string' };
-          readonly name: TypeOrValueSpecifierNameSchema;
-          readonly path: { readonly type: 'string' };
-        };
-        readonly required: ['from', 'name'];
-        readonly type: 'object';
-      },
-      {
-        readonly additionalProperties: false;
-        readonly properties: {
-          readonly from: { readonly enum: ['lib']; readonly type: 'string' };
-          readonly name: TypeOrValueSpecifierNameSchema;
-        };
-        readonly required: ['from', 'name'];
-        readonly type: 'object';
-      },
-      {
-        readonly additionalProperties: false;
-        readonly properties: {
-          readonly from: {
-            readonly enum: ['package'];
-            readonly type: 'string';
-          };
-          readonly name: TypeOrValueSpecifierNameSchema;
-          readonly package: { readonly type: 'string' };
-        };
-        readonly required: ['from', 'name', 'package'];
-        readonly type: 'object';
-      },
-    ];
-  };
-  readonly type: 'array';
-}
-
-export const typeOrValueSpecifiersSchema: TypeOrValueSpecifiersSchema = {
+const schema = {
   items: {
     oneOf: [
       {
@@ -211,7 +158,19 @@ export const typeOrValueSpecifiersSchema: TypeOrValueSpecifiersSchema = {
     ],
   },
   type: 'array',
-};
+} as const;
+
+// The object above was originally `as const satisfies JSONSchema4`. To turn on
+// `isolatedDeclarations`, we had to remove `satisfies ...`, which makes all
+// the arrays `readonly`.
+// This type makes them mutable again, to keep the original type and comply with `JSONSchema4`.
+type MutableArraysRecursive<T> = T extends readonly unknown[]
+  ? { -readonly [Key in keyof T]: MutableArraysRecursive<T[Key]> }
+  : { [Key in keyof T]: MutableArraysRecursive<T[Key]> };
+
+export const typeOrValueSpecifiersSchema = schema as MutableArraysRecursive<
+  typeof schema
+>;
 
 export function typeMatchesSpecifier(
   type: ts.Type,

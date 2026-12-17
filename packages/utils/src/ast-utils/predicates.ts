@@ -36,23 +36,21 @@ export const isNotNonNullAssertionPunctuator: TokenPredicate<
 /**
  * Returns true if and only if the node represents: foo?.() or foo.bar?.()
  */
-export const isOptionalCallExpression: NodePredicate<
-  { optional: boolean } & TSESTree.CallExpression
-> = isNodeOfTypeWithConditions(
-  AST_NODE_TYPES.CallExpression,
-  // this flag means the call expression itself is option
-  // i.e. it is foo.bar?.() and not foo?.bar()
-  { optional: true },
-);
+export const isOptionalCallExpression: NodePredicate<TSESTree.CallExpression> =
+  isNodeOfTypeWithConditions(
+    AST_NODE_TYPES.CallExpression,
+    // this flag means the call expression itself is option
+    // i.e. it is foo.bar?.() and not foo?.bar()
+    { optional: true },
+  );
 
 /**
  * Returns true if and only if the node represents logical OR
  */
-export const isLogicalOrOperator: NodePredicate<
-  Partial<TSESTree.LogicalExpression> & TSESTree.LogicalExpression
-> = isNodeOfTypeWithConditions(AST_NODE_TYPES.LogicalExpression, {
-  operator: '||',
-});
+export const isLogicalOrOperator: NodePredicate<TSESTree.LogicalExpression> =
+  isNodeOfTypeWithConditions(AST_NODE_TYPES.LogicalExpression, {
+    operator: '||',
+  });
 
 /**
  * Checks if a node is a type assertion:
@@ -152,11 +150,10 @@ export const isClassOrTypeElement: NodePredicate<
 /**
  * Checks if a node is a constructor method.
  */
-export const isConstructor: NodePredicate<
-  Partial<TSESTree.MethodDefinition> & TSESTree.MethodDefinition
-> = isNodeOfTypeWithConditions(AST_NODE_TYPES.MethodDefinition, {
-  kind: 'constructor',
-});
+export const isConstructor: NodePredicate<TSESTree.MethodDefinition> =
+  isNodeOfTypeWithConditions(AST_NODE_TYPES.MethodDefinition, {
+    kind: 'constructor',
+  });
 
 /**
  * Checks if a node is a setter method.
