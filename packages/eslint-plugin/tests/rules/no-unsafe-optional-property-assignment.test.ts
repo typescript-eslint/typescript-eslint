@@ -2027,7 +2027,7 @@ type Foo = { foo: string };
 type Bar = { foo: string; bar?: () => unknown };
 const thing = { foo: '', bar: 'bar' };
 const foo: Foo = thing;
-const bar: Bar & { baz: number } = { ...foo, baz: 1 };
+const bar: Bar & { baz: number } = { baz: 1, ...foo };
       `,
       errors: [
         {
