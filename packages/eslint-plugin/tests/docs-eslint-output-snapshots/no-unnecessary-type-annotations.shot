@@ -4,12 +4,12 @@ class Counter {
   count = 0;
 }
 
-declare function getName(): string;
+declare function getUserName(): string;
 
 let counter: Counter = new Counter();
            ~~~~~~~~~ This type annotation is unnecessary because it is the same as the type TypeScript infers from the variable's value.
-const name: string = getName();
-          ~~~~~~~~ This type annotation is unnecessary because it is the same as the type TypeScript infers from the variable's value.
+const userName: string = getUserName();
+              ~~~~~~~~ This type annotation is unnecessary because it is the same as the type TypeScript infers from the variable's value.
 
 Correct
 
@@ -17,11 +17,11 @@ class Counter {
   count = 0;
 }
 
-declare function getName(): string;
+declare function getUserName(): string;
 declare function create<T = number>(): T;
 
 let counter = new Counter();
-const name = getName();
+const userName = getUserName();
 
 // These annotations change the variable's type
 let possibleCounter: Counter | undefined = new Counter();
@@ -37,14 +37,14 @@ interface User {
 declare const users: User[];
 
 users.forEach((user: User) => {
-                   ~~~~~~ This type annotation is unnecessary because the parameter already receives the same type from where its function is used.
+                   ~~~~~~ This type annotation is unnecessary because it is the same as the type TypeScript infers from how the function is used.
   console.log(user.name);
 });
 
 type Greet = (user: User) => string;
 
 const greet: Greet = (user: User) => `Hello, ${user.name}!`;
-                          ~~~~~~ This type annotation is unnecessary because the parameter already receives the same type from where its function is used.
+                          ~~~~~~ This type annotation is unnecessary because it is the same as the type TypeScript infers from how the function is used.
 
 Correct
 

@@ -46,7 +46,7 @@ export default createRule<[], MessageIds>({
     fixable: 'code',
     messages: {
       unnecessaryParameterTypeAnnotation:
-        'This type annotation is unnecessary because the parameter already receives the same type from where its function is used.',
+        'This type annotation is unnecessary because it is the same as the type TypeScript infers from how the function is used.',
       unnecessaryTypeAnnotation:
         "This type annotation is unnecessary because it is the same as the type TypeScript infers from the variable's value.",
     },
@@ -255,7 +255,7 @@ export default createRule<[], MessageIds>({
       identifier: TSESTree.Identifier | TSESTree.JSXIdentifier,
     ): boolean {
       let node: TSESTree.Node = identifier;
-      while (node.parent) {
+      while (node.parent && !ASTUtils.isFunction(node)) {
         if (node.parent.type === AST_NODE_TYPES.ExpressionStatement) {
           if (node.type !== AST_NODE_TYPES.CallExpression) {
             return false;
@@ -273,14 +273,41 @@ export default createRule<[], MessageIds>({
       return false;
     }
 
+    /**
+     * Whether a reference is iterated over by a `for...of` loop whose variable
+     * is required for control flow.
+     */
+    function isIteratedForControlFlow(
+      identifier: TSESTree.Identifier | TSESTree.JSXIdentifier,
+    ): boolean {
+      let node: TSESTree.Node = identifier;
+      while (
+        node.parent.type === AST_NODE_TYPES.MemberExpression &&
+        node.parent.object === node
+      ) {
+        node = node.parent;
+      }
+      return (
+        node.parent.type === AST_NODE_TYPES.ForOfStatement &&
+        node.parent.right === node &&
+        node.parent.left.type === AST_NODE_TYPES.VariableDeclaration &&
+        isRequiredForControlFlow(
+          services.getTypeAtLocation(node.parent.left.declarations[0].id),
+          sourceCode.getDeclaredVariables(node.parent.left),
+        )
+      );
+    }
+
     function isRequiredForControlFlow(
       type: ts.Type,
       variables: readonly ScopeVariable[],
     ): boolean {
       return (
         variables.some(variable =>
-          variable.references.some(reference =>
-            isUsedForControlFlow(reference.identifier),
+          variable.references.some(
+            ({ identifier }) =>
+              isUsedForControlFlow(identifier) ||
+              isIteratedForControlFlow(identifier),
           ),
         ) || containsControlFlowFunction(type)
       );
@@ -475,7 +502,7 @@ export default createRule<[], MessageIds>({
 
         if (
           !isRequiredForControlFlow(type, variables) &&
-          !isInferenceCircular(node)
+          !isInferenceCircular(node, init)
         ) {
           report(typeAnnotation, 'unnecessaryTypeAnnotation');
         }
@@ -649,6 +676,7 @@ function isNarrowingPosition(
       return true;
     case AST_NODE_TYPES.SequenceExpression:
     case AST_NODE_TYPES.TSNonNullExpression:
+    case AST_NODE_TYPES.TSSatisfiesExpression:
       return isNarrowingPosition(parent, type);
     case AST_NODE_TYPES.UnaryExpression:
       return parent.operator === '!';

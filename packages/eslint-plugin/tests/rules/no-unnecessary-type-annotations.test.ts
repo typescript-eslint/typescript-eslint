@@ -601,9 +601,9 @@ function area(shape: Shape) {
   const { kind }: Shape = shape;
   switch (kind) {
     case 'circle':
-      return shape.radius;
+      return shape;
   }
-  return 0;
+  return undefined;
 }
     `,
     `
@@ -968,7 +968,7 @@ run((value: string) => {});
     `,
     `
 declare function run(callback: () => void): void;
-run((value: string) => {});
+run((value?: string) => {});
     `,
     `
 declare function run(callback: (value?: string) => void): void;
@@ -1045,9 +1045,105 @@ const options: Options = {
   callback: (value: string) => {},
 };
     `,
+    `
+function run() {
+  const first: number = load();
+  const second: number = load();
+  return first + second;
+}
+function load() {
+  return run();
+}
+    `,
+    `
+interface Check {
+  fail(): never;
+}
+declare const groups: { checks: Check[] }[];
+function read(input: string | undefined) {
+  const copies: { checks: Check[] }[] = groups;
+  for (const group of copies) {
+    for (const check of group.checks) {
+      if (!input) {
+        check.fail();
+      }
+    }
+  }
+}
+    `,
+    {
+      code: `
+function isText(input: unknown) {
+  const result: boolean = typeof input === 'string';
+  return result satisfies boolean;
+}
+      `,
+      dependencyConstraints: { typescript: '4.9' },
+    },
+    `
+class Base<T> {
+  read(): T {
+    return null!;
+  }
+}
+class Derived extends Base<typeof value> {}
+const value: number = new Derived().read();
+    `,
+    `
+class Counter {
+  count = 1;
+  constructor(input: typeof value) {}
+}
+const value: number = new Counter(null!).count;
+    `,
+    `
+declare global {
+  interface Array<T> {
+    total(): typeof value;
+  }
+}
+const value: number = [1].total();
+export {};
+    `,
+    `
+declare global {
+  interface Array<T> {
+    total: typeof value;
+  }
+}
+const value: number = [1].total;
+export {};
+    `,
   ],
 
   invalid: [
+    {
+      code: `
+declare function assert(callback: () => unknown): asserts callback;
+declare function load(): string;
+assert(() => {
+  const value: string = load();
+  return value;
+});
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 22,
+          endLine: 5,
+          line: 5,
+          messageId: 'unnecessaryTypeAnnotation',
+        },
+      ],
+      output: `
+declare function assert(callback: () => unknown): asserts callback;
+declare function load(): string;
+assert(() => {
+  const value = load();
+  return value;
+});
+      `,
+    },
     {
       code: `
 class MyClass {}
@@ -2671,6 +2767,54 @@ declare const run:
   | ((callback: (text: string) => void) => void)
   | ((callback: (text: string) => void, count: number) => void);
 run((text) => {}, 1);
+      `,
+    },
+    {
+      code: `
+declare const groups: string[][];
+const copy: string[][] = groups;
+for (const group of copy) {
+  console.log(group);
+}
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 23,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryTypeAnnotation',
+        },
+      ],
+      output: `
+declare const groups: string[][];
+const copy = groups;
+for (const group of copy) {
+  console.log(group);
+}
+      `,
+    },
+    {
+      code: `
+declare const groups: string[][];
+const copy: string[][] = groups;
+for (const index of copy[index]) {
+}
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 23,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryTypeAnnotation',
+        },
+      ],
+      output: `
+declare const groups: string[][];
+const copy = groups;
+for (const index of copy[index]) {
+}
       `,
     },
   ],

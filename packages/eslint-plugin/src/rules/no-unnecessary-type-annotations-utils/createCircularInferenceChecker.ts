@@ -4,6 +4,11 @@ import { AST_NODE_TYPES, ASTUtils } from '@typescript-eslint/utils';
 
 import { forEachChildESTree } from '../../util';
 
+interface InferenceSources {
+  namesByNode: Map<TSESTree.Node, Set<string>>;
+  nodesByName: Map<string, Set<TSESTree.Node>>;
+}
+
 /**
  * Creates a function that checks whether the type of a variable's value might
  * depend on the variable itself, in which case TypeScript needs the variable's
@@ -24,8 +29,9 @@ import { forEachChildESTree } from '../../util';
  */
 export function createCircularInferenceChecker(
   sourceCode: Readonly<TSESLint.SourceCode>,
-): (node: TSESTree.VariableDeclarator) => boolean {
-  let cachedSources: Map<string, TSESTree.Node[]> | undefined;
+): (node: TSESTree.VariableDeclarator, init: TSESTree.Expression) => boolean {
+  let cachedSources: InferenceSources | undefined;
+  const mentionedNamesCache = new Map<string, Set<string>>();
 
   function getDeclaredNames(node: TSESTree.Node): string[] {
     return sourceCode.getDeclaredVariables(node).map(({ name }) => name);
@@ -43,17 +49,21 @@ export function createCircularInferenceChecker(
     return names;
   }
 
-  function collectSources(): Map<string, TSESTree.Node[]> {
-    const sources = new Map<string, TSESTree.Node[]>();
+  function collectSources(): InferenceSources {
+    const sources: InferenceSources = {
+      namesByNode: new Map(),
+      nodesByName: new Map(),
+    };
 
     function addSources(
       names: string[],
       ...nodes: (TSESTree.Node | null | undefined)[]
     ): void {
-      for (const name of names) {
-        const existing = sources.get(name) ?? [];
-        existing.push(...nodes.filter(node => node != null));
-        sources.set(name, existing);
+      for (const node of nodes.filter(node => node != null)) {
+        for (const name of names) {
+          addToSet(sources.namesByNode, node, name);
+          addToSet(sources.nodesByName, name, node);
+        }
       }
     }
 
@@ -89,9 +99,8 @@ export function createCircularInferenceChecker(
           addSources(
             getDeclaredNames(node),
             node.superClass,
-            // Members such as `[Symbol.iterator]` might be used without being
-            // mentioned by name.
-            node.body.body.some(hasUnknownName) ? node.body : undefined,
+            node.superTypeArguments,
+            ...node.body.body.filter(isUsedWithoutName),
           );
           break;
 
@@ -128,6 +137,11 @@ export function createCircularInferenceChecker(
           addSources([node.id.name], node);
           break;
 
+        case AST_NODE_TYPES.TSMethodSignature:
+        case AST_NODE_TYPES.TSPropertySignature:
+          addSources(getMentionedNames(node.key), node);
+          break;
+
         case AST_NODE_TYPES.TSTypeParameter:
           addSources([node.name.name], node);
           break;
@@ -143,39 +157,75 @@ export function createCircularInferenceChecker(
     return sources;
   }
 
-  return declarator => {
-    const targets = new Set<TSESTree.Node>([declarator]);
-    for (const variable of sourceCode.getDeclaredVariables(declarator)) {
-      for (const reference of variable.references) {
-        if (!reference.init) {
-          targets.add(reference.identifier);
+  function getNamesMentionedBySources(
+    name: string,
+    { nodesByName }: InferenceSources,
+  ): Set<string> {
+    let mentionedNames = mentionedNamesCache.get(name);
+    if (!mentionedNames) {
+      mentionedNames = new Set(
+        [...(nodesByName.get(name) ?? [])].flatMap(getMentionedNames),
+      );
+      mentionedNamesCache.set(name, mentionedNames);
+    }
+    return mentionedNames;
+  }
+
+  return (declarator, init) => {
+    const sources = (cachedSources ??= collectSources());
+
+    const uses: TSESTree.Node[] = sourceCode
+      .getDeclaredVariables(declarator)
+      .flatMap(variable => variable.references)
+      .filter(reference => !reference.init)
+      .map(reference => reference.identifier);
+
+    const namesInferredFromVariable = new Set<string>();
+    for (const use of [declarator, ...uses]) {
+      for (
+        let node: TSESTree.Node | undefined = use;
+        node;
+        node = node.parent
+      ) {
+        if (node === init) {
+          return true;
+        }
+        for (const name of sources.namesByNode.get(node) ?? []) {
+          namesInferredFromVariable.add(name);
         }
       }
     }
 
-    const sources = (cachedSources ??= collectSources());
-    const followedNames = new Set<string>();
-    const pending = [declarator.init as TSESTree.Node];
+    if (!namesInferredFromVariable.size) {
+      return false;
+    }
 
-    for (const root of pending) {
-      const isCircular = forEachChildESTree(root, node => {
-        if (targets.has(node)) {
-          return true;
-        }
-        const name = getMentionedName(node);
-        if (name != null && !followedNames.has(name)) {
-          followedNames.add(name);
-          pending.push(...(sources.get(name) ?? []));
-        }
-        return false;
-      });
-      if (isCircular) {
+    const followedNames = new Set(getMentionedNames(init));
+    // Names added to the set while iterating over it are iterated over too.
+    for (const name of followedNames) {
+      if (namesInferredFromVariable.has(name)) {
         return true;
+      }
+      for (const mentioned of getNamesMentionedBySources(name, sources)) {
+        followedNames.add(mentioned);
       }
     }
 
     return false;
   };
+}
+
+function addToSet<Key, Value>(
+  map: Map<Key, Set<Value>>,
+  key: Key,
+  value: Value,
+): void {
+  const existing = map.get(key);
+  if (existing) {
+    existing.add(value);
+  } else {
+    map.set(key, new Set([value]));
+  }
 }
 
 function getFunctionTypeSource(node: TSESTree.FunctionLike): TSESTree.Node {
@@ -218,13 +268,21 @@ function getMentionedName(node: TSESTree.Node): string | undefined {
   }
 }
 
-function hasUnknownName(member: TSESTree.ClassElement): boolean {
+/**
+ * Whether a class member might be used without its name being mentioned, such as
+ * `[Symbol.iterator]()` by a loop or `constructor()` by `new`.
+ */
+function isUsedWithoutName(member: TSESTree.ClassElement): boolean {
   switch (member.type) {
     case AST_NODE_TYPES.StaticBlock:
       return false;
     case AST_NODE_TYPES.TSIndexSignature:
       return true;
     default:
-      return member.computed || getMentionedName(member.key) == null;
+      return (
+        member.computed ||
+        getMentionedName(member.key) == null ||
+        getMentionedName(member.key) === 'constructor'
+      );
   }
 }

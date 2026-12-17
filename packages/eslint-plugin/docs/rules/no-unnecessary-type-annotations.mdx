@@ -27,10 +27,10 @@ class Counter {
   count = 0;
 }
 
-declare function getName(): string;
+declare function getUserName(): string;
 
 let counter: Counter = new Counter();
-const name: string = getName();
+const userName: string = getUserName();
 ```
 
 </TabItem>
@@ -41,11 +41,11 @@ class Counter {
   count = 0;
 }
 
-declare function getName(): string;
+declare function getUserName(): string;
 declare function create<T = number>(): T;
 
 let counter = new Counter();
-const name = getName();
+const userName = getUserName();
 
 // These annotations change the variable's type
 let possibleCounter: Counter | undefined = new Counter();
@@ -113,7 +113,10 @@ In particular, it ignores:
 - Variables whose value is a call to a generic function without explicit type arguments
 - Parameters of functions that aren't directly a variable's value or a call's argument, such as those in an object literal
 - Type aliases whose name TypeScript wouldn't keep, such as `const id: UserId = getId()` with `type UserId = string`
+- Types written as `typeof value`, `import('module').Type`, or an indexed access such as `Config['port']`
+- `any`, `never`, `null`, `undefined`, and symbol types
 - Variables that might be used to infer their own type, such as in a recursive function
+- Variables whose annotation affects control flow, such as those of assertion functions or used as a condition that would narrow another variable
 
 ### `isolatedDeclarations`
 
@@ -125,6 +128,9 @@ When it's enabled, this rule only checks variables that are declared inside func
 If you prefer variables and parameters to have explicit types even when TypeScript can infer them, this rule may not be for you.
 
 This rule conflicts with [`typedef`](./typedef.mdx) options that require annotations on variables or parameters.
+
+[`no-inferrable-types`](./no-inferrable-types.mdx) reports some of the same annotations, such as in `let count: number = 0`.
+It only checks values that are visibly a primitive, but also checks class properties and parameters with default values.
 
 ## Related To
 
