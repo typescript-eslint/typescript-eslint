@@ -1,0 +1,22 @@
+---
+id: parser-services
+sidebar_label: parser-services
+toc_max_heading_level: 3
+---
+
+# `@typescript-eslint/parser-services`
+
+<PackageLink packageName="parser-services" scope="@typescript-eslint" />
+
+> Creates and describes the parser services typescript-eslint provides to lint rules ✨
+
+This package contains:
+
+- `createParserServices`: creates the `context.sourceCode.parserServices` object from a pair of node maps and an optional TypeScript program
+- `ParserServices` and related types: describe that object, including how `TSESTree` nodes map to TypeScript nodes
+
+[`@typescript-eslint/typescript-estree`](./TypeScript_ESTree.mdx) uses `createParserServices` when parsing a file.
+
+Rules should generally use `ESLintUtils.getParserServices` from [`@typescript-eslint/utils`](./Utils.mdx) instead of depending on this package.
+
+> See [Custom Rules > Typed Rules](../developers/Custom_Rules.mdx#typed-rules) for documentation on using parser services in lint rules.

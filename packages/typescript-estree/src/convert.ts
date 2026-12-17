@@ -3,10 +3,7 @@
 import * as ts from 'typescript';
 
 import type { TSError } from './node-utils';
-import type {
-  ParserWeakMap,
-  ParserWeakMapESTreeToTSNode,
-} from './parser-options';
+import type { ParserServicesNodeMaps } from './parser-options';
 import type { SemanticOrSyntacticError } from './semantic-or-syntactic-errors';
 import type { TSESTree, TSESTreeToTSNode, TSNode } from './ts-estree';
 
@@ -60,11 +57,6 @@ export function convertError(
     ('message' in error && error.message) || (error.messageText as string),
     error.file!,
   );
-}
-
-export interface ASTMaps {
-  esTreeNodeToTSNodeMap: ParserWeakMapESTreeToTSNode;
-  tsNodeToESTreeNodeMap: ParserWeakMap<TSNode, TSESTree.Node>;
 }
 
 export class Converter {
@@ -3083,7 +3075,7 @@ export class Converter {
     return result;
   }
 
-  getASTMaps(): ASTMaps {
+  getASTMaps(): ParserServicesNodeMaps {
     return {
       esTreeNodeToTSNodeMap: this.esTreeNodeToTSNodeMap,
       tsNodeToESTreeNodeMap: this.tsNodeToESTreeNodeMap,

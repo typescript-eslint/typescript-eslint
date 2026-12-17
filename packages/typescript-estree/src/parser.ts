@@ -1,3 +1,4 @@
+import { createParserServices } from '@typescript-eslint/parser-services';
 import debug from 'debug';
 import * as ts from 'typescript';
 
@@ -32,7 +33,6 @@ import {
   createProgramFromConfigFile,
   useProvidedPrograms,
 } from './create-program/useProvidedPrograms';
-import { createParserServices } from './createParserServices';
 import {
   getNativeBackendLoadError,
   getNativeParser,

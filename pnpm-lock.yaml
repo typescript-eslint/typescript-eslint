@@ -663,6 +663,25 @@ importers:
         specifier: 'catalog:'
         version: 5.1.0(@types/node@24.19.0)(@vitest/coverage-istanbul@5.1.0)(@vitest/coverage-v8@5.1.0)(vite@7.3.6(@types/node@24.19.0)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.50.0)(tsx@4.23.12)(yaml@2.9.0))
 
+  packages/parser-services:
+    dependencies:
+      '@typescript-eslint/types':
+        specifier: workspace:*
+        version: link:../types
+    devDependencies:
+      '@typescript/native':
+        specifier: 'catalog:'
+        version: typescript@7.1.0-dev.20261009.1
+      rimraf:
+        specifier: 'catalog:'
+        version: 5.0.10
+      typescript:
+        specifier: npm:@typescript/typescript6@6.0.2
+        version: '@typescript/typescript6@6.0.2'
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@types/node@24.19.0)(@vitest/coverage-istanbul@5.1.0)(@vitest/coverage-v8@5.1.0)(vite@7.3.6(@types/node@24.19.0)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.50.0)(tsx@4.23.12)(yaml@2.9.1))
+
   packages/project-service:
     dependencies:
       '@typescript-eslint/tsconfig-utils':
@@ -687,6 +706,28 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 5.1.0(@types/node@24.19.0)(@vitest/coverage-istanbul@5.1.0)(@vitest/coverage-v8@5.1.0)(vite@7.3.6(@types/node@24.19.0)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.50.0)(tsx@4.23.12)(yaml@2.9.0))
+
+  packages/rule-creator:
+    dependencies:
+      '@typescript-eslint/types':
+        specifier: workspace:*
+        version: link:../types
+      '@typescript-eslint/types-eslint':
+        specifier: workspace:*
+        version: link:../types-eslint
+    devDependencies:
+      '@typescript/native':
+        specifier: 'catalog:'
+        version: typescript@7.1.0-dev.20261009.1
+      rimraf:
+        specifier: 'catalog:'
+        version: 5.0.10
+      typescript:
+        specifier: npm:@typescript/typescript6@6.0.2
+        version: '@typescript/typescript6@6.0.2'
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@types/node@24.19.0)(@vitest/coverage-istanbul@5.1.0)(@vitest/coverage-v8@5.1.0)(vite@7.3.6(@types/node@24.19.0)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.50.0)(tsx@4.23.12)(yaml@2.9.1))
 
   packages/rule-schema-to-typescript-types:
     dependencies:
@@ -877,6 +918,34 @@ importers:
         specifier: 'catalog:'
         version: 5.1.0(@types/node@24.19.0)(@vitest/coverage-istanbul@5.1.0)(@vitest/coverage-v8@5.1.0)(vite@7.3.6(@types/node@24.19.0)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.50.0)(tsx@4.23.12)(yaml@2.9.0))
 
+  packages/types-eslint:
+    dependencies:
+      '@typescript-eslint/parser-services':
+        specifier: workspace:*
+        version: link:../parser-services
+      '@typescript-eslint/scope-manager':
+        specifier: workspace:*
+        version: link:../scope-manager
+      '@typescript-eslint/types':
+        specifier: workspace:*
+        version: link:../types
+    devDependencies:
+      '@typescript/native':
+        specifier: 'catalog:'
+        version: typescript@7.1.0-dev.20261009.1
+      eslint:
+        specifier: 'catalog:'
+        version: 10.16.0(jiti@2.7.0)(supports-color@8.1.1)
+      rimraf:
+        specifier: 'catalog:'
+        version: 5.0.10
+      typescript:
+        specifier: npm:@typescript/typescript6@6.0.2
+        version: '@typescript/typescript6@6.0.2'
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@types/node@24.19.0)(@vitest/coverage-istanbul@5.1.0)(@vitest/coverage-v8@5.1.0)(vite@7.3.6(@types/node@24.19.0)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.50.0)(tsx@4.23.12)(yaml@2.9.1))
+
   packages/typescript-eslint:
     dependencies:
       '@typescript-eslint/eslint-plugin':
@@ -913,6 +982,9 @@ importers:
 
   packages/typescript-estree:
     dependencies:
+      '@typescript-eslint/parser-services':
+        specifier: workspace:*
+        version: link:../parser-services
       '@typescript-eslint/project-service':
         specifier: workspace:*
         version: link:../project-service
@@ -971,12 +1043,15 @@ importers:
       '@eslint-community/eslint-utils':
         specifier: ^4.9.1
         version: 4.10.1(eslint@10.16.0(jiti@2.7.0)(supports-color@8.1.1))
-      '@typescript-eslint/scope-manager':
+      '@typescript-eslint/rule-creator':
         specifier: workspace:*
-        version: link:../scope-manager
+        version: link:../rule-creator
       '@typescript-eslint/types':
         specifier: workspace:*
         version: link:../types
+      '@typescript-eslint/types-eslint':
+        specifier: workspace:*
+        version: link:../types-eslint
       '@typescript-eslint/typescript-estree':
         specifier: workspace:*
         version: link:../typescript-estree

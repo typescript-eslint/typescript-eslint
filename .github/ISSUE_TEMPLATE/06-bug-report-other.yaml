@@ -42,13 +42,16 @@ body:
         - ast-spec
         - eslint-plugin
         - parser
+        - parser-services
         - project-service
+        - rule-creator
         - rule-schema-to-typescript-types
         - rule-tester
         - scope-manager
         - tsconfig-utils
         - type-utils
         - types
+        - types-eslint
         - typescript-eslint
         - typescript-estree
         - utils

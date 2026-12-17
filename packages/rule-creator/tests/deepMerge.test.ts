@@ -1,10 +1,10 @@
-import { ESLintUtils } from '../../src';
+import { deepMerge } from '../src';
 
-describe(ESLintUtils.deepMerge, () => {
+describe(deepMerge, () => {
   it('creates a brand new object', () => {
     const a = {};
     const b = {};
-    const result = ESLintUtils.deepMerge(a, b);
+    const result = deepMerge(a, b);
 
     expect(result).not.toBe(a);
     expect(result).not.toBe(b);
@@ -38,7 +38,7 @@ describe(ESLintUtils.deepMerge, () => {
       stringB1: 'asdf',
     };
 
-    expect(ESLintUtils.deepMerge(a, b)).toStrictEqual({ ...a, ...b });
+    expect(deepMerge(a, b)).toStrictEqual({ ...a, ...b });
   });
 
   it('deeply overwrites properties in the first one with the second', () => {
@@ -53,6 +53,6 @@ describe(ESLintUtils.deepMerge, () => {
       },
     };
 
-    expect(ESLintUtils.deepMerge(a, b)).toStrictEqual(b);
+    expect(deepMerge(a, b)).toStrictEqual(b);
   });
 });

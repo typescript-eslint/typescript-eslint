@@ -1,6 +1,17 @@
-export * from './applyDefault';
-export * from './deepMerge';
 export * from './getParserServices';
 export * from './InferTypesFromRule';
 export * from './nullThrows';
-export * from './RuleCreator';
+export {
+  applyDefault,
+  deepMerge,
+  isObjectNotArray,
+  type NamedCreateRuleMeta,
+  type NamedCreateRuleMetaDocs,
+  type ObjectLike,
+  type RuleCreateAndOptions,
+  RuleCreator,
+  type RuleListener,
+  type RuleModule,
+  type RuleWithMeta,
+  type RuleWithMetaAndName,
+} from '@typescript-eslint/rule-creator';
