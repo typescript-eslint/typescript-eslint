@@ -10,6 +10,8 @@ import { analyze } from '@typescript-eslint/scope-manager';
 import { AST_TOKEN_TYPES } from '@typescript-eslint/types';
 import { parse } from '@typescript-eslint/typescript-estree';
 import { FlatESLint } from '@typescript-eslint/utils/ts-eslint';
+import tsconfigSchema from '@typescript/native/schemas/tsconfig.schema.json' with { type: 'json' };
+import { API } from '@typescript/native/sync';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -317,31 +319,26 @@ function getTsLibFolder(): string {
   return path.join(path.dirname(nativePlatformPackage), 'lib');
 }
 
-// `ts.libMap` only has TS 6's libs and native has no equivalent, so apply TS 7's changes from its lib files
+// `ts.libMap` only has TS 6's libs and native has no equivalent, so resolve each lib name from TS 7's tsconfig schema
 function applyTs7LibChanges(libMap: Map<string, string>): void {
-  const LIB_FILENAME_REGEX = /^lib\.(.+)\.d\.ts$/;
+  const libNames =
+    tsconfigSchema.definitions.compilerOptions.properties.lib.anyOf[0]?.items
+      ?.anyOf[0]?.enum;
 
-  // https://github.com/microsoft/TypeScript/pull/64093
-  // https://github.com/microsoft/TypeScript/pull/64096
-  const LIBS_CHANGED_IN_TS7 = {
-    'esnext.array': 'lib.es2026.array.d.ts',
-    'esnext.collection': 'lib.es2026.collection.d.ts',
-    'esnext.error': 'lib.es2026.error.d.ts',
-    'esnext.iterator': 'lib.es2026.iterator.d.ts',
-    'esnext.promise': 'lib.esnext.promise.d.ts',
-    'esnext.typedarrays': 'lib.es2026.typedarrays.d.ts',
-  };
+  if (!libNames) {
+    throw new Error("Couldn't find the lib names in TS 7's tsconfig schema");
+  }
 
-  // add the libs TS 7 added, such as es2026
-  for (const filename of fs.readdirSync(getTsLibFolder())) {
-    const lib = LIB_FILENAME_REGEX.exec(filename)?.[1];
+  const api = new API();
 
-    if (lib && !libMap.has(lib)) {
-      libMap.set(lib, filename);
+  for (const lib of libNames) {
+    const filename = api.parseCommandLine(['--lib', lib]).options.lib?.[0];
+
+    // TS 7's schema still lists names it no longer accepts, such as `es2022.sharedmemory`
+    if (filename) {
+      libMap.set(lib, path.basename(filename));
     }
   }
 
-  for (const [lib, filename] of Object.entries(LIBS_CHANGED_IN_TS7)) {
-    libMap.set(lib, filename);
-  }
+  api.close();
 }
