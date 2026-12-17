@@ -13,19 +13,29 @@ import {
 } from '../../src/parseSettings/createParseSettings';
 import { typescriptVersionIsAtLeast } from '../../src/version-check';
 
-const { createProjectService, projectService } = vi.hoisted(() => {
-  const projectService = { service: true };
+const {
+  createProjectService,
+  projectService,
+  setProjectServiceDefaultProject,
+} = vi.hoisted(() => {
+  const projectService = {
+    lastReloadTimestamp: 100,
+    service: true,
+  };
   return {
     createProjectService: vi.fn(
       (_settings: CreateProjectServiceSettings) => projectService,
     ),
     projectService,
+    setProjectServiceDefaultProject: vi.fn(),
   };
 });
 const isWindows = process.platform === 'win32';
 
 vi.mock('@typescript-eslint/project-service', () => ({
   createProjectService,
+  DEFAULT_PROJECT_MATCHED_FILES_THRESHOLD: 8,
+  setProjectServiceDefaultProject,
 }));
 
 describe(createParseSettings, () => {
@@ -33,6 +43,8 @@ describe(createParseSettings, () => {
     beforeEach(() => {
       clearTSServerProjectService();
       createProjectService.mockClear();
+      setProjectServiceDefaultProject.mockClear();
+      projectService.lastReloadTimestamp = 100;
       // These assertions are about the classic project service, so the blanket
       // native backend switch has to stay out of the way.
       vi.stubEnv('TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND', 'classic');
@@ -49,7 +61,9 @@ describe(createParseSettings, () => {
         projectService: true,
       });
 
-      expect(parseSettings.projectService).toBe(projectService);
+      expect(parseSettings.projectService?.service).toBe(
+        projectService.service,
+      );
     });
 
     it('forwards classic options to the project service', () => {
@@ -60,6 +74,157 @@ describe(createParseSettings, () => {
       createParseSettings('', { projectService: options });
 
       expect(createProjectService.mock.calls[0][0].options).toBe(options);
+    });
+
+    it('uses per-parse allowDefaultProject and maximumDefaultProjectFileMatchCount while sharing the singleton service and lastReloadTimestamp (projectService: true first)', () => {
+      const first = createParseSettings('', {
+        projectService: true,
+      });
+      const second = createParseSettings('', {
+        projectService: {
+          allowDefaultProject: ['vitest.config.ts'],
+          maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 20,
+        },
+      });
+
+      expect(createProjectService).toHaveBeenCalledOnce();
+      expect(first.projectService?.allowDefaultProject).toBeUndefined();
+      expect(first.projectService?.maximumDefaultProjectFileMatchCount).toBe(8);
+      expect(second.projectService?.allowDefaultProject).toStrictEqual([
+        'vitest.config.ts',
+      ]);
+      expect(second.projectService?.maximumDefaultProjectFileMatchCount).toBe(
+        20,
+      );
+      expect(second.projectService?.service).toBe(
+        first.projectService?.service,
+      );
+
+      assert.isDefined(first.projectService);
+      assert.isDefined(second.projectService);
+      second.projectService.lastReloadTimestamp = 999;
+      expect(first.projectService.lastReloadTimestamp).toBe(999);
+      expect(projectService.lastReloadTimestamp).toBe(999);
+    });
+
+    it('uses per-parse allowDefaultProject and maximumDefaultProjectFileMatchCount when custom options come first', () => {
+      const first = createParseSettings('', {
+        projectService: {
+          allowDefaultProject: ['vitest.config.ts'],
+          maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 20,
+        },
+      });
+      const second = createParseSettings('', {
+        projectService: true,
+      });
+
+      expect(createProjectService).toHaveBeenCalledOnce();
+      expect(first.projectService?.allowDefaultProject).toStrictEqual([
+        'vitest.config.ts',
+      ]);
+      expect(first.projectService?.maximumDefaultProjectFileMatchCount).toBe(
+        20,
+      );
+      expect(second.projectService?.allowDefaultProject).toBeUndefined();
+      expect(second.projectService?.maximumDefaultProjectFileMatchCount).toBe(
+        8,
+      );
+      expect(second.projectService?.service).toBe(
+        first.projectService?.service,
+      );
+    });
+
+    it('updates defaultProject only when defaultProject or tsconfigRootDir changes for a parse that can use the default project', () => {
+      const repoA = !isWindows ? '/repoA' : 'C:\\repoA';
+      const repoB = !isWindows ? '/repoB' : 'C:\\repoB';
+      const repoC = !isWindows ? '/repoC' : 'C:\\repoC';
+
+      createParseSettings('', {
+        filePath: path.join(repoA, 'a.ts'),
+        projectService: true,
+        tsconfigRootDir: repoA,
+      });
+      expect(setProjectServiceDefaultProject).not.toHaveBeenCalled();
+
+      // Same defaultProject ('tsconfig.json') and tsconfigRootDir
+      createParseSettings('', {
+        filePath: path.join(repoA, 'b.ts'),
+        projectService: { allowDefaultProject: ['b.ts'] },
+        tsconfigRootDir: repoA,
+      });
+      expect(setProjectServiceDefaultProject).not.toHaveBeenCalled();
+
+      // Different defaultProject
+      createParseSettings('', {
+        filePath: path.join(repoA, 'c.ts'),
+        projectService: {
+          allowDefaultProject: ['c.ts'],
+          defaultProject: 'tsconfig.eslint.json',
+        },
+        tsconfigRootDir: repoA,
+      });
+      expect(setProjectServiceDefaultProject).toHaveBeenCalledTimes(1);
+      expect(setProjectServiceDefaultProject).toHaveBeenLastCalledWith(
+        projectService.service,
+        'tsconfig.eslint.json',
+        repoA,
+      );
+
+      // Unchanged custom defaultProject
+      createParseSettings('', {
+        filePath: path.join(repoA, 'd.ts'),
+        projectService: {
+          allowDefaultProject: ['d.ts'],
+          defaultProject: 'tsconfig.eslint.json',
+        },
+        tsconfigRootDir: repoA,
+      });
+      expect(setProjectServiceDefaultProject).toHaveBeenCalledTimes(1);
+
+      // Different tsconfigRootDir with allowDefaultProject
+      createParseSettings('', {
+        filePath: path.join(repoB, 'e.ts'),
+        projectService: { allowDefaultProject: ['e.ts'] },
+        tsconfigRootDir: repoB,
+      });
+      expect(setProjectServiceDefaultProject).toHaveBeenCalledTimes(2);
+      expect(setProjectServiceDefaultProject).toHaveBeenLastCalledWith(
+        projectService.service,
+        undefined,
+        repoB,
+      );
+
+      // Different tsconfigRootDir without allowDefaultProject or defaultProject
+      createParseSettings('', {
+        filePath: path.join(repoC, 'f.ts'),
+        projectService: true,
+        tsconfigRootDir: repoC,
+      });
+      expect(setProjectServiceDefaultProject).toHaveBeenCalledTimes(2);
+    });
+
+    it('resets singleton project service and tracked defaultProject state in clearTSServerProjectService', () => {
+      const repoA = !isWindows ? '/repoA' : 'C:\\repoA';
+
+      createParseSettings('', {
+        filePath: path.join(repoA, 'a.ts'),
+        projectService: {
+          allowDefaultProject: ['a.ts'],
+          defaultProject: 'tsconfig.eslint.json',
+        },
+        tsconfigRootDir: repoA,
+      });
+
+      clearTSServerProjectService();
+
+      createParseSettings('', {
+        filePath: path.join(repoA, 'b.ts'),
+        projectService: true,
+        tsconfigRootDir: repoA,
+      });
+
+      expect(createProjectService).toHaveBeenCalledTimes(2);
+      expect(setProjectServiceDefaultProject).not.toHaveBeenCalled();
     });
 
     it('is created when options.projectService is undefined, options.project is true, and process.env.TYPESCRIPT_ESLINT_PROJECT_SERVICE is true', () => {
@@ -74,7 +239,9 @@ describe(createParseSettings, () => {
         projectService: undefined,
       });
 
-      expect(parseSettings.projectService).toBe(projectService);
+      expect(parseSettings.projectService?.service).toBe(
+        projectService.service,
+      );
     });
 
     it('complains when options.projectService is true, options.project is true, and process.env.TYPESCRIPT_ESLINT_IGNORE_PROJECT_AND_PROJECT_SERVICE_ERROR is not set', () => {
@@ -255,7 +422,9 @@ describe(createParseSettings, () => {
           });
 
           expect(parseSettings.backend).toBe('classic');
-          expect(parseSettings.projectService).toBe(projectService);
+          expect(parseSettings.projectService?.service).toBe(
+            projectService.service,
+          );
         });
 
         it.each([
