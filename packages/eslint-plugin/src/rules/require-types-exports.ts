@@ -132,7 +132,6 @@ export default createRule<[], MessageIds>({
         case AST_NODE_TYPES.CallExpression:
         case AST_NODE_TYPES.NewExpression:
           visitType(node.typeArguments);
-          // `create<State>()(...)`
           if (node.callee.type === AST_NODE_TYPES.CallExpression) {
             visit(node.callee);
           }
@@ -333,7 +332,6 @@ export default createRule<[], MessageIds>({
               element.value.type === AST_NODE_TYPES.FunctionExpression &&
               hasOverloadSignatures(element, context))
           ) {
-            // Parameter properties are visible even if their constructor isn't
             for (const param of element.value.params) {
               if (
                 param.type === AST_NODE_TYPES.TSParameterProperty &&
@@ -394,7 +392,6 @@ export default createRule<[], MessageIds>({
           break;
 
         case AST_NODE_TYPES.TSTypeQuery:
-          // `type Value = typeof value` is how a value's type gets a name
           if (!isInTypeAlias(node)) {
             checkName(node.exprName, 'requireTypeQueryExport');
           }
@@ -405,7 +402,7 @@ export default createRule<[], MessageIds>({
           break;
       }
 
-      for (const key of sourceCode.visitorKeys[node.type] ?? []) {
+      for (const key of sourceCode.visitorKeys[node.type]) {
         const children = node[key as keyof typeof node] as
           TSESTree.Node | TSESTree.Node[] | null | undefined;
 
@@ -426,7 +423,6 @@ export default createRule<[], MessageIds>({
 
       const definitions = getDefinitions(name).filter(
         definition =>
-          // A class can extend a value that isn't a type, as in `const Base = mixin()`
           definition.isTypeDefinition || messageId === 'requireTypeQueryExport',
       );
       const id = definitions.at(0)?.name;
@@ -461,13 +457,11 @@ export default createRule<[], MessageIds>({
         return [];
       }
 
-      // `export type { value }` allows `typeof value`, but its reference only
-      // resolves to types.
+      // Scope analysis only resolves type-only exports to types, not values
       if (node.parent.type === AST_NODE_TYPES.ExportSpecifier) {
         return ASTUtils.findVariable(reference.from, node.name)?.defs ?? [];
       }
 
-      // Types and values with the same name are merged into one variable
       return (
         reference.resolved?.defs.filter(
           definition =>
@@ -488,15 +482,10 @@ export default createRule<[], MessageIds>({
       );
     }
 
-    /** Everything declared in a file without imports or exports is global. */
     function isGlobalScript(container: Container): boolean {
       return container.type === AST_NODE_TYPES.Program && !isModule;
     }
 
-    /**
-     * Definition files and ambient modules export all of their declarations,
-     * unless they also have an `export` that isn't a modifier.
-     */
     function hasImplicitExports(container: Container): boolean {
       let result = implicitExports.get(container);
       if (result == null) {
@@ -555,7 +544,6 @@ function getContainer(
     : undefined;
 }
 
-/** Matches the names in `export { a }`, `export default a`, and `export = a`. */
 function isSeparateExport(node: TSESTree.Node): node is TSESTree.Identifier {
   return (
     node.type === AST_NODE_TYPES.Identifier &&
@@ -565,7 +553,6 @@ function isSeparateExport(node: TSESTree.Node): node is TSESTree.Identifier {
   );
 }
 
-/** Matches `declare module '...'`. */
 function isAmbientModule(node: TSESTree.Node): boolean {
   return (
     node.type === AST_NODE_TYPES.TSModuleDeclaration &&
