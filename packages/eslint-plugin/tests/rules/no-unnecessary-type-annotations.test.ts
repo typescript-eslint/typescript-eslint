@@ -1204,6 +1204,39 @@ var text: string = 'abc';
 for (var text of text) {
 }
     `,
+    `
+class Pages {
+  count() {
+    const total: number = [...this].length;
+    return total;
+  }
+  *[Symbol.iterator]() {
+    yield this.count();
+  }
+}
+    `,
+    `
+const pages = {
+  count() {
+    const total: number = Array.from(this).length;
+    return total;
+  },
+  *[Symbol.iterator]() {
+    yield this.count();
+  },
+};
+    `,
+    `
+class Pages {
+  count() {
+    const total: number = this.next();
+    return total;
+  }
+  [\`next\`]() {
+    return this.count();
+  }
+}
+    `,
   ],
 
   invalid: [
@@ -3073,6 +3106,35 @@ class Box {
   text = 1;
 }
 const value = new Box().text;
+      `,
+    },
+    {
+      code: `
+class Pages {
+  size = 1;
+  count() {
+    const total: number = this.size;
+    return total;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 16,
+          endColumn: 24,
+          endLine: 5,
+          line: 5,
+          messageId: 'unnecessaryTypeAnnotation',
+        },
+      ],
+      output: `
+class Pages {
+  size = 1;
+  count() {
+    const total = this.size;
+    return total;
+  }
+}
       `,
     },
   ],

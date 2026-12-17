@@ -195,6 +195,12 @@ export function createCircularInferenceChecker(
       }
     }
 
+    // `this` might refer to a class or object containing the variable, such as
+    // `[...this]` for a class whose `[Symbol.iterator]()` returns the variable.
+    if (containsUnnamedThis(init)) {
+      return true;
+    }
+
     // The variable's type is inferred from its value, so if its value's type is
     // in turn inferred from the variable, their names are all in the same cycle.
     const groups = new Set(
@@ -232,6 +238,15 @@ function getClassElementTypeSource(
   }
 }
 
+function containsUnnamedThis(node: TSESTree.Node): boolean {
+  return !!forEachChildESTree(
+    node,
+    descendant =>
+      descendant.type === AST_NODE_TYPES.ThisExpression &&
+      descendant.parent.type !== AST_NODE_TYPES.MemberExpression,
+  );
+}
+
 function getFunctionTypeSource(node: TSESTree.FunctionLike): TSESTree.Node {
   return node.returnType ?? node;
 }
@@ -267,6 +282,8 @@ function getMentionedName(node: TSESTree.Node): string | undefined {
       return node.name;
     case AST_NODE_TYPES.Literal:
       return typeof node.value === 'string' ? node.value : undefined;
+    case AST_NODE_TYPES.TemplateLiteral:
+      return node.expressions.length ? undefined : node.quasis[0].value.raw;
     default:
       return undefined;
   }

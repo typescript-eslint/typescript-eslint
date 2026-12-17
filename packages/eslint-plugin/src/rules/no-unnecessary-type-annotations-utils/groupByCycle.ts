@@ -5,8 +5,8 @@ interface PathEntry<Item> {
 }
 
 /**
- * Groups items that can be reached from each other, using Tarjan's strongly
- * connected components algorithm. Two items have the same value in the returned
+ * Groups items that can be reached from each other, using a strongly connected
+ * components algorithm. Two items have the same value in the returned
  * map if following `getNext` from either one leads to the other.
  *
  * This isn't recursive because files can contain very long chains of items.
