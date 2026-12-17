@@ -549,6 +549,27 @@ export default defineConfig(
   //
 
   {
+    name: 'ast-spec-and-types/no-typescript-imports',
+    files: [
+      'packages/ast-spec/src/**/*.?(m|c)ts?(x)',
+      'packages/types/src/**/*.?(m|c)ts?(x)',
+    ],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'typescript',
+              message:
+                "@typescript-eslint/types does not depend on typescript. Put types that need TypeScript's types in @typescript-eslint/typescript-estree.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     name: 'ast-spec/source-files',
     files: ['packages/ast-spec/src/**/*.?(m|c)ts?(x)'],
     rules: {
