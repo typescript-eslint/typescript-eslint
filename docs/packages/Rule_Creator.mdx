@@ -1,0 +1,59 @@
+---
+id: rule-creator
+sidebar_label: rule-creator
+toc_max_heading_level: 3
+---
+
+import GeneratedDocs from './rule-creator/generated/index.md';
+
+# `@typescript-eslint/rule-creator`
+
+<PackageLink packageName="rule-creator" scope="@typescript-eslint" />
+
+> Creates well-typed ESLint rules with few dependencies ✨
+
+This package exports the same `RuleCreator` function as `ESLintUtils.RuleCreator` from [`@typescript-eslint/utils`](./Utils.mdx).
+Unlike `@typescript-eslint/utils`, it does not depend on [`@typescript-eslint/typescript-estree`](./TypeScript_ESTree.mdx) or require `eslint` or `typescript` to be installed.
+
+```ts
+import { RuleCreator } from '@typescript-eslint/rule-creator';
+
+const createRule = RuleCreator(name => `https://example.com/eslint/${name}`);
+
+export const noDebugger = createRule({
+  create(context) {
+    return {
+      DebuggerStatement(node) {
+        context.report({ messageId: 'unexpected', node });
+      },
+    };
+  },
+  meta: {
+    defaultOptions: [],
+    docs: {
+      description: 'Disallow debugger statements.',
+    },
+    messages: {
+      unexpected: 'Unexpected debugger statement.',
+    },
+    schema: [],
+    type: 'problem',
+  },
+  name: 'no-debugger',
+});
+```
+
+> See [Custom Rules](../developers/Custom_Rules.mdx) for documentation on creating your own custom ESLint rules for TypeScript code.
+
+## Choosing a Package
+
+| To use                                               | Install                                                 |
+| ---------------------------------------------------- | ------------------------------------------------------- |
+| `RuleCreator`                                        | `@typescript-eslint/rule-creator`                       |
+| `AST_NODE_TYPES`, `AST_TOKEN_TYPES`, `TSESTree`      | `@typescript-eslint/types`                              |
+| `TSESLint` types                                     | [`@typescript-eslint/types-eslint`](./Types_ESLint.mdx) |
+| `ASTUtils`, `getParserServices`, or all of the above | [`@typescript-eslint/utils`](./Utils.mdx)               |
+
+The following documentation is auto-generated from source code.
+
+<GeneratedDocs />

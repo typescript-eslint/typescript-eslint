@@ -94,8 +94,8 @@ async function buildPackage(name: string, file: string): Promise<void> {
           build.onLoad(
             makeFilter([
               '/getParsedConfigFile.ts',
-              '/ts-eslint/ESLint.ts',
-              '/ts-eslint/RuleTester.ts',
+              '/types-eslint/src/ESLint.ts',
+              '/types-eslint/src/RuleTester.ts',
               '/ts-eslint/CLIEngine.ts',
             ]),
             async args => {

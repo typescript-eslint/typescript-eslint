@@ -75,7 +75,15 @@ export default {
       },
     },
 
+    'packages/parser-services': {
+      entry: ['src/index.ts'],
+    },
+
     'packages/project-service': {
+      entry: ['src/index.ts'],
+    },
+
+    'packages/rule-creator': {
       entry: ['src/index.ts'],
     },
 
@@ -123,6 +131,11 @@ export default {
       project: ['src/**/*.ts!', '!src/generated/**/*.ts'],
     },
 
+    'packages/types-eslint': {
+      entry: ['src/index.ts', 'src/json-schema/index.ts'],
+      ignore: ['typings/eslint.d.ts'],
+    },
+
     'packages/typescript-eslint': {
       entry: ['src/index.ts'],
     },
@@ -141,10 +154,7 @@ export default {
       },
     },
     'packages/utils': {
-      ignore: [
-        'typings/eslint.d.ts',
-        'typings/eslint-community-eslint-utils.d.ts',
-      ],
+      ignore: ['typings/eslint.d.ts'],
     },
 
     'packages/visitor-keys': {

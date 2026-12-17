@@ -1,11 +1,11 @@
-import { ESLintUtils } from '../../src';
+import { RuleCreator } from '../src';
 
-describe(ESLintUtils.RuleCreator, () => {
+describe(RuleCreator, () => {
   interface TestDocs {
     recommended?: 'yes';
   }
 
-  const createRule = ESLintUtils.RuleCreator<TestDocs>(name => `test/${name}`);
+  const createRule = RuleCreator<TestDocs>(name => `test/${name}`);
 
   it('createRule should be a function', () => {
     expect(createRule).toBeTypeOf('function');
@@ -49,7 +49,7 @@ describe(ESLintUtils.RuleCreator, () => {
   });
 
   it('withoutDocs should work without a `name`', () => {
-    const rule = ESLintUtils.RuleCreator.withoutDocs({
+    const rule = RuleCreator.withoutDocs({
       create() {
         return {};
       },
@@ -98,7 +98,7 @@ describe(ESLintUtils.RuleCreator, () => {
   });
 
   it('withoutDocs should work with a `name`', () => {
-    const rule = ESLintUtils.RuleCreator.withoutDocs({
+    const rule = RuleCreator.withoutDocs({
       create() {
         return {};
       },

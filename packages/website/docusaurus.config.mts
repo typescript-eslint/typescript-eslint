@@ -410,6 +410,7 @@ const config: Config = {
     ...[
       'ast-spec',
       'project-service',
+      'rule-creator',
       'rule-schema-to-typescript-types',
       'tsconfig-utils',
       'type-utils',

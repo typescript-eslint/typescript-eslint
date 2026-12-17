@@ -1,0 +1,21 @@
+---
+id: types-eslint
+sidebar_label: types-eslint
+toc_max_heading_level: 3
+---
+
+# `@typescript-eslint/types-eslint`
+
+<PackageLink packageName="types-eslint" scope="@typescript-eslint" />
+
+> Types for ESLint that work with the `TSESTree` AST ✨
+
+This package contains the types that [`@typescript-eslint/utils`](./Utils.mdx) exports as `TSESLint` and `JSONSchema`.
+
+```ts
+import type { RuleContext, RuleModule } from '@typescript-eslint/types-eslint';
+import type { JSONSchema4 } from '@typescript-eslint/types-eslint/json-schema';
+```
+
+`eslint` is an optional peer dependency.
+It must be installed to import runtime values, such as the `Linter` and `SourceCode` classes, but not to use `import type`.

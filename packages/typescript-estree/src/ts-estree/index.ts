@@ -1,6 +1,10 @@
 // for simplicity and backwards-compatibility
-export * from './estree-to-ts-node-types';
-export * from './ts-nodes';
+export type {
+  EstreeToTsNodeTypes,
+  TSESTreeToTSNode,
+  TSNode,
+  TSToken,
+} from '@typescript-eslint/parser-services';
 export {
   AST_NODE_TYPES,
   AST_TOKEN_TYPES,
