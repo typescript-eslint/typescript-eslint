@@ -267,6 +267,7 @@ function getMemberTypeSource(
 /**
  * Gets a name that stands for all members of a class or object literal, which
  * `this` can refer to without mentioning any of them by name.
+ * A string literal with the same text would only cause extra missed reports.
  */
 function getThisName(
   node: TSESTree.ClassBody | TSESTree.ObjectExpression,

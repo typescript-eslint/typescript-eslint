@@ -122,7 +122,7 @@ In particular, it ignores:
 ### `isolatedDeclarations`
 
 The [`isolatedDeclarations`](https://www.typescriptlang.org/tsconfig/#isolatedDeclarations) compiler option requires explicit types on exports.
-When it's enabled, this rule only checks variables that are declared inside functions.
+When it's enabled, this rule doesn't check variables declared at the top level of a file or namespace.
 
 ## When Not To Use It
 

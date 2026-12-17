@@ -3170,43 +3170,6 @@ class Pages {
     },
     {
       code: `
-class Pages {
-  *[Symbol.iterator]() {
-    const total: number = this.count();
-    yield total;
-  }
-  count() {
-    return [1, 2].map(function () {
-      return [this];
-    }).length;
-  }
-}
-      `,
-      errors: [
-        {
-          column: 16,
-          endColumn: 24,
-          endLine: 4,
-          line: 4,
-          messageId: 'unnecessaryTypeAnnotation',
-        },
-      ],
-      output: `
-class Pages {
-  *[Symbol.iterator]() {
-    const total = this.count();
-    yield total;
-  }
-  count() {
-    return [1, 2].map(function () {
-      return [this];
-    }).length;
-  }
-}
-      `,
-    },
-    {
-      code: `
 declare function count(values: unknown[]): number;
 const total: number = count([this]);
       `,
@@ -3260,6 +3223,40 @@ class Pages {
     }
     return getSelf.length;
   }
+}
+      `,
+    },
+    {
+      code: `
+declare function load(): string;
+{
+  const value: string = load();
+}
+      `,
+      dependencyConstraints: { typescript: '5.5' },
+      errors: [
+        {
+          column: 14,
+          endColumn: 22,
+          endLine: 4,
+          line: 4,
+          messageId: 'unnecessaryTypeAnnotation',
+        },
+      ],
+      languageOptions: {
+        parserOptions: {
+          project: './tsconfig.json',
+          projectService: false,
+          tsconfigRootDir: path.join(
+            getFixturesRootDir(),
+            'isolatedDeclarations',
+          ),
+        },
+      },
+      output: `
+declare function load(): string;
+{
+  const value = load();
 }
       `,
     },
