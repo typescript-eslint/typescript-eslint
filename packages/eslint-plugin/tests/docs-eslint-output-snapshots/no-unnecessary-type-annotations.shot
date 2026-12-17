@@ -1,0 +1,66 @@
+Incorrect
+
+class Counter {
+  count = 0;
+}
+
+declare function getName(): string;
+
+let counter: Counter = new Counter();
+           ~~~~~~~~~ This type annotation is unnecessary because it is the same as the type TypeScript infers from the variable's value.
+const name: string = getName();
+          ~~~~~~~~ This type annotation is unnecessary because it is the same as the type TypeScript infers from the variable's value.
+
+Correct
+
+class Counter {
+  count = 0;
+}
+
+declare function getName(): string;
+declare function create<T = number>(): T;
+
+let counter = new Counter();
+const name = getName();
+
+// These annotations change the variable's type
+let possibleCounter: Counter | undefined = new Counter();
+const count: number = 0;
+const created: string = create();
+
+Incorrect
+
+interface User {
+  name: string;
+}
+
+declare const users: User[];
+
+users.forEach((user: User) => {
+                   ~~~~~~ This type annotation is unnecessary because the parameter already receives the same type from where its function is used.
+  console.log(user.name);
+});
+
+type Greet = (user: User) => string;
+
+const greet: Greet = (user: User) => `Hello, ${user.name}!`;
+                          ~~~~~~ This type annotation is unnecessary because the parameter already receives the same type from where its function is used.
+
+Correct
+
+interface User {
+  name: string;
+}
+
+declare const users: User[];
+
+users.forEach(user => {
+  console.log(user.name);
+});
+
+type Greet = (user: User) => string;
+
+const greet: Greet = user => `Hello, ${user.name}!`;
+
+// There is nothing to infer this parameter's type from
+const getLength = (user: User) => user.name.length;

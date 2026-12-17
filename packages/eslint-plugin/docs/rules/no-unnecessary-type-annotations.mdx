@@ -1,0 +1,138 @@
+---
+description: 'Disallow type annotations that are the same as the type TypeScript would infer.'
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+> 🛑 This file is source code, not the primary documentation location! 🛑
+>
+> See **https://typescript-eslint.io/rules/no-unnecessary-type-annotations/** for documentation.
+
+TypeScript infers the types of variables from their values, and the types of many function parameters from where the function is used.
+Writing the same type again in an annotation adds code without changing any types.
+
+This rule reports type annotations on variables and function parameters that can be removed without changing any types.
+Annotations that change a type, such as by widening it or by being used to infer a type argument, are not reported.
+
+## Examples
+
+### Variables
+
+<Tabs>
+<TabItem value="❌ Incorrect">
+
+```ts
+class Counter {
+  count = 0;
+}
+
+declare function getName(): string;
+
+let counter: Counter = new Counter();
+const name: string = getName();
+```
+
+</TabItem>
+<TabItem value="✅ Correct">
+
+```ts
+class Counter {
+  count = 0;
+}
+
+declare function getName(): string;
+declare function create<T = number>(): T;
+
+let counter = new Counter();
+const name = getName();
+
+// These annotations change the variable's type
+let possibleCounter: Counter | undefined = new Counter();
+const count: number = 0;
+const created: string = create();
+```
+
+</TabItem>
+</Tabs>
+
+### Function Parameters
+
+<Tabs>
+<TabItem value="❌ Incorrect">
+
+```ts
+interface User {
+  name: string;
+}
+
+declare const users: User[];
+
+users.forEach((user: User) => {
+  console.log(user.name);
+});
+
+type Greet = (user: User) => string;
+
+const greet: Greet = (user: User) => `Hello, ${user.name}!`;
+```
+
+</TabItem>
+<TabItem value="✅ Correct">
+
+```ts
+interface User {
+  name: string;
+}
+
+declare const users: User[];
+
+users.forEach(user => {
+  console.log(user.name);
+});
+
+type Greet = (user: User) => string;
+
+const greet: Greet = user => `Hello, ${user.name}!`;
+
+// There is nothing to infer this parameter's type from
+const getLength = (user: User) => user.name.length;
+```
+
+</TabItem>
+</Tabs>
+
+## Limitations
+
+TypeScript doesn't provide a way to ask what a type would be without an annotation.
+This rule only reports an annotation when it can tell that removing it is safe, so some unnecessary annotations are not reported.
+In particular, it ignores:
+
+- Function return types, class properties, and parameters with default values
+- Variables whose value is a function, object literal, array literal, or JSX
+- Variables whose value is a call to a generic function without explicit type arguments
+- Parameters of functions that aren't directly a variable's value or a call's argument, such as those in an object literal
+- Type aliases whose name TypeScript wouldn't keep, such as `const id: UserId = getId()` with `type UserId = string`
+- Variables that might be used to infer their own type, such as in a recursive function
+
+### `isolatedDeclarations`
+
+The [`isolatedDeclarations`](https://www.typescriptlang.org/tsconfig/#isolatedDeclarations) compiler option requires explicit types on exports.
+When it's enabled, this rule only checks variables that are declared inside functions or blocks.
+
+## When Not To Use It
+
+If you prefer variables and parameters to have explicit types even when TypeScript can infer them, this rule may not be for you.
+
+This rule conflicts with [`typedef`](./typedef.mdx) options that require annotations on variables or parameters.
+
+## Related To
+
+- [`explicit-function-return-type`](./explicit-function-return-type.mdx)
+- [`no-inferrable-types`](./no-inferrable-types.mdx)
+- [`no-unnecessary-type-arguments`](./no-unnecessary-type-arguments.mdx)
+- [`no-unnecessary-type-assertion`](./no-unnecessary-type-assertion.mdx)
+
+## Further Reading
+
+- [TypeScript Handbook > Type Inference](https://www.typescriptlang.org/docs/handbook/type-inference.html)
