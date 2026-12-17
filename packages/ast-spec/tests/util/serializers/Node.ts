@@ -40,6 +40,7 @@ function hasValidType(type: unknown): type is string {
 
 export const serializer: NewPlugin = {
   serialize(
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-callback -- pretty-format only calls serialize with values that passed test
     node: Record<string, unknown> & TSESTree.Node,
     config,
     indentation,

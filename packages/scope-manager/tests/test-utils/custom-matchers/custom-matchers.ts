@@ -43,6 +43,7 @@ chai.use((chai, utils) => {
     }
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-callback -- chai's addMethod types matcher arguments as any; the matcher's parameter types are declared in the Chai augmentation
   chai.Assertion.addMethod(scopeOfType.name, scopeOfType);
 
   chai.assert.isScopeOfType = (scope, expectedScopeType, errorMessage) => {
@@ -96,6 +97,7 @@ chai.use((chai, utils) => {
     }
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-callback -- chai's addMethod types matcher arguments as any; the matcher's parameter types are declared in the Chai augmentation
   chai.Assertion.addMethod(definitionOfType.name, definitionOfType);
 
   chai.assert.isDefinitionOfType = (
@@ -154,6 +156,7 @@ chai.use((chai, utils) => {
     }
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-callback -- chai's addMethod types matcher arguments as any; the matcher's parameter types are declared in the Chai augmentation
   chai.Assertion.addMethod(nodeOfType.name, nodeOfType);
 
   chai.assert.isNodeOfType = (node, expectedNodeType, errorMessage) => {

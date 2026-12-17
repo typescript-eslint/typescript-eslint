@@ -4,6 +4,7 @@ import type { NewPlugin } from '@vitest/pretty-format';
 // this plays nicer with the way that the snapshot diff result, which is a pure string
 export const serializer: NewPlugin = {
   serialize(
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-callback -- pretty-format only calls serialize with values that passed test
     str: string,
     // config,
     // indentation,

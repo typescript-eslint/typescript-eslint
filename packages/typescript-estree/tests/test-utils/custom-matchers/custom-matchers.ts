@@ -31,6 +31,7 @@ chai.use((chai, utils) => {
     }
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-callback -- chai's addMethod types matcher arguments as any; the matcher's parameter types are declared in the Chai augmentation
   chai.Assertion.addMethod(parserServices.name, parserServices);
 
   chai.assert.isParserServices = (services, errorMessage) => {
@@ -135,6 +136,7 @@ chai.use((chai, utils) => {
 
   chai.Assertion.addMethod(
     TSNodeOfNumberArrayType.name,
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-callback -- chai's addMethod types matcher arguments as any; the matcher's parameter types are declared in the Chai augmentation
     TSNodeOfNumberArrayType,
   );
 

@@ -71,8 +71,8 @@ export function eslintIntegrationTest(
       )
       .replaceAll(
         /"filePath":"([^"]*)"/g,
-        (_, testFile: string) =>
-          `"filePath": "<root>/${path.relative(testFolder, testFile)}"`,
+        (_, testFile: unknown) =>
+          `"filePath": "<root>/${path.relative(testFolder, String(testFile))}"`,
       );
     let lintOutput: unknown;
     try {

@@ -27,6 +27,7 @@ chai.use((chai, utils) => {
     }
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-callback -- chai's addMethod types matcher arguments as any; the matcher's parameter types are declared in the Chai augmentation
   chai.Assertion.addMethod(successResponse.name, successResponse);
 
   chai.assert.isSuccessResponse = (thing, errorMessage) => {
@@ -69,6 +70,7 @@ chai.use((chai, utils) => {
     }
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-callback -- chai's addMethod types matcher arguments as any; the matcher's parameter types are declared in the Chai augmentation
   chai.Assertion.addMethod(errorResponse.name, errorResponse);
 
   chai.assert.isErrorResponse = (thing, errorMessage) => {
