@@ -45,6 +45,42 @@ ruleTester.run('no-non-null-assertion', rule, {
       ],
     },
     {
+      code: 'delete x!.y;',
+      errors: [
+        {
+          column: 8,
+          endColumn: 10,
+          endLine: 1,
+          line: 1,
+          messageId: 'noNonNull',
+          suggestions: [
+            {
+              messageId: 'suggestOptionalChain',
+              output: 'delete x?.y;',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: 'delete x!?.y;',
+      errors: [
+        {
+          column: 8,
+          endColumn: 10,
+          endLine: 1,
+          line: 1,
+          messageId: 'noNonNull',
+          suggestions: [
+            {
+              messageId: 'suggestOptionalChain',
+              output: 'delete x?.y;',
+            },
+          ],
+        },
+      ],
+    },
+    {
       code: 'x!.y;',
       errors: [
         {
