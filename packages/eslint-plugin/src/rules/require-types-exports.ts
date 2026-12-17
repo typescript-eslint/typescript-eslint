@@ -24,26 +24,14 @@ export type MessageIds =
 
 type Container = TSESTree.Program | TSESTree.TSModuleBlock;
 
-type Signature =
-  | FunctionNode
-  | TSESTree.TSCallSignatureDeclaration
-  | TSESTree.TSConstructorType
-  | TSESTree.TSConstructSignatureDeclaration
-  | TSESTree.TSDeclareFunction
-  | TSESTree.TSEmptyBodyFunctionExpression
-  | TSESTree.TSFunctionType
-  | TSESTree.TSMethodSignature;
+type Signature = Pick<
+  TSESTree.TSFunctionType,
+  'params' | 'returnType' | 'typeParameters'
+>;
 
-/** Where a type is, for the checks that only apply in some places. */
 interface TypePosition {
-  /** Whether the type is inside an exported type alias. */
-  inAlias?: boolean;
-  /** Whether the type is inside the `extends` clause of a conditional type. */
   inExtendsClause?: boolean;
-  /**
-   * Whether the type is in a parameter or return type, with no object type
-   * literal in between.
-   */
+  /** Whether this is in a parameter or return type, outside of any object type. */
   inSignature?: boolean;
 }
 
@@ -73,14 +61,30 @@ export default createRule<[], MessageIds>({
     const implicitExports = new Map<Container, boolean>();
     const isModule = sourceCode.ast.body.some(isModuleSyntax);
     const visitedNodes = new Set<TSESTree.Node>();
-    let exportedNames: Set<TSESTree.Node> | undefined;
-    let references: Map<TSESTree.Node, TSESLint.Scope.Reference> | undefined;
+
+    // Looking a name up from the scope of its node instead would find variables
+    // in a function's body for names in the function's signature.
+    const references = new Map(
+      sourceCode.scopeManager?.scopes.flatMap(scope =>
+        scope.references.map(reference => [reference.identifier, reference]),
+      ),
+    );
+
+    const separatelyExportedNames = new Set(
+      [...references.keys()]
+        .filter(isSeparateExport)
+        .flatMap(getDefinitions)
+        .map(definition => definition.name),
+    );
 
     return defineRuleListener({
       Program: visitContainer,
     });
 
     function visitContainer(container: Container): void {
+      const exportsImplicitly =
+        !isGlobalScript(container) && hasImplicitExports(container);
+
       for (const statement of container.body) {
         switch (statement.type) {
           case AST_NODE_TYPES.ExportDefaultDeclaration:
@@ -99,12 +103,7 @@ export default createRule<[], MessageIds>({
             break;
 
           default:
-            if (
-              // `declare module '...'` has its own exports
-              (statement.type === AST_NODE_TYPES.TSModuleDeclaration &&
-                statement.id.type === AST_NODE_TYPES.Literal) ||
-              (!isGlobalScript(container) && hasImplicitExports(container))
-            ) {
+            if (exportsImplicitly || isAmbientModule(statement)) {
               visit(statement);
             }
             break;
@@ -112,11 +111,7 @@ export default createRule<[], MessageIds>({
       }
     }
 
-    /**
-     * Checks the types written in an exported declaration or expression.
-     * This only follows syntax whose type is written in the source, and
-     * intentionally doesn't try to infer any other types.
-     */
+    /** Checks the types written in an export, without inferring any others. */
     function visit(node: TSESTree.Node | null | undefined): void {
       if (!node || visitedNodes.has(node)) {
         return;
@@ -193,6 +188,7 @@ export default createRule<[], MessageIds>({
           break;
 
         case AST_NODE_TYPES.TSInterfaceDeclaration:
+        case AST_NODE_TYPES.TSTypeAliasDeclaration:
           visitType(node);
           break;
 
@@ -205,10 +201,6 @@ export default createRule<[], MessageIds>({
         case AST_NODE_TYPES.TSNonNullExpression:
         case AST_NODE_TYPES.TSSatisfiesExpression:
           visit(node.expression);
-          break;
-
-        case AST_NODE_TYPES.TSTypeAliasDeclaration:
-          visitType(node, { inAlias: true });
           break;
 
         case AST_NODE_TYPES.VariableDeclaration:
@@ -254,7 +246,6 @@ export default createRule<[], MessageIds>({
             )
           : [];
 
-      // `() => () => ...`
       if (doesImmediatelyReturnFunctionExpression({ node, returns })) {
         visit(node.body);
         returns.forEach(({ argument }) => visit(argument));
@@ -264,7 +255,7 @@ export default createRule<[], MessageIds>({
     function isOverloadImplementation(
       node: TSESTree.FunctionDeclaration,
     ): boolean {
-      // Unlike `hasOverloadSignatures`, this doesn't search the whole file, but
+      // `hasOverloadSignatures` doesn't support functions in `switch` cases, but
       // `export default function () {}` doesn't declare a variable.
       return node.id
         ? sourceCode
@@ -279,13 +270,13 @@ export default createRule<[], MessageIds>({
     }
 
     function visitSignature(node: Signature, position?: TypePosition): void {
-      const signature = { ...position, inSignature: true };
-
       visitType(node.typeParameters, { ...position, inSignature: false });
+
+      position = { ...position, inSignature: true };
       for (const param of node.params) {
-        visitParameter(param, signature);
+        visitParameter(param, position);
       }
-      visitType(node.returnType, signature);
+      visitType(node.returnType, position);
     }
 
     function visitParameter(
@@ -312,19 +303,10 @@ export default createRule<[], MessageIds>({
     ): void {
       visitType(node.typeParameters);
 
-      if (node.superClass) {
-        const name = getLeftmostName(node.superClass);
-        if (name) {
-          // Values such as `const Base = mixin()` aren't types to be exported
-          checkDefinitions(
-            getDefinitions(name).filter(
-              definition => definition.isTypeDefinition,
-            ),
-            'requireTypeExport',
-          );
-        } else {
-          visit(node.superClass);
-        }
+      if (node.superClass && getLeftmostName(node.superClass)) {
+        checkName(node.superClass, 'requireTypeExport');
+      } else {
+        visit(node.superClass);
       }
 
       visitType(node.superTypeArguments);
@@ -345,8 +327,13 @@ export default createRule<[], MessageIds>({
 
         case AST_NODE_TYPES.MethodDefinition:
         case AST_NODE_TYPES.TSAbstractMethodDefinition:
-          if (element.kind === 'constructor') {
-            // Parameter properties are visible even if the constructor isn't
+          if (
+            isPrivate(element) ||
+            (element.type === AST_NODE_TYPES.MethodDefinition &&
+              element.value.type === AST_NODE_TYPES.FunctionExpression &&
+              hasOverloadSignatures(element, context))
+          ) {
+            // Parameter properties are visible even if their constructor isn't
             for (const param of element.value.params) {
               if (
                 param.type === AST_NODE_TYPES.TSParameterProperty &&
@@ -355,16 +342,7 @@ export default createRule<[], MessageIds>({
                 visitParameter(param);
               }
             }
-          }
-
-          if (
-            !isPrivate(element) &&
-            !(
-              element.type === AST_NODE_TYPES.MethodDefinition &&
-              element.value.type === AST_NODE_TYPES.FunctionExpression &&
-              hasOverloadSignatures(element, context)
-            )
-          ) {
+          } else {
             visit(element.value);
           }
           break;
@@ -375,10 +353,6 @@ export default createRule<[], MessageIds>({
       }
     }
 
-    /**
-     * Checks every name in a type. Types that aren't handled individually just
-     * have all of their children checked.
-     */
     function visitType(
       node: TSESTree.Node | null | undefined,
       position: TypePosition = {},
@@ -403,7 +377,7 @@ export default createRule<[], MessageIds>({
 
         case AST_NODE_TYPES.TSConditionalType:
           visitType(node.checkType, position);
-          visitType(node.extendsType, { ...position, inExtendsClause: true });
+          visitType(node.extendsType, { inExtendsClause: true });
           visitType(node.trueType, position);
           visitType(node.falseType, position);
           return;
@@ -421,7 +395,7 @@ export default createRule<[], MessageIds>({
 
         case AST_NODE_TYPES.TSTypeQuery:
           // `type Value = typeof value` is how a value's type gets a name
-          if (!position.inAlias) {
+          if (!isInTypeAlias(node)) {
             checkName(node.exprName, 'requireTypeQueryExport');
           }
           break;
@@ -441,17 +415,20 @@ export default createRule<[], MessageIds>({
       }
     }
 
-    function checkName(node: TSESTree.Node, messageId: MessageIds): void {
-      const name = getLeftmostName(node);
-      if (name) {
-        checkDefinitions(getDefinitions(name), messageId);
-      }
-    }
-
-    function checkDefinitions(
-      definitions: TSESLint.Scope.Definition[],
-      messageId: MessageIds,
+    function checkName(
+      node: TSESTree.Node,
+      messageId: 'requireTypeExport' | 'requireTypeQueryExport',
     ): void {
+      const name = getLeftmostName(node);
+      if (!name) {
+        return;
+      }
+
+      const definitions = getDefinitions(name).filter(
+        definition =>
+          // A class can extend a value that isn't a type, as in `const Base = mixin()`
+          definition.isTypeDefinition || messageId === 'requireTypeQueryExport',
+      );
       const id = definitions.at(0)?.name;
       if (id?.type !== AST_NODE_TYPES.Identifier || checkedNames.has(id)) {
         return;
@@ -465,7 +442,7 @@ export default createRule<[], MessageIds>({
         })
       ) {
         context.report({
-          // The node also includes the type annotation of a variable
+          // The range of a variable's name includes its type annotation
           loc: nullThrows(
             sourceCode.getFirstToken(id),
             NullThrowsReasons.MissingToken('name', id.type),
@@ -476,24 +453,21 @@ export default createRule<[], MessageIds>({
       }
     }
 
-    /**
-     * Gets the definitions an identifier refers to, leaving out any merged
-     * values if it refers to a type, and the other way around.
-     */
     function getDefinitions(
       node: TSESTree.Identifier,
     ): TSESLint.Scope.Definition[] {
-      const reference = getReferences().get(node);
+      const reference = references.get(node);
       if (!reference) {
         return [];
       }
 
-      // Type-only exports can also be used for `typeof` a value, but scope
-      // analysis only resolves them to types.
+      // `export type { value }` allows `typeof value`, but its reference only
+      // resolves to types.
       if (node.parent.type === AST_NODE_TYPES.ExportSpecifier) {
         return ASTUtils.findVariable(reference.from, node.name)?.defs ?? [];
       }
 
+      // Types and values with the same name are merged into one variable
       return (
         reference.resolved?.defs.filter(
           definition =>
@@ -503,39 +477,6 @@ export default createRule<[], MessageIds>({
       );
     }
 
-    /**
-     * Looking a name up from the scope of its node instead would find variables
-     * in a function's body for names in the function's signature.
-     */
-    function getReferences(): Map<TSESTree.Node, TSESLint.Scope.Reference> {
-      references ??= new Map(
-        sourceCode.scopeManager?.scopes.flatMap(scope =>
-          scope.references.map(reference => [reference.identifier, reference]),
-        ),
-      );
-      return references;
-    }
-
-    /** Gets the declared names that are exported separately, as in `export { name }`. */
-    function getExportedNames(): Set<TSESTree.Node> {
-      if (!exportedNames) {
-        exportedNames = new Set();
-        for (const node of getReferences().keys()) {
-          if (
-            node.type === AST_NODE_TYPES.Identifier &&
-            (node.parent.type === AST_NODE_TYPES.ExportSpecifier ||
-              node.parent.type === AST_NODE_TYPES.ExportDefaultDeclaration ||
-              node.parent.type === AST_NODE_TYPES.TSExportAssignment)
-          ) {
-            for (const definition of getDefinitions(node)) {
-              exportedNames.add(definition.name);
-            }
-          }
-        }
-      }
-      return exportedNames;
-    }
-
     function isExported(
       definition: TSESLint.Scope.Definition,
       container: Container,
@@ -543,14 +484,11 @@ export default createRule<[], MessageIds>({
       return (
         isGlobalScript(container) ||
         hasImplicitExports(container) ||
-        getExportedNames().has(definition.name)
+        separatelyExportedNames.has(definition.name)
       );
     }
 
-    /**
-     * Files without any imports or exports aren't modules, so everything that
-     * they declare is global.
-     */
+    /** Everything declared in a file without imports or exports is global. */
     function isGlobalScript(container: Container): boolean {
       return container.type === AST_NODE_TYPES.Program && !isModule;
     }
@@ -562,61 +500,77 @@ export default createRule<[], MessageIds>({
     function hasImplicitExports(container: Container): boolean {
       let result = implicitExports.get(container);
       if (result == null) {
-        result = isAmbient(container) && !container.body.some(isExplicitExport);
+        result =
+          isAmbient(container) && !container.body.some(preventsImplicitExports);
         implicitExports.set(container, result);
       }
       return result;
     }
 
     function isAmbient(container: Container): boolean {
-      let current: TSESTree.Node | undefined = container;
-      while (current) {
-        if (
-          current.type === AST_NODE_TYPES.TSModuleDeclaration &&
-          current.declare
-        ) {
-          return true;
-        }
-        current = current.parent;
-      }
-      return isDefinitionFile(context.filename);
+      return (
+        isDefinitionFile(context.filename) ||
+        sourceCode
+          .getAncestors(container)
+          .some(
+            ancestor =>
+              ancestor.type === AST_NODE_TYPES.TSModuleDeclaration &&
+              ancestor.declare,
+          )
+      );
+    }
+
+    function isInTypeAlias(node: TSESTree.Node): boolean {
+      return sourceCode
+        .getAncestors(node)
+        .some(
+          ancestor => ancestor.type === AST_NODE_TYPES.TSTypeAliasDeclaration,
+        );
     }
   },
 });
 
 /**
- * Gets the file or namespace that a declaration is directly inside of. There
- * isn't one if the declaration is already in an `export`, or if its name can't
- * be exported, such as for type parameters and imports.
+ * Gets the file or namespace directly around a declaration, if the declaration
+ * could be exported from it but isn't already in an `export`.
  */
 function getContainer(
   definition: TSESLint.Scope.Definition,
 ): Container | undefined {
-  const container = getDeclaration(definition)?.parent;
+  if (
+    definition.type === DefinitionType.ImportBinding ||
+    definition.type === DefinitionType.Parameter
+  ) {
+    return undefined;
+  }
 
-  return container?.type === AST_NODE_TYPES.Program ||
-    container?.type === AST_NODE_TYPES.TSModuleBlock
+  const container =
+    definition.type === DefinitionType.Variable
+      ? definition.parent.parent
+      : definition.node.parent;
+
+  return container.type === AST_NODE_TYPES.Program ||
+    container.type === AST_NODE_TYPES.TSModuleBlock
     ? container
     : undefined;
 }
 
-function getDeclaration(
-  definition: TSESLint.Scope.Definition,
-): TSESTree.Node | undefined {
-  switch (definition.type) {
-    case DefinitionType.ClassName:
-    case DefinitionType.FunctionName:
-    case DefinitionType.TSEnumName:
-    case DefinitionType.TSModuleName:
-    case DefinitionType.Type:
-      return definition.node;
+/** Matches the names in `export { a }`, `export default a`, and `export = a`. */
+function isSeparateExport(node: TSESTree.Node): node is TSESTree.Identifier {
+  return (
+    node.type === AST_NODE_TYPES.Identifier &&
+    (node.parent.type === AST_NODE_TYPES.ExportSpecifier ||
+      node.parent.type === AST_NODE_TYPES.ExportDefaultDeclaration ||
+      node.parent.type === AST_NODE_TYPES.TSExportAssignment)
+  );
+}
 
-    case DefinitionType.Variable:
-      return definition.parent;
-
-    default:
-      return undefined;
-  }
+/** Matches `declare module '...'`. */
+function isAmbientModule(node: TSESTree.Node): boolean {
+  return (
+    node.type === AST_NODE_TYPES.TSModuleDeclaration &&
+    node.id.type === AST_NODE_TYPES.Literal
+  );
 }
 
 function isModuleSyntax(node: TSESTree.Node): boolean {
@@ -639,7 +593,7 @@ function isModuleSyntax(node: TSESTree.Node): boolean {
   }
 }
 
-function isExplicitExport(node: TSESTree.Node): boolean {
+function preventsImplicitExports(node: TSESTree.Node): boolean {
   switch (node.type) {
     case AST_NODE_TYPES.ExportAllDeclaration:
     case AST_NODE_TYPES.TSExportAssignment:
@@ -660,9 +614,6 @@ function isExplicitExport(node: TSESTree.Node): boolean {
   }
 }
 
-/**
- * Gets `A` from `A`, `A.B`, or `A.B.C`.
- */
 function getLeftmostName(node: TSESTree.Node): TSESTree.Identifier | undefined {
   switch (node.type) {
     case AST_NODE_TYPES.Identifier:
