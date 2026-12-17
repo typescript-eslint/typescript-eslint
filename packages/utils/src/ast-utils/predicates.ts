@@ -117,12 +117,14 @@ export const isConstructor = isNodeOfTypeWithConditions(
   { kind: 'constructor' },
 );
 
+export type SetterNode = { kind: 'set' } & (
+  TSESTree.MethodDefinition | TSESTree.Property
+);
+
 /**
  * Checks if a node is a setter method.
  */
-export function isSetter(
-  node: TSESTree.Node | undefined,
-): node is { kind: 'set' } & (TSESTree.MethodDefinition | TSESTree.Property) {
+export function isSetter(node: TSESTree.Node | undefined): node is SetterNode {
   return (
     !!node &&
     (node.type === AST_NODE_TYPES.MethodDefinition ||

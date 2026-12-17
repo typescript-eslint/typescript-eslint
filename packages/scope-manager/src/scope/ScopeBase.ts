@@ -127,7 +127,8 @@ function isTypeQualifiedNameVariable(variable: Variable): boolean {
 
 const generator = createIdGenerator();
 
-type VariableScope = FunctionScope | GlobalScope | ModuleScope | TSModuleScope;
+export type VariableScope =
+  FunctionScope | GlobalScope | ModuleScope | TSModuleScope;
 const VARIABLE_SCOPE_TYPES = new Set([
   ScopeType.classFieldInitializer,
   ScopeType.classStaticBlock,

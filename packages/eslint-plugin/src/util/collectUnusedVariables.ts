@@ -22,7 +22,7 @@ import {
   isTypeOnlyReference,
 } from './isTypeOnlyReference';
 
-interface VariableAnalysis {
+export interface VariableAnalysis {
   readonly unusedVariables: ReadonlySet<ScopeVariable>;
   readonly usedVariables: ReadonlySet<ScopeVariable>;
 }

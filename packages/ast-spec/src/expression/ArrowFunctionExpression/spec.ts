@@ -6,7 +6,7 @@ import type { BlockStatement } from '../../statement/BlockStatement/spec';
 import type { Expression } from '../../unions/Expression';
 import type { Parameter } from '../../unions/Parameter';
 
-interface ArrowFunctionExpressionBase extends BaseNode {
+export interface ArrowFunctionExpressionBase extends BaseNode {
   type: AST_NODE_TYPES.ArrowFunctionExpression;
   async: boolean;
   body: BlockStatement | Expression;

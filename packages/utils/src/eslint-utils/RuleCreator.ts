@@ -49,7 +49,7 @@ export interface RuleWithMetaAndName<
   name: string;
 }
 
-type RuleModuleWithName<
+export type RuleModuleWithName<
   MessageIds extends string,
   Options extends readonly unknown[] = [],
   Docs = unknown,
