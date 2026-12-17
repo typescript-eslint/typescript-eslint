@@ -96,13 +96,17 @@ export function createCircularInferenceChecker(
         case AST_NODE_TYPES.ClassDeclaration:
         case AST_NODE_TYPES.ClassExpression:
           addSources(
-            getDeclaredNames(node),
+            [...getDeclaredNames(node), getThisName(node.body)],
             node.superClass,
             node.superTypeArguments,
             // Members might be used without being mentioned by name, such as by
             // `value[key]`, a loop over an iterable, or `new`.
             ...node.body.body.map(getClassElementTypeSource),
           );
+          break;
+
+        case AST_NODE_TYPES.ObjectExpression:
+          addSources([getThisName(node)], ...node.properties);
           break;
 
         case AST_NODE_TYPES.ForInStatement:
@@ -195,12 +199,6 @@ export function createCircularInferenceChecker(
       }
     }
 
-    // `this` might refer to a class or object containing the variable, such as
-    // `[...this]` for a class whose `[Symbol.iterator]()` returns the variable.
-    if (containsUnnamedThis(init)) {
-      return true;
-    }
-
     // The variable's type is inferred from its value, so if its value's type is
     // in turn inferred from the variable, their names are all in the same cycle.
     const groups = new Set(
@@ -238,15 +236,6 @@ function getClassElementTypeSource(
   }
 }
 
-function containsUnnamedThis(node: TSESTree.Node): boolean {
-  return !!forEachChildESTree(
-    node,
-    descendant =>
-      descendant.type === AST_NODE_TYPES.ThisExpression &&
-      descendant.parent.type !== AST_NODE_TYPES.MemberExpression,
-  );
-}
-
 function getFunctionTypeSource(node: TSESTree.FunctionLike): TSESTree.Node {
   return node.returnType ?? node;
 }
@@ -275,6 +264,41 @@ function getMemberTypeSource(
     : node.value;
 }
 
+/**
+ * Gets a name that stands for all members of a class or object literal, which
+ * `this` can refer to without mentioning any of them by name.
+ */
+function getThisName(
+  node: TSESTree.ClassBody | TSESTree.ObjectExpression,
+): string {
+  return `this:${node.range[0]}`;
+}
+
+function getEnclosingThisName(
+  node: TSESTree.ThisExpression,
+): string | undefined {
+  for (
+    let current: TSESTree.Node | undefined = node.parent;
+    current;
+    current = current.parent
+  ) {
+    switch (current.type) {
+      case AST_NODE_TYPES.ClassBody:
+        return getThisName(current);
+      case AST_NODE_TYPES.FunctionDeclaration:
+      case AST_NODE_TYPES.FunctionExpression:
+        if (current.parent.type === AST_NODE_TYPES.MethodDefinition) {
+          continue;
+        }
+        return current.parent.type === AST_NODE_TYPES.Property &&
+          current.parent.parent.type === AST_NODE_TYPES.ObjectExpression
+          ? getThisName(current.parent.parent)
+          : undefined;
+    }
+  }
+  return undefined;
+}
+
 function getMentionedName(node: TSESTree.Node): string | undefined {
   switch (node.type) {
     case AST_NODE_TYPES.Identifier:
@@ -282,6 +306,11 @@ function getMentionedName(node: TSESTree.Node): string | undefined {
       return node.name;
     case AST_NODE_TYPES.Literal:
       return typeof node.value === 'string' ? node.value : undefined;
+    case AST_NODE_TYPES.ThisExpression:
+      // `this.name` already mentions `name`, but `[...this]` might use any member.
+      return node.parent.type === AST_NODE_TYPES.MemberExpression
+        ? undefined
+        : getEnclosingThisName(node);
     case AST_NODE_TYPES.TemplateLiteral:
       return node.expressions.length ? undefined : node.quasis[0].value.raw;
     default:

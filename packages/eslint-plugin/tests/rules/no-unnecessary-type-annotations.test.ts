@@ -1237,6 +1237,37 @@ class Pages {
   }
 }
     `,
+    `
+class Pages {
+  *[Symbol.iterator]() {
+    const total: number = this.count();
+    yield total;
+  }
+  count() {
+    return [...this].length;
+  }
+}
+    `,
+    `
+const pages = {
+  *[Symbol.iterator]() {
+    const total: number = this.count();
+    yield total;
+  },
+  count() {
+    return [...this].length;
+  },
+};
+    `,
+    `
+class Pages {
+  *[Symbol.iterator]() {
+    const total: number = this.count();
+    yield total;
+  }
+  count = () => [...this].length;
+}
+    `,
   ],
 
   invalid: [
@@ -3133,6 +3164,101 @@ class Pages {
   count() {
     const total = this.size;
     return total;
+  }
+}
+      `,
+    },
+    {
+      code: `
+class Pages {
+  *[Symbol.iterator]() {
+    const total: number = this.count();
+    yield total;
+  }
+  count() {
+    return [1, 2].map(function () {
+      return [this];
+    }).length;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 16,
+          endColumn: 24,
+          endLine: 4,
+          line: 4,
+          messageId: 'unnecessaryTypeAnnotation',
+        },
+      ],
+      output: `
+class Pages {
+  *[Symbol.iterator]() {
+    const total = this.count();
+    yield total;
+  }
+  count() {
+    return [1, 2].map(function () {
+      return [this];
+    }).length;
+  }
+}
+      `,
+    },
+    {
+      code: `
+declare function count(values: unknown[]): number;
+const total: number = count([this]);
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 20,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryTypeAnnotation',
+        },
+      ],
+      output: `
+declare function count(values: unknown[]): number;
+const total = count([this]);
+      `,
+    },
+    {
+      code: `
+class Pages {
+  *[Symbol.iterator]() {
+    const total: number = this.count();
+    yield total;
+  }
+  count() {
+    function getSelf(this: unknown) {
+      return [this];
+    }
+    return getSelf.length;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 16,
+          endColumn: 24,
+          endLine: 4,
+          line: 4,
+          messageId: 'unnecessaryTypeAnnotation',
+        },
+      ],
+      output: `
+class Pages {
+  *[Symbol.iterator]() {
+    const total = this.count();
+    yield total;
+  }
+  count() {
+    function getSelf(this: unknown) {
+      return [this];
+    }
+    return getSelf.length;
   }
 }
       `,
