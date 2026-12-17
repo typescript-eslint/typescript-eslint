@@ -320,6 +320,7 @@ function getTsLibFolder(): string {
 }
 
 // `ts.libMap` only has TS 6's libs and native has no equivalent, so resolve each lib name from TS 7's tsconfig schema
+// https://github.com/microsoft/TypeScript/issues/29258#issuecomment-451541113
 function applyTs7LibChanges(libMap: Map<string, string>): void {
   const libNames =
     tsconfigSchema.definitions.compilerOptions.properties.lib.anyOf[0]?.items
