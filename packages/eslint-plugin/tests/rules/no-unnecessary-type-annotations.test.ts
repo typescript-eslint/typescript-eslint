@@ -1172,6 +1172,38 @@ interface Texts {
 declare const texts: Texts;
 const value: string = texts.first;
     `,
+    `
+class Box {
+  text = [value][0];
+}
+declare const box: Box;
+declare const key: keyof Box;
+const value: string = box[key];
+    `,
+    `
+namespace Texts {
+  export const first = () => value;
+}
+declare const key: keyof typeof Texts;
+const value: string = Texts[key]();
+    `,
+    `
+function subscribe<T extends object>(listener: (value: T) => void) {
+  subscribe((value: T) => {});
+}
+    `,
+    `
+class Emitter {
+  on<T>(listener: (value: T) => void) {
+    this.on((value: T) => {});
+  }
+}
+    `,
+    `
+var text: string = 'abc';
+for (var text of text) {
+}
+    `,
   ],
 
   invalid: [
@@ -2760,7 +2792,7 @@ const negative = -copy;
       code: `
 class Session {
   id = 1;
-  save() {
+  save(): number {
     return session.id;
   }
 }
@@ -2778,7 +2810,7 @@ const session: Session = new Session();
       output: `
 class Session {
   id = 1;
-  save() {
+  save(): number {
     return session.id;
   }
 }
@@ -2968,6 +3000,79 @@ class Person {
   accessor text: string = [value][0];
 }
 const value = new Person().text;
+      `,
+    },
+    {
+      code: `
+function run<T>(items: T[]) {
+  items.forEach((item: T) => {});
+}
+      `,
+      errors: [
+        {
+          column: 22,
+          endColumn: 25,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryParameterTypeAnnotation',
+        },
+      ],
+      output: `
+function run<T>(items: T[]) {
+  items.forEach((item) => {});
+}
+      `,
+    },
+    {
+      code: `
+function run(callback: (value: string) => void) {
+  run((value: string) => {});
+}
+      `,
+      errors: [
+        {
+          column: 13,
+          endColumn: 21,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryParameterTypeAnnotation',
+        },
+      ],
+      output: `
+function run(callback: (value: string) => void) {
+  run((value) => {});
+}
+      `,
+    },
+    {
+      code: `
+declare function log(value: unknown): void;
+class Box {
+  static {
+    log(value);
+  }
+  text = 1;
+}
+const value: number = new Box().text;
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 20,
+          endLine: 9,
+          line: 9,
+          messageId: 'unnecessaryTypeAnnotation',
+        },
+      ],
+      output: `
+declare function log(value: unknown): void;
+class Box {
+  static {
+    log(value);
+  }
+  text = 1;
+}
+const value = new Box().text;
       `,
     },
   ],

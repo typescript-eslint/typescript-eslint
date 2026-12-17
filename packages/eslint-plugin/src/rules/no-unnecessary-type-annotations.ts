@@ -292,10 +292,12 @@ export default createRule<[], MessageIds>({
       return (
         parent.type === AST_NODE_TYPES.ForOfStatement &&
         parent.left.type === AST_NODE_TYPES.VariableDeclaration &&
-        isRequiredForControlFlow(
-          services.getTypeAtLocation(parent.left.declarations[0].id),
-          sourceCode.getDeclaredVariables(parent.left),
-        )
+        // The same `var` might be declared by multiple loops over each other.
+        (parent.left.kind === 'var' ||
+          isRequiredForControlFlow(
+            services.getTypeAtLocation(parent.left.declarations[0].id),
+            sourceCode.getDeclaredVariables(parent.left),
+          ))
       );
     }
 
@@ -375,6 +377,21 @@ export default createRule<[], MessageIds>({
         parent.arguments.length > 1 &&
         !node.params.some(isMissingAnnotation) &&
         signatures.some(hasTypeParameters)
+      ) {
+        return [];
+      }
+
+      // Functions calling themselves use their own type parameters by name, which
+      // wouldn't be inferred without an annotation.
+      if (
+        signatures.some(
+          signature =>
+            hasTypeParameters(signature) &&
+            ts.findAncestor(
+              services.esTreeNodeToTSNodeMap.get(node),
+              ancestor => ancestor === signature.declaration,
+            ),
+        )
       ) {
         return [];
       }

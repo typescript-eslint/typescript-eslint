@@ -99,7 +99,9 @@ export function createCircularInferenceChecker(
             getDeclaredNames(node),
             node.superClass,
             node.superTypeArguments,
-            ...node.body.body.filter(isUsedWithoutName),
+            // Members might be used without being mentioned by name, such as by
+            // `value[key]`, a loop over an iterable, or `new`.
+            ...node.body.body.map(getClassElementTypeSource),
           );
           break;
 
@@ -135,6 +137,10 @@ export function createCircularInferenceChecker(
         case AST_NODE_TYPES.TSMethodSignature:
         case AST_NODE_TYPES.TSPropertySignature:
           addSources(getMentionedNames(node.key), node);
+          break;
+
+        case AST_NODE_TYPES.TSModuleDeclaration:
+          addSources(getMentionedNames(node.id), node.body);
           break;
 
         case AST_NODE_TYPES.TSTypeParameter:
@@ -213,6 +219,19 @@ function addToSet<Key, Value>(
   }
 }
 
+function getClassElementTypeSource(
+  member: TSESTree.ClassElement,
+): TSESTree.Node | null | undefined {
+  switch (member.type) {
+    case AST_NODE_TYPES.StaticBlock:
+      return undefined;
+    case AST_NODE_TYPES.TSIndexSignature:
+      return member;
+    default:
+      return getMemberTypeSource(member);
+  }
+}
+
 function getFunctionTypeSource(node: TSESTree.FunctionLike): TSESTree.Node {
   return node.returnType ?? node;
 }
@@ -250,24 +269,5 @@ function getMentionedName(node: TSESTree.Node): string | undefined {
       return typeof node.value === 'string' ? node.value : undefined;
     default:
       return undefined;
-  }
-}
-
-/**
- * Whether a class member might be used without its name being mentioned, such as
- * `[Symbol.iterator]()` by a loop or `constructor()` by `new`.
- */
-function isUsedWithoutName(member: TSESTree.ClassElement): boolean {
-  switch (member.type) {
-    case AST_NODE_TYPES.StaticBlock:
-      return false;
-    case AST_NODE_TYPES.TSIndexSignature:
-      return true;
-    default:
-      return (
-        member.computed ||
-        getMentionedName(member.key) == null ||
-        getMentionedName(member.key) === 'constructor'
-      );
   }
 }
