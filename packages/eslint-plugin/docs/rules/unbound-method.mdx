@@ -112,7 +112,9 @@ This rule doesn't report referencing a member declared as a function-typed prope
 TypeScript doesn't check that implementations keep that promise, so a method that uses `this` can implement such a member and crash when called unbound.
 This option reports those implementations: class members implementing or overriding a member of a base type, object literal members with a contextual type, and functions assigned to class properties.
 
-Functions that don't use `this` are never reported.
+Only non-arrow functions that use `this` or `super`, or that declare a `this` parameter other than `this: void`, are reported.
+Object literals whose contextual type includes [`ThisType<T>`](https://www.typescriptlang.org/docs/handbook/utility-types.html#thistypetype) are skipped, since that marker says the functions will be called with a `this` value.
+With `ignoreStatic`, static members aren't checked either.
 
 <Tabs>
 <TabItem value="❌ Incorrect">

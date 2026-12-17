@@ -155,7 +155,7 @@ export default createRule<Options, MessageIds>({
     messages: {
       unbound: BASE_MESSAGE,
       unboundImplementation:
-        "'{{ name }}' uses `this`, but '{{ typeName }}' declares it as a function that can be called without its object, so it may be called unbound. Use an arrow function, or declare it as a method that can use `this`.",
+        "This function depends on `this`, but '{{ typeName }}' declares '{{ name }}' as a function that can be called without its object, so it may be called unbound. Use an arrow function, or declare '{{ name }}' as a method that can use `this`.",
       unboundWithoutThisAnnotation: `${BASE_MESSAGE}\nIf a function does not access \`this\`, it can be annotated with \`this: void\`.`,
     },
     schema: [
@@ -376,7 +376,11 @@ export default createRule<Options, MessageIds>({
         return true;
       }
 
-      if (!declarations.some(isPropertyLikeDeclaration)) {
+      // Members of mapped types such as `Record<K, V>` have no declarations
+      if (
+        declarations.length &&
+        !declarations.some(isPropertyLikeDeclaration)
+      ) {
         return false;
       }
 
@@ -553,25 +557,40 @@ export default createRule<Options, MessageIds>({
         return;
       }
 
-      const tsProperty = services.esTreeNodeToTSNodeMap.get(property);
+      // An `init` property of an object literal (not a destructuring pattern)
+      const tsProperty = services.esTreeNodeToTSNodeMap.get(property) as
+        ts.MethodDeclaration | ts.PropertyAssignment;
       const memberSymbol = getNamedMemberSymbol(tsProperty.name);
       if (!memberSymbol) {
         return;
       }
 
-      for (const part of tsutils.unionConstituents(contextualType)) {
-        const symbol = tsutils.getPropertyOfType(
-          part,
-          memberSymbol.escapedName,
-        );
-        if (symbol && isBoundStyleMember(symbol, tsProperty)) {
-          reportImplementation(property.key, memberSymbol, part);
-          return;
-        }
+      // The literal may be any of a union's constituents (e.g. a discriminated
+      // union member that declares this member as a method), so only report
+      // if every constituent with the member declares it as bound
+      const candidates = tsutils
+        .unionConstituents(contextualType)
+        .flatMap(part => {
+          const symbol = tsutils.getPropertyOfType(
+            part,
+            memberSymbol.escapedName,
+          );
+          return symbol ? [{ type: part, symbol }] : [];
+        });
+      if (
+        candidates.length &&
+        candidates.every(({ symbol }) => isBoundStyleMember(symbol, tsProperty))
+      ) {
+        reportImplementation(property.key, memberSymbol, candidates[0].type);
       }
     }
 
     function checkAssignment(left: TSESTree.MemberExpression): void {
+      // A computed identifier key resolves to the variable, not the member
+      if (left.computed && left.property.type !== AST_NODE_TYPES.Literal) {
+        return;
+      }
+
       const symbol = services.getSymbolAtLocation(left.property);
       if (!symbol) {
         return;
@@ -588,6 +607,11 @@ export default createRule<Options, MessageIds>({
         );
       if (
         !classMemberDeclaration ||
+        (ignoreStatic &&
+          tsutils.includesModifier(
+            getModifiers(classMemberDeclaration),
+            ts.SyntaxKind.StaticKeyword,
+          )) ||
         !isBoundStyleMember(symbol, services.esTreeNodeToTSNodeMap.get(left))
       ) {
         return;
@@ -608,8 +632,10 @@ export default createRule<Options, MessageIds>({
         return;
       }
 
-      const { parent } = node;
-      switch (parent.type) {
+      // The function may be wrapped, e.g. `cond ? function () {} : other`
+      const expression = skipTransparentWrappers(node);
+      const { parent } = expression;
+      switch (parent?.type) {
         case AST_NODE_TYPES.MethodDefinition:
           if (parent.kind === 'method') {
             checkClassMember(parent);
@@ -622,14 +648,19 @@ export default createRule<Options, MessageIds>({
           return;
 
         case AST_NODE_TYPES.Property:
-          if (parent.kind === 'init' && parent.value === node) {
+          if (
+            parent.kind === 'init' &&
+            parent.value === expression &&
+            parent.parent.type === AST_NODE_TYPES.ObjectExpression
+          ) {
             checkObjectProperty(parent, parent.parent);
           }
           return;
 
         case AST_NODE_TYPES.AssignmentExpression:
           if (
-            parent.operator === '=' &&
+            parent.right === expression &&
+            ['&&=', '=', '??=', '||='].includes(parent.operator) &&
             parent.left.type === AST_NODE_TYPES.MemberExpression
           ) {
             checkAssignment(parent.left);
@@ -803,6 +834,37 @@ function getMemberName(checker: ts.TypeChecker, symbol: ts.Symbol): string {
   return name.startsWith('__@') ? checker.symbolToString(symbol) : name;
 }
 
+/**
+ * Returns the outermost expression that evaluates to `node` (or might),
+ * without changing it, e.g. `(cond ? node : other) as Type`.
+ */
+function skipTransparentWrappers(node: TSESTree.Node): TSESTree.Node {
+  let current = node;
+  while (current.parent && isTransparentWrapper(current.parent, current)) {
+    current = current.parent;
+  }
+  return current;
+}
+
+function isTransparentWrapper(
+  parent: TSESTree.Node,
+  child: TSESTree.Node,
+): boolean {
+  switch (parent.type) {
+    case AST_NODE_TYPES.LogicalExpression:
+    case AST_NODE_TYPES.TSAsExpression:
+    case AST_NODE_TYPES.TSNonNullExpression:
+    case AST_NODE_TYPES.TSSatisfiesExpression:
+    case AST_NODE_TYPES.TSTypeAssertion:
+      return true;
+
+    case AST_NODE_TYPES.ConditionalExpression:
+      return parent.test !== child;
+  }
+
+  return false;
+}
+
 type ThisParameterKind = 'none' | 'other' | 'void';
 
 function getThisParameterKind(
@@ -818,11 +880,13 @@ function getThisParameterKind(
     return 'none';
   }
 
+  // `this: void` and `this: undefined` both mean "callable without an object"
   return param.type &&
-    tsutils.isTypeFlagSet(
-      checker.getTypeAtLocation(param.type),
-      ts.TypeFlags.Void,
-    )
+    tsutils
+      .unionConstituents(checker.getTypeAtLocation(param.type))
+      .every(part =>
+        tsutils.isTypeFlagSet(part, ts.TypeFlags.Undefined | ts.TypeFlags.Void),
+      )
     ? 'void'
     : 'other';
 }

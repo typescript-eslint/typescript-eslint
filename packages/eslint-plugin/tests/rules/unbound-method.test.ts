@@ -3724,11 +3724,72 @@ class Example {
   other?: () => void;
   constructor() {
     this.other = this.bound;
-    this.bound ||= function () {
+    this.other += function () {
       return this;
     };
   }
 }
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+type Discriminated =
+  { kind: 'bound'; method: () => void } | { kind: 'unbound'; method(): void };
+const value: Discriminated = {
+  kind: 'unbound',
+  method() {
+    return this;
+  },
+};
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+type Either = { method: () => void } | { method: (this: { x: 1 }) => void };
+const value: Either = {
+  method() {
+    return this;
+  },
+};
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => number;
+}
+class Example implements Foo {
+  bound(this: undefined) {
+    return 3;
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+class Example {
+  static bound?: () => void;
+}
+Example.bound = function () {
+  return this;
+};
+      `,
+      options: [{ checkImplementations: true, ignoreStatic: true }],
+    },
+    {
+      code: `
+class Example {
+  bound?: () => void;
+}
+declare const example: Example;
+declare const key: 'bound';
+example[key] = function () {
+  return this;
+};
       `,
       options: [{ checkImplementations: true }],
     },
@@ -4632,6 +4693,141 @@ class Example implements Foo {
           tsconfigRootDir: path.join(rootDir, 'unstrict'),
         },
       },
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+const value: Record<'bound', () => number> = {
+  bound() {
+    return this.bound();
+  },
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Record<"bound", () => number>' },
+          endColumn: 8,
+          endLine: 3,
+          line: 3,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => number;
+}
+declare const condition: boolean;
+const value: Foo = {
+  bound: condition
+    ? function () {
+        return this.bound();
+      }
+    : () => 1,
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Foo' },
+          endColumn: 8,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+class Example {
+  bound = (): unknown => 1;
+}
+class Derived extends Example {
+  override bound = function () {
+    return this;
+  } as () => unknown;
+}
+      `,
+      errors: [
+        {
+          column: 12,
+          data: { name: 'bound', typeName: 'Example' },
+          endColumn: 17,
+          endLine: 6,
+          line: 6,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+class Example {
+  bound?: () => void;
+  constructor() {
+    this.bound ||= function () {
+      console.log(this);
+    };
+  }
+}
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { name: 'bound', typeName: 'Example' },
+          endColumn: 15,
+          endLine: 5,
+          line: 5,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+class Example {
+  static bound?: () => void;
+}
+Example.bound = function () {
+  return this;
+};
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { name: 'bound', typeName: 'Example' },
+          endColumn: 14,
+          endLine: 5,
+          line: 5,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+class Example {
+  bound?: () => void;
+}
+declare const example: Example;
+example['bound'] = function () {
+  return this;
+};
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { name: 'bound', typeName: 'Example' },
+          endColumn: 17,
+          endLine: 6,
+          line: 6,
+          messageId: 'unboundImplementation',
+        },
+      ],
       options: [{ checkImplementations: true }],
     },
   ],
