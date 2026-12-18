@@ -48,7 +48,7 @@
     "@babel/core": "^8.1.0",
     "@babel/eslint-parser": "^8.1.2",
     "@babel/parser": "^8.1.0",
-    "@microsoft/api-extractor": "^7.60.1",
+    "@microsoft/api-extractor": "^7.61.0",
     "@typescript-eslint/typescript-estree": "workspace:*",
     "@typescript/native": "catalog:",
     "@vitest/pretty-format": "catalog:",
