@@ -420,19 +420,20 @@ takes(g);
     // Unions with `void` only accept anything when the rest awaits to `void`
     {
       code: `
+type MaybeString = string | void;
 declare function takes(cb: (x: any) => void): void;
-takes((x: string | void) => {});
+takes((x: MaybeString) => {});
       `,
       errors: [
         {
           column: 8,
           data: {
-            declared: 'void | string',
+            declared: 'MaybeString',
             location: '',
           },
-          endColumn: 24,
-          endLine: 3,
-          line: 3,
+          endColumn: 22,
+          endLine: 4,
+          line: 4,
           messageId: 'unsafeParameter',
           suggestions: [
             {
@@ -441,6 +442,7 @@ takes((x: string | void) => {});
               },
               messageId: 'suggestUnknown',
               output: `
+type MaybeString = string | void;
 declare function takes(cb: (x: any) => void): void;
 takes((x: unknown) => {});
       `,
@@ -2036,6 +2038,9 @@ type Callback1 = (x: any) => void;
 declare function myCallback1(x: string): void;
 myCallback1 satisfies Callback1;
       `,
+      dependencyConstraints: {
+        typescript: '4.9',
+      },
       errors: [
         {
           column: 1,
