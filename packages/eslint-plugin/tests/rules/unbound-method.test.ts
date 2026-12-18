@@ -1844,6 +1844,14 @@ const m = foo.m;
 declare const math: Pick<Math, 'floor'>;
 const floor = math.floor;
     `,
+    `
+declare const collator: Pick<Intl.Collator, 'compare'>;
+const { compare } = collator;
+    `,
+    `
+declare const formatter: Readonly<Intl.NumberFormat>;
+[1].map(formatter.format);
+    `,
   ],
   invalid: [
     {
@@ -3356,6 +3364,24 @@ const { m } = foo;
         {
           column: 9,
           endColumn: 10,
+          endLine: 6,
+          line: 6,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+interface Foo extends Array<number> {
+  m(): void;
+}
+declare const foo: Pick<Foo, 'm'>;
+const m = foo.m;
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 16,
           endLine: 6,
           line: 6,
           messageId: 'unboundWithoutThisAnnotation',

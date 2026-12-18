@@ -390,23 +390,20 @@ interface CheckMethodResult {
 /**
  * Mapped type properties have no `valueDeclaration`, and their declarations
  * still point at the original member when the mapped type changes its type.
+ *
+ * Methods from the default library are skipped, because some of them are safe to
+ * unbind and the mapped type no longer tells which type they came from.
  */
 function getMappedMethodDeclaration(symbol: ts.Symbol, program: ts.Program) {
-  const checker = program.getTypeChecker();
+  if (isSymbolFromDefaultLibrary(program, symbol)) {
+    return undefined;
+  }
   const declarations = symbol.getDeclarations() ?? [];
   return tsutils
-    .unionConstituents(checker.getTypeOfSymbol(symbol))
+    .unionConstituents(program.getTypeChecker().getTypeOfSymbol(symbol))
     .flatMap(type => type.getCallSignatures())
     .map(signature => signature.getDeclaration())
-    .find(
-      declaration =>
-        declarations.includes(declaration) &&
-        !isBuiltinSymbolLike(
-          program,
-          checker.getTypeAtLocation(declaration.parent),
-          SUPPORTED_GLOBAL_TYPES,
-        ),
-    );
+    .find(declaration => declarations.includes(declaration));
 }
 
 function checkIfMethod(
