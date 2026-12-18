@@ -467,17 +467,25 @@ export default createRule<Options, MessageIds>({
 
     function reportImplementation(
       node: TSESTree.Node,
-      memberSymbol: ts.Symbol,
+      name: string,
       type: ts.Type,
     ): void {
       context.report({
         node,
         messageId: 'unboundImplementation',
-        data: {
-          name: getMemberName(checker, memberSymbol),
-          typeName: checker.typeToString(type),
-        },
+        data: { name, typeName: checker.typeToString(type) },
       });
+    }
+
+    /**
+     * The member's name as written, or e.g. `[Symbol.iterator]` for symbol
+     * keys, whose symbol names are internal (`__@iterator@12`).
+     */
+    function getKeyName(key: TSESTree.Node, symbol: ts.Symbol): string {
+      const name = symbol.getName();
+      return name.startsWith('__@')
+        ? `[${context.sourceCode.getText(key)}]`
+        : name;
     }
 
     function checkClassMember(
@@ -511,7 +519,11 @@ export default createRule<Options, MessageIds>({
         new Set(),
       )) {
         if (isBoundStyleMember(symbol, tsMember)) {
-          reportImplementation(member.key, memberSymbol, type);
+          reportImplementation(
+            member.key,
+            getKeyName(member.key, memberSymbol),
+            type,
+          );
           return;
         }
       }
@@ -581,7 +593,11 @@ export default createRule<Options, MessageIds>({
         candidates.length &&
         candidates.every(({ symbol }) => isBoundStyleMember(symbol, tsProperty))
       ) {
-        reportImplementation(property.key, memberSymbol, candidates[0].type);
+        reportImplementation(
+          property.key,
+          getKeyName(property.key, memberSymbol),
+          candidates[0].type,
+        );
       }
     }
 
@@ -622,7 +638,7 @@ export default createRule<Options, MessageIds>({
         : classMemberDeclaration.parent;
       reportImplementation(
         left,
-        symbol,
+        symbol.getName(),
         checker.getTypeAtLocation(classDeclaration),
       );
     }
@@ -824,14 +840,6 @@ function checkMethod(
       ),
     firstParamIsThis,
   };
-}
-
-/**
- * The member's name as written, or e.g. `[Symbol.iterator]` for symbol keys.
- */
-function getMemberName(checker: ts.TypeChecker, symbol: ts.Symbol): string {
-  const name = symbol.getName();
-  return name.startsWith('__@') ? checker.symbolToString(symbol) : name;
 }
 
 /**

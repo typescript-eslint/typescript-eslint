@@ -3903,6 +3903,7 @@ class Example implements Foo {
   };
 }
       `,
+      dependencyConstraints: { typescript: '4.9' },
       errors: [
         {
           column: 12,
@@ -4320,7 +4321,7 @@ class Example implements BoundStyle {
 interface Foo {
   bound: () => number;
 }
-function mixin<T extends new () => object>(Base: T) {
+function mixin(Base: new () => object) {
   return class extends Base implements Foo {
     bound = () => 1;
   };
@@ -4337,7 +4338,7 @@ class Example extends mixin(Object) {
           column: 3,
           data: {
             name: 'bound',
-            typeName: 'mixin<ObjectConstructor>.(Anonymous class)',
+            typeName: '(Anonymous class)',
           },
           endColumn: 8,
           endLine: 12,
@@ -4484,6 +4485,7 @@ const value = {
   },
 } satisfies Foo;
       `,
+      dependencyConstraints: { typescript: '4.9' },
       errors: [
         {
           column: 3,
