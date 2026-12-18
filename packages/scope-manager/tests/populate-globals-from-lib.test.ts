@@ -1,3 +1,5 @@
+import type { Lib } from '@typescript-eslint/types';
+
 import { describe, it, expect } from 'vitest';
 
 import type { LibDefinition, ScopeManager } from '../src';
@@ -189,7 +191,7 @@ describe('populateGlobalsFromLib – deduplication', () => {
   });
 
   it('merges type and value flags in either order', () => {
-    const testLib = 'test.merge-flags' as never;
+    const testLib: string = 'test.merge-flags';
     const libraries = TSLibraries as Map<string, LibDefinition>;
     libraries.set(testLib, {
       libs: [],
@@ -202,7 +204,7 @@ describe('populateGlobalsFromLib – deduplication', () => {
     });
 
     try {
-      const result = analyze(ast, { lib: [testLib] });
+      const result = analyze(ast, { lib: [testLib as Lib] });
 
       for (const name of ['ValueThenType', 'TypeThenValue']) {
         expect(result.globalScope?.set.get(name)).toMatchObject({

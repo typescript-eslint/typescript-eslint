@@ -30,16 +30,7 @@ But code that TypeScript believes is unreachable can still run, for example when
 
 When that happens, the `never` value could be anything, and none of its uses are type checked.
 
-This rule reports using a `never`-typed value in a place that expects some other type:
-
-- Passing it as an argument, assigning it, returning it, or yielding it where a type other than `never`, `unknown`, `any`, or `void` is expected
-- Using it in an array or object literal, a JSX attribute or child, or a default value where another type is expected
-- Using it in a type assertion to another type, such as `value as string`
-- Spreading it into an array
-- Accessing a member of it with brackets (`value['key']`), using it as a computed key (`object[value]`), or destructuring it
-- Using it as an operand of an arithmetic, bitwise, or relational operator
-
-This rule also checks the branches of conditional (`? :`) expressions and the right operands of logical (`&&`, `||`, `??`) expressions against wherever the whole expression's value goes.
+This rule reports using a `never`-typed value in a place that expects some other type.
 
 ## Examples
 
@@ -55,7 +46,9 @@ function getLength(value: string | number) {
   }
   return 0;
 }
+```
 
+```ts
 type Shape = 'circle' | 'square';
 
 function getSides(shape: Shape): number {
@@ -68,12 +61,44 @@ function getSides(shape: Shape): number {
       return shape;
   }
 }
+```
 
+```ts
+type Shape = 'circle' | 'square';
+
+function getSides(shape: Shape): number {
+  switch (shape) {
+    case 'circle':
+      return 0;
+    case 'square':
+      return 4;
+    default:
+      throw new Error(`Unexpected shape: ${shape as string}`);
+  }
+}
+```
+
+```ts
 declare const impossible: never;
 
 const name: string = impossible;
+```
+
+```ts
+declare const impossible: never;
+
 impossible['key'];
+```
+
+```ts
+declare const impossible: never;
+
 impossible * 2;
+```
+
+```ts
+declare const impossible: never;
+
 const { key } = impossible;
 ```
 
@@ -89,7 +114,9 @@ function getLength(value: string | number) {
   }
   return 0;
 }
+```
 
+```ts
 function assertNever(value: never): never {
   throw new Error(`Unexpected value: ${JSON.stringify(value)}`);
 }
@@ -106,11 +133,38 @@ function getSides(shape: Shape): number {
       return assertNever(shape);
   }
 }
+```
 
+```ts
+type Shape = 'circle' | 'square';
+
+function getSides(shape: Shape): number {
+  switch (shape) {
+    case 'circle':
+      return 0;
+    case 'square':
+      return 4;
+    default:
+      throw new Error(`Unexpected shape: ${String(shape)}`);
+  }
+}
+```
+
+```ts
 declare const impossible: never;
 
 const name: never = impossible;
+```
+
+```ts
+declare const impossible: never;
+
 const unknownValue: unknown = impossible;
+```
+
+```ts
+declare const impossible: never;
+
 impossible satisfies never;
 ```
 
@@ -132,7 +186,7 @@ A generic function such as `identity<T>(value: T): T` only returns `never` when 
 
 To avoid reporting the same code twice, this rule doesn't report:
 
-- `never` values in template literals: see [`restrict-template-expressions`](./restrict-template-expressions.mdx)
+- `never` values in template literals, though a type assertion inside one such as `${value as string}` is still reported: see [`restrict-template-expressions`](./restrict-template-expressions.mdx)
 - `never` operands of `+` and `+=`: see [`restrict-plus-operands`](./restrict-plus-operands.mdx)
 - Throwing a `never` value: see [`only-throw-error`](./only-throw-error.mdx)
 - `never` values in conditions: see [`no-unnecessary-condition`](./no-unnecessary-condition.mdx)

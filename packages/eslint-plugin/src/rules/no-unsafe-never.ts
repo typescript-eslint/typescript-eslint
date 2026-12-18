@@ -64,6 +64,7 @@ export default createRule<[], MessageIds>({
     type: 'problem',
     docs: {
       description: 'Disallow using a value with type `never`',
+      recommended: 'strict',
       requiresTypeChecking: true,
     },
     messages: {
