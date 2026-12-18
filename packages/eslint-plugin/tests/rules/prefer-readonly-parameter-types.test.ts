@@ -3,10 +3,22 @@ import * as path from 'node:path';
 
 import rule from '../../src/rules/prefer-readonly-parameter-types';
 import { readonlynessOptionsDefaults } from '../../src/util';
-import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
+import {
+  createRuleTesterWithTypes,
+  createTSConfig,
+  getFixturesRootDir,
+} from '../RuleTester';
 
 const rootDir = getFixturesRootDir();
-const ruleTester = createRuleTesterWithTypes();
+const ruleTester = createRuleTesterWithTypes(
+  {},
+  {
+    'javascript/tsconfig.json': createTSConfig(
+      { allowJs: true, checkJs: true },
+      ['file.js'],
+    ),
+  },
+);
 
 ruleTester.run('prefer-readonly-parameter-types', rule, {
   assertionOptions: {

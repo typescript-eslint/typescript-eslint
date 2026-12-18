@@ -1,7 +1,14 @@
 import rule from '../../src/rules/no-implied-eval';
 import { createRuleTesterWithTypes } from '../RuleTester';
 
-const ruleTester = createRuleTesterWithTypes();
+const ruleTester = createRuleTesterWithTypes(
+  {},
+  {
+    'class.ts': `
+export class Function {}
+    `,
+  },
+);
 
 ruleTester.run('no-implied-eval', rule, {
   assertionOptions: {

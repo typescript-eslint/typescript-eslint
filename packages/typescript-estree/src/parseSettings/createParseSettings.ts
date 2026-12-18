@@ -415,6 +415,7 @@ function populateProjectService(
   validateDefaultProjectForFilesGlob(options.allowDefaultProject);
 
   TSSERVER_PROJECT_SERVICE ??= createProjectService({
+    ...(options.host && { host: options.host }),
     options,
     ...settings,
   });

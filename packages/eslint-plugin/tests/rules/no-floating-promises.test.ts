@@ -5399,7 +5399,7 @@ await unsafe('...', () => {});
               // https://github.com/typescript-eslint/typescript-eslint/pull/9234/files#r1626465054
               path: process.env.TYPESCRIPT_ESLINT_PROJECT_SERVICE
                 ? 'file.ts'
-                : 'tests/fixtures/file.ts',
+                : 'tests/vfs/file.ts',
             },
           ],
         },
@@ -5447,7 +5447,7 @@ await it('...', () => {}).then(() => {});
               // https://github.com/typescript-eslint/typescript-eslint/pull/9234/files#r1626465054
               path: process.env.TYPESCRIPT_ESLINT_PROJECT_SERVICE
                 ? 'file.ts'
-                : 'tests/fixtures/file.ts',
+                : 'tests/vfs/file.ts',
             },
           ],
         },
@@ -5495,7 +5495,7 @@ await it('...', () => {}).finally(() => {});
               // https://github.com/typescript-eslint/typescript-eslint/pull/9234/files#r1626465054
               path: process.env.TYPESCRIPT_ESLINT_PROJECT_SERVICE
                 ? 'file.ts'
-                : 'tests/fixtures/file.ts',
+                : 'tests/vfs/file.ts',
             },
           ],
         },

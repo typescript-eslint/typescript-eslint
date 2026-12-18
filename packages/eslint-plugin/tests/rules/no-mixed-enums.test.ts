@@ -1,7 +1,17 @@
 import rule from '../../src/rules/no-mixed-enums';
 import { createRuleTesterWithTypes } from '../RuleTester';
 
-const ruleTester = createRuleTesterWithTypes();
+const ruleTester = createRuleTesterWithTypes(
+  {},
+  {
+    'mixed-enums-decl.ts': `
+export enum Enum {
+  A = 'A',
+  B = 'B',
+}
+    `,
+  },
+);
 
 ruleTester.run('no-mixed-enums', rule, {
   assertionOptions: {
