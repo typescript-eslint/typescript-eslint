@@ -390,7 +390,11 @@ function checkIfMethod(
   symbol: ts.Symbol,
   ignoreStatic: boolean,
 ): CheckMethodResult {
-  const { valueDeclaration } = symbol;
+  // Properties of mapped types (`Partial<T>`, `Readonly<T>`, ...) are
+  // transient symbols without a `valueDeclaration`, but their declarations
+  // still point at the original members.
+  const valueDeclaration =
+    symbol.valueDeclaration ?? symbol.getDeclarations()?.at(0);
   if (!valueDeclaration) {
     // working around https://github.com/microsoft/TypeScript/issues/31294
     return { dangerous: false };

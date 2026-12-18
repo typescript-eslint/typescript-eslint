@@ -8,6 +8,22 @@ ruleTester.run('unbound-method', rule, {
     requireData: true,
   },
   valid: [
+    `
+interface Foo {
+  m(this: void): number;
+  arrow: () => number;
+}
+
+declare const partial: Partial<Foo>;
+
+const a = partial.m;
+const b = partial.arrow;
+    `,
+    `
+declare const record: Record<'m', () => number>;
+
+const a = record.m;
+    `,
     'Promise.resolve().then(console.log);',
     "['1', '2', '3'].map(Number.parseInt);",
     '[5.2, 7.1, 3.6].map(Math.floor);',
@@ -1828,6 +1844,148 @@ foo[bazz];
     `,
   ],
   invalid: [
+    {
+      code: `
+interface Foo {
+  m(): number;
+}
+
+declare const partial: Partial<Foo>;
+
+const a = partial.m;
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 20,
+          endLine: 8,
+          line: 8,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  m(): number;
+}
+
+declare const readonly: Readonly<Foo>;
+
+const a = readonly.m;
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 21,
+          endLine: 8,
+          line: 8,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  m(): number;
+}
+
+declare const required: Required<Foo>;
+
+const a = required.m;
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 21,
+          endLine: 8,
+          line: 8,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  m(): number;
+}
+
+declare const picked: Pick<Foo, 'm'>;
+
+const a = picked.m;
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 19,
+          endLine: 8,
+          line: 8,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  m(): number;
+}
+
+declare const mapped: { [K in keyof Foo]: Foo[K] };
+
+const a = mapped.m;
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 19,
+          endLine: 8,
+          line: 8,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  m(): number;
+}
+
+declare const partial: Partial<Foo>;
+
+const { m } = partial;
+      `,
+      errors: [
+        {
+          column: 9,
+          endColumn: 10,
+          endLine: 8,
+          line: 8,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+class Foo {
+  m(this: Foo): number {
+    return 1;
+  }
+}
+
+declare const readonly: Readonly<Foo>;
+
+const a = readonly.m;
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 21,
+          endLine: 10,
+          line: 10,
+          messageId: 'unbound',
+        },
+      ],
+    },
     {
       code: `
 class Console {
