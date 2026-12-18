@@ -39,8 +39,6 @@ const primitiveTypeFlags = [
   ts.TypeFlags.String,
 ] as const;
 
-const nullishTypeFlags = ts.TypeFlags.Null | ts.TypeFlags.Undefined;
-
 const primitiveTypeFlagNames = {
   [ts.TypeFlags.BigInt]: 'bigint',
   [ts.TypeFlags.Boolean]: 'boolean',
@@ -602,50 +600,59 @@ export default createRule({
           }
         }
 
-        function isTypePartOverridden(
-          { typeFlags }: TypeFlagsWithName,
+        const removedMemberTypeNodes = new Set<TSESTree.TypeNode>();
+
+        function hasReportableLiteral(
           memberTypeNode: TSESTree.TypeNode,
         ): boolean {
-          const literalPrimitiveTypeFlag = literalToPrimitiveTypeFlags[
-            typeFlags as keyof typeof literalToPrimitiveTypeFlags
-          ] as PrimitiveTypeFlag | undefined;
-          if (literalPrimitiveTypeFlag != null) {
-            return seenPrimitiveTypes.has(literalPrimitiveTypeFlag);
-          }
-
-          if ((typeFlags & nullishTypeFlags) !== 0) {
-            return typeNodesWithMembers.some(
-              other =>
-                other.memberTypeNode !== memberTypeNode &&
-                getTypeNodeTypePartFlagsCached(other.memberTypeNode).some(
-                  typePart => typePart.typeFlags === typeFlags,
-                ),
-            );
-          }
-
-          for (const [
-            primitiveTypeFlag,
-            memberTypeNodes,
-          ] of seenPrimitiveTypes) {
-            if ((typeFlags & primitiveTypeFlag) !== 0) {
-              return memberTypeNodes.some(other => other !== memberTypeNode);
-            }
-          }
-
-          return false;
+          return getTypeNodeTypePartFlagsCached(memberTypeNode).some(
+            ({ typeFlags }) =>
+              seenPrimitiveTypes.has(
+                literalToPrimitiveTypeFlags[
+                  typeFlags as keyof typeof literalToPrimitiveTypeFlags
+                ],
+              ),
+          );
         }
 
-        // A member such as an alias can only be removed from the union if
-        // everything in it is overridden by the rest of the union
-        const overriddenMemberTypeNodes = new Set(
-          typeNodesWithMembers
-            .map(({ memberTypeNode }) => memberTypeNode)
-            .filter(memberTypeNode =>
-              getTypeNodeTypePartFlagsCached(memberTypeNode).every(typePart =>
-                isTypePartOverridden(typePart, memberTypeNode),
-              ),
-            ),
-        );
+        function isTypePartCovered(
+          typePart: ts.Type,
+          memberTypeNode: TSESTree.TypeNode,
+        ): boolean {
+          const isRemainingOtherMember = (other: TSESTree.TypeNode): boolean =>
+            other !== memberTypeNode && !removedMemberTypeNodes.has(other);
+
+          return (
+            seenPrimitiveTypes
+              .get(
+                literalToPrimitiveTypeFlags[
+                  typePart.flags as keyof typeof literalToPrimitiveTypeFlags
+                ],
+              )
+              ?.some(isRemainingOtherMember) ||
+            typeNodesWithMembers.some(
+              other =>
+                isRemainingOtherMember(other.memberTypeNode) &&
+                checker.isTypeAssignableTo(
+                  typePart,
+                  services.getTypeAtLocation(other.memberTypeNode),
+                ),
+            )
+          );
+        }
+
+        // Members that will be reported stop covering the ones after them,
+        // so everything reported can be removed together
+        for (const { memberTypeNode } of typeNodesWithMembers) {
+          if (
+            hasReportableLiteral(memberTypeNode) &&
+            tsutils
+              .unionConstituents(services.getTypeAtLocation(memberTypeNode))
+              .every(typePart => isTypePartCovered(typePart, memberTypeNode))
+          ) {
+            removedMemberTypeNodes.add(memberTypeNode);
+          }
+        }
 
         interface TypeFlagWithText {
           literalValue: unknown;
@@ -667,7 +674,7 @@ export default createRule({
               memberTypeNode,
               typeNode,
             } of typeNodesWithText) {
-              if (overriddenMemberTypeNodes.has(memberTypeNode)) {
+              if (removedMemberTypeNodes.has(memberTypeNode)) {
                 addToMapGroup(overriddenTypeNodes, typeNode, {
                   literalValue,
                   primitiveTypeFlag,

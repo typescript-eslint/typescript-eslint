@@ -923,6 +923,91 @@ type T = (B | 'x') | string;
       ],
     },
     {
+      code: `
+type A = 'a' | string[];
+type T = A | string | string[];
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { literal: '"a"', primitive: 'string' },
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'literalOverridden',
+        },
+      ],
+    },
+    {
+      code: `
+type B = 'a' | 1;
+type T = B | string | 1;
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { literal: '"a"', primitive: 'string' },
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'literalOverridden',
+        },
+      ],
+    },
+    {
+      code: `
+enum E {
+  X,
+  Y,
+}
+type C = E.X | 'a';
+type T = C | E | string;
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { literal: '"a"', primitive: 'string' },
+          endColumn: 11,
+          endLine: 7,
+          line: 7,
+          messageId: 'literalOverridden',
+        },
+      ],
+    },
+    {
+      code: `
+type D = Uppercase<string> | 'a';
+type T = D | string;
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { literal: '"a"', primitive: 'string' },
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'literalOverridden',
+        },
+      ],
+    },
+    {
+      code: `
+type A = 'a' | number;
+type B = 'b' | number;
+type T = A | B | string;
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { literal: '"a"', primitive: 'string' },
+          endColumn: 11,
+          endLine: 4,
+          line: 4,
+          messageId: 'literalOverridden',
+        },
+      ],
+    },
+    {
       code: 'type T = `a${number}c` | string;',
       errors: [
         {
