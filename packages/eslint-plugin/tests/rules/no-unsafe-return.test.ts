@@ -34,6 +34,15 @@ function foo(): { a: unknown } {
       `,
       options: [{ checkNested: true }],
     },
+    {
+      code: `
+declare const x: Record<string, any>;
+function* foo(): Generator<number, Record<string, any>> {
+  return x;
+}
+      `,
+      options: [{ checkNested: true }],
+    },
     `
 function foo() {
   return;

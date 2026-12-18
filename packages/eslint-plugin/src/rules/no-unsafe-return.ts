@@ -230,7 +230,8 @@ export default createRule<Options, MessageIds>({
           unwrapPromise(functionReturnType),
           checker,
           returnNode,
-          { checkNested },
+          // a generator's return type isn't the type of the value it returns
+          { checkNested: checkNested && !functionNode.generator },
         );
         if (!result) {
           return;

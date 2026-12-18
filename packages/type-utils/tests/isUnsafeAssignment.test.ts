@@ -147,6 +147,16 @@ describe(isUnsafeAssignment, () => {
       });
     });
 
+    it('any in a type that is first reached too deep to check', () => {
+      expect(`type Foo<T> = { a: { b: { c: { d: { e: T } } } }; z: T };
+        const test: Foo<{ v: string }> = {} as Foo<{ v: any }>;`).toHaveTypes({
+        declarationIndex: 1,
+        pathStr: 'z.v',
+        receiverStr: 'Foo<{ v: string; }>',
+        senderStr: 'Foo<{ v: any; }>',
+      });
+    });
+
     it('any in a property spread into an object literal', () => {
       expect(
         `const test: { a: string } = { ...({} as { a: any }) };`,
@@ -247,6 +257,18 @@ describe(isUnsafeAssignment, () => {
       ).toBeSafeAssignment();
     });
 
+    it('any in a property to a union with object', () => {
+      expect(
+        'const test: { a: number } | object = {} as { a: any };',
+      ).toBeSafeAssignment();
+    });
+
+    it('any spread into an object literal to a union with an any member', () => {
+      expect(
+        `const test: { a: number; b: string } | { a: any } = { ...({} as { a: any }), b: '' };`,
+      ).toBeSafeAssignment({ passSenderNode: true });
+    });
+
     it('recursive object types', () => {
       expect(`type A = { self: A; value: string };
         const test: A = {} as A & { other: number };`).toBeSafeAssignment({
@@ -257,6 +279,12 @@ describe(isUnsafeAssignment, () => {
     it('any written in object literals', () => {
       expect(
         `const test: { a: string }[] = [Math.random() ? { a: 1 as any } : { a: 1 as any }];`,
+      ).toBeSafeAssignment({ passSenderNode: true });
+    });
+
+    it('any written in an object literal with satisfies', () => {
+      expect(
+        `const test: { a: string } = { a: 1 as any } satisfies { a: string };`,
       ).toBeSafeAssignment({ passSenderNode: true });
     });
 

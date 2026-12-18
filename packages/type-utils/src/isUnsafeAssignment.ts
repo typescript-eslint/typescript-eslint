@@ -32,7 +32,10 @@ const MAX_DEPTH = 5;
 interface WalkState {
   checkNested: boolean;
   literals: TSESTree.ObjectExpression[];
-  visited: Map<ts.Type, Map<ts.Type, false | string[]>>;
+  visited: Map<
+    ts.Type,
+    Map<ts.Type, { depth: number; result: false | string[] }>
+  >;
 }
 
 /**
@@ -105,12 +108,13 @@ function isUnsafeAssignmentWorker(
   }
 
   const previous = results.get(receiver);
-  if (previous != null) {
-    return previous;
+  // a safe result from deeper down may have been cut off by `MAX_DEPTH`
+  if (previous && (previous.result || previous.depth <= depth)) {
+    return previous.result;
   }
 
   // a pair that is reached again while it's being compared adds nothing new
-  results.set(receiver, false);
+  results.set(receiver, { depth, result: false });
   const result = compareTypes(
     type,
     receiver,
@@ -119,7 +123,7 @@ function isUnsafeAssignmentWorker(
     state,
     depth,
   );
-  results.set(receiver, result);
+  results.set(receiver, { depth, result });
   return result;
 }
 
@@ -188,8 +192,11 @@ function compareTypes(
     : type;
 
   if (sender.isUnion()) {
-    return findUnsafe(sender.types.filter(isStructuredType), member =>
-      compare(member, receiver),
+    return findUnsafe(
+      sender.types.filter(
+        member => isStructuredType(member) || tsutils.isTypeParameter(member),
+      ),
+      member => compare(member, receiver),
     );
   }
 
@@ -198,6 +205,15 @@ function compareTypes(
   }
 
   if (receiver.isUnion()) {
+    // `object` accepts any object as is
+    if (
+      receiver.types.some(member =>
+        tsutils.isTypeFlagSet(member, ts.TypeFlags.NonPrimitive),
+      )
+    ) {
+      return false;
+    }
+
     const members = receiver.types.filter(isStructuredType);
     const accepting = members.filter(member =>
       isAssignableTo(sender, member, checker),
@@ -343,6 +359,11 @@ function getObjectLiterals(
       return [node.left, node.right].flatMap(getObjectLiterals);
     case AST_NODE_TYPES.ObjectExpression:
       return [node];
+    case AST_NODE_TYPES.TSAsExpression:
+    case AST_NODE_TYPES.TSNonNullExpression:
+    case AST_NODE_TYPES.TSSatisfiesExpression:
+    case AST_NODE_TYPES.TSTypeAssertion:
+      return getObjectLiterals(node.expression);
     default:
       return [];
   }
@@ -368,7 +389,8 @@ function isAssignableTo(
   checker: ts.TypeChecker,
 ): boolean {
   try {
-    return checker.isTypeAssignableTo(source, target);
+    // widened so an object literal doesn't fail the excess property check
+    return checker.isTypeAssignableTo(checker.getWidenedType(source), target);
   } catch {
     // TypeScript can overflow the stack on recursive types
     // https://github.com/microsoft/TypeScript/issues/62933

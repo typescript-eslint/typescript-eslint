@@ -982,5 +982,27 @@ const foo: Foo = { bar };
       ],
       options: [{ checkNested: true }],
     },
+    {
+      code: `
+function foo<T extends { a: any }>(x?: T) {
+  const y: { a: number } | undefined = x;
+}
+      `,
+      errors: [
+        {
+          column: 9,
+          data: {
+            path: 'a',
+            receiver: '`{ a: number; } | undefined`',
+            sender: '`T | undefined`',
+          },
+          endColumn: 41,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeNestedAssignment',
+        },
+      ],
+      options: [{ checkNested: true }],
+    },
   ],
 });
