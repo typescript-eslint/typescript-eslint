@@ -9,7 +9,8 @@ import TabItem from '@theme/TabItem';
 >
 > See **https://typescript-eslint.io/rules/no-unsafe-never/** for documentation.
 
-TypeScript gives a value the `never` type when it thinks that code can't run, such as after a check that rules out every possible type:
+The `never` type represents values that should never exist.
+TypeScript gives a value the `never` type when it believes the code can't be reached, such as after narrowing away every possible type:
 
 ```ts
 function describe(value: string | number) {
@@ -19,10 +20,17 @@ function describe(value: string | number) {
 }
 ```
 
-TypeScript lets a `never` value be used anywhere.
-But that code can still run, such as when an API response doesn't match its type, and then the value could be anything.
+`never` is assignable to every other type, so TypeScript allows a `never` value to be used anywhere.
+But code that TypeScript believes is unreachable can still run, for example when:
 
-This rule reports using a `never` value where another type is expected.
+- a value from outside the program, such as an API response, doesn't match its declared type
+- a newer server sends an enum or union member that older client code doesn't know about
+- an unsafe type assertion or `any` produced a value with the wrong type
+- a logic error, such as a typo in a `typeof` check, narrows a type to `never`
+
+When that happens, the `never` value could be anything, and none of its uses are type checked.
+
+This rule reports using a `never`-typed value in a place that expects some other type.
 
 ## Examples
 
