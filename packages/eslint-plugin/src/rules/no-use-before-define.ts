@@ -3,7 +3,7 @@ import type { TSESTree } from '@typescript-eslint/utils';
 import { DefinitionType } from '@typescript-eslint/scope-manager';
 import { AST_NODE_TYPES, TSESLint } from '@typescript-eslint/utils';
 
-import { createRule } from '../util';
+import { createRule, defineRuleListener } from '../util';
 import { referenceContainsTypeQuery } from '../util/referenceContainsTypeQuery';
 
 const SENTINEL_TYPE =
@@ -387,10 +387,10 @@ export default createRule<Options, MessageIds>({
       scope.childScopes.forEach(findVariablesInScope);
     }
 
-    return {
+    return defineRuleListener({
       Program(node): void {
         findVariablesInScope(context.sourceCode.getScope(node));
       },
-    };
+    });
   },
 });

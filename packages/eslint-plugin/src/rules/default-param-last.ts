@@ -2,7 +2,7 @@ import type { TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule } from '../util';
+import { createRule, defineRuleListener } from '../util';
 
 export default createRule({
   name: 'default-param-last',
@@ -79,10 +79,10 @@ export default createRule({
       }
     }
 
-    return {
+    return defineRuleListener({
       ArrowFunctionExpression: checkDefaultParamLast,
       FunctionDeclaration: checkDefaultParamLast,
       FunctionExpression: checkDefaultParamLast,
-    };
+    });
   },
 });

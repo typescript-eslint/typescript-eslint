@@ -11,6 +11,7 @@ import {
   isOpeningParenToken,
   isSemicolonToken,
   nullThrows,
+  defineRuleListener,
 } from '../util';
 
 export type Options = [('method' | 'property')?];
@@ -128,7 +129,7 @@ export default createRule<Options, MessageIds>({
       return isNodeParentModuleDeclaration(node.parent);
     }
 
-    return {
+    return defineRuleListener({
       ...(mode === 'property' && {
         TSMethodSignature(methodNode): void {
           if (methodNode.kind !== 'method') {
@@ -265,7 +266,7 @@ export default createRule<Options, MessageIds>({
           });
         },
       }),
-    };
+    });
   },
 });
 

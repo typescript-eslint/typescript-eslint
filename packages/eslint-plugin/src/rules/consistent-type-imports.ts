@@ -15,6 +15,7 @@ import {
   isTypeKeyword,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 
 type Prefer = 'no-type-imports' | 'type-imports';
@@ -117,11 +118,9 @@ export default createRule<Options, MessageIds>({
     }
 
     if (prefer === 'no-type-imports') {
-      return {
+      return defineRuleListener({
         ...selectors,
-        'ImportDeclaration[importKind = "type"]'(
-          node: TSESTree.ImportDeclaration,
-        ): void {
+        'ImportDeclaration[importKind = "type"]'(node): void {
           context.report({
             node,
             messageId: 'avoidImportType',
@@ -130,9 +129,7 @@ export default createRule<Options, MessageIds>({
             },
           });
         },
-        'ImportSpecifier[importKind = "type"]'(
-          node: TSESTree.ImportSpecifier,
-        ): void {
+        'ImportSpecifier[importKind = "type"]'(node): void {
           context.report({
             node,
             messageId: 'avoidImportType',
@@ -141,7 +138,7 @@ export default createRule<Options, MessageIds>({
             },
           });
         },
-      };
+      });
     }
 
     // prefer type imports
@@ -160,7 +157,7 @@ export default createRule<Options, MessageIds>({
       };
     }
 
-    return {
+    return defineRuleListener({
       ...selectors,
 
       ImportDeclaration(node): void {
@@ -423,7 +420,7 @@ export default createRule<Options, MessageIds>({
           }
         }
       },
-    };
+    });
 
     function classifySpecifier(node: TSESTree.ImportDeclaration): {
       defaultSpecifier: TSESTree.ImportDefaultSpecifier | null;

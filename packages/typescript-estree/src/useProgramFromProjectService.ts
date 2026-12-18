@@ -3,7 +3,6 @@ import type { ProjectServiceAndMetadata } from '@typescript-eslint/project-servi
 import debug from 'debug';
 import { minimatch } from 'minimatch';
 import path from 'node:path';
-import util from 'node:util';
 import * as ts from 'typescript';
 
 import type {
@@ -35,24 +34,40 @@ const updateExtraFileExtensions = (
   extraFileExtensions: string[],
 ): void => {
   const currentServiceFileExtensions = serviceFileExtensions.get(service) ?? [];
-  if (
-    !util.isDeepStrictEqual(currentServiceFileExtensions, extraFileExtensions)
-  ) {
-    log(
-      'Updating extra file extensions: before=%s: after=%s',
-      currentServiceFileExtensions,
-      extraFileExtensions,
-    );
-    service.setHostConfiguration({
-      extraFileExtensions: extraFileExtensions.map(extension => ({
-        extension,
-        isMixedContent: false,
-        scriptKind: ts.ScriptKind.Deferred,
-      })),
-    });
-    serviceFileExtensions.set(service, extraFileExtensions);
-    log('Extra file extensions updated: %o', extraFileExtensions);
+
+  // Only add missing extensions, never remove them. Files with different
+  // `extraFileExtensions` (e.g. `.ts` and `.vue`) would otherwise reload the
+  // project service every time the lint order switches between them.
+  const missingFileExtensions = extraFileExtensions.filter(
+    extension => !currentServiceFileExtensions.includes(extension),
+  );
+
+  if (missingFileExtensions.length === 0) {
+    return;
   }
+
+  const updatedFileExtensions = [
+    ...currentServiceFileExtensions,
+    ...missingFileExtensions,
+  ];
+
+  log(
+    'Updating extra file extensions: before=%s: after=%s',
+    currentServiceFileExtensions,
+    updatedFileExtensions,
+  );
+
+  service.setHostConfiguration({
+    extraFileExtensions: updatedFileExtensions.map(extension => ({
+      extension,
+      isMixedContent: false,
+      scriptKind: ts.ScriptKind.Deferred,
+    })),
+  });
+
+  serviceFileExtensions.set(service, updatedFileExtensions);
+
+  log('Extra file extensions updated: %o', updatedFileExtensions);
 };
 
 interface OpenedClientFile {

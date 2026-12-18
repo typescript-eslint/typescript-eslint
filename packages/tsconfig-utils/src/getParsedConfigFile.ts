@@ -38,6 +38,7 @@ export function getParsedConfigFile(
           path.isAbsolute(file) ? file : path.join(getCurrentDirectory(), file),
           'utf-8',
         ),
+      realpath: tsserver.sys.realpath,
       useCaseSensitiveFileNames: tsserver.sys.useCaseSensitiveFileNames,
     },
   );

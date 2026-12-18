@@ -18,7 +18,8 @@ export type TabType = 'code' | 'eslintrc' | 'tsconfig';
 
 export type ConfigFileType = `${ts.Extension}`;
 
-export type ConfigShowAst = 'es' | 'scope' | 'ts' | 'types' | false;
+export type ConfigShowAst =
+  'codePath' | 'es' | 'scope' | 'ts' | 'types' | false;
 
 export interface ConfigModel {
   code: string;
