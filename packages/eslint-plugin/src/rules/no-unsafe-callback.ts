@@ -673,7 +673,6 @@ export default createRule<[], MessageIds>({
             break;
           case AST_NODE_TYPES.BlockStatement:
           case AST_NODE_TYPES.ClassBody:
-          case AST_NODE_TYPES.Program:
             return false;
         }
       }
@@ -709,10 +708,10 @@ export default createRule<[], MessageIds>({
         parent.type === AST_NODE_TYPES.TemplateLiteral &&
         parent.parent.type === AST_NODE_TYPES.TaggedTemplateExpression
       ) {
-        const index = parent.expressions.indexOf(node);
-        return index === -1
-          ? undefined
-          : getResolvedParameterType(parent.parent, index + 1);
+        return getResolvedParameterType(
+          parent.parent,
+          parent.expressions.indexOf(node) + 1,
+        );
       }
 
       if (
@@ -772,7 +771,7 @@ export default createRule<[], MessageIds>({
     }
 
     function getObjectMethodTargetType(
-      node: TSESTree.FunctionExpression,
+      node: FunctionLiteral,
       property: TSESTree.Property,
     ): ts.Type | undefined {
       if (
@@ -1007,9 +1006,6 @@ export default createRule<[], MessageIds>({
       const { parent } = node;
       let targetType: ts.Type | undefined;
       if (parent.type === AST_NODE_TYPES.Property && parent.method) {
-        if (node.type !== AST_NODE_TYPES.FunctionExpression) {
-          return;
-        }
         targetType = getObjectMethodTargetType(node, parent);
       } else {
         targetType = getTargetType(node);

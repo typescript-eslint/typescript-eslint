@@ -390,6 +390,59 @@ class H implements Handler {
   set value(v: string) {}
 }
     `,
+    // Coverage of element, index signature, rest, and target edge cases
+    `
+declare function takes(cb: (x: 'a') => void): void;
+takes((x: string) => {});
+    `,
+    '((x: string) => {})(JSON.parse(\'""\'));',
+    'const o = { m(x: string) {} };',
+    `
+declare function takes(o: { m(x: any): void }): void;
+takes({ ['m'](x: string) {} });
+    `,
+    'const x: unknown = (a: string) => {};',
+    `
+let a: unknown;
+[a] = [(x: string) => {}];
+    `,
+    'const [a] = [(x: string) => {}];',
+    `
+class B {
+  m(x: any) {}
+}
+class C extends B {
+  m() {}
+}
+    `,
+    `
+type Digit = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+type Key = \`p\${Digit}\${Digit}\`;
+declare function takes(cb: (o: { [P in Key]: 'a' }) => void): void;
+takes((o: { [P in Key]: string }) => {});
+    `,
+    `
+declare function takes(cb: (o: { a: any }) => void): void;
+takes((o: Record<string, string>) => {});
+    `,
+    `
+declare function takes(
+  cb: (f: (this: string, a: number) => void) => void,
+): void;
+takes((f: (this: string) => void) => {});
+    `,
+    `
+declare function takes(cb: (f: (a: any) => void) => void): void;
+takes((f: (a: string, b: number) => void) => {});
+    `,
+    `
+declare function takes(cb: (f: (...a: any[]) => void) => void): void;
+takes((f: (...a: string[]) => void) => {});
+    `,
+    `
+declare function takes(cb: (a: string, b: any) => void): void;
+takes((...args: [string]) => {});
+    `,
   ],
   invalid: [
     // Recursively-expanding thenables
@@ -2436,6 +2489,325 @@ interface HasCb {
 }
 class H2 implements HasCb {
   cb = (x: unknown) => {};
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    // Coverage of element, index signature, rest, and union flows
+    {
+      code: `
+declare function takes(cb: (t: [any, number]) => void): void;
+takes((t: [string, number]) => {});
+      `,
+      errors: [
+        {
+          column: 8,
+          data: {
+            declared: '[string, number]',
+            location: ' in element',
+          },
+          endColumn: 27,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+declare function takes(o: { cb(t: any[]): void }): void;
+takes({ cb(t: [string]) {} });
+      `,
+      errors: [
+        {
+          column: 12,
+          data: {
+            declared: '[string]',
+            location: ' in element',
+          },
+          endColumn: 23,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+declare function takes(cb: (o: Record<string, any>) => void): void;
+takes((o: Record<string, string>) => {});
+      `,
+      errors: [
+        {
+          column: 8,
+          data: {
+            declared: 'Record<string, string>',
+            location: ' in index signature',
+          },
+          endColumn: 33,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+declare function takes(cb: (f: (g: (this: any) => void) => void) => void): void;
+takes((f: (g: (this: string) => void) => void) => {});
+      `,
+      errors: [
+        {
+          column: 8,
+          data: {
+            declared: '(g: (this: string) => void) => void',
+            location: ' in parameter `g` → parameter `this`',
+          },
+          endColumn: 46,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+declare function takes(cb: (...args: any) => void): void;
+takes((x: string) => {});
+      `,
+      errors: [
+        {
+          column: 8,
+          data: {
+            declared: 'string',
+            location: '',
+          },
+          endColumn: 17,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeParameter',
+          suggestions: [
+            {
+              data: {
+                type: 'unknown',
+              },
+              messageId: 'suggestUnknown',
+              output: `
+declare function takes(cb: (...args: any) => void): void;
+takes((x: unknown) => {});
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare function takes(cb: (...args: [any, ...string[]]) => void): void;
+takes((a: string, b: string) => {});
+      `,
+      errors: [
+        {
+          column: 8,
+          data: {
+            declared: 'string',
+            location: '',
+          },
+          endColumn: 17,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeParameter',
+          suggestions: [
+            {
+              data: {
+                type: 'unknown',
+              },
+              messageId: 'suggestUnknown',
+              output: `
+declare function takes(cb: (...args: [any, ...string[]]) => void): void;
+takes((a: unknown, b: string) => {});
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare function takes(cb: (a: string, b: any) => void): void;
+takes((...args: [string, ...number[]]) => {});
+      `,
+      errors: [
+        {
+          column: 8,
+          data: {
+            declared: '[string, ...number[]]',
+            location: '',
+          },
+          endColumn: 38,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeParameter',
+          suggestions: [
+            {
+              data: {
+                type: 'unknown[]',
+              },
+              messageId: 'suggestUnknown',
+              output: `
+declare function takes(cb: (a: string, b: any) => void): void;
+takes((...args: unknown[]) => {});
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+function f(this: string) {}
+declare function takes(cb: (this: any) => void): void;
+takes(f);
+      `,
+      errors: [
+        {
+          column: 7,
+          data: {
+            declared: 'string',
+            location: '',
+            parameter: '`this` parameter',
+          },
+          endColumn: 8,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeFunction',
+        },
+      ],
+    },
+    {
+      code: `
+declare function takes(
+  cb: ((x: any) => void) | ((x: any, y: any) => void),
+): void;
+declare function f(x: string): void;
+takes(f);
+      `,
+      errors: [
+        {
+          column: 7,
+          data: {
+            declared: 'string',
+            location: '',
+            parameter: 'parameter `x`',
+          },
+          endColumn: 8,
+          endLine: 6,
+          line: 6,
+          messageId: 'unsafeFunction',
+        },
+      ],
+    },
+    {
+      code: `
+declare function takes(cb: (x: any) => void): void;
+declare function f(x: string): void;
+takes((0, f));
+      `,
+      errors: [
+        {
+          column: 11,
+          data: {
+            declared: 'string',
+            location: '',
+            parameter: 'parameter `x`',
+          },
+          endColumn: 12,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeFunction',
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  m(x: any): void;
+}
+interface B {
+  m(x: any): void;
+}
+class C implements A, B {
+  m(x: string) {}
+}
+      `,
+      errors: [
+        {
+          column: 5,
+          data: {
+            declared: 'string',
+            location: '',
+          },
+          endColumn: 14,
+          endLine: 9,
+          line: 9,
+          messageId: 'unsafeParameter',
+          suggestions: [
+            {
+              data: {
+                type: 'unknown',
+              },
+              messageId: 'suggestUnknown',
+              output: `
+interface A {
+  m(x: any): void;
+}
+interface B {
+  m(x: any): void;
+}
+class C implements A, B {
+  m(x: unknown) {}
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+interface B {
+  m: ((x: any) => void) | ((x: any, y: any) => void);
+}
+class C implements B {
+  m = (x: string) => {};
+}
+      `,
+      errors: [
+        {
+          column: 8,
+          data: {
+            declared: 'string',
+            location: '',
+          },
+          endColumn: 17,
+          endLine: 6,
+          line: 6,
+          messageId: 'unsafeParameter',
+          suggestions: [
+            {
+              data: {
+                type: 'unknown',
+              },
+              messageId: 'suggestUnknown',
+              output: `
+interface B {
+  m: ((x: any) => void) | ((x: any, y: any) => void);
+}
+class C implements B {
+  m = (x: unknown) => {};
 }
       `,
             },
