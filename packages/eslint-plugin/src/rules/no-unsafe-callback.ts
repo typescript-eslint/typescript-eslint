@@ -134,11 +134,41 @@ export default createRule<[], MessageIds>({
           ) {
             return true;
           }
-          const awaited = hasVoid && checker.getAwaitedType(constituent);
+          return hasVoid && isThenableOfVoid(constituent);
+        })
+      );
+    }
+
+    /**
+     * Whether a type's `then` method only fulfills with `void`, such as
+     * `PromiseLike<void>`. (This doesn't use `checker.getAwaitedType`, which
+     * can overflow the stack on recursively-expanding thenables.)
+     */
+    function isThenableOfVoid(type: ts.Type): boolean {
+      const then = checker.getPropertyOfType(type, 'then');
+      const thenSignatures =
+        then && checker.getTypeOfSymbol(then).getCallSignatures();
+      return (
+        !!thenSignatures?.length &&
+        thenSignatures.every(signature => {
+          const onFulfilled = signature.getParameters().at(0);
+          const onFulfilledSignatures =
+            onFulfilled &&
+            checker
+              .getNonNullableType(checker.getTypeOfSymbol(onFulfilled))
+              .getCallSignatures();
           return (
-            !!awaited &&
-            awaited !== constituent &&
-            tsutils.isTypeFlagSet(awaited, ts.TypeFlags.Void)
+            !!onFulfilledSignatures?.length &&
+            onFulfilledSignatures.every(onFulfilledSignature => {
+              const value = onFulfilledSignature.getParameters().at(0);
+              return (
+                value != null &&
+                tsutils.isTypeFlagSet(
+                  checker.getTypeOfSymbol(value),
+                  ts.TypeFlags.Void,
+                )
+              );
+            })
           );
         })
       );
@@ -1139,7 +1169,9 @@ export default createRule<[], MessageIds>({
           checkValueSite(node.expressions.at(-1), target);
           return;
         case AST_NODE_TYPES.AssignmentExpression:
-          checkValueSite(node.right, target ?? node);
+          if (isValueAssignment(node)) {
+            checkValueSite(node.right, target ?? node);
+          }
           return;
         case AST_NODE_TYPES.ArrayExpression:
         case AST_NODE_TYPES.ArrowFunctionExpression:
@@ -1157,6 +1189,16 @@ export default createRule<[], MessageIds>({
             checkFunctionValue(node, target ?? node);
           }
       }
+    }
+
+    /**
+     * Whether an assignment stores (and evaluates to) its right-hand side.
+     */
+    function isValueAssignment(node: TSESTree.AssignmentExpression): boolean {
+      return (
+        ['&&=', '=', '??=', '||='].includes(node.operator) &&
+        !isPattern(node.left)
+      );
     }
 
     function isExpression(node: TSESTree.Node): node is TSESTree.Expression {
@@ -1209,10 +1251,7 @@ export default createRule<[], MessageIds>({
         checkValueSite(node);
       },
       AssignmentExpression(node): void {
-        if (
-          ['&&=', '=', '??=', '||='].includes(node.operator) &&
-          !isPattern(node.left)
-        ) {
+        if (isValueAssignment(node)) {
           checkValueSite(node.right);
         }
       },

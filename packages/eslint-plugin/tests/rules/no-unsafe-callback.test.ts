@@ -201,6 +201,13 @@ declare function f(x: unknown): void;
 let a: Cb, b: Cb;
 a = b = f;
     `,
+    // Compound assignments don't evaluate to their right-hand side
+    `
+declare function takes(cb: (x: any) => void): void;
+declare function f(x: string): void;
+let a: any = 1;
+takes((a += f));
+    `,
     // Depth cutoff
     `
 declare function takesDeep(
@@ -385,6 +392,31 @@ class H implements Handler {
     `,
   ],
   invalid: [
+    // Recursively-expanding thenables
+    {
+      code: `
+declare function takes(cb: (x: any) => void): void;
+interface Rec<T> {
+  then(cb: (v: Rec<Rec<T>>) => void): void;
+}
+declare function g(x: void | Rec<number>): void;
+takes(g);
+      `,
+      errors: [
+        {
+          column: 7,
+          data: {
+            declared: 'void | Rec<number>',
+            location: '',
+            parameter: 'parameter `x`',
+          },
+          endColumn: 8,
+          endLine: 7,
+          line: 7,
+          messageId: 'unsafeFunction',
+        },
+      ],
+    },
     // Unions with `void` only accept anything when the rest awaits to `void`
     {
       code: `
