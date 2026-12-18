@@ -188,6 +188,7 @@ export default createRule<Options, MessageIds>({
 
       const { dangerous, firstParamIsThis } = checkIfMethod(
         symbol,
+        services.program,
         ignoreStatic,
       );
       if (dangerous) {
@@ -386,11 +387,35 @@ interface CheckMethodResult {
   firstParamIsThis?: boolean;
 }
 
+/**
+ * Mapped type properties have no `valueDeclaration`, and their declarations
+ * still point at the original member when the mapped type changes its type.
+ */
+function getMappedMethodDeclaration(symbol: ts.Symbol, program: ts.Program) {
+  const checker = program.getTypeChecker();
+  const declarations = symbol.getDeclarations() ?? [];
+  return tsutils
+    .unionConstituents(checker.getTypeOfSymbol(symbol))
+    .flatMap(type => type.getCallSignatures())
+    .map(signature => signature.getDeclaration())
+    .find(
+      declaration =>
+        declarations.includes(declaration) &&
+        !isBuiltinSymbolLike(
+          program,
+          checker.getTypeAtLocation(declaration.parent),
+          SUPPORTED_GLOBAL_TYPES,
+        ),
+    );
+}
+
 function checkIfMethod(
   symbol: ts.Symbol,
+  program: ts.Program,
   ignoreStatic: boolean,
 ): CheckMethodResult {
-  const { valueDeclaration } = symbol;
+  const valueDeclaration =
+    symbol.valueDeclaration ?? getMappedMethodDeclaration(symbol, program);
   if (!valueDeclaration) {
     // working around https://github.com/microsoft/TypeScript/issues/31294
     return { dangerous: false };
