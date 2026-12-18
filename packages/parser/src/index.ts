@@ -32,7 +32,12 @@ export {
 // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
 export const version: string = require('../package.json').version;
 
-export const meta = {
+interface Meta {
+  name: string;
+  version: string;
+}
+
+export const meta: Meta = {
   name: 'typescript-eslint/parser',
   version,
 };
