@@ -64,42 +64,12 @@ function getSides(shape: Shape): number {
 ```
 
 ```ts
-type Shape = 'circle' | 'square';
-
-function getSides(shape: Shape): number {
-  switch (shape) {
-    case 'circle':
-      return 0;
-    case 'square':
-      return 4;
-    default:
-      throw new Error(`Unexpected shape: ${shape as string}`);
-  }
-}
-```
-
-```ts
-declare const impossible: never;
-
-const name: string = impossible;
-```
-
-```ts
-declare const impossible: never;
-
-impossible['key'];
-```
-
-```ts
-declare const impossible: never;
-
-impossible * 2;
-```
-
-```ts
 declare const impossible: never;
 
 const { key } = impossible;
+const name: string = impossible;
+impossible['key'];
+impossible * 2;
 ```
 
 </TabItem>
@@ -136,35 +106,10 @@ function getSides(shape: Shape): number {
 ```
 
 ```ts
-type Shape = 'circle' | 'square';
-
-function getSides(shape: Shape): number {
-  switch (shape) {
-    case 'circle':
-      return 0;
-    case 'square':
-      return 4;
-    default:
-      throw new Error(`Unexpected shape: ${String(shape)}`);
-  }
-}
-```
-
-```ts
 declare const impossible: never;
 
 const name: never = impossible;
-```
-
-```ts
-declare const impossible: never;
-
 const unknownValue: unknown = impossible;
-```
-
-```ts
-declare const impossible: never;
-
 impossible satisfies never;
 ```
 

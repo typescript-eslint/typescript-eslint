@@ -28,47 +28,16 @@ function getSides(shape: Shape): number {
 
 Incorrect
 
-type Shape = 'circle' | 'square';
-
-function getSides(shape: Shape): number {
-  switch (shape) {
-    case 'circle':
-      return 0;
-    case 'square':
-      return 4;
-    default:
-      throw new Error(`Unexpected shape: ${shape as string}`);
-                                           ~~~~~ Unsafe use of a `never`-typed value where type `string` is expected.
-  }
-}
-
-Incorrect
-
-declare const impossible: never;
-
-const name: string = impossible;
-                     ~~~~~~~~~~ Unsafe use of a `never`-typed value where type `string` is expected.
-
-Incorrect
-
-declare const impossible: never;
-
-impossible['key'];
-~~~~~~~~~~ Unsafe member access ['key'] on a `never`-typed value.
-
-Incorrect
-
-declare const impossible: never;
-
-impossible * 2;
-~~~~~~~~~~ Unsafe `never`-typed operand of the `*` operator.
-
-Incorrect
-
 declare const impossible: never;
 
 const { key } = impossible;
                 ~~~~~~~~~~ Unsafe destructuring of a `never`-typed value.
+const name: string = impossible;
+                     ~~~~~~~~~~ Unsafe use of a `never`-typed value where type `string` is expected.
+impossible['key'];
+~~~~~~~~~~ Unsafe member access ['key'] on a `never`-typed value.
+impossible * 2;
+~~~~~~~~~~ Unsafe `never`-typed operand of the `*` operator.
 
 Correct
 
@@ -102,33 +71,8 @@ function getSides(shape: Shape): number {
 
 Correct
 
-type Shape = 'circle' | 'square';
-
-function getSides(shape: Shape): number {
-  switch (shape) {
-    case 'circle':
-      return 0;
-    case 'square':
-      return 4;
-    default:
-      throw new Error(`Unexpected shape: ${String(shape)}`);
-  }
-}
-
-Correct
-
 declare const impossible: never;
 
 const name: never = impossible;
-
-Correct
-
-declare const impossible: never;
-
 const unknownValue: unknown = impossible;
-
-Correct
-
-declare const impossible: never;
-
 impossible satisfies never;
