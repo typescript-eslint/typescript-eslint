@@ -93,6 +93,8 @@ const rules = lazyRules({
   'no-unnecessary-qualifier': () => require('./no-unnecessary-qualifier'),
   'no-unnecessary-template-expression': () =>
     require('./no-unnecessary-template-expression'),
+  'no-unnecessary-type-annotations': () =>
+    require('./no-unnecessary-type-annotations'),
   'no-unnecessary-type-arguments': () =>
     require('./no-unnecessary-type-arguments'),
   'no-unnecessary-type-assertion': () =>

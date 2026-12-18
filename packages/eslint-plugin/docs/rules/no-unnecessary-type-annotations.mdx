@@ -1,0 +1,228 @@
+---
+description: 'Disallow type annotations that are the same as the type TypeScript would infer.'
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+> 🛑 This file is source code, not the primary documentation location! 🛑
+>
+> See **https://typescript-eslint.io/rules/no-unnecessary-type-annotations/** for documentation.
+
+TypeScript infers parameter and variable types from their default or initial values.
+Annotating them with the type TypeScript would infer anyway adds code to read and keep up to date, without making any types stricter.
+
+This rule checks for those unnecessary annotations.
+It reports any annotation when removing it wouldn't change any types or cause type errors.
+
+## Examples
+
+### Variables
+
+<Tabs>
+<TabItem value="❌ Incorrect">
+
+```ts
+class Counter {
+  count = 0;
+}
+
+declare function getUserName(): string;
+
+let counter: Counter = new Counter();
+const userName: string = getUserName();
+```
+
+</TabItem>
+<TabItem value="✅ Correct">
+
+```ts
+class Counter {
+  count = 0;
+}
+
+declare function getUserName(): string;
+declare function create<T = number>(): T;
+
+let counter = new Counter();
+const userName = getUserName();
+
+// Without the annotation, the type would be just `Counter`
+let possibleCounter: Counter | undefined = new Counter();
+
+// Without the annotation, the type would be `0`
+const count: number = 0;
+
+// Without the annotation, `create` would return its default, `number`
+const created: string = create();
+```
+
+</TabItem>
+</Tabs>
+
+### Function Parameters
+
+<Tabs>
+<TabItem value="❌ Incorrect">
+
+```ts
+interface User {
+  name: string;
+}
+
+declare const users: User[];
+
+// `forEach` already tells TypeScript that `user` is a `User`
+users.forEach((user: User) => {
+  console.log(user.name);
+});
+
+type Greet = (user: User) => string;
+
+// `Greet` already tells TypeScript that `user` is a `User`
+const greet: Greet = (user: User) => `Hello, ${user.name}!`;
+```
+
+</TabItem>
+<TabItem value="✅ Correct">
+
+```ts
+interface User {
+  name: string;
+}
+
+declare const users: User[];
+
+users.forEach(user => {
+  console.log(user.name);
+});
+
+type Greet = (user: User) => string;
+
+const greet: Greet = user => `Hello, ${user.name}!`;
+
+// Nothing else says what `user` is, so the annotation is needed
+const getLength = (user: User) => user.name.length;
+```
+
+</TabItem>
+</Tabs>
+
+## Annotations That Affect Types
+
+Some annotations repeat the inferred type but still change how TypeScript checks other code.
+This rule doesn't report them.
+
+### Narrowing Through Conditions
+
+TypeScript narrows types through a condition stored in a `const` only if the `const` has no annotation.
+Removing this annotation would narrow `input` to `string` inside the `if`:
+
+```ts
+declare const input: string | number;
+
+const isText: boolean = typeof input === 'string';
+
+if (isText) {
+  input; // string | number
+}
+```
+
+### Assertion Functions
+
+TypeScript requires [assertion functions](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-3-7.html#assertion-functions) to be called through names with explicit types.
+Removing this annotation would cause a type error on `check(value)`:
+
+```ts
+type Assert = (value: unknown) => asserts value;
+
+declare function createAssert(): Assert;
+
+const check: Assert = createAssert();
+
+declare const value: string | undefined;
+
+check(value);
+```
+
+### Circular Inference
+
+TypeScript can't infer a type that depends on itself.
+Removing this annotation would cause type errors, because the types of `next` and `countDown` would each depend on the other:
+
+```ts
+function countDown(n: number) {
+  const next: number = n > 0 ? countDown(n - 1) : 0;
+  return next;
+}
+```
+
+### Other Meaningful Annotations
+
+This rule also doesn't report these annotations, which say more than the type alone:
+
+- Type aliases that TypeScript wouldn't show on its own, such as `UserId` in `const id: UserId = getId()` with `type UserId = string`
+- Types that refer to another declaration, such as `typeof value`, `import('module').Type`, or `Config['port']`
+- `any`, `never`, `null`, `undefined`, and `symbol`, which are often written on purpose, or inferred differently under other compiler options
+
+## Limitations
+
+TypeScript can tell a lint rule a variable's type, but not what that type would be without the annotation.
+So this rule only reports an annotation when the code shows that the value's type can't depend on it, and misses some unnecessary annotations as a result.
+
+It doesn't check:
+
+- Function return types, class properties, or parameters with default values
+- Parameters of functions that aren't directly a variable's value or a call's argument, such as methods in an object literal
+
+It also skips values whose type might be inferred from the annotation:
+
+- Functions, object literals, array literals, and JSX
+- Calls to generic functions or classes without explicit type arguments, such as `users.map(user => user.name)`
+- Functions passed to a generic function from inside that same function
+
+### Circular Inference Across Files
+
+This rule only looks for [circular inference](#circular-inference) within the file being linted.
+It might report an annotation that's needed because another file's types depend on it, such as when two files import from each other.
+Removing the annotation on `current` here would cause type errors, because the types of `current` and `getNext` would each depend on the other:
+
+```ts
+// a.ts
+import { getNext } from './b';
+
+export const current: number = getNext();
+
+// b.ts
+import { current } from './a';
+
+export function getNext() {
+  return current + 1;
+}
+```
+
+### `isolatedDeclarations`
+
+The [`isolatedDeclarations`](https://www.typescriptlang.org/tsconfig/#isolatedDeclarations) compiler option requires explicit types on exports.
+When it's enabled, this rule doesn't check variables declared at the top level of a file or namespace.
+
+## When Not To Use It
+
+If you prefer variables and parameters to have explicit types even when TypeScript can infer them, this rule may not be for you.
+
+This rule conflicts with [`typedef`](./typedef.mdx) options that require annotations on variables or parameters.
+
+[`no-inferrable-types`](./no-inferrable-types.mdx) overlaps with this rule for variables initialized to primitive values.
+It also reports class properties and parameters with default values, which this rule doesn't check.
+But it reports `const count: number = 0`, which this rule allows because the annotation changes the type from `0` to `number`.
+
+## Related To
+
+- [`explicit-function-return-type`](./explicit-function-return-type.mdx)
+- [`no-inferrable-types`](./no-inferrable-types.mdx)
+- [`no-unnecessary-type-arguments`](./no-unnecessary-type-arguments.mdx)
+- [`no-unnecessary-type-assertion`](./no-unnecessary-type-assertion.mdx)
+
+## Further Reading
+
+- [TypeScript Handbook > Type Inference](https://www.typescriptlang.org/docs/handbook/type-inference.html)
