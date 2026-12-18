@@ -4,8 +4,6 @@ import type { TSESTree } from '@typescript-eslint/utils';
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import { SyntaxKind } from 'typescript';
 
-import type { ValueOf } from './types';
-
 export enum OperatorPrecedence {
   // Expression:
   //     AssignmentExpression
@@ -301,8 +299,7 @@ export function getOperatorPrecedenceForNode(
 }
 
 type TSESTreeOperatorKind =
-  | ValueOf<TSESTree.BinaryOperatorToText>
-  | ValueOf<TSESTree.PunctuatorTokenToText>;
+  TSESTree.BinaryOperator | TSESTree.PunctuatorTokenValue;
 
 export function getOperatorPrecedence(
   nodeKind: SyntaxKind,

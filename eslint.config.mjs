@@ -25,6 +25,9 @@ const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
 
 const allTsJs = '**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx}';
 
+const NO_TYPESCRIPT_MESSAGE =
+  "These packages do not depend on typescript. Put types that need TypeScript's types in @typescript-eslint/typescript-estree.";
+
 const restrictNamedDeclarations = {
   message:
     'Prefer a named export (e.g. `export const ...`) over an object export (e.g. `export { ... }`).',
@@ -548,6 +551,26 @@ export default defineConfig(
   // ast spec linting
   //
 
+  {
+    name: 'packages-without-typescript/no-typescript-imports',
+    files: [
+      'packages/ast-spec/src/**/*.?(m|c)ts?(x)',
+      'packages/scope-manager/src/**/*.?(m|c)ts?(x)',
+      'packages/types/src/**/*.?(m|c)ts?(x)',
+      'packages/visitor-keys/src/**/*.?(m|c)ts?(x)',
+    ],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [{ name: 'typescript', message: NO_TYPESCRIPT_MESSAGE }],
+          patterns: [
+            { group: ['typescript/*'], message: NO_TYPESCRIPT_MESSAGE },
+          ],
+        },
+      ],
+    },
+  },
   {
     name: 'ast-spec/source-files',
     files: ['packages/ast-spec/src/**/*.?(m|c)ts?(x)'],

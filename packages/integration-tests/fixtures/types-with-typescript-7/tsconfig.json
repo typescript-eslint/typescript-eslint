@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "module": "nodenext",
+    "noEmit": true,
+    "strict": true,
+    "types": []
+  },
+  "files": ["index.ts"]
+}
