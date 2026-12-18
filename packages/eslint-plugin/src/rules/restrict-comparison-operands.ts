@@ -103,13 +103,18 @@ export default createRule<Options, MessageIds>({
         return false;
       }
 
-      return tsutils
-        .unionConstituents(returnType)
-        .every(
-          part =>
-            isComparablePrimitiveOrAny(part) ||
-            (part.isIntersection() && part.types.some(isComparablePrimitive)),
-        );
+      return tsutils.unionConstituents(returnType).every(part => {
+        if (isComparablePrimitiveOrAny(part)) {
+          return true;
+        }
+
+        const constraint = checker.getBaseConstraintOfType(part);
+        if (constraint != null && constraint !== part) {
+          return isComparablePrimitiveReturn(constraint);
+        }
+
+        return part.isIntersection() && part.types.some(isComparablePrimitive);
+      });
     }
 
     function getFirstParameterType(
@@ -126,6 +131,12 @@ export default createRule<Options, MessageIds>({
         if (tsutils.isTypeFlagSet(paramType, ts.TypeFlags.Any)) {
           return paramType;
         }
+        if (
+          checker.isTupleType(paramType) &&
+          paramType.target.elementFlags.length === 0
+        ) {
+          return undefined;
+        }
         const firstElementSymbol = checker.getPropertyOfType(paramType, '0');
         return firstElementSymbol
           ? checker.getTypeOfSymbolAtLocation(firstElementSymbol, tsNode)
@@ -135,11 +146,35 @@ export default createRule<Options, MessageIds>({
     }
 
     function acceptsNumberHint(paramType: ts.Type): boolean {
+      if (checker.isTypeAssignableTo(checker.getStringType(), paramType)) {
+        return true;
+      }
+
+      return tsutils.unionConstituents(paramType).some(part => {
+        if (part.isStringLiteral() && part.value === 'number') {
+          return true;
+        }
+
+        const constraint = checker.getBaseConstraintOfType(part);
+        return (
+          constraint != null &&
+          constraint !== part &&
+          acceptsNumberHint(constraint)
+        );
+      });
+    }
+
+    function acceptsZeroArguments(signature: ts.Signature): boolean {
+      if (signature.parameters.length === 0) {
+        return true;
+      }
+      const firstParam = signature.parameters[0];
       return (
-        checker.isTypeAssignableTo(checker.getStringType(), paramType) ||
-        tsutils
-          .unionConstituents(paramType)
-          .some(part => part.isStringLiteral() && part.value === 'number')
+        firstParam.valueDeclaration != null &&
+        ts.isParameter(firstParam.valueDeclaration) &&
+        (firstParam.valueDeclaration.questionToken != null ||
+          firstParam.valueDeclaration.initializer != null ||
+          firstParam.valueDeclaration.dotDotDotToken != null)
       );
     }
 
@@ -207,7 +242,7 @@ export default createRule<Options, MessageIds>({
               return true;
             }
             const firstParamType = getFirstParameterType(sig, tsNode);
-            return firstParamType != null && acceptsNumberHint(firstParamType);
+            return firstParamType == null || acceptsNumberHint(firstParamType);
           }),
         )
       ) {
@@ -225,8 +260,7 @@ export default createRule<Options, MessageIds>({
 
       return isCallableReturningPrimitive(
         valueOfType,
-        signatures =>
-          signatures.find(sig => sig.parameters.length === 0) ?? signatures[0],
+        signatures => signatures.find(acceptsZeroArguments) ?? signatures[0],
       );
     }
 

@@ -13,7 +13,7 @@ TypeScript allows comparing two objects with `<`, `<=`, `>`, or `>=`.
 However, JavaScript converts each object to a primitive value before comparing them, and most objects don't convert to anything useful.
 Plain objects become the string `"[object Object]"`, and arrays become their items joined by commas, so the comparison result is rarely what was intended.
 
-This rule reports when `<`, `<=`, `>`, or `>=` is used on an object that doesn't define how to convert itself to a number, string, bigint, or boolean.
+This rule reports when `<`, `<=`, `>`, or `>=` is used on an object that doesn't define a `valueOf()` or `[Symbol.toPrimitive]()` method returning a number, string, bigint, or boolean.
 Objects that do, such as `Date` and classes with their own `valueOf()` or `[Symbol.toPrimitive]()` method, are allowed.
 
 ## Examples

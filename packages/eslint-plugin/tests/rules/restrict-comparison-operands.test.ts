@@ -295,6 +295,63 @@ left != right;
 'a' in left;
     `,
     `
+interface EmptyTupleRestToPrimitive {
+  [Symbol.toPrimitive](...args: []): number;
+}
+declare const a: EmptyTupleRestToPrimitive;
+declare const b: number;
+a < b;
+    `,
+    `
+class Wrapper<T extends number> {
+  constructor(private readonly value: T) {}
+  valueOf(): T {
+    return this.value;
+  }
+  isLessThan(other: Wrapper<T>) {
+    return this < other;
+  }
+}
+    `,
+    `
+function compareNonNullable<T extends number | null>(a: {
+  valueOf(): NonNullable<T>;
+}) {
+  return a < a;
+}
+    `,
+    `
+class TemplateValueOf {
+  valueOf(): \`id-\${string}\` {
+    return 'id-1';
+  }
+}
+declare const a: TemplateValueOf;
+a < a;
+    `,
+    `
+interface GenericHintToPrimitive {
+  [Symbol.toPrimitive]<Hint extends 'number' | 'string'>(hint: Hint): number;
+}
+declare const a: GenericHintToPrimitive;
+a < a;
+    `,
+    `
+function compareKeyofHint<T extends { number: 1 }>(a: {
+  [Symbol.toPrimitive](hint: keyof T): number;
+}) {
+  return a < a;
+}
+    `,
+    `
+class DefaultParamValueOf {
+  valueOf(y = 1): number {
+    return y;
+  }
+}
+new DefaultParamValueOf() < new DefaultParamValueOf();
+    `,
+    `
 class Box {}
 const box = new Box();
 box instanceof Box;
@@ -1060,18 +1117,109 @@ a < b;
     },
     {
       code: `
-interface EmptyTupleRestToPrimitive {
-  [Symbol.toPrimitive](...args: []): number;
+interface GenericValueOf<T> {
+  valueOf(): T;
 }
-declare const a: EmptyTupleRestToPrimitive;
-declare const b: number;
-a < b;
+function compareObjectValueOf<T extends object>(a: GenericValueOf<T>) {
+  return a < a;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { operator: '<', type: 'GenericValueOf<T>' },
+          endColumn: 11,
+          endLine: 6,
+          line: 6,
+          messageId: 'invalidOperand',
+        },
+        {
+          column: 14,
+          data: { operator: '<', type: 'GenericValueOf<T>' },
+          endColumn: 15,
+          endLine: 6,
+          line: 6,
+          messageId: 'invalidOperand',
+        },
+      ],
+    },
+    {
+      code: `
+interface GenericStringHintToPrimitive {
+  [Symbol.toPrimitive]<Hint extends 'string'>(hint: Hint): number;
+}
+declare const b: GenericStringHintToPrimitive;
+b < b;
       `,
       errors: [
         {
           column: 1,
-          data: { operator: '<', type: 'EmptyTupleRestToPrimitive' },
+          data: { operator: '<', type: 'GenericStringHintToPrimitive' },
           endColumn: 2,
+          endLine: 6,
+          line: 6,
+          messageId: 'invalidOperand',
+        },
+        {
+          column: 5,
+          data: { operator: '<', type: 'GenericStringHintToPrimitive' },
+          endColumn: 6,
+          endLine: 6,
+          line: 6,
+          messageId: 'invalidOperand',
+        },
+      ],
+    },
+    {
+      code: `
+interface OptionalFirstValueOf {
+  valueOf(y?: number): object;
+  valueOf(x: string): number;
+}
+declare const a: OptionalFirstValueOf;
+a < a;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { operator: '<', type: 'OptionalFirstValueOf' },
+          endColumn: 2,
+          endLine: 7,
+          line: 7,
+          messageId: 'invalidOperand',
+        },
+        {
+          column: 5,
+          data: { operator: '<', type: 'OptionalFirstValueOf' },
+          endColumn: 6,
+          endLine: 7,
+          line: 7,
+          messageId: 'invalidOperand',
+        },
+      ],
+    },
+    {
+      code: `
+interface OptionalSecondValueOf {
+  valueOf(x: string): number;
+  valueOf(y?: number): object;
+}
+declare const a: OptionalSecondValueOf;
+a < a;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { operator: '<', type: 'OptionalSecondValueOf' },
+          endColumn: 2,
+          endLine: 7,
+          line: 7,
+          messageId: 'invalidOperand',
+        },
+        {
+          column: 5,
+          data: { operator: '<', type: 'OptionalSecondValueOf' },
+          endColumn: 6,
           endLine: 7,
           line: 7,
           messageId: 'invalidOperand',
