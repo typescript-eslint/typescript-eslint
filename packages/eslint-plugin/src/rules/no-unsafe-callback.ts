@@ -104,9 +104,10 @@ export default createRule<[], MessageIds>({
     }
 
     /**
-     * Whether a binding accepts any value, ignoring `null` and `undefined`
-     * (`T | undefined` for an unconstrained own `T` still accepts anything).
-     * A `void` in a union means the value may be ignored, like a `void` binding.
+     * Whether a binding accepts any value, ignoring `null` and `undefined`:
+     * `T | undefined` for an unconstrained own `T` still accepts anything.
+     * In a union with `void`, a value that may be ignored, thenables of `void`
+     * (such as `void | PromiseLike<void>` for a Promise's `resolve`) do too.
      */
     function acceptsAnything(binding: ts.Type, state: WalkState): boolean {
       if (isTopType(binding)) {
@@ -121,16 +122,25 @@ export default createRule<[], MessageIds>({
               ts.TypeFlags.Null | ts.TypeFlags.Undefined,
             ),
         );
+      const hasVoid = constituents.some(constituent =>
+        tsutils.isTypeFlagSet(constituent, ts.TypeFlags.Void),
+      );
       return (
         constituents.length > 0 &&
-        (constituents.some(constituent =>
-          tsutils.isTypeFlagSet(constituent, ts.TypeFlags.Void),
-        ) ||
-          constituents.every(
-            constituent =>
-              isTopType(constituent) ||
-              isUnconstrainedOwnTypeParameter(constituent, state),
-          ))
+        constituents.every(constituent => {
+          if (
+            isTopType(constituent) ||
+            isUnconstrainedOwnTypeParameter(constituent, state)
+          ) {
+            return true;
+          }
+          const awaited = hasVoid && checker.getAwaitedType(constituent);
+          return (
+            !!awaited &&
+            awaited !== constituent &&
+            tsutils.isTypeFlagSet(awaited, ts.TypeFlags.Void)
+          );
+        })
       );
     }
 
@@ -1047,7 +1057,10 @@ export default createRule<[], MessageIds>({
       return undefined;
     }
 
-    function checkFunctionValue(node: TSESTree.Expression): void {
+    function checkFunctionValue(
+      node: TSESTree.Expression,
+      target: TSESTree.Expression,
+    ): void {
       if (reported.has(node)) {
         return;
       }
@@ -1065,19 +1078,19 @@ export default createRule<[], MessageIds>({
         return;
       }
 
-      const targetType = getTargetType(node);
+      const targetType = getTargetType(target);
       if (!isUsableTargetType(targetType)) {
         return;
       }
 
-      for (const target of getTargetSignatures(
+      for (const targetSignature of getTargetSignatures(
         targetType,
         () => sourceType,
         kind,
       )) {
         let leak: (Leak & { parameter: string }) | undefined;
         for (const source of sourceSignatures) {
-          const sourceLeak = findFunctionValueLeak(target, source);
+          const sourceLeak = findFunctionValueLeak(targetSignature, source);
           if (!sourceLeak) {
             leak = undefined;
             break;
@@ -1100,24 +1113,35 @@ export default createRule<[], MessageIds>({
       }
     }
 
-    function checkValueSite(node: TSESTree.Node | null | undefined): void {
+    /**
+     * Checks the function values that an expression can evaluate to.
+     * @param target The node whose location the values flow into, if not the
+     * value itself (an assignment's right-hand side flows to the assignment's
+     * location too, not just to its left-hand side).
+     */
+    function checkValueSite(
+      node: TSESTree.Node | null | undefined,
+      target?: TSESTree.Expression,
+    ): void {
       if (!node) {
         return;
       }
       switch (node.type) {
         case AST_NODE_TYPES.ConditionalExpression:
-          checkValueSite(node.consequent);
-          checkValueSite(node.alternate);
+          checkValueSite(node.consequent, target);
+          checkValueSite(node.alternate, target);
           return;
         case AST_NODE_TYPES.LogicalExpression:
-          checkValueSite(node.left);
-          checkValueSite(node.right);
+          checkValueSite(node.left, target);
+          checkValueSite(node.right, target);
           return;
         case AST_NODE_TYPES.SequenceExpression:
-          checkValueSite(node.expressions.at(-1));
+          checkValueSite(node.expressions.at(-1), target);
+          return;
+        case AST_NODE_TYPES.AssignmentExpression:
+          checkValueSite(node.right, target ?? node);
           return;
         case AST_NODE_TYPES.ArrayExpression:
-        case AST_NODE_TYPES.AssignmentExpression:
         case AST_NODE_TYPES.ArrowFunctionExpression:
         case AST_NODE_TYPES.FunctionExpression:
         case AST_NODE_TYPES.JSXEmptyExpression:
@@ -1130,7 +1154,7 @@ export default createRule<[], MessageIds>({
           return;
         default:
           if (isExpression(node)) {
-            checkFunctionValue(node);
+            checkFunctionValue(node, target ?? node);
           }
       }
     }

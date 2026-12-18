@@ -194,6 +194,13 @@ new Promise<void>(resolve => {
   onFinish(resolve);
 });
     `,
+    // Assignments used as values check their right-hand side once
+    `
+type Cb = (x: any) => void;
+declare function f(x: unknown): void;
+let a: Cb, b: Cb;
+a = b = f;
+    `,
     // Depth cutoff
     `
 declare function takesDeep(
@@ -378,6 +385,61 @@ class H implements Handler {
     `,
   ],
   invalid: [
+    // Unions with `void` only accept anything when the rest awaits to `void`
+    {
+      code: `
+declare function takes(cb: (x: any) => void): void;
+takes((x: string | void) => {});
+      `,
+      errors: [
+        {
+          column: 8,
+          data: {
+            declared: 'void | string',
+            location: '',
+          },
+          endColumn: 24,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeParameter',
+          suggestions: [
+            {
+              data: {
+                type: 'unknown',
+              },
+              messageId: 'suggestUnknown',
+              output: `
+declare function takes(cb: (x: any) => void): void;
+takes((x: unknown) => {});
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    // Assignments used as values
+    {
+      code: `
+declare function takes(cb: (x: any) => void): void;
+declare const f: (x: string) => void;
+let a: (x: string) => void;
+takes((a = f));
+      `,
+      errors: [
+        {
+          column: 12,
+          data: {
+            declared: 'string',
+            location: '',
+            parameter: 'parameter `x`',
+          },
+          endColumn: 13,
+          endLine: 5,
+          line: 5,
+          messageId: 'unsafeFunction',
+        },
+      ],
+    },
     // Optional function values
     {
       code: `

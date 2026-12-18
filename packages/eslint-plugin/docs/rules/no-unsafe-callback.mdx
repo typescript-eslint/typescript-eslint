@@ -111,6 +111,7 @@ This rule favors avoiding false reports, so some `any` values are not detected:
 - When the target is a union of function types, the function is compared against the members it's assignable to, and reported if any of them can pass it an `any` value.
 - An overloaded function value is reported only if every one of its overloads can receive an `any` value.
 - Getters and setters, and the return types of function values, are not checked.
+- Functions used as default values inside destructuring patterns, such as `const { callback = (value: string) => {} } = options`, are not checked.
 - Parameter types are compared as if [`strictFunctionTypes`](https://www.typescriptlang.org/tsconfig#strictFunctionTypes) were enabled.
 
 ## When Not To Use It
