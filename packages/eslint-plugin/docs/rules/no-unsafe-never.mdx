@@ -9,8 +9,7 @@ import TabItem from '@theme/TabItem';
 >
 > See **https://typescript-eslint.io/rules/no-unsafe-never/** for documentation.
 
-The `never` type represents values that should never exist.
-TypeScript gives a value the `never` type when it believes the code can't be reached, such as after narrowing away every possible type:
+TypeScript gives a value the `never` type when it thinks that code can't run, such as after a check that rules out every possible type:
 
 ```ts
 function describe(value: string | number) {
@@ -20,17 +19,10 @@ function describe(value: string | number) {
 }
 ```
 
-`never` is assignable to every other type, so TypeScript allows a `never` value to be used anywhere.
-But code that TypeScript believes is unreachable can still run, for example when:
+TypeScript lets a `never` value be used anywhere.
+But that code can still run, such as when an API response doesn't match its type, and then the value could be anything.
 
-- a value from outside the program, such as an API response, doesn't match its declared type
-- a newer server sends an enum or union member that older client code doesn't know about
-- an unsafe type assertion or `any` produced a value with the wrong type
-- a logic error, such as a typo in a `typeof` check, narrows a type to `never`
-
-When that happens, the `never` value could be anything, and none of its uses are type checked.
-
-This rule reports using a `never`-typed value in a place that expects some other type.
+This rule reports using a `never` value where another type is expected.
 
 ## Examples
 
@@ -118,39 +110,28 @@ impossible satisfies never;
 
 ## Allowed Uses
 
-This rule allows a `never` value to be used where `never`, `unknown`, or `any` is expected.
-It also allows one where `void` or a union containing `void` is expected, such as returning one from a callback whose result is ignored.
-That includes the common pattern of passing a value to a function such as `assertNever(value: never)` to check that a `switch` or `if` chain is exhaustive.
-It also includes functions that accept `any`, such as `JSON.stringify` and `String`.
+This rule allows using a `never` value where `never`, `unknown`, `any`, or `void` is expected.
+That includes passing it to an `assertNever(value: never)` function, or to functions that take `any`, such as `String` and `JSON.stringify`.
 
-Calling a function whose declared return type is `never`, such as `assertNever(value)` or `process.exit()`, produces a `never`-typed result, but that call never returns a value.
-This rule allows using those calls anywhere, such as in `return assertNever(value)`.
-A generic function such as `identity<T>(value: T): T` only returns `never` when it's given a `never` value, so this rule does report using the result of `identity(value)`.
+It also allows calls to functions that return `never`, such as `return assertNever(value)` or `process.exit()`, since those calls never return.
 
 ## Cases Handled by Other Rules
 
-To avoid reporting the same code twice, this rule doesn't report:
+This rule skips uses that other rules already report:
 
-- `never` values in template literals, though a type assertion inside one such as `${value as string}` is still reported: see [`restrict-template-expressions`](./restrict-template-expressions.mdx)
-- `never` operands of `+` and `+=`: see [`restrict-plus-operands`](./restrict-plus-operands.mdx)
-- Throwing a `never` value: see [`only-throw-error`](./only-throw-error.mdx)
-- `never` values in conditions: see [`no-unnecessary-condition`](./no-unnecessary-condition.mdx)
-- Type assertions that produce `never` from a value of another type, such as `text as never`: see [`no-unsafe-type-assertion`](./no-unsafe-type-assertion.mdx)
-- Non-null assertions that produce `never`, such as `undefined!`: see [`no-non-null-assertion`](./no-non-null-assertion.mdx)
+- `never` values in template literals: [`restrict-template-expressions`](./restrict-template-expressions.mdx)
+- `+` and `+=`: [`restrict-plus-operands`](./restrict-plus-operands.mdx)
+- `throw`: [`only-throw-error`](./only-throw-error.mdx)
+- conditions: [`no-unnecessary-condition`](./no-unnecessary-condition.mdx)
+- type assertions to `never`, such as `text as never`: [`no-unsafe-type-assertion`](./no-unsafe-type-assertion.mdx)
+- non-null assertions that produce `never`, such as `undefined!`: [`no-non-null-assertion`](./no-non-null-assertion.mdx)
 
-A type assertion such as `value as never` on a value that's already `never` doesn't make it safe to use, so this rule still reports where that value goes.
-[`no-unnecessary-type-assertion`](./no-unnecessary-type-assertion.mdx) separately reports the assertion itself as unnecessary.
-
-Destructuring a `never` value, such as `const { key } = value`, gives each destructured variable the `never` type as well.
-This rule reports the destructuring, and also reports later uses of those variables.
-
-This rule also doesn't check `never` inside other types, such as passing a `Set<never>` where a `Set<string>` is expected.
-TypeScript treats types such as `Promise<never>` and `never[]` (the type of an empty array literal) as safely assignable to other `Promise` and array types, and there's no reliable way to tell those apart from unsafe cases.
+It also doesn't check `never` inside other types, such as `Set<never>` or `never[]`, because TypeScript treats those as safe to assign.
 
 ## When Not To Use It
 
-If your codebase often uses narrowed `never` values directly, such as returning them from the default case of exhaustive `switch` statements, this rule may report many of those uses.
-You might consider using [ESLint disable comments](https://eslint.org/docs/latest/use/configure/rules#use-configuration-comments) for specific situations instead of completely disabling this rule.
+If your code often uses `never` values on purpose, this rule may report many of them.
+You might use [ESLint disable comments](https://eslint.org/docs/latest/use/configure/rules#use-configuration-comments) for those cases instead of turning off the rule.
 
 ## Related To
 
