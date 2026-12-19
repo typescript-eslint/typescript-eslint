@@ -18,6 +18,31 @@ ruleTester.run('no-unsafe-return', rule, {
     requireData: true,
   },
   valid: [
+    // nested `any` is only checked with `checkNested`
+    `
+declare const x: { a: any };
+function foo(): { a: number } {
+  return x;
+}
+    `,
+    {
+      code: `
+declare const x: { a: any };
+function foo(): { a: unknown } {
+  return x;
+}
+      `,
+      options: [{ checkNested: true }],
+    },
+    {
+      code: `
+declare const x: Record<string, any>;
+function* foo(): Generator<number, Record<string, any>> {
+  return x;
+}
+      `,
+      options: [{ checkNested: true }],
+    },
     `
 function foo() {
   return;
@@ -857,6 +882,52 @@ async function foo() {
           messageId: 'unsafeReturn',
         },
       ],
+    },
+    {
+      code: `
+declare const x: { a: any };
+function foo(): { a: number } {
+  return x;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: {
+            path: 'a',
+            receiver: '{ a: number; }',
+            sender: '{ a: any; }',
+          },
+          endColumn: 12,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeNestedReturnAssignment',
+        },
+      ],
+      options: [{ checkNested: true }],
+    },
+    {
+      code: `
+declare const x: { a: any };
+async function foo(): Promise<{ a: number }> {
+  return x;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: {
+            path: 'a',
+            receiver: '{ a: number; }',
+            sender: '{ a: any; }',
+          },
+          endColumn: 12,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeNestedReturnAssignment',
+        },
+      ],
+      options: [{ checkNested: true }],
     },
   ],
 });

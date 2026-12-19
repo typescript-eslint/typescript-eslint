@@ -39,6 +39,8 @@ interface CustomMatchers<ActualType = unknown> {
     receiverStr: string;
     declarationIndex?: number;
     passSenderNode?: boolean;
+    pathStr?: string;
+    checkNested?: boolean;
   }): ActualType;
 
   toBeValidSpecifier(): ActualType;
@@ -58,6 +60,7 @@ interface CustomMatchers<ActualType = unknown> {
   }): ActualType;
 
   toBeSafeAssignment(additionalOptions?: {
+    checkNested?: boolean;
     declarationIndex?: number;
     passSenderNode?: boolean;
   }): ActualType;

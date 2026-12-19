@@ -15,9 +15,19 @@ import {
 } from '../util';
 
 export type MessageIds =
-  'unsafeArgument' | 'unsafeArraySpread' | 'unsafeSpread' | 'unsafeTupleSpread';
+  | 'unsafeArgument'
+  | 'unsafeArraySpread'
+  | 'unsafeNestedArgument'
+  | 'unsafeSpread'
+  | 'unsafeTupleSpread';
 
-export default createRule<[], MessageIds>({
+export type Options = [
+  {
+    checkNested?: boolean;
+  },
+];
+
+export default createRule<Options, MessageIds>({
   name: 'no-unsafe-argument',
   meta: {
     type: 'problem',
@@ -30,15 +40,33 @@ export default createRule<[], MessageIds>({
       unsafeArgument:
         'Unsafe argument of type {{sender}} assigned to a parameter of type {{receiver}}.',
       unsafeArraySpread: 'Unsafe spread of an {{sender}} array type.',
+      unsafeNestedArgument:
+        'Unsafe argument of type {{sender}} assigned to a parameter of type {{receiver}}. The `any` comes from `{{path}}`.',
       unsafeSpread: 'Unsafe spread of an {{sender}} type.',
       unsafeTupleSpread:
         'Unsafe spread of a tuple type. The argument is {{sender}} and is assigned to a parameter of type {{receiver}}.',
     },
-    schema: [],
+    schema: [
+      {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          checkNested: {
+            type: 'boolean',
+            description:
+              'Whether to also check for `any` nested in the properties and index signatures of object types.',
+          },
+        },
+      },
+    ],
   },
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
-  defaultOptions: [],
-  create(context) {
+  defaultOptions: [
+    {
+      checkNested: false,
+    },
+  ],
+  create(context, [{ checkNested }]) {
     const services = getParserServices(context);
     const checker = services.program.getTypeChecker();
 
@@ -132,6 +160,7 @@ export default createRule<[], MessageIds>({
                   // we can't pass the individual tuple members in here as this will most likely be a spread variable
                   // not a spread array
                   null,
+                  { checkNested },
                 );
                 if (result) {
                   context.report({
@@ -171,16 +200,22 @@ export default createRule<[], MessageIds>({
               parameterType,
               checker,
               argument,
+              { checkNested },
             );
             if (result) {
-              context.report({
-                node: argument,
-                messageId: 'unsafeArgument',
-                data: {
-                  receiver: describeType(parameterType),
-                  sender: describeType(argumentType),
-                },
-              });
+              const data = {
+                receiver: describeType(parameterType),
+                sender: describeType(argumentType),
+              };
+              context.report(
+                result.path
+                  ? {
+                      node: argument,
+                      messageId: 'unsafeNestedArgument',
+                      data: { ...data, path: result.path },
+                    }
+                  : { node: argument, messageId: 'unsafeArgument', data },
+              );
             }
           }
         }
