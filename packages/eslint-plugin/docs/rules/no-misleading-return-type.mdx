@@ -20,7 +20,7 @@ Besides the return type itself, the rule checks unions in these positions inside
 
 - the type argument of the `Promise` that an async function returns
 - an array or tuple element type
-- a property type of an object type
+- the type of a `readonly` property of an object type
 - a type argument of a class or an interface, such as `Promise`, `Set`, or `Map`
 
 ## Examples
@@ -41,7 +41,7 @@ function getStatuses(): (string | null)[] {
   return ['ready'];
 }
 
-function getUser(): { name: string | null } {
+function getUser(): { readonly name: string | null } {
   return { name: 'user' };
 }
 ```
@@ -62,7 +62,7 @@ function getStatuses(): string[] {
   return ['ready'];
 }
 
-function getUser(): { name: string } {
+function getUser(): { readonly name: string } {
   return { name: 'user' };
 }
 ```
@@ -75,6 +75,7 @@ function getUser(): { name: string } {
 This rule only checks unions that are written in the return type annotation.
 It does not look inside type aliases or at their type arguments.
 It also skips function types, optional properties, and optional and rest tuple elements.
+It skips a property that is not `readonly`, because the callers of the function can assign any value of its type to it.
 
 A type argument of a class or an interface is only compared with returned values of that class or interface, or of one that extends it.
 Other returned values, such as an object literal returned for a generic interface, are not compared.
@@ -137,7 +138,7 @@ It does not apply when the value first goes through a variable, a destructuring 
 ## When Not To Use It
 
 An API may intentionally declare values that its current implementation does not return, such as for forward compatibility.
-A function may also return a new array or object that its callers later fill with other values.
+A function may also return an array, a `Set`, or a `Map` that its callers later add values of other types to.
 If those conventions are common in your project, you might not want to use this rule.
 
 ## Related To

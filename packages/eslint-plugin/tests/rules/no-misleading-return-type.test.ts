@@ -758,7 +758,7 @@ async function getValue(): Promise<string | null> {
 }
     `,
     `
-function createValue(): { name: string | null } {
+function createValue(): { readonly name: string | null } {
   return 1;
 }
     `,
@@ -858,17 +858,22 @@ function getValues(): [string | null, ...number[]] {
 }
     `,
     `
-function createValue(flag: boolean): { name: string | null } {
+function createValue(flag: boolean): { readonly name: string | null } {
   return flag ? { name: 'value' } : { name: null };
+}
+    `,
+    `
+function createValue(): { a: string | number } {
+  return { a: 'no numbers here' };
 }
     `,
     `
 declare const key: unique symbol;
 function createValue(): {
-  [key]: string | null;
+  readonly [key]: string | null;
   getName(): string | null;
-  name?: string | null;
-  untyped;
+  readonly name?: string | null;
+  readonly untyped;
 } {
   return { [key]: 'value', getName: () => 'value', name: 'value', untyped: 1 };
 }
@@ -2593,14 +2598,14 @@ function getValues(): readonly [string | null, number] {
     },
     {
       code: `
-function createValue(): { a: string | number } {
+function createValue(): { readonly a: string | number } {
   return { a: 'no numbers here' };
 }
       `,
       errors: [
         {
-          column: 39,
-          endColumn: 45,
+          column: 48,
+          endColumn: 54,
           endLine: 2,
           line: 2,
           messageId: 'unnecessaryType',
@@ -2609,16 +2614,18 @@ function createValue(): { a: string | number } {
     },
     {
       code: `
-function createValue(): { 'quoted-name': { name: string | null } } {
+function createValue(): {
+  readonly 'quoted-name': { readonly name: string | null };
+} {
   return { 'quoted-name': { name: 'value' } };
 }
       `,
       errors: [
         {
-          column: 59,
-          endColumn: 63,
-          endLine: 2,
-          line: 2,
+          column: 53,
+          endColumn: 57,
+          endLine: 3,
+          line: 3,
           messageId: 'unnecessaryType',
         },
       ],
@@ -2626,21 +2633,21 @@ function createValue(): { 'quoted-name': { name: string | null } } {
     {
       code: `
 function createValue():
-  { kind: 'ready'; value: string | null } | { kind: 'idle' } {
+  { kind: 'ready'; readonly value: string | null } | { kind: 'idle' } {
   return { kind: 'ready', value: 'value' };
 }
       `,
       errors: [
         {
-          column: 36,
-          endColumn: 40,
+          column: 45,
+          endColumn: 49,
           endLine: 3,
           line: 3,
           messageId: 'unnecessaryType',
         },
         {
-          column: 45,
-          endColumn: 61,
+          column: 54,
+          endColumn: 70,
           endLine: 3,
           line: 3,
           messageId: 'unnecessaryType',

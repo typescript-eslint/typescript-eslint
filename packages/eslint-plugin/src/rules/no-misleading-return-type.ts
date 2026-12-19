@@ -489,11 +489,14 @@ export default createRule({
 
         case AST_NODE_TYPES.TSTypeLiteral:
           return typeNode.members.flatMap(member => {
-            // `undefined` is always allowed for an optional property.
+            // The callers can assign any value of its type to a property that
+            // is not `readonly`, and `undefined` is always allowed for an
+            // optional property.
             if (
               member.type !== AST_NODE_TYPES.TSPropertySignature ||
               member.computed ||
               member.optional ||
+              !member.readonly ||
               member.typeAnnotation == null
             ) {
               return [];

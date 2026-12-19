@@ -15,8 +15,8 @@ function getStatuses(): (string | null)[] {
   return ['ready'];
 }
 
-function getUser(): { name: string | null } {
-                                     ~~~~ No returned expression requires this type.
+function getUser(): { readonly name: string | null } {
+                                              ~~~~ No returned expression requires this type.
   return { name: 'user' };
 }
 
@@ -34,6 +34,6 @@ function getStatuses(): string[] {
   return ['ready'];
 }
 
-function getUser(): { name: string } {
+function getUser(): { readonly name: string } {
   return { name: 'user' };
 }
