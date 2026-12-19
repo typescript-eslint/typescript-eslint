@@ -379,7 +379,7 @@ export default createRule<Options, MessageIds>({
         // user-defined (e.g. overloaded toString on a class or module).
         // see https://github.com/typescript-eslint/typescript-eslint/issues/8585
         // see https://github.com/typescript-eslint/typescript-eslint/issues/11945
-        if (isDeclaredOutsideObject(declarations)) {
+        if (isDeclaredOutside(declarations, ['Object'])) {
           return false;
         }
 
@@ -389,12 +389,15 @@ export default createRule<Options, MessageIds>({
       return foundFallbackOnObject ? true : undefined;
     }
 
-    function isDeclaredOutsideObject(declarations: ts.Declaration[]) {
+    function isDeclaredOutside(
+      declarations: ts.Declaration[],
+      interfaceNames: string[],
+    ) {
       return declarations.some(
         declaration =>
           !(
             ts.isInterfaceDeclaration(declaration.parent) &&
-            declaration.parent.name.text === 'Object'
+            interfaceNames.includes(declaration.parent.name.text)
           ),
       );
     }
@@ -420,7 +423,10 @@ export default createRule<Options, MessageIds>({
         }
 
         const declarations = property.getDeclarations();
-        return !!declarations?.length && isDeclaredOutsideObject(declarations);
+        return (
+          !!declarations?.length &&
+          isDeclaredOutside(declarations, ['Array', 'Object', 'ReadonlyArray'])
+        );
       });
     }
 

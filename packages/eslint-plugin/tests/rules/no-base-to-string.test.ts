@@ -944,6 +944,15 @@ const satisfied = value satisfies { toString(): string };
       `,
       dependencyConstraints: { typescript: '4.9' },
     },
+    `
+interface List<T> extends Array<T> {}
+const list: List<object> = [{}];
+    `,
+    `
+interface List<T> extends ReadonlyArray<T> {}
+declare const value: object[];
+const list: string | List<object> | undefined = value;
+    `,
     {
       code: `
 interface Stringable {
@@ -4083,6 +4092,25 @@ class Both implements Empty, Stringable {}
           endLine: 6,
           line: 6,
           messageId: 'baseToStringImplements',
+        },
+      ],
+    },
+    {
+      code: `
+interface List<T> extends Array<T> {
+  toString(): string;
+}
+declare const value: object[];
+const list: List<object> = value;
+      `,
+      errors: [
+        {
+          column: 28,
+          data: { certainty: 'will', name: 'value', type: 'List<object>' },
+          endColumn: 33,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
         },
       ],
     },
