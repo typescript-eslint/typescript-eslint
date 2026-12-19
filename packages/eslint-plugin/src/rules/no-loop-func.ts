@@ -7,7 +7,7 @@ import type {
   InferOptionsTypeFromRule,
 } from '../util';
 
-import { createRule } from '../util';
+import { createRule, defineRuleListener } from '../util';
 import { getESLintCoreRule } from '../util/getESLintCoreRule';
 
 const baseRule = getESLintCoreRule('no-loop-func');
@@ -259,11 +259,11 @@ export default createRule<Options, MessageIds>({
       }
     }
 
-    return {
+    return defineRuleListener({
       ArrowFunctionExpression: checkForLoops,
       FunctionDeclaration: checkForLoops,
       FunctionExpression: checkForLoops,
-    };
+    });
   },
 });
 

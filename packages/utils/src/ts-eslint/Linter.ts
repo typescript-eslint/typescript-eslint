@@ -123,7 +123,7 @@ namespace Linter {
     /**
      * path to a directory that should be considered as the current working directory.
      */
-    cwd?: string;
+    cwd?: string | undefined;
   }
 
   export type ConfigTypeSpecifier = 'eslintrc' | 'flat';
@@ -317,6 +317,7 @@ namespace Linter {
  * simply parses and reports on the code. In particular, the Linter object does not process configuration objects
  * or files.
  */
-class Linter extends (ESLintLinter as typeof LinterBase) {}
+const LinterClass = ESLintLinter as typeof LinterBase;
+class Linter extends LinterClass {}
 
 export { Linter };
