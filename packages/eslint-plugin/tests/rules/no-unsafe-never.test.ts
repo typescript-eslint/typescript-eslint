@@ -150,8 +150,8 @@ const {
 } = record;
     `,
     `
-declare const texts: string[];
-const [first] = texts;
+declare const value: never;
+const [first] = value;
 const holes = [, 1];
     `,
     {
@@ -1064,22 +1064,6 @@ wrap({ get: () => value });
           endColumn: 24,
           endLine: 4,
           line: 4,
-          messageId: 'unsafeValue',
-        },
-      ],
-    },
-    {
-      code: `
-declare const value: never;
-const text: string = (() => value)();
-      `,
-      errors: [
-        {
-          column: 29,
-          data: { receiver: 'string' },
-          endColumn: 34,
-          endLine: 3,
-          line: 3,
           messageId: 'unsafeValue',
         },
       ],

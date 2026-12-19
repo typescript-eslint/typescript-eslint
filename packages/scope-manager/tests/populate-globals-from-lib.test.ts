@@ -191,7 +191,7 @@ describe('populateGlobalsFromLib – deduplication', () => {
   });
 
   it('merges type and value flags in either order', () => {
-    const testLib: string = 'test.merge-flags';
+    const testLib = 'test.merge-flags' as Lib;
     const libraries = TSLibraries as Map<string, LibDefinition>;
     libraries.set(testLib, {
       libs: [],
@@ -204,7 +204,7 @@ describe('populateGlobalsFromLib – deduplication', () => {
     });
 
     try {
-      const result = analyze(ast, { lib: [testLib as Lib] });
+      const result = analyze(ast, { lib: [testLib] });
 
       for (const name of ['ValueThenType', 'TypeThenValue']) {
         expect(result.globalScope?.set.get(name)).toMatchObject({

@@ -1,8 +1,8 @@
 import type { TSESTree } from '@typescript-eslint/utils';
+import type * as ts from 'typescript';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
-import * as ts from 'typescript';
 
 import {
   createRule,
@@ -15,6 +15,11 @@ import {
   nullThrows,
 } from '../util';
 import { getParentFunctionNode } from '../util/getParentFunctionNode';
+
+type CallLike =
+  | TSESTree.CallExpression
+  | TSESTree.NewExpression
+  | TSESTree.TaggedTemplateExpression;
 
 export type MessageIds =
   | 'unsafeComputedKey'
@@ -91,24 +96,10 @@ export default createRule<[], MessageIds>({
       return isTypeNeverType(getConstrainedTypeAtLocation(services, node));
     }
 
-    function getCallDeclaration(
-      node:
-        | TSESTree.CallExpression
-        | TSESTree.NewExpression
-        | TSESTree.TaggedTemplateExpression,
-    ): ts.SignatureDeclaration | undefined {
-      return checker
+    function getCallSignature(node: CallLike): ts.Signature | undefined {
+      const declaration = checker
         .getResolvedSignature(services.esTreeNodeToTSNodeMap.get(node))
         ?.getDeclaration();
-    }
-
-    function getCallSignature(
-      node:
-        | TSESTree.CallExpression
-        | TSESTree.NewExpression
-        | TSESTree.TaggedTemplateExpression,
-    ): ts.Signature | undefined {
-      const declaration = getCallDeclaration(node);
       return (
         declaration &&
         nullThrows(
@@ -120,12 +111,7 @@ export default createRule<[], MessageIds>({
 
     // A call typed as `never` either never returns, or passes through a
     // `never` value it received, such as `identity(value)`.
-    function isDivergentCall(
-      node:
-        | TSESTree.CallExpression
-        | TSESTree.NewExpression
-        | TSESTree.TaggedTemplateExpression,
-    ): boolean {
+    function isDivergentCall(node: CallLike): boolean {
       const signature = getCallSignature(node);
       if (signature && isTypeNeverType(signature.getReturnType())) {
         return true;
@@ -201,7 +187,7 @@ export default createRule<[], MessageIds>({
           isTypeNeverType(part) ||
           isTypeUnknownType(part) ||
           // A `void` receiver discards the value
-          tsutils.isTypeFlagSet(part, ts.TypeFlags.Void) ||
+          tsutils.isIntrinsicVoidType(part) ||
           // A generic parameter such as `T | PromiseLike<T>` infers
           // `PromiseLike<never>` from a `never` argument
           (isInferredFromArgument &&
@@ -210,12 +196,7 @@ export default createRule<[], MessageIds>({
       );
     }
 
-    function hasInferredTypeParameters(
-      node:
-        | TSESTree.CallExpression
-        | TSESTree.NewExpression
-        | TSESTree.TaggedTemplateExpression,
-    ): boolean {
+    function hasInferredTypeParameters(node: CallLike): boolean {
       return !!getCallSignature(node)?.getTypeParameters()?.length;
     }
 
@@ -226,7 +207,7 @@ export default createRule<[], MessageIds>({
       switch (parent.type) {
         case AST_NODE_TYPES.CallExpression:
         case AST_NODE_TYPES.NewExpression:
-          return parent.callee === node ? undefined : parent;
+          return parent;
 
         case AST_NODE_TYPES.ArrayExpression:
         case AST_NODE_TYPES.ConditionalExpression:
@@ -310,22 +291,17 @@ export default createRule<[], MessageIds>({
     }
 
     function checkArguments(
-      node:
-        | TSESTree.CallExpression
-        | TSESTree.NewExpression
-        | TSESTree.TaggedTemplateExpression,
+      node: CallLike,
       args: readonly TSESTree.CallExpressionArgument[],
     ): void {
-      let isGeneric: boolean | undefined;
       for (const argument of args) {
         if (argument.type !== AST_NODE_TYPES.SpreadElement) {
           const valueNode = getNeverValueNode(argument);
           if (valueNode) {
-            isGeneric ??= hasInferredTypeParameters(node);
             reportValue(
               valueNode,
               services.getContextualType(argument),
-              isGeneric,
+              hasInferredTypeParameters(node),
             );
           }
         }
@@ -484,21 +460,16 @@ export default createRule<[], MessageIds>({
       target: TSESTree.Node,
       source: TSESTree.Expression,
     ): void {
-      switch (target.type) {
-        case AST_NODE_TYPES.ObjectPattern:
-          checkObjectPattern(target, source);
-          return;
-
+      if (target.type === AST_NODE_TYPES.ObjectPattern) {
+        checkObjectPattern(target, source);
+      } else if (
         // Destructuring a `never` value with an unannotated array pattern is a
         // type error
-        case AST_NODE_TYPES.ArrayPattern:
-          if (!target.typeAnnotation) {
-            return;
-          }
-          break;
+        target.type !== AST_NODE_TYPES.ArrayPattern ||
+        target.typeAnnotation
+      ) {
+        checkValue(source);
       }
-
-      checkValue(source);
     }
 
     return defineRuleListener({

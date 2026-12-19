@@ -183,11 +183,9 @@ export default createRule<Options, MessageIds>({
       if ('object' in enabledTypes || 'array' in enabledTypes) {
         return enabledTypes[destructuringType];
       }
-      const enabledTypesByNode = enabledTypes as Record<
-        typeof nodeType,
-        Partial<Record<typeof destructuringType, boolean>>
-      >;
-      return enabledTypesByNode[nodeType][destructuringType];
+      return (
+        enabledTypes as Record<string, Record<string, boolean | undefined>>
+      )[nodeType][destructuringType];
     }
 
     function baseRulesWithoutFix(): ReturnType<typeof baseRule.create> {
