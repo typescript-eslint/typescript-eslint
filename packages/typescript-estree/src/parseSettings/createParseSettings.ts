@@ -4,7 +4,11 @@ import type {
 } from '@typescript-eslint/project-service';
 import type { ProjectServiceOptions } from '@typescript-eslint/types';
 
-import { createProjectService } from '@typescript-eslint/project-service';
+import {
+  createProjectService,
+  DEFAULT_PROJECT_MATCHED_FILES_THRESHOLD,
+  setProjectServiceDefaultProject,
+} from '@typescript-eslint/project-service';
 import debug from 'debug';
 import path from 'node:path';
 import * as ts from 'typescript';
@@ -33,6 +37,7 @@ const log = debug(
 
 let TSCONFIG_MATCH_CACHE: ExpiringCache<string, string> | null;
 let TSSERVER_PROJECT_SERVICE: ProjectServiceAndMetadata | null = null;
+let lastDefaultProjectKey: string | null = null;
 let warnedAboutBackendFallback = false;
 
 // NOTE - we intentionally use "unnecessary" `?.` here because in TS<5.3 this enum doesn't exist
@@ -379,6 +384,7 @@ export function clearTSConfigMatchCache(): void {
 
 export function clearTSServerProjectService(): void {
   TSSERVER_PROJECT_SERVICE = null;
+  lastDefaultProjectKey = null;
 }
 
 export function clearBackendFallbackWarning(): void {
@@ -406,18 +412,59 @@ function getFileName(jsx?: boolean): string {
   return jsx ? 'estree.tsx' : 'estree.ts';
 }
 
+function getDefaultProjectKey(
+  defaultProject: string | undefined,
+  tsconfigRootDir: string | undefined,
+): string {
+  return `${tsconfigRootDir ?? ''}\0${defaultProject ?? 'tsconfig.json'}\0${Boolean(defaultProject)}`;
+}
+
 function populateProjectService(
   optionsRaw: ProjectServiceOptions | true | undefined,
   settings: CreateProjectServiceSettings,
-) {
+): ProjectServiceAndMetadata {
   const options = typeof optionsRaw === 'object' ? optionsRaw : {};
 
   validateDefaultProjectForFilesGlob(options.allowDefaultProject);
 
-  TSSERVER_PROJECT_SERVICE ??= createProjectService({
-    options,
-    ...settings,
-  });
+  const defaultProjectKey = getDefaultProjectKey(
+    options.defaultProject,
+    settings.tsconfigRootDir,
+  );
 
-  return TSSERVER_PROJECT_SERVICE;
+  if (TSSERVER_PROJECT_SERVICE) {
+    if (
+      (options.allowDefaultProject?.length || options.defaultProject != null) &&
+      defaultProjectKey !== lastDefaultProjectKey
+    ) {
+      setProjectServiceDefaultProject(
+        TSSERVER_PROJECT_SERVICE.service,
+        options.defaultProject,
+        settings.tsconfigRootDir,
+      );
+      lastDefaultProjectKey = defaultProjectKey;
+    }
+  } else {
+    TSSERVER_PROJECT_SERVICE = createProjectService({
+      options,
+      ...settings,
+    });
+    lastDefaultProjectKey = defaultProjectKey;
+  }
+
+  const projectService = TSSERVER_PROJECT_SERVICE;
+
+  return {
+    allowDefaultProject: options.allowDefaultProject,
+    get lastReloadTimestamp(): number {
+      return projectService.lastReloadTimestamp;
+    },
+    set lastReloadTimestamp(value: number) {
+      projectService.lastReloadTimestamp = value;
+    },
+    maximumDefaultProjectFileMatchCount:
+      options.maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING ??
+      DEFAULT_PROJECT_MATCHED_FILES_THRESHOLD,
+    service: projectService.service,
+  };
 }
