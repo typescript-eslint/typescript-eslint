@@ -1,6 +1,6 @@
-import type * as ts from 'typescript';
-
 import debug from 'debug';
+import * as path from 'node:path';
+import * as ts from 'typescript';
 
 import type {
   ASTAndDefiniteProgram,
@@ -40,10 +40,6 @@ import {
 } from './nativeParserRegistry';
 import { createParseSettings } from './parseSettings/createParseSettings';
 import { getProjectConfigFiles } from './parseSettings/getProjectConfigFiles';
-import {
-  clearProjectReferenceCache,
-  usesProjectReferences,
-} from './parseSettings/projectServiceReferences';
 import { getFirstSemanticOrSyntacticError } from './semantic-or-syntactic-errors';
 import { useProgramFromProjectService } from './useProgramFromProjectService';
 
@@ -60,6 +56,7 @@ const nativeInstallHints: Record<NativeBackendName, string> = {
  * clearProgramCache() is only intended to be used in testing to ensure the parser is clean between tests.
  */
 const existingPrograms = new Map<CanonicalPath, ts.Program>();
+const configFileReferences = new Map<string, boolean>();
 
 /**
  * Directories' config files as the project service finds them, which unlike
@@ -69,8 +66,44 @@ const projectServiceConfigFileMatches = new Map<string, string>();
 
 export function clearProgramCache(): void {
   existingPrograms.clear();
-  clearProjectReferenceCache();
+  configFileReferences.clear();
   projectServiceConfigFileMatches.clear();
+}
+
+function hasReferences(configFile: string): boolean {
+  let result = configFileReferences.get(configFile);
+  if (result == null) {
+    // References aren't inherited through extends, so the raw file is enough.
+    const rawConfig = ts.readConfigFile(configFile, ts.sys.readFile).config as
+      { references?: unknown[] } | undefined;
+    result = !!rawConfig?.references?.length;
+    configFileReferences.set(configFile, result);
+  }
+  return result;
+}
+
+function isInSolution(directory: string, rootDir: string): boolean {
+  const relative = path.relative(rootDir, directory);
+  const outsideRoot =
+    path.isAbsolute(relative) ||
+    relative === '..' ||
+    relative.startsWith(`..${path.sep}`);
+
+  // An ancestor solution can reference this project through another project.
+  for (;;) {
+    if (
+      hasReferences(path.join(directory, 'tsconfig.json')) ||
+      hasReferences(path.join(directory, 'jsconfig.json'))
+    ) {
+      return true;
+    }
+
+    if (outsideRoot || directory.length <= rootDir.length) {
+      return false;
+    }
+
+    directory = path.dirname(directory);
+  }
 }
 
 /**
@@ -110,11 +143,11 @@ function useSingleRunProgramForProjectService(
     return undefined;
   }
 
-  const canonicalConfigFile = getCanonicalFileName(configFile);
-  if (usesProjectReferences(configFile, parseSettings.tsconfigRootDir)) {
+  if (isInSolution(path.dirname(configFile), parseSettings.tsconfigRootDir)) {
     return undefined;
   }
 
+  const canonicalConfigFile = getCanonicalFileName(configFile);
   let program = existingPrograms.get(canonicalConfigFile);
   if (!program) {
     log('Creating single-run Program for project service: %s', configFile);

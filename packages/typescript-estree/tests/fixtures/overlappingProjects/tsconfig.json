@@ -1,4 +1,4 @@
 {
   "files": [],
-  "references": [{ "path": ".\\test\\tsconfig.json" }]
+  "references": [{ "path": "./test" }]
 }

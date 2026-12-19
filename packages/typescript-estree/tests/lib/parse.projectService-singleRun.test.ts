@@ -4,10 +4,7 @@ import * as path from 'node:path';
 import type { TSESTreeOptions } from '../../src/parser-options';
 
 import { clearCaches } from '../../src/clear-caches';
-import {
-  clearParseAndGenerateServicesCalls,
-  parseAndGenerateServices,
-} from '../../src/parser';
+import { parseAndGenerateServices } from '../../src/parser';
 import { useProgramFromProjectService } from '../../src/useProgramFromProjectService';
 
 vi.mock(
@@ -47,7 +44,6 @@ describe('parseAndGenerateServices with projectService in single-run mode', () =
     // Single-run Programs are a classic project service optimization.
     vi.stubEnv('TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND', 'classic');
     clearCaches();
-    clearParseAndGenerateServicesCalls();
   });
 
   afterEach(() => {
@@ -76,23 +72,20 @@ describe('parseAndGenerateServices with projectService in single-run mode', () =
     expect(secondProgram).toBe(firstProgram);
   });
 
-  it.each([true, false])(
-    'shares an ordinary project with projectService first: %s',
-    serviceFirst => {
-      const explicit = { project: './tsconfig.json', projectService: false };
-      const first = parse(
-        'simpleProject',
-        'file.ts',
-        serviceFirst ? {} : explicit,
-      );
-      const second = parse(
-        'simpleProject',
-        'file-jsx.tsx',
-        serviceFirst ? explicit : {},
-      );
+  it.each([
+    ['apps/web/index.ts', 'packages/lib/index.ts'],
+    ['packages/lib/index.ts', 'apps/web/index.ts'],
+  ])(
+    'shares the indirectly referenced source when parsing %s before %s',
+    (first, second) => {
+      const fixture = 'indirectProjectReferences';
+      const library = path.join(fixturesDir, fixture, 'packages/lib/index.ts');
+      const firstProgram = parse(fixture, first).services.program;
+      const secondProgram = parse(fixture, second).services.program;
 
-      expect(second.services.program).toBe(first.services.program);
-      expect(useProgramFromProjectService).not.toHaveBeenCalled();
+      const sourceFile = firstProgram?.getSourceFile(library);
+      expect(sourceFile).toBeDefined();
+      expect(secondProgram?.getSourceFile(library)).toBe(sourceFile);
     },
   );
 
