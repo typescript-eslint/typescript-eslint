@@ -103,6 +103,23 @@
       "allowAsThisParameter": {
         "description": "Whether a `this` parameter of a function may be `void`.",
         "type": "boolean"
+      },
+      "allowInGenericTypeArguments": {
+        "description": "(deprecated) Whether to check `void` type arguments by their syntax alone: `false` disallows them, and a list of type names allows them only for those types. `true` is the default behavior.",
+        "oneOf": [
+          {
+            "description": "(deprecated) `false` disallows `void` type arguments; `true` is the default behavior.",
+            "type": "boolean"
+          },
+          {
+            "description": "(deprecated) Names of the types that may have `void` type arguments, as written in type references.",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          }
+        ]
       }
     },
     "type": "object"
@@ -134,5 +151,14 @@ type Options = [
     )[];
     /** Whether a `this` parameter of a function may be `void`. */
     allowAsThisParameter?: boolean;
+    /** (deprecated) Whether to check `void` type arguments by their syntax alone: `false` disallows them, and a list of type names allows them only for those types. `true` is the default behavior. */
+    allowInGenericTypeArguments?:
+      /**
+       * (deprecated) Whether to check `void` type arguments by their syntax alone: `false` disallows them, and a list of type names allows them only for those types. `true` is the default behavior.
+       * (deprecated) `false` disallows `void` type arguments; `true` is the default behavior.
+       */
+      | boolean
+      /** (deprecated) Names of the types that may have `void` type arguments, as written in type references. */
+      | string[];
   },
 ];

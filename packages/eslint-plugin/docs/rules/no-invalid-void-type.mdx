@@ -16,7 +16,8 @@ Attempting to use a `void` type outside of a return type or a type argument is o
 > The `void` type cannot be mixed with any other types, other than `never`, which accepts all types.
 > If you think you need this then you probably want the `undefined` type instead.
 
-This rule uses type information to check `void` type arguments, such as `Promise<void>`.
+When [type information](/getting-started/typed-linting) is available, this rule uses it to check `void` type arguments, such as `Promise<void>`.
+Without type information, it doesn't report `void` type arguments or type parameter defaults, and checks only the other places `void` is used.
 A `void` type argument is allowed if the type parameter receiving it is:
 
 - Used in a return type, such as `T` in `type Callback<T> = () => T`, other than in the parameters of a function type within that return type
@@ -42,9 +43,9 @@ The rule also follows:
 
 :::info[Migration from `allowInGenericTypeArguments`]
 
-The `allowInGenericTypeArguments` option has been removed, and this rule now requires type information.
-To allow `void` type arguments for specific types or functions regardless of how they use the type parameter, list them in the [`allow` option](#allow).
-There is no option to report `void` in every type argument.
+The [`allowInGenericTypeArguments` option](#allowingenerictypearguments) is deprecated.
+Its former default, `true`, is the default behavior described above.
+To allow `void` type arguments for specific types or functions regardless of how they use the type parameter, list them in the [`allow` option](#allow) instead of in `allowInGenericTypeArguments`.
 
 :::
 
@@ -191,6 +192,38 @@ class Example {
 
 type Handler<T> = (this: T) => string;
 type VoidHandler = Handler<void>;
+```
+
+</TabItem>
+</Tabs>
+
+### `allowInGenericTypeArguments`
+
+{/* insert option description */}
+
+This option is deprecated, and kept so that existing configurations keep working as they did.
+
+- `true` is the default behavior.
+- `false` reports every `void` type argument and type parameter default.
+- A list of type names allows `void` type arguments only for type references written with one of those names, such as `Promise` in `Promise<void>`, and reports `void` type arguments of calls and other expressions. It allows `void` type parameter defaults.
+
+With `false` or a list, the rule checks type arguments by their syntax alone, as it did before it used type information: it reports `void` array and tuple element types such as `void[]`, and the `allow` option has no effect.
+
+Examples of code for this rule with `{ "allowInGenericTypeArguments": ["Promise"] }`:
+
+<Tabs>
+<TabItem value="❌ Incorrect">
+
+```ts option='{ "allowInGenericTypeArguments": ["Promise"] }'
+type Callback<T> = () => T;
+type VoidCallback = Callback<void>;
+```
+
+</TabItem>
+<TabItem value="✅ Correct">
+
+```ts option='{ "allowInGenericTypeArguments": ["Promise"] }'
+async function run(): Promise<void> {}
 ```
 
 </TabItem>

@@ -1,10 +1,11 @@
-import { noFormat } from '@typescript-eslint/rule-tester';
+import { noFormat, RuleTester } from '@typescript-eslint/rule-tester';
 import * as path from 'node:path';
 
 import rule from '../../src/rules/no-invalid-void-type';
 import { areOptionsValid } from '../areOptionsValid';
 import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
 
+const ruleTesterWithoutTypes = new RuleTester();
 const ruleTester = createRuleTesterWithTypes();
 
 const isNativeBackend =
@@ -2652,6 +2653,457 @@ type VoidJson = Json<void>;
   ],
 });
 
+ruleTesterWithoutTypes.run('no-invalid-void-type untyped', rule, {
+  valid: [
+    `
+type Unused<T> = { value: string };
+type UnusedVoid = Unused<void>;
+    `,
+    `
+declare function take<T>(arg: T, label: string): void;
+take<void>(undefined, 'label');
+    `,
+    `
+function printArg<T = void>(arg: T, label: string) {}
+    `,
+    `
+type Results = [void, void[]];
+    `,
+    {
+      code: `
+type Unused<T> = { value: string };
+type UnusedVoid = Unused<void>;
+      `,
+      options: [{ allow: ['Other'] }],
+    },
+  ],
+  invalid: [
+    {
+      code: `
+function takeVoid(thing: void) {}
+      `,
+      errors: [
+        {
+          column: 26,
+          endColumn: 30,
+          endLine: 2,
+          line: 2,
+          messageId: 'invalidVoidNotReturnOrTypeArgument',
+        },
+      ],
+    },
+    {
+      code: `
+type Union = string | void;
+      `,
+      errors: [
+        {
+          column: 23,
+          endColumn: 27,
+          endLine: 2,
+          line: 2,
+          messageId: 'invalidVoidUnionConstituent',
+        },
+      ],
+    },
+  ],
+});
+
+ruleTester.run('allowInGenericTypeArguments with types', rule, {
+  valid: [
+    {
+      code: `
+type Callback<T> = () => T;
+type VoidCallback = Callback<void>;
+      `,
+      options: [{ allowInGenericTypeArguments: true }],
+    },
+    {
+      code: `
+type Unused<T> = { value: string };
+type UnusedVoid = Unused<void>;
+      `,
+      options: [{ allowInGenericTypeArguments: ['Unused'] }],
+    },
+    {
+      code: `
+type Unused<T = void> = { value: string };
+      `,
+      options: [{ allowInGenericTypeArguments: ['Other'] }],
+    },
+  ],
+  invalid: [
+    {
+      code: `
+type Unused<T> = { value: string };
+type UnusedVoid = Unused<void>;
+      `,
+      errors: [
+        {
+          column: 26,
+          endColumn: 30,
+          endLine: 3,
+          line: 3,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+      options: [{ allowInGenericTypeArguments: true }],
+    },
+    {
+      code: `
+type Callback<T> = () => T;
+type VoidCallback = Callback<void>;
+      `,
+      errors: [
+        {
+          column: 30,
+          endColumn: 34,
+          endLine: 3,
+          line: 3,
+          messageId: 'invalidVoidNotReturn',
+        },
+      ],
+      options: [{ allowInGenericTypeArguments: false }],
+    },
+    {
+      code: `
+type Callback<T = void> = () => T;
+      `,
+      errors: [
+        {
+          column: 19,
+          endColumn: 23,
+          endLine: 2,
+          line: 2,
+          messageId: 'invalidVoidNotReturn',
+        },
+      ],
+      options: [{ allowInGenericTypeArguments: false }],
+    },
+    {
+      code: `
+type Results = void[];
+      `,
+      errors: [
+        {
+          column: 16,
+          endColumn: 20,
+          endLine: 2,
+          line: 2,
+          messageId: 'invalidVoidNotReturn',
+        },
+      ],
+      options: [{ allowInGenericTypeArguments: false }],
+    },
+    {
+      code: `
+type Results = void[];
+      `,
+      errors: [
+        {
+          column: 16,
+          endColumn: 20,
+          endLine: 2,
+          line: 2,
+          messageId: 'invalidVoidNotReturnOrTypeArgument',
+        },
+      ],
+      options: [{ allowInGenericTypeArguments: ['Promise'] }],
+    },
+    {
+      code: `
+declare function make<T>(): T;
+make<void>();
+      `,
+      errors: [
+        {
+          column: 6,
+          endColumn: 10,
+          endLine: 3,
+          line: 3,
+          messageId: 'invalidVoidNotReturnOrTypeArgument',
+        },
+      ],
+      options: [{ allowInGenericTypeArguments: ['make'] }],
+    },
+    {
+      code: `
+type Callback<T> = () => T;
+type VoidCallback = Callback<void>;
+      `,
+      errors: [
+        {
+          column: 30,
+          data: { type: 'Callback' },
+          endColumn: 34,
+          endLine: 3,
+          line: 3,
+          messageId: 'invalidVoidForType',
+        },
+      ],
+      options: [{ allowInGenericTypeArguments: ['Promise'] }],
+    },
+  ],
+});
+
+ruleTesterWithoutTypes.run('allowInGenericTypeArguments: false', rule, {
+  assertionOptions: {
+    requireData: true,
+  },
+  valid: [
+    {
+      code: 'type Generic<T> = [T];',
+      options: [{ allowInGenericTypeArguments: false }],
+    },
+    {
+      // https://github.com/typescript-eslint/typescript-eslint/issues/1946
+      code: `
+function foo(): void | never {
+  throw new Error('Test');
+}
+      `,
+      options: [{ allowInGenericTypeArguments: false }],
+    },
+    {
+      code: 'type voidNeverUnion = void | never;',
+      options: [{ allowInGenericTypeArguments: false }],
+    },
+    {
+      code: 'type neverVoidUnion = never | void;',
+      options: [{ allowInGenericTypeArguments: false }],
+    },
+  ],
+  invalid: [
+    {
+      code: 'type GenericVoid = Generic<void>;',
+      errors: [
+        {
+          column: 28,
+          endColumn: 32,
+          endLine: 1,
+          line: 1,
+          messageId: 'invalidVoidNotReturn',
+        },
+      ],
+      options: [{ allowInGenericTypeArguments: false }],
+    },
+    {
+      code: 'function takeVoid(thing: void) {}',
+      errors: [
+        {
+          column: 26,
+          endColumn: 30,
+          endLine: 1,
+          line: 1,
+          messageId: 'invalidVoidNotReturn',
+        },
+      ],
+      options: [{ allowInGenericTypeArguments: false }],
+    },
+    {
+      code: 'let voidPromise: Promise<void> = new Promise<void>(() => {});',
+      errors: [
+        {
+          column: 26,
+          endColumn: 30,
+          endLine: 1,
+          line: 1,
+          messageId: 'invalidVoidNotReturn',
+        },
+        {
+          column: 46,
+          endColumn: 50,
+          endLine: 1,
+          line: 1,
+          messageId: 'invalidVoidNotReturn',
+        },
+      ],
+      options: [{ allowInGenericTypeArguments: false }],
+    },
+    {
+      code: 'let voidMap: Map<string, void> = new Map<string, void>();',
+      errors: [
+        {
+          column: 26,
+          endColumn: 30,
+          endLine: 1,
+          line: 1,
+          messageId: 'invalidVoidNotReturn',
+        },
+        {
+          column: 50,
+          endColumn: 54,
+          endLine: 1,
+          line: 1,
+          messageId: 'invalidVoidNotReturn',
+        },
+      ],
+      options: [{ allowInGenericTypeArguments: false }],
+    },
+    {
+      code: 'type invalidVoidUnion = void | number;',
+      errors: [
+        {
+          column: 25,
+          endColumn: 29,
+          endLine: 1,
+          line: 1,
+          messageId: 'invalidVoidNotReturn',
+        },
+      ],
+      options: [{ allowInGenericTypeArguments: false }],
+    },
+  ],
+});
+
+ruleTesterWithoutTypes.run('allowInGenericTypeArguments: list', rule, {
+  valid: [
+    'type Allowed<T> = [T];',
+    'type Banned<T> = [T];',
+    {
+      code: 'type AllowedVoid = Allowed<void>;',
+      options: [{ allowInGenericTypeArguments: ['Allowed'] }],
+    },
+    {
+      code: 'type AllowedVoid = Ex.Mx.Tx<void>;',
+      options: [{ allowInGenericTypeArguments: ['Ex.Mx.Tx'] }],
+    },
+    {
+      // eslint-disable-next-line @typescript-eslint/internal/plugin-test-formatting
+      code: 'type AllowedVoid = Ex . Mx . Tx<void>;',
+      options: [{ allowInGenericTypeArguments: ['Ex.Mx.Tx'] }],
+    },
+    {
+      // eslint-disable-next-line @typescript-eslint/internal/plugin-test-formatting
+      code: 'type AllowedVoid = Ex . Mx . Tx<void>;',
+      options: [{ allowInGenericTypeArguments: ['Ex.Mx . Tx'] }],
+    },
+    {
+      code: 'type AllowedVoid = Ex.Mx.Tx<void>;',
+      options: [{ allowInGenericTypeArguments: ['Ex . Mx . Tx'] }],
+    },
+    {
+      code: 'type voidPromiseUnion = void | Promise<void>;',
+      options: [{ allowInGenericTypeArguments: ['Promise'] }],
+    },
+    {
+      code: 'type promiseVoidUnion = Promise<void> | void;',
+      options: [{ allowInGenericTypeArguments: ['Promise'] }],
+    },
+    {
+      // https://github.com/typescript-eslint/typescript-eslint/issues/1956
+      code: `
+async function foo(bar: () => void | Promise<void>) {
+  await bar();
+}
+      `,
+      options: [{ allowInGenericTypeArguments: ['Promise'] }],
+    },
+    {
+      code: 'type promiseNeverUnion = Promise<void> | never;',
+      options: [{ allowInGenericTypeArguments: ['Promise'] }],
+    },
+    {
+      code: 'type voidPromiseNeverUnion = void | Promise<void> | never;',
+      options: [{ allowInGenericTypeArguments: ['Promise'] }],
+    },
+  ],
+  invalid: [
+    {
+      code: 'type BannedVoid = Banned<void>;',
+      errors: [
+        {
+          column: 26,
+          data: { type: 'Banned' },
+          endColumn: 30,
+          endLine: 1,
+          line: 1,
+          messageId: 'invalidVoidForType',
+        },
+      ],
+      options: [{ allowInGenericTypeArguments: ['Allowed'] }],
+    },
+    {
+      code: 'type BannedVoid = Ex.Mx.Tx<void>;',
+      errors: [
+        {
+          column: 28,
+          data: { type: 'Ex.Mx.Tx' },
+          endColumn: 32,
+          endLine: 1,
+          line: 1,
+          messageId: 'invalidVoidForType',
+        },
+      ],
+      options: [{ allowInGenericTypeArguments: ['Tx'] }],
+    },
+    {
+      code: 'function takeVoid(thing: void) {}',
+      errors: [
+        {
+          column: 26,
+          endColumn: 30,
+          endLine: 1,
+          line: 1,
+          messageId: 'invalidVoidNotReturnOrTypeArgument',
+        },
+      ],
+      options: [{ allowInGenericTypeArguments: ['Allowed'] }],
+    },
+  ],
+});
+
+ruleTesterWithoutTypes.run('allowAsThisParameter, untyped', rule, {
+  valid: [],
+  invalid: [
+    {
+      code: 'type alias = void;',
+      errors: [
+        {
+          column: 14,
+          endColumn: 18,
+          endLine: 1,
+          line: 1,
+          messageId: 'invalidVoidNotReturnOrThisParamOrTypeArgument',
+        },
+      ],
+      options: [
+        { allowAsThisParameter: true, allowInGenericTypeArguments: true },
+      ],
+    },
+    {
+      code: 'type alias = void;',
+      errors: [
+        {
+          column: 14,
+          endColumn: 18,
+          endLine: 1,
+          line: 1,
+          messageId: 'invalidVoidNotReturnOrThisParam',
+        },
+      ],
+      options: [
+        { allowAsThisParameter: true, allowInGenericTypeArguments: false },
+      ],
+    },
+    {
+      code: 'type alias = Array<void>;',
+      errors: [
+        {
+          column: 20,
+          endColumn: 24,
+          endLine: 1,
+          line: 1,
+          messageId: 'invalidVoidNotReturnOrThisParam',
+        },
+      ],
+      options: [
+        { allowAsThisParameter: true, allowInGenericTypeArguments: false },
+      ],
+    },
+  ],
+});
+
 ruleTester.run('no-invalid-void-type with allowAsThisParameter', rule, {
   valid: [
     {
@@ -2717,8 +3169,23 @@ type Result = Container<void>;
 });
 
 describe('schema validation', () => {
-  test('no-invalid-void-type does not accept the removed allowInGenericTypeArguments option', () => {
+  test('no-invalid-void-type accepts the deprecated allowInGenericTypeArguments option', () => {
     expect(areOptionsValid(rule, [{ allowInGenericTypeArguments: true }])).toBe(
+      true,
+    );
+    expect(
+      areOptionsValid(rule, [{ allowInGenericTypeArguments: false }]),
+    ).toBe(true);
+    expect(
+      areOptionsValid(rule, [{ allowInGenericTypeArguments: ['Promise'] }]),
+    ).toBe(true);
+  });
+
+  test('no-invalid-void-type rejects an empty or non-string allowInGenericTypeArguments list', () => {
+    expect(areOptionsValid(rule, [{ allowInGenericTypeArguments: [] }])).toBe(
+      false,
+    );
+    expect(areOptionsValid(rule, [{ allowInGenericTypeArguments: [1] }])).toBe(
       false,
     );
   });

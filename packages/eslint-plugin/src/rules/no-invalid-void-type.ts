@@ -1,92 +1,37 @@
 import type { TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
-import * as ts from 'typescript';
 
 import type { TypeOrValueSpecifier } from '../util';
-import type { TypeParameterUses } from './no-invalid-void-type-utils';
 
 import {
   createRule,
   defineRuleListener,
-  getAliasedSymbol,
   getParserServices,
-  getTypeParametersForTypeArguments,
   hasOverloadSignatures,
-  nullThrows,
-  NullThrowsReasons,
-  symbolMatchesSomeSpecifier,
-  typeMatchesSomeSpecifier,
   typeOrValueSpecifiersSchema,
 } from '../util';
-import {
-  getTypeParameterOwner,
-  getTypeParameterUses,
-} from './no-invalid-void-type-utils';
+import { createTypeArgumentChecker } from './no-invalid-void-type-utils';
 
 export interface Options {
   allow?: TypeOrValueSpecifier[];
   allowAsThisParameter?: boolean;
+  /**
+   * Deprecated: `true` is the default. Use type information, and `allow` for
+   * exceptions, instead of `false` or a list of type names.
+   */
+  allowInGenericTypeArguments?: boolean | [string, ...string[]];
 }
 
 export type MessageIds =
+  | 'invalidVoidForType'
   | 'invalidVoidForTypeParameter'
   | 'invalidVoidForTypeParameterOrThisParam'
+  | 'invalidVoidNotReturn'
+  | 'invalidVoidNotReturnOrThisParam'
   | 'invalidVoidNotReturnOrThisParamOrTypeArgument'
   | 'invalidVoidNotReturnOrTypeArgument'
   | 'invalidVoidUnionConstituent';
-
-interface ProgramCaches {
-  /** Whether type parameters accept `void`, by the rule's options. */
-  readonly acceptingVoid: Map<string, Map<ts.Symbol, boolean>>;
-  /** How type parameters are used, which doesn't depend on the options. */
-  readonly uses: Map<ts.Symbol, TypeParameterUses>;
-}
-
-/**
- * The files of a program share what the rule finds out about its type
- * parameters. A program doesn't change: a new one replaces it when files
- * change, and its caches go with it.
- */
-const cachesByProgram = new WeakMap<ts.Program, ProgramCaches>();
-
-function getProgramCaches(
-  program: ts.Program,
-  optionsKey: string,
-): {
-  acceptingVoid: Map<ts.Symbol, boolean>;
-  uses: Map<ts.Symbol, TypeParameterUses>;
-} {
-  const caches = getOrCreate(cachesByProgram, program, (): ProgramCaches => ({
-    acceptingVoid: new Map(),
-    uses: new Map(),
-  }));
-
-  return {
-    acceptingVoid: getOrCreate(
-      caches.acceptingVoid,
-      optionsKey,
-      () => new Map<ts.Symbol, boolean>(),
-    ),
-    uses: caches.uses,
-  };
-}
-
-function getOrCreate<Key, Value>(
-  map: {
-    get(key: Key): Value | undefined;
-    set(key: Key, value: Value): unknown;
-  },
-  key: Key,
-  create: () => Value,
-): Value {
-  let value = map.get(key);
-  if (value == null) {
-    value = create();
-    map.set(key, value);
-  }
-  return value;
-}
 
 export default createRule<[Options], MessageIds>({
   name: 'no-invalid-void-type',
@@ -96,13 +41,16 @@ export default createRule<[Options], MessageIds>({
       description:
         'Disallow `void` type outside of return types and type arguments',
       recommended: 'strict',
-      requiresTypeChecking: true,
     },
     messages: {
+      invalidVoidForType: '{{ type }} may not have void as a type argument.',
       invalidVoidForTypeParameter:
         'void is only valid for a type parameter that is used in a return type, an array or tuple type, or as the type of a last required parameter.',
       invalidVoidForTypeParameterOrThisParam:
         'void is only valid for a type parameter that is used in a return type, an array or tuple type, or as the type of a last required parameter or a `this` parameter.',
+      invalidVoidNotReturn: 'void is only valid as a return type.',
+      invalidVoidNotReturnOrThisParam:
+        'void is only valid as a return type or the type of a `this` parameter.',
       invalidVoidNotReturnOrThisParamOrTypeArgument:
         'void is only valid as a return type, a type argument, or the type of a `this` parameter.',
       invalidVoidNotReturnOrTypeArgument:
@@ -125,22 +73,49 @@ export default createRule<[Options], MessageIds>({
             description:
               'Whether a `this` parameter of a function may be `void`.',
           },
+          allowInGenericTypeArguments: {
+            description:
+              '(deprecated) Whether to check `void` type arguments by their syntax alone: `false` disallows them, and a list of type names allows them only for those types. `true` is the default behavior.',
+            oneOf: [
+              {
+                type: 'boolean',
+                description:
+                  '(deprecated) `false` disallows `void` type arguments; `true` is the default behavior.',
+              },
+              {
+                type: 'array',
+                description:
+                  '(deprecated) Names of the types that may have `void` type arguments, as written in type references.',
+                items: { type: 'string' },
+                minItems: 1,
+              },
+            ],
+          },
         },
       },
     ],
   },
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [{ allow: [], allowAsThisParameter: false }],
-  create(context, [{ allow, allowAsThisParameter }]) {
-    const services = getParserServices(context);
-    const checker = services.program.getTypeChecker();
-    const {
-      acceptingVoid: typeParametersAcceptingVoid,
-      uses: typeParameterUses,
-    } = getProgramCaches(
-      services.program,
-      JSON.stringify([allow, allowAsThisParameter]),
-    );
+  create(
+    context,
+    [{ allow, allowAsThisParameter, allowInGenericTypeArguments }],
+  ) {
+    // `false` and lists of type names keep checking type arguments by their
+    // syntax alone, as the rule did before it used type information.
+    const checksTypeArgumentsBySyntax =
+      allowInGenericTypeArguments === false ||
+      Array.isArray(allowInGenericTypeArguments);
+    // Without type information, type arguments and defaults aren't checked.
+    // Parser services are only requested with a program, so the rule also
+    // works with parsers that don't provide them.
+    const services =
+      !checksTypeArgumentsBySyntax && context.sourceCode.parserServices?.program
+        ? getParserServices(context, true)
+        : undefined;
+    const typeArgumentChecker = services?.program
+      ? createTypeArgumentChecker(services, { allow, allowAsThisParameter })
+      : undefined;
 
     const invalidGrandParents: AST_NODE_TYPES[] = [
       AST_NODE_TYPES.TSPropertySignature,
@@ -153,159 +128,77 @@ export default createRule<[Options], MessageIds>({
       AST_NODE_TYPES.TSNeverKeyword,
     ];
 
-    function getTypeParameterSymbol(
-      declaration: ts.TypeParameterDeclaration,
-    ): ts.Symbol {
-      return nullThrows(
-        checker.getSymbolAtLocation(declaration.name),
-        'Expected a type parameter declaration to have a symbol.',
-      );
+    function checkTypeArgument(
+      node: TSESTree.TSVoidKeyword,
+      typeArguments: TSESTree.TSTypeParameterInstantiation,
+    ): void {
+      if (Array.isArray(allowInGenericTypeArguments)) {
+        checkTypeArgumentInAllowlist(
+          node,
+          typeArguments,
+          allowInGenericTypeArguments,
+        );
+      } else if (allowInGenericTypeArguments === false) {
+        context.report({ node, messageId: getInvalidMessageId(node) });
+      } else if (
+        typeArgumentChecker &&
+        !typeArgumentChecker.acceptsTypeArgument(node, typeArguments)
+      ) {
+        reportInvalidForTypeParameter(node);
+      }
     }
 
     /**
-     * Whether `void` may be passed to a type parameter: either `void` is
-     * meaningful for it, or `allow` allows what it's a type parameter of, or
-     * it is passed on to a type parameter that `void` may be passed to.
+     * Checks a type argument against the names listed in the deprecated
+     * `allowInGenericTypeArguments` option, which only type references may
+     * have `void` type arguments for.
      */
-    function typeParameterAcceptsVoid(typeParameter: ts.Symbol): boolean {
-      const cached = typeParametersAcceptingVoid.get(typeParameter);
-      if (cached != null) {
-        return cached;
+    function checkTypeArgumentInAllowlist(
+      node: TSESTree.TSVoidKeyword,
+      typeArguments: TSESTree.TSTypeParameterInstantiation,
+      allowlist: readonly string[],
+    ): void {
+      if (typeArguments.parent.type !== AST_NODE_TYPES.TSTypeReference) {
+        context.report({ node, messageId: getInvalidMessageId(node) });
+        return;
       }
 
-      // Type parameters may be passed on to each other in cycles, so this
-      // searches every type parameter reachable from `typeParameter`, and
-      // only concludes `false` once `void` is meaningful for none of them.
-      // Each reachable type parameter maps to the one that passes it on.
-      const passedFrom = new Map<ts.Symbol, ts.Symbol | undefined>([
-        [typeParameter, undefined],
-      ]);
-      const queue = [typeParameter];
-
-      for (const current of queue) {
-        const uses = getUses(current);
-
-        if (
-          typeParametersAcceptingVoid.get(current) ||
-          isVoidMeaningful(uses) ||
-          isAllowedTypeParameter(current)
-        ) {
-          // Every type parameter on the way from `typeParameter` to `current`
-          // passes `void` on to it, so they all accept `void`.
-          for (
-            let accepting: ts.Symbol | undefined = current;
-            accepting;
-            accepting = passedFrom.get(accepting)
-          ) {
-            typeParametersAcceptingVoid.set(accepting, true);
-          }
-          return true;
-        }
-
-        for (const passedTo of uses.passedTo) {
-          if (
-            passedTo &&
-            !passedFrom.has(passedTo) &&
-            typeParametersAcceptingVoid.get(passedTo) !== false
-          ) {
-            passedFrom.set(passedTo, current);
-            queue.push(passedTo);
-          }
-        }
+      const name = context.sourceCode
+        .getText(typeArguments.parent.typeName)
+        .replaceAll(' ', '');
+      if (!allowlist.some(allowed => allowed.replaceAll(' ', '') === name)) {
+        context.report({
+          node,
+          messageId: 'invalidVoidForType',
+          data: { type: name },
+        });
       }
-
-      for (const current of passedFrom.keys()) {
-        typeParametersAcceptingVoid.set(current, false);
-      }
-      return false;
     }
 
-    function getUses(typeParameter: ts.Symbol): TypeParameterUses {
-      let uses = typeParameterUses.get(typeParameter);
-      if (!uses) {
-        uses = getTypeParameterUses(typeParameter, checker);
-        typeParameterUses.set(typeParameter, uses);
+    function checkTypeParameterDefault(
+      node: TSESTree.TSVoidKeyword,
+      typeParameter: TSESTree.TSTypeParameter,
+    ): void {
+      if (allowInGenericTypeArguments === false) {
+        context.report({ node, messageId: getInvalidMessageId(node) });
+      } else if (
+        typeArgumentChecker &&
+        !typeArgumentChecker.acceptsTypeParameterDefault(typeParameter)
+      ) {
+        reportInvalidForTypeParameter(node);
       }
-      return uses;
     }
 
-    function isVoidMeaningful(uses: TypeParameterUses): boolean {
-      return (
-        uses.meaningful ||
-        (allowAsThisParameter && uses.thisParameter) ||
-        // Without the type parameter it is passed to, there's no telling
-        // whether `void` is meaningful for it.
-        uses.passedTo.has(undefined)
-      );
-    }
-
-    /**
-     * Whether `allow` allows what a type parameter is a type parameter of,
-     * such as the type alias `Maybe` for `T` in `type Maybe<T> = T | null`.
-     */
-    function isAllowedTypeParameter(typeParameter: ts.Symbol): boolean {
-      if (!allow?.length) {
-        return false;
+    function getInvalidMessageId(node: TSESTree.TSVoidKeyword): MessageIds {
+      if (allowInGenericTypeArguments === false) {
+        return allowAsThisParameter
+          ? 'invalidVoidNotReturnOrThisParam'
+          : 'invalidVoidNotReturn';
       }
 
-      const name = getOwnerName(
-        getTypeParameterOwner(
-          nullThrows(
-            typeParameter.getDeclarations()?.[0],
-            'Expected a type parameter symbol to have a declaration.',
-          ),
-        ),
-      );
-      const owner = name && checker.getSymbolAtLocation(name);
-      return (
-        owner != null &&
-        symbolMatchesSomeSpecifier(owner, allow, services.program)
-      );
-    }
-
-    function isAllowedReceiver(node: TSESTree.Node): boolean {
-      if (!allow?.length) {
-        return false;
-      }
-
-      const valueReceiver = getValueReceivingTypeArguments(node);
-      const type = valueReceiver
-        ? services.getTypeAtLocation(valueReceiver)
-        : getTypeReceivingTypeArguments(node);
-      if (typeMatchesSomeSpecifier(type, allow, services.program)) {
-        return true;
-      }
-
-      // The name may be an import or another alias of what it names.
-      const name = getReceiverName(valueReceiver ?? node);
-      const symbol = name && services.getSymbolAtLocation(name);
-      return (
-        symbol != null &&
-        (symbolMatchesSomeSpecifier(symbol, allow, services.program) ||
-          symbolMatchesSomeSpecifier(
-            getAliasedSymbol(symbol, checker),
-            allow,
-            services.program,
-          ))
-      );
-    }
-
-    /**
-     * Gets the type that receives type arguments in a type position, such as
-     * `Promise<T>` for `Promise<void>`.
-     */
-    function getTypeReceivingTypeArguments(node: TSESTree.Node): ts.Type {
-      // `implements` and `extends` clauses of classes and interfaces
-      if (node.type !== AST_NODE_TYPES.TSTypeReference) {
-        return services.getTypeAtLocation(node);
-      }
-
-      // Not every backend provides the type at the location of a type's name.
-      const symbol = nullThrows(
-        services.getSymbolAtLocation(node.typeName),
-        'Expected a type reference with type parameters to have a symbol.',
-      );
-      return checker.getDeclaredTypeOfSymbol(getAliasedSymbol(symbol, checker));
+      return allowAsThisParameter
+        ? 'invalidVoidNotReturnOrThisParamOrTypeArgument'
+        : getNotReturnOrTypeArgumentMessageId(node);
     }
 
     function reportInvalidForTypeParameter(node: TSESTree.TSVoidKeyword): void {
@@ -315,41 +208,6 @@ export default createRule<[Options], MessageIds>({
           ? 'invalidVoidForTypeParameterOrThisParam'
           : 'invalidVoidForTypeParameter',
       });
-    }
-
-    function checkTypeArgument(
-      node: TSESTree.TSVoidKeyword,
-      typeArguments: TSESTree.TSTypeParameterInstantiation,
-    ): void {
-      const typeParameter = getTypeParametersForTypeArguments(
-        services.esTreeNodeToTSNodeMap.get(typeArguments),
-        checker,
-      )?.[typeArguments.params.indexOf(node)];
-
-      if (
-        !typeParameter ||
-        typeParameterAcceptsVoid(getTypeParameterSymbol(typeParameter)) ||
-        isAllowedReceiver(typeArguments.parent)
-      ) {
-        return;
-      }
-
-      reportInvalidForTypeParameter(node);
-    }
-
-    function checkTypeParameterDefault(
-      node: TSESTree.TSVoidKeyword,
-      typeParameter: TSESTree.TSTypeParameter,
-    ): void {
-      if (
-        !typeParameterAcceptsVoid(
-          getTypeParameterSymbol(
-            services.esTreeNodeToTSNodeMap.get(typeParameter),
-          ),
-        )
-      ) {
-        reportInvalidForTypeParameter(node);
-      }
     }
 
     /**
@@ -387,7 +245,7 @@ export default createRule<[Options], MessageIds>({
         }
 
         // `void[]` and `[void]` are arrays of `void`, like `Array<void>`.
-        if (isArrayOrTupleElement(node)) {
+        if (!checksTypeArgumentsBySyntax && isArrayOrTupleElement(node)) {
           return;
         }
 
@@ -431,12 +289,7 @@ export default createRule<[Options], MessageIds>({
           return;
         }
 
-        context.report({
-          node,
-          messageId: allowAsThisParameter
-            ? 'invalidVoidNotReturnOrThisParamOrTypeArgument'
-            : getNotReturnOrTypeArgumentMessageId(node),
-        });
+        context.report({ node, messageId: getInvalidMessageId(node) });
       },
     });
   },
@@ -448,78 +301,6 @@ function getNotReturnOrTypeArgumentMessageId(
   return node.parent.type === AST_NODE_TYPES.TSUnionType
     ? 'invalidVoidUnionConstituent'
     : 'invalidVoidNotReturnOrTypeArgument';
-}
-
-/**
- * Gets the value that receives type arguments, such as `useState` in
- * `useState<void>()`, or `undefined` for type arguments in a type position,
- * such as `Promise<void>`.
- */
-function getValueReceivingTypeArguments(
-  node: TSESTree.Node,
-): TSESTree.Node | undefined {
-  switch (node.type) {
-    case AST_NODE_TYPES.CallExpression:
-    case AST_NODE_TYPES.NewExpression:
-      return node.callee;
-    case AST_NODE_TYPES.ClassDeclaration:
-    case AST_NODE_TYPES.ClassExpression:
-      // A class only has type arguments for its superclass.
-      return nullThrows(
-        node.superClass,
-        NullThrowsReasons.MissingToken('superclass', 'class type arguments'),
-      );
-    case AST_NODE_TYPES.JSXOpeningElement:
-      return node.name;
-    case AST_NODE_TYPES.TaggedTemplateExpression:
-      return node.tag;
-    case AST_NODE_TYPES.TSInstantiationExpression:
-      return node.expression;
-    default:
-      return undefined;
-  }
-}
-
-/**
- * Gets the name of what receives type arguments, such as `useMutation` in
- * `library.useMutation<void>()` or `Container` in `Lib.Container<void>`.
- */
-function getReceiverName(node: TSESTree.Node): TSESTree.Node | undefined {
-  switch (node.type) {
-    case AST_NODE_TYPES.Identifier:
-    case AST_NODE_TYPES.JSXIdentifier:
-      return node;
-    case AST_NODE_TYPES.MemberExpression:
-    case AST_NODE_TYPES.JSXMemberExpression:
-      return node.property;
-    case AST_NODE_TYPES.TSQualifiedName:
-      return node.right;
-    case AST_NODE_TYPES.TSTypeReference:
-      return getReceiverName(node.typeName);
-    case AST_NODE_TYPES.TSClassImplements:
-    case AST_NODE_TYPES.TSInterfaceHeritage:
-      return getReceiverName(node.expression);
-    case AST_NODE_TYPES.TSTypeQuery:
-      return getReceiverName(node.exprName);
-    case AST_NODE_TYPES.TSImportType:
-      // Type arguments of an import type without a qualifier have no type
-      // parameters to receive them, so they're never checked.
-      return getReceiverName(
-        nullThrows(node.qualifier, 'Expected an import type to have a name.'),
-      );
-    default:
-      return undefined;
-  }
-}
-
-/**
- * Gets the name of a declaration with type parameters. A JSDoc comment on a
- * variable statement declares type parameters of its variable.
- */
-function getOwnerName(owner: ts.Node): ts.Node | undefined {
-  return ts.isVariableStatement(owner)
-    ? owner.declarationList.declarations[0].name
-    : ts.getNameOfDeclaration(owner as ts.Declaration);
 }
 
 /**

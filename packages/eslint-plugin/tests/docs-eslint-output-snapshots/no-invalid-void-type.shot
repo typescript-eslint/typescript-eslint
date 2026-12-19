@@ -96,3 +96,15 @@ class Example {
 
 type Handler<T> = (this: T) => string;
 type VoidHandler = Handler<void>;
+
+Incorrect
+Options: { "allowInGenericTypeArguments": ["Promise"] }
+
+type Callback<T> = () => T;
+type VoidCallback = Callback<void>;
+                             ~~~~ Callback may not have void as a type argument.
+
+Correct
+Options: { "allowInGenericTypeArguments": ["Promise"] }
+
+async function run(): Promise<void> {}
