@@ -696,9 +696,10 @@ async function getValue(flag: boolean): Promise<string | null> {
 }
     `,
     `
-type DefinedArray<T> = Array<Exclude<T, null>>;
-function getValues(): DefinedArray<string | null> {
-  return ['value'];
+type Swapped<Value, Key> = Map<Key, Value>;
+declare const values: Map<string, string | null>;
+function getValues(): Swapped<string | null, string | number> {
+  return values;
 }
     `,
     `
@@ -712,9 +713,11 @@ function createProvider() {
     `,
     `
 function createValues() {
-  type Array<T> = { value: T };
-  function getValues(): Array<string | null> {
-    return { value: 'value' };
+  interface ArrayLike<T> {
+    readonly length: T;
+  }
+  function getValues(): ArrayLike<number | string> {
+    return ['value'];
   }
   return getValues;
 }
@@ -768,9 +771,10 @@ function getValue(): Missing<string | null> {
 }
     `,
     `
-function* getValues():
-  Generator<string, void, unknown> | Generator<'value', void, unknown> {
-  yield 'value';
+declare const values: Generator<string, void>;
+function* getValues(): Generator<string | null, Generator<string, void>> {
+  yield null;
+  return values;
 }
     `,
     `
@@ -876,6 +880,11 @@ function createValue(): {
   readonly untyped;
 } {
   return { [key]: 'value', getName: () => 'value', name: 'value', untyped: 1 };
+}
+    `,
+    `
+function getKey(): keyof { readonly length: number | string } {
+  return 'length';
 }
     `,
     `
@@ -1237,15 +1246,15 @@ interface Provider {
 }
 class ProviderImpl implements Provider {
   [key: symbol]: () => string | null;
-  getValue(): string | null {
+  0(): string | null {
     return 'value';
   }
 }
       `,
       errors: [
         {
-          column: 24,
-          endColumn: 28,
+          column: 17,
+          endColumn: 21,
           endLine: 7,
           line: 7,
           messageId: 'unnecessaryType',
@@ -2384,6 +2393,26 @@ function getValue(flag: boolean): string | undefined {
           endColumn: 53,
           endLine: 2,
           line: 2,
+          messageId: 'unnecessaryType',
+        },
+      ],
+    },
+    {
+      code: `
+declare function fail(): never;
+function getValue(flag: boolean): string | null {
+  if (flag) {
+    return fail();
+  }
+  return 'value';
+}
+      `,
+      errors: [
+        {
+          column: 44,
+          endColumn: 48,
+          endLine: 3,
+          line: 3,
           messageId: 'unnecessaryType',
         },
       ],
