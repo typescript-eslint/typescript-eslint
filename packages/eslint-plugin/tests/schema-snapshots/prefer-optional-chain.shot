@@ -21,6 +21,10 @@
         "description": "Check operands that are typed as `boolean` when inspecting \"loose boolean\" operands.",
         "type": "boolean"
       },
+      "checkIfStatements": {
+        "description": "Whether to check `if` statements that could be an optional chain.",
+        "type": "boolean"
+      },
       "checkNumber": {
         "description": "Check operands that are typed as `number` when inspecting \"loose boolean\" operands.",
         "type": "boolean"
@@ -31,10 +35,6 @@
       },
       "checkUnknown": {
         "description": "Check operands that are typed as `unknown` when inspecting \"loose boolean\" operands.",
-        "type": "boolean"
-      },
-      "ignoreIfStatements": {
-        "description": "Whether to ignore `if` statements that could be an optional chain.",
         "type": "boolean"
       },
       "requireNullish": {
@@ -59,14 +59,14 @@ type Options = [
     checkBigInt?: boolean;
     /** Check operands that are typed as `boolean` when inspecting "loose boolean" operands. */
     checkBoolean?: boolean;
+    /** Whether to check `if` statements that could be an optional chain. */
+    checkIfStatements?: boolean;
     /** Check operands that are typed as `number` when inspecting "loose boolean" operands. */
     checkNumber?: boolean;
     /** Check operands that are typed as `string` when inspecting "loose boolean" operands. */
     checkString?: boolean;
     /** Check operands that are typed as `unknown` when inspecting "loose boolean" operands. */
     checkUnknown?: boolean;
-    /** Whether to ignore `if` statements that could be an optional chain. */
-    ignoreIfStatements?: boolean;
     /** Skip operands that are not typed with `null` and/or `undefined` when inspecting "loose boolean" operands. */
     requireNullish?: boolean;
   },

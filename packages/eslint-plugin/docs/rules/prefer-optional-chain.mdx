@@ -262,19 +262,19 @@ thing?.toString();
 </TabItem>
 </Tabs>
 
-### `ignoreIfStatements`
+### `checkIfStatements`
 
 {/* insert option description */}
 
-When this option is `false`, an `if` statement is treated the same as an `&&` between its condition and its body.
+When this option is `true`, an `if` statement is treated the same as an `&&` between its condition and its body.
 It's only reported if it has no `else` and its whole condition and body make up a single chain.
 
-Examples of code for this rule with `{ ignoreIfStatements: false }`:
+Examples of code for this rule with `{ checkIfStatements: true }`:
 
 <Tabs>
 <TabItem value="❌ Incorrect">
 
-```ts option='{ "ignoreIfStatements": false }'
+```ts option='{ "checkIfStatements": true }'
 declare const callback: (() => void) | undefined;
 
 if (callback) {
@@ -285,7 +285,7 @@ if (callback) {
 </TabItem>
 <TabItem value="✅ Correct">
 
-```ts option='{ "ignoreIfStatements": false }'
+```ts option='{ "checkIfStatements": true }'
 declare const callback: (() => void) | undefined;
 
 callback?.();

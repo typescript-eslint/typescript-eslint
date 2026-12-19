@@ -68,6 +68,11 @@ export default createRule<
             description:
               'Check operands that are typed as `boolean` when inspecting "loose boolean" operands.',
           },
+          checkIfStatements: {
+            type: 'boolean',
+            description:
+              'Whether to check `if` statements that could be an optional chain.',
+          },
           checkNumber: {
             type: 'boolean',
             description:
@@ -82,11 +87,6 @@ export default createRule<
             type: 'boolean',
             description:
               'Check operands that are typed as `unknown` when inspecting "loose boolean" operands.',
-          },
-          ignoreIfStatements: {
-            type: 'boolean',
-            description:
-              'Whether to ignore `if` statements that could be an optional chain.',
           },
           requireNullish: {
             type: 'boolean',
@@ -104,10 +104,10 @@ export default createRule<
       checkAny: true,
       checkBigInt: true,
       checkBoolean: true,
+      checkIfStatements: false,
       checkNumber: true,
       checkString: true,
       checkUnknown: true,
-      ignoreIfStatements: true,
       requireNullish: false,
     },
   ],
@@ -124,7 +124,7 @@ export default createRule<
             ? node.consequent.body[0]
             : node.consequent;
         if (
-          options.ignoreIfStatements ||
+          !options.checkIfStatements ||
           node.alternate ||
           statement.type !== AST_NODE_TYPES.ExpressionStatement
         ) {

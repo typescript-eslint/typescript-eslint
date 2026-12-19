@@ -6,9 +6,9 @@ export interface PreferOptionalChainOptions {
   checkAny?: boolean;
   checkBigInt?: boolean;
   checkBoolean?: boolean;
+  checkIfStatements?: boolean;
   checkNumber?: boolean;
   checkString?: boolean;
   checkUnknown?: boolean;
-  ignoreIfStatements?: boolean;
   requireNullish?: boolean;
 }

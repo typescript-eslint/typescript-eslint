@@ -26,7 +26,7 @@ if (foo) {
 } else {
 }
       `,
-      options: [{ ignoreIfStatements: false }],
+      options: [{ checkIfStatements: true }],
     },
     {
       code: `
@@ -36,7 +36,7 @@ if (foo) {
   foo();
 }
       `,
-      options: [{ ignoreIfStatements: false }],
+      options: [{ checkIfStatements: true }],
     },
     {
       code: `
@@ -46,7 +46,7 @@ if (foo) {
   callbacks.push(foo);
 }
       `,
-      options: [{ ignoreIfStatements: false }],
+      options: [{ checkIfStatements: true }],
     },
     {
       code: `
@@ -56,7 +56,7 @@ if (other && foo) {
   foo();
 }
       `,
-      options: [{ ignoreIfStatements: false }],
+      options: [{ checkIfStatements: true }],
     },
     {
       code: `
@@ -66,7 +66,7 @@ if (foo && other) {
   foo();
 }
       `,
-      options: [{ ignoreIfStatements: false }],
+      options: [{ checkIfStatements: true }],
     },
     {
       code: `
@@ -76,7 +76,7 @@ if (foo || other) {
   foo();
 }
       `,
-      options: [{ ignoreIfStatements: false }],
+      options: [{ checkIfStatements: true }],
     },
   ],
   invalid: [
@@ -97,7 +97,7 @@ if (foo) {
           suggestions: null,
         },
       ],
-      options: [{ ignoreIfStatements: false }],
+      options: [{ checkIfStatements: true }],
       output: `
 declare const foo: (() => void) | undefined;
 foo?.();
@@ -120,7 +120,7 @@ if (foo && foo.bar) {
           suggestions: null,
         },
       ],
-      options: [{ ignoreIfStatements: false }],
+      options: [{ checkIfStatements: true }],
       output: `
 declare const foo: { bar?: { baz: () => void } } | undefined;
 foo?.bar?.baz();
@@ -149,7 +149,7 @@ foo?.();
           ],
         },
       ],
-      options: [{ ignoreIfStatements: false }],
+      options: [{ checkIfStatements: true }],
       output: null,
     },
     {
@@ -171,7 +171,7 @@ if (other) {
           suggestions: null,
         },
       ],
-      options: [{ ignoreIfStatements: false }],
+      options: [{ checkIfStatements: true }],
       output: `
 declare const foo: (() => void) | undefined;
 declare const other: boolean;
@@ -198,7 +198,7 @@ if (foo /* a */) {
           suggestions: null,
         },
       ],
-      options: [{ ignoreIfStatements: false }],
+      options: [{ checkIfStatements: true }],
       output: `
 declare const foo: ((value: number) => void) | undefined;
 /* a */
@@ -223,7 +223,7 @@ if (foo) { foo() }
           suggestions: null,
         },
       ],
-      options: [{ ignoreIfStatements: false }],
+      options: [{ checkIfStatements: true }],
       output: `
 declare const foo: (() => void) | undefined;
 foo?.();
@@ -246,7 +246,7 @@ if ((foo as any).bar) { (foo as any).bar() }
           suggestions: null,
         },
       ],
-      options: [{ ignoreIfStatements: false }],
+      options: [{ checkIfStatements: true }],
       output: `
 declare const foo: unknown;
 const other = 1
