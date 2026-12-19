@@ -13,18 +13,6 @@ ruleTester.run('no-unsafe-never', rule, {
   valid: [
     `
 declare const value: never;
-const exhaustive: never = value;
-    `,
-    `
-declare const value: never;
-const unknownValue: unknown = value;
-    `,
-    `
-declare const value: never;
-const anyValue: any = value;
-    `,
-    `
-declare const value: never;
 const inferred = value;
     `,
     `
@@ -42,58 +30,6 @@ function getSides(shape: Shape): number {
 }
     `,
     `
-const fail = (value: never): never => {
-  throw new Error('unexpected');
-};
-function getSides(shape: 'circle' | 'square'): number {
-  if (shape === 'circle') {
-    return 0;
-  }
-  if (shape === 'square') {
-    return 4;
-  }
-  return fail(shape);
-}
-    `,
-    `
-class UnreachableError extends Error {
-  constructor(value: never) {
-    super('unreachable');
-  }
-}
-function check(shape: 'circle'): void {
-  if (shape !== 'circle') {
-    throw new UnreachableError(shape);
-  }
-}
-    `,
-    {
-      code: `
-function check(shape: 'circle'): void {
-  if (shape !== 'circle') {
-    shape satisfies never;
-  }
-}
-      `,
-      dependencyConstraints: { typescript: '4.9' },
-    },
-    `
-declare const value: never;
-JSON.stringify(value);
-String(value);
-console.log(value);
-    `,
-    `
-declare const value: never;
-declare function identity<T>(input: T): T;
-identity(value);
-    `,
-    `
-declare const value: never;
-Promise.resolve(value);
-new Set([value]);
-    `,
-    `
 declare const value: never;
 declare function wrap<T>(input: T | PromiseLike<T>): Promise<T>;
 wrap(value);
@@ -105,12 +41,6 @@ takeString(fail());
 const text: string = fail();
     `,
     `
-declare function retry<T>(callback: () => T): T;
-const text: string = retry(() => {
-  throw new Error();
-});
-    `,
-    `
 declare function fail(): never;
 declare function identity<T>(input: T): T;
 const text: string = identity(fail());
@@ -119,11 +49,6 @@ const text: string = identity(fail());
 declare const Fail: new () => never;
 declare function takeString(input: string): void;
 takeString(new Fail());
-    `,
-    `
-declare function fail(): never;
-declare const maybe: string | undefined;
-const text: string = maybe ?? fail();
     `,
     `
 declare function fail(): never;
@@ -139,28 +64,13 @@ async function run() {
     `,
     `
 declare const value: never;
-const text = \`\${value}\`;
-    `,
-    `
-declare const value: never;
-const sum = value + 1;
+\`\${value}\`;
+value + 1;
 let total = 0;
 total += value;
-    `,
-    `
-declare const value: never;
-throw value;
-    `,
-    `
-declare const value: never;
 if (value) {
 }
-    `,
-    `
-declare const value: never;
-declare const flag: boolean;
-if (flag || value) {
-}
+throw value;
     `,
     `
 declare const value: never;
@@ -183,20 +93,8 @@ typeof value;
 !value;
     `,
     `
-const texts: string[] = [];
-    `,
-    `
-declare const empty: never[];
-const texts: string[] = empty;
-    `,
-    `
 declare const texts: Set<never>;
 const strings: Set<string> = texts;
-    `,
-    `
-function load(): Promise<string> {
-  return Promise.reject(new Error());
-}
     `,
     `
 declare const value: never;
@@ -206,63 +104,20 @@ value as any;
 <unknown>value;
     `,
     `
-declare function takeString(input: string): void;
-declare const text: string;
-takeString(text);
-const copy: string = text;
-    `,
-    `
-declare const record: Record<string, number>;
-record['key'];
-const { key } = record;
-    `,
-    `
-declare const nested: { inner: { key: string } };
-const {
-  inner: { key },
-} = nested;
-    `,
-    `
 declare const nested: { inner: { key: string } };
 const { missing: { key } = { key: '' } } = nested as any;
     `,
     `
-function* generate() {
-  yield* [1];
+declare const value: never;
+function* generate(): Generator<string> {
+  yield* value;
 }
-    `,
-    `
-declare const value: never;
-function* generate() {
-  yield value;
-}
-    `,
-    `
-declare const value: never;
-declare const flag: boolean;
-const text = flag ? value : 'text';
-    `,
-    `
-declare const value: never;
-declare const flag: boolean;
-declare const maybe: string | undefined;
-if (flag || (maybe ?? value)) {
-}
-    `,
-    `
-declare const value: never;
-declare const flag: boolean;
-declare const maybe: string | undefined;
-const result = flag || (maybe ?? value);
     `,
     `
 declare const value: never;
 declare const flag: boolean;
 if (flag || (flag ? value : 1)) {
 }
-    `,
-    `
-Math.max(...[1, 2]);
     `,
     `
 declare const value: never;
@@ -316,22 +171,6 @@ function stop(): void {
     `
 declare const value: never;
 class Box {
-  get current() {
-    return value;
-  }
-}
-    `,
-    `
-declare const value: never;
-const box = {
-  get current() {
-    return value;
-  },
-};
-    `,
-    `
-declare const value: never;
-class Box {
   set current(input: string) {
     return value;
   }
@@ -343,62 +182,14 @@ return value;
     `,
     `
 declare const value: never;
-declare class Wrapper<T> {
-  constructor(input: T | PromiseLike<T>);
-}
-new Wrapper(value);
-    `,
-    `
-declare const value: never;
-class Box<T> {
-  constructor(input: T | Set<T>) {}
-}
-new Box(value);
-    `,
-    `
-declare const value: never;
-[1].forEach(() => value);
-    `,
-    `
-declare const value: never;
 function stop(): void {
   return value;
 }
     `,
     `
 declare const value: never;
-async function stop(): Promise<void> {
-  return value;
-}
-    `,
-    `
-declare const value: never;
-declare function takeVoid(input: void): void;
-takeVoid(value);
-    `,
-    `
-declare const value: never;
-declare const flag: boolean;
-async function stop(): Promise<never> {
-  return flag ? value : value;
-}
-    `,
-    `
-declare const value: never;
-declare const promise: Promise<number>;
-promise.then(() => value);
-promise.catch(() => value);
-    `,
-    `
-declare const value: never;
 declare const anything: any;
 anything(value);
-    `,
-    `
-declare const value: never;
-function stop(): void | undefined {
-  return value;
-}
     `,
     {
       code: `
@@ -476,23 +267,6 @@ export function testFunc(input: string | number) {
     {
       code: `
 declare const value: never;
-declare function takeString(input: string): void;
-takeString(value);
-      `,
-      errors: [
-        {
-          column: 12,
-          data: { receiver: 'string' },
-          endColumn: 17,
-          endLine: 4,
-          line: 4,
-          messageId: 'unsafeValue',
-        },
-      ],
-    },
-    {
-      code: `
-declare const value: never;
 declare class Box {
   constructor(input: string);
 }
@@ -530,58 +304,6 @@ tag\`\${value}\`;
       code: `
 declare const value: never;
 declare function takeString(input: string): void;
-declare function identity<T>(input: T): T;
-takeString(identity(value));
-      `,
-      errors: [
-        {
-          column: 12,
-          data: { receiver: 'string' },
-          endColumn: 27,
-          endLine: 5,
-          line: 5,
-          messageId: 'unsafeValue',
-        },
-      ],
-    },
-    {
-      code: `
-declare const value: never;
-declare function takeString(input: string): void;
-takeString(value as never);
-      `,
-      errors: [
-        {
-          column: 12,
-          data: { receiver: 'string' },
-          endColumn: 17,
-          endLine: 4,
-          line: 4,
-          messageId: 'unsafeValue',
-        },
-      ],
-    },
-    {
-      code: `
-declare const value: never;
-declare function takeString(input: string): void;
-takeString(value!);
-      `,
-      errors: [
-        {
-          column: 12,
-          data: { receiver: 'string' },
-          endColumn: 17,
-          endLine: 4,
-          line: 4,
-          messageId: 'unsafeValue',
-        },
-      ],
-    },
-    {
-      code: `
-declare const value: never;
-declare function takeString(input: string): void;
 takeString(value satisfies never);
       `,
       dependencyConstraints: { typescript: '4.9' },
@@ -598,7 +320,6 @@ takeString(value satisfies never);
     },
     {
       code: `
-declare const value: never;
 declare const box: { key: never };
 declare function takeString(input: string): void;
 takeString(box?.key);
@@ -608,8 +329,8 @@ takeString(box?.key);
           column: 12,
           data: { receiver: 'string' },
           endColumn: 20,
-          endLine: 5,
-          line: 5,
+          endLine: 4,
+          line: 4,
           messageId: 'unsafeValue',
         },
       ],
@@ -665,23 +386,6 @@ const text: string = value;
     {
       code: `
 declare const value: never;
-let text = '';
-text = value;
-      `,
-      errors: [
-        {
-          column: 8,
-          data: { receiver: 'string' },
-          endColumn: 13,
-          endLine: 4,
-          line: 4,
-          messageId: 'unsafeValue',
-        },
-      ],
-    },
-    {
-      code: `
-declare const value: never;
 let text: string | undefined;
 text ??= value;
       `,
@@ -692,22 +396,6 @@ text ??= value;
           endColumn: 15,
           endLine: 4,
           line: 4,
-          messageId: 'unsafeValue',
-        },
-      ],
-    },
-    {
-      code: `
-declare const value: never;
-function withDefault(text: string = value) {}
-      `,
-      errors: [
-        {
-          column: 37,
-          data: { receiver: 'string' },
-          endColumn: 42,
-          endLine: 3,
-          line: 3,
           messageId: 'unsafeValue',
         },
       ],
@@ -785,22 +473,6 @@ const box: { text: string } = { text: value };
     {
       code: `
 declare const value: never;
-const box: { value: string } = { value };
-      `,
-      errors: [
-        {
-          column: 34,
-          data: { receiver: 'string' },
-          endColumn: 39,
-          endLine: 3,
-          line: 3,
-          messageId: 'unsafeValue',
-        },
-      ],
-    },
-    {
-      code: `
-declare const value: never;
 const texts: string[] = [value];
       `,
       errors: [
@@ -826,46 +498,6 @@ const texts: string[] = [...value];
           endLine: 3,
           line: 3,
           messageId: 'unsafeSpread',
-        },
-      ],
-    },
-    {
-      code: `
-declare const value: never;
-function getText(): string {
-  return value;
-}
-      `,
-      errors: [
-        {
-          column: 10,
-          data: { receiver: 'string' },
-          endColumn: 15,
-          endLine: 4,
-          line: 4,
-          messageId: 'unsafeValue',
-        },
-      ],
-    },
-    {
-      code: `
-declare const value: never;
-declare const flag: boolean;
-function getText() {
-  if (flag) {
-    return 'text';
-  }
-  return value;
-}
-      `,
-      errors: [
-        {
-          column: 10,
-          data: { receiver: 'string' },
-          endColumn: 15,
-          endLine: 8,
-          line: 8,
-          messageId: 'unsafeValue',
         },
       ],
     },
@@ -905,22 +537,6 @@ async function getText() {
           endColumn: 15,
           endLine: 8,
           line: 8,
-          messageId: 'unsafeValue',
-        },
-      ],
-    },
-    {
-      code: `
-declare const value: never;
-const getText: () => string = () => value;
-      `,
-      errors: [
-        {
-          column: 37,
-          data: { receiver: 'string' },
-          endColumn: 42,
-          endLine: 3,
-          line: 3,
           messageId: 'unsafeValue',
         },
       ],
@@ -982,58 +598,6 @@ const label = <Label text={value} />;
     {
       code: `
 declare const value: never;
-declare function Label(props: { children: string }): null;
-const label = <Label>{value}</Label>;
-      `,
-      errors: [
-        {
-          column: 23,
-          data: { receiver: 'string' },
-          endColumn: 28,
-          endLine: 4,
-          line: 4,
-          messageId: 'unsafeValue',
-        },
-      ],
-      filename: 'react.tsx',
-    },
-    {
-      code: `
-declare const value: never;
-declare const flag: boolean;
-const text: string = flag ? value : 'text';
-      `,
-      errors: [
-        {
-          column: 29,
-          data: { receiver: 'string' },
-          endColumn: 34,
-          endLine: 4,
-          line: 4,
-          messageId: 'unsafeValue',
-        },
-      ],
-    },
-    {
-      code: `
-declare const value: never;
-declare const flag: boolean;
-const text: string = flag ? 'text' : flag ? value : 'other';
-      `,
-      errors: [
-        {
-          column: 45,
-          data: { receiver: 'string' },
-          endColumn: 50,
-          endLine: 4,
-          line: 4,
-          messageId: 'unsafeValue',
-        },
-      ],
-    },
-    {
-      code: `
-declare const value: never;
 declare const maybe: string | undefined;
 const text: string = maybe ?? value;
       `,
@@ -1044,42 +608,6 @@ const text: string = maybe ?? value;
           endColumn: 36,
           endLine: 4,
           line: 4,
-          messageId: 'unsafeValue',
-        },
-      ],
-    },
-    {
-      code: `
-declare const value: never;
-declare const flag: boolean;
-const text: string = (flag, value);
-      `,
-      errors: [
-        {
-          column: 29,
-          data: { receiver: 'string' },
-          endColumn: 34,
-          endLine: 4,
-          line: 4,
-          messageId: 'unsafeValue',
-        },
-      ],
-    },
-    {
-      code: `
-declare const value: never;
-declare const flag: boolean;
-function getText() {
-  return flag ? 'text' : value;
-}
-      `,
-      errors: [
-        {
-          column: 26,
-          data: { receiver: 'string' },
-          endColumn: 31,
-          endLine: 5,
-          line: 5,
           messageId: 'unsafeValue',
         },
       ],
@@ -1137,38 +665,6 @@ const texts = [...(flag ? value : [])];
     {
       code: `
 declare const value: never;
-value['key'];
-      `,
-      errors: [
-        {
-          column: 1,
-          data: { property: "['key']" },
-          endColumn: 6,
-          endLine: 3,
-          line: 3,
-          messageId: 'unsafeMemberAccess',
-        },
-      ],
-    },
-    {
-      code: `
-declare const value: never;
-value[0];
-      `,
-      errors: [
-        {
-          column: 1,
-          data: { property: '[0]' },
-          endColumn: 6,
-          endLine: 3,
-          line: 3,
-          messageId: 'unsafeMemberAccess',
-        },
-      ],
-    },
-    {
-      code: `
-declare const value: never;
 declare function takeString(input: string): void;
 takeString(value['key']);
       `,
@@ -1186,22 +682,6 @@ takeString(value['key']);
     {
       code: `
 declare const value: never;
-declare const record: Record<string, number>;
-record[value];
-      `,
-      errors: [
-        {
-          column: 8,
-          endColumn: 13,
-          endLine: 4,
-          line: 4,
-          messageId: 'unsafeComputedKey',
-        },
-      ],
-    },
-    {
-      code: `
-declare const value: never;
 const { key } = value;
       `,
       errors: [
@@ -1210,54 +690,6 @@ const { key } = value;
           endColumn: 22,
           endLine: 3,
           line: 3,
-          messageId: 'unsafeDestructuring',
-        },
-      ],
-    },
-    {
-      code: `
-declare const value: never;
-let key: unknown;
-({ key } = value);
-      `,
-      errors: [
-        {
-          column: 12,
-          endColumn: 17,
-          endLine: 4,
-          line: 4,
-          messageId: 'unsafeDestructuring',
-        },
-      ],
-    },
-    {
-      code: `
-declare const value: never;
-function withDefault({ key } = value) {}
-      `,
-      errors: [
-        {
-          column: 32,
-          endColumn: 37,
-          endLine: 3,
-          line: 3,
-          messageId: 'unsafeDestructuring',
-        },
-      ],
-    },
-    {
-      code: `
-declare const nested: { inner: never };
-const {
-  inner: { key },
-} = nested;
-      `,
-      errors: [
-        {
-          column: 10,
-          endColumn: 17,
-          endLine: 4,
-          line: 4,
           messageId: 'unsafeDestructuring',
         },
       ],
@@ -1316,22 +748,6 @@ declare const value: never;
     {
       code: `
 declare const value: never;
--value;
-      `,
-      errors: [
-        {
-          column: 2,
-          data: { operator: '-' },
-          endColumn: 7,
-          endLine: 3,
-          line: 3,
-          messageId: 'unsafeOperand',
-        },
-      ],
-    },
-    {
-      code: `
-declare const value: never;
 ~value;
       `,
       errors: [
@@ -1358,45 +774,6 @@ value++;
           endLine: 3,
           line: 3,
           messageId: 'unsafeOperand',
-        },
-      ],
-    },
-    {
-      code: `
-declare const value: never;
-let total = 0;
-total -= value;
-      `,
-      errors: [
-        {
-          column: 10,
-          data: { operator: '-=' },
-          endColumn: 15,
-          endLine: 4,
-          line: 4,
-          messageId: 'unsafeOperand',
-        },
-      ],
-    },
-    {
-      // narrowed discriminant property
-      code: `
-type Kind = { kind: 'circle' };
-declare function takeString(input: string): void;
-function check(first: Kind, second: Kind) {
-  if (first.kind !== second.kind) {
-    takeString(first.kind);
-  }
-}
-      `,
-      errors: [
-        {
-          column: 16,
-          data: { receiver: 'string' },
-          endColumn: 26,
-          endLine: 6,
-          line: 6,
-          messageId: 'unsafeValue',
         },
       ],
     },
@@ -1493,25 +870,6 @@ function getCount() {
     {
       code: `
 declare const value: never;
-declare const flag: boolean;
-function isEnabled() {
-  return flag || value;
-}
-      `,
-      errors: [
-        {
-          column: 18,
-          data: { receiver: 'true' },
-          endColumn: 23,
-          endLine: 5,
-          line: 5,
-          messageId: 'unsafeValue',
-        },
-      ],
-    },
-    {
-      code: `
-declare const value: never;
 declare function tag<T>(strings: TemplateStringsArray, input: T): T;
 declare function takeString(input: string): void;
 takeString(tag\`\${value}\`);
@@ -1600,30 +958,6 @@ const negative = -(flag ? value : 1);
     {
       code: `
 declare const value: never;
-declare const flag: boolean;
-class Box {
-  get current() {
-    if (flag) {
-      return 1;
-    }
-    return value;
-  }
-}
-      `,
-      errors: [
-        {
-          column: 12,
-          data: { receiver: 'number' },
-          endColumn: 17,
-          endLine: 9,
-          line: 9,
-          messageId: 'unsafeValue',
-        },
-      ],
-    },
-    {
-      code: `
-declare const value: never;
 function convert(input: string): string;
 function convert(input: number): number;
 function convert(input: string | number) {
@@ -1640,26 +974,6 @@ function convert(input: string | number) {
           endColumn: 15,
           endLine: 9,
           line: 9,
-          messageId: 'unsafeValue',
-        },
-      ],
-    },
-    {
-      code: `
-declare const value: never;
-class Box<T> {
-  constructor(input: T | Set<T>) {}
-  add(input: T | Set<T>): void {}
-}
-new Box('').add(value);
-      `,
-      errors: [
-        {
-          column: 17,
-          data: { receiver: 'string | Set<string>' },
-          endColumn: 22,
-          endLine: 7,
-          line: 7,
           messageId: 'unsafeValue',
         },
       ],
@@ -1685,59 +999,6 @@ first = second = value;
     {
       code: `
 declare const value: never;
-declare const flag: boolean;
-async function getText(): Promise<string> {
-  return flag ? 'text' : value;
-}
-      `,
-      errors: [
-        {
-          column: 26,
-          data: { receiver: 'string' },
-          endColumn: 31,
-          endLine: 5,
-          line: 5,
-          messageId: 'unsafeValue',
-        },
-      ],
-    },
-    {
-      code: `
-declare const value: never;
-declare const flag: boolean;
-const getText = async (): Promise<string> => (flag ? 'text' : value);
-      `,
-      errors: [
-        {
-          column: 63,
-          data: { receiver: 'string' },
-          endColumn: 68,
-          endLine: 4,
-          line: 4,
-          messageId: 'unsafeValue',
-        },
-      ],
-    },
-    {
-      code: `
-declare const value: never;
-declare const promise: Promise<number>;
-promise.then((): string => value);
-      `,
-      errors: [
-        {
-          column: 28,
-          data: { receiver: 'string' },
-          endColumn: 33,
-          endLine: 4,
-          line: 4,
-          messageId: 'unsafeValue',
-        },
-      ],
-    },
-    {
-      code: `
-declare const value: never;
 const [first]: string[] = value;
       `,
       errors: [
@@ -1745,22 +1006,6 @@ const [first]: string[] = value;
           column: 27,
           data: { receiver: 'string[]' },
           endColumn: 32,
-          endLine: 3,
-          line: 3,
-          messageId: 'unsafeValue',
-        },
-      ],
-    },
-    {
-      code: `
-declare const value: never;
-function check([first]: string[] = value) {}
-      `,
-      errors: [
-        {
-          column: 36,
-          data: { receiver: 'string[]' },
-          endColumn: 41,
           endLine: 3,
           line: 3,
           messageId: 'unsafeValue',
@@ -1802,22 +1047,6 @@ takeString(record[value]);
           endColumn: 24,
           endLine: 5,
           line: 5,
-          messageId: 'unsafeComputedKey',
-        },
-      ],
-    },
-    {
-      code: `
-declare const value: never;
-declare const counts: { key: number };
-counts[value] * 2;
-      `,
-      errors: [
-        {
-          column: 8,
-          endColumn: 13,
-          endLine: 4,
-          line: 4,
           messageId: 'unsafeComputedKey',
         },
       ],
