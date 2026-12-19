@@ -9,19 +9,11 @@ import TabItem from '@theme/TabItem';
 >
 > See **https://typescript-eslint.io/rules/no-unsafe-callback/** for documentation.
 
-When a function is passed somewhere that calls it with an `any` value, TypeScript lets the function's parameter be typed as anything.
-`any` is assignable to every type, so a callback that declares `(value: string) => void` is accepted where `(value: any) => void` is expected, even though it can then receive a number, `undefined`, or anything else at runtime.
-The function's own type annotation hides that the value was never checked.
+TypeScript lets a callback give a specific type to a parameter that receives an `any` value.
+For example, `(value: string) => void` is allowed where `(value: any) => void` is expected, even though `value` might be a number or `undefined` at runtime.
 
-This rule reports function parameters that can receive an `any` value from the place the function is passed to, assigned to, or returned to, unless the parameter is typed as `unknown` (or `any`).
-It checks:
-
-- Function literals: inline arrow functions, function expressions, and object methods.
-  Unannotated parameters that implicitly receive `any`, such as `.catch(error => {})`, are reported too.
-- Other function values, such as named functions passed as arguments, assigned to typed variables, or returned from functions.
-- Class methods and properties, compared against the classes and interfaces they extend or implement.
-
-`any` values nested inside a parameter's type are reported as well: properties, array elements, and the parameters of nested callbacks.
+This rule reports parameters that can receive an `any` value but aren't typed as `unknown`.
+That includes unannotated parameters such as `error` in `.catch(error => {})`, and `any` nested inside parameter types.
 
 ## Examples
 
@@ -87,39 +79,10 @@ onTyped((data: string) => {
 </TabItem>
 </Tabs>
 
-## Generic Constraints
-
-Type parameters constrained to `any`-accepting functions are not reported.
-For example, a `useCallback`-style function declared as `function useCallback<T extends (...args: any[]) => any>(callback: T): T` infers `T` from the callback it's given, so the callback is never called with an `any` value through that type:
-
-```ts
-declare function useCallback<T extends (...args: any[]) => any>(callback: T): T;
-
-useCallback((value: string) => value.toUpperCase());
-```
-
-Function parameters typed with the function's own unconstrained type parameters are not reported either, since they accept any value already.
-
-## Limitations
-
-This rule favors avoiding false reports, so some `any` values are not detected:
-
-- `any` values inside unions and intersections in parameter types, such as `{ payload: any } | undefined`, are not compared beyond removing `null` and `undefined`.
-- Methods of nested types are not compared, so `Promise<any>`, `Map<string, any>`, `Set<any>`, and other iterables passed to a callback are not reported.
-  Properties that hold functions are compared.
-- Unannotated parameters are only reported when they directly receive `any`, not when they receive a type containing `any` such as `any[]`.
-- When the target is a union of function types, the function is compared against the members it's assignable to, and reported if any of them can pass it an `any` value.
-- An overloaded function value is reported only if every one of its overloads can receive an `any` value.
-- Getters and setters, and the return types of function values, are not checked.
-- Function values inside JSX spread attributes, such as `<Component {...props} />`, are not checked.
-- Class members are only compared against named members of base types, not index signatures.
-- Functions used as default values inside destructuring patterns, such as `const { callback = (value: string) => {} } = options`, are not checked.
-- Parameter types are compared as if [`strictFunctionTypes`](https://www.typescriptlang.org/tsconfig#strictFunctionTypes) were enabled.
-
 ## When Not To Use It
 
-If your codebase relies heavily on libraries whose callback types use `any`, this rule may report many parameters that you know receive specific types.
-Consider fixing the library's types instead, such as by sending a pull request upstream or using a tool like [`patch-package`](https://github.com/ds300/patch-package).
+If your project uses libraries whose callback types use `any`, this rule may report many parameters you know receive specific types.
+Consider fixing those libraries' types upstream.
 You might consider using [ESLint disable comments](https://eslint.org/docs/latest/use/configure/rules#using-configuration-comments-1) for those specific situations instead of completely disabling this rule.
 
 ## Related To
@@ -132,4 +95,3 @@ You might consider using [ESLint disable comments](https://eslint.org/docs/lates
 ## Further Reading
 
 - [TypeScript Handbook: `unknown`](https://www.typescriptlang.org/docs/handbook/2/functions.html#unknown)
-- [TypeScript: `strictFunctionTypes`](https://www.typescriptlang.org/tsconfig#strictFunctionTypes)
