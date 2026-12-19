@@ -11,6 +11,7 @@ import TabItem from '@theme/TabItem';
 
 Any expression being used as a condition must be able to evaluate as truthy or falsy in order to be considered "necessary".
 Conversely, any expression that always evaluates to truthy or always evaluates to falsy, as determined by the type of the expression, is considered unnecessary and will be flagged by this rule.
+The rule also flags `??`, `||` and `&&` when the right-hand side is the only value the left-hand side can have whenever the right-hand side would be used, such as `value ?? undefined` when `value` is `string | undefined`.
 
 ## Examples
 
@@ -41,6 +42,13 @@ function bar<T>(arg: string) {
   [1, 2],
   [3, 4],
 ].filter(t => t); // number[] is always truthy
+
+function baz(arg: string | undefined, flag: boolean) {
+  // arg is only nullish when it is undefined, so `?? undefined` changes nothing
+  const value = arg ?? undefined;
+  // flag is only falsy when it is false, so `|| false` changes nothing
+  const enabled = flag || false;
+}
 ```
 
 </TabItem>
@@ -66,6 +74,13 @@ function bar(arg?: string | null) {
 }
 
 [0, 1, 2, 3].filter(t => t); // number can be truthy or falsy
+
+function baz(arg: string | null | undefined, count: number) {
+  // Necessary, since arg might be null
+  const value = arg ?? undefined;
+  // Necessary, since count might be NaN or -0
+  const total = count || 0;
+}
 ```
 
 </TabItem>
