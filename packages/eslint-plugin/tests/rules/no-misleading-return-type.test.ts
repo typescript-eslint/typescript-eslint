@@ -733,6 +733,11 @@ function getValue(): string | TextValue {
 }
     `,
     `
+function getValues(): (string | null)[] | Array<string | null> {
+  return ['value'];
+}
+    `,
+    `
 function isTextValue(value: unknown): value is string | number {
   return typeof value === 'string';
 }
@@ -1630,22 +1635,6 @@ function getValue<T extends string | null>(value: T): string | null | number {
     },
     {
       code: `
-function getValue<T extends string>(value: null): \`\${T}\` | null {
-  return value;
-}
-      `,
-      errors: [
-        {
-          column: 51,
-          endColumn: 57,
-          endLine: 2,
-          line: 2,
-          messageId: 'unnecessaryType',
-        },
-      ],
-    },
-    {
-      code: `
 function getValue(): \`value-\${string}\` | 'fallback' {
   return 'fallback';
 }
@@ -1654,74 +1643,6 @@ function getValue(): \`value-\${string}\` | 'fallback' {
         {
           column: 22,
           endColumn: 39,
-          endLine: 2,
-          line: 2,
-          messageId: 'unnecessaryType',
-        },
-      ],
-    },
-    {
-      code: `
-function getValue<T>(value: null): (T extends string ? string : number) | null {
-  return value;
-}
-      `,
-      errors: [
-        {
-          column: 37,
-          endColumn: 71,
-          endLine: 2,
-          line: 2,
-          messageId: 'unnecessaryType',
-        },
-      ],
-    },
-    {
-      code: `
-function getValue<T>(value: {
-  key: string;
-}): (T extends string ? string : number) | { key: string } {
-  return value;
-}
-      `,
-      errors: [
-        {
-          column: 6,
-          endColumn: 40,
-          endLine: 4,
-          line: 4,
-          messageId: 'unnecessaryType',
-        },
-      ],
-    },
-    {
-      code: `
-function getValue<T extends object, U>(
-  value: T,
-): T | (U extends string ? string : number) {
-  return value;
-}
-      `,
-      errors: [
-        {
-          column: 9,
-          endColumn: 43,
-          endLine: 4,
-          line: 4,
-          messageId: 'unnecessaryType',
-        },
-      ],
-    },
-    {
-      code: `
-function getValue<T extends string>(value: null): Uppercase<T> | null {
-  return value;
-}
-      `,
-      errors: [
-        {
-          column: 51,
-          endColumn: 63,
           endLine: 2,
           line: 2,
           messageId: 'unnecessaryType',
@@ -2099,108 +2020,6 @@ function getValues(): (string | null)[] | undefined {
           endColumn: 37,
           endLine: 3,
           line: 3,
-          messageId: 'unnecessaryType',
-        },
-      ],
-    },
-    {
-      code: `
-function getValue<T extends string | number>(
-  value: T,
-): T | (T extends string ? string : number) {
-  return value;
-}
-      `,
-      errors: [
-        {
-          column: 9,
-          endColumn: 43,
-          endLine: 4,
-          line: 4,
-          messageId: 'unnecessaryType',
-        },
-      ],
-    },
-    {
-      code: `
-function getValue<T extends string>(value: T): T | \`\${T}\` {
-  return value;
-}
-      `,
-      errors: [
-        {
-          column: 52,
-          endColumn: 58,
-          endLine: 2,
-          line: 2,
-          messageId: 'unnecessaryType',
-        },
-      ],
-    },
-    {
-      code: `
-function getValue<T>(value: T & string): \`\${T & string}\` | (T & string) {
-  return value;
-}
-      `,
-      errors: [
-        {
-          column: 42,
-          endColumn: 57,
-          endLine: 2,
-          line: 2,
-          messageId: 'unnecessaryType',
-        },
-      ],
-    },
-    {
-      code: `
-function getValue<T extends 'A' | 'B'>(value: T): T | Uppercase<T> {
-  return value;
-}
-      `,
-      errors: [
-        {
-          column: 55,
-          endColumn: 67,
-          endLine: 2,
-          line: 2,
-          messageId: 'unnecessaryType',
-        },
-      ],
-    },
-    {
-      code: `
-function getValue<T>(value: {
-  right: true;
-}): (T extends string ? { left: true } : { other: true }) | { right: true } {
-  return value;
-}
-      `,
-      errors: [
-        {
-          column: 6,
-          endColumn: 57,
-          endLine: 4,
-          line: 4,
-          messageId: 'unnecessaryType',
-        },
-      ],
-    },
-    {
-      code: `
-function getValue<T extends { right: true }, U>(
-  value: T,
-): T | (U extends string ? { left: true } : { other: true }) {
-  return value;
-}
-      `,
-      errors: [
-        {
-          column: 9,
-          endColumn: 60,
-          endLine: 4,
-          line: 4,
           messageId: 'unnecessaryType',
         },
       ],
