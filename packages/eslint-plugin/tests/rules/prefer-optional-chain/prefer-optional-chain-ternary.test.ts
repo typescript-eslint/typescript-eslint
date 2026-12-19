@@ -44,6 +44,49 @@ declare const foo: { bar: number } | null;
 declare const other: { bar: number } | null;
 foo == other ? undefined : foo.bar;
     `,
+    // private members can't be part of an optional chain
+    `
+class Foo {
+  #bar = 1;
+  method(foo: Foo | null) {
+    return foo == null ? undefined : foo.#bar;
+  }
+}
+    `,
+    `
+class Foo {
+  #bar = { baz: 1 };
+  method(foo: Foo | null) {
+    return foo == null ? undefined : foo.#bar.baz;
+  }
+}
+    `,
+    // the fix would need parentheses around the checked node
+    `
+declare const foo: Promise<{ bar: number } | null>;
+(await foo) == null ? undefined : (await foo)!.bar;
+    `,
+    `
+declare const a: { c: number } | null;
+declare const b: { c: number } | null;
+(a ?? b) == null ? undefined : (a ?? b)!.c;
+    `,
+    `
+declare const a: { c: number } | null;
+(a as any) == null ? undefined : (a as any)!.c;
+    `,
+    // an optional chain can't keep the trailing `!`
+    `
+declare const foo: { bar: number | null } | null;
+foo == null ? undefined : foo.bar!;
+    `,
+    {
+      code: `
+declare const foo: { bar: number };
+foo == null ? undefined : foo.bar;
+      `,
+      options: [{ requireNullish: true }],
+    },
   ],
   invalid: [
     {
@@ -371,10 +414,10 @@ foo?.bar == null ? undefined : (foo.bar).baz;
       ],
       output: `
 declare const foo: { bar: { baz: number } | null } | null;
-(foo?.bar)?.baz;
+foo?.bar?.baz;
       `,
     },
-    // parentheses would end the chain too early
+    // parentheses that don't change the result are dropped
     {
       code: noFormat`
 declare const foo: { bar: { baz: number } | null } | null;
@@ -390,7 +433,10 @@ foo == null ? undefined : (foo.bar).baz;
           suggestions: null,
         },
       ],
-      output: null,
+      output: `
+declare const foo: { bar: { baz: number } | null } | null;
+foo?.bar.baz;
+      `,
     },
     {
       code: noFormat`
@@ -407,7 +453,72 @@ foo == null ? undefined : (foo.bar.toString)();
           suggestions: null,
         },
       ],
-      output: null,
+      output: `
+declare const foo: { bar: { baz: number } | null } | null;
+foo?.bar.toString();
+      `,
+    },
+    // keeps parentheses that are needed
+    {
+      code: `
+declare const foo: Promise<{ bar: { baz: number } | null }>;
+(await foo).bar == null ? undefined : (await foo).bar.baz;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 58,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferOptionalChain',
+          suggestions: null,
+        },
+      ],
+      output: `
+declare const foo: Promise<{ bar: { baz: number } | null }>;
+(await foo).bar?.baz;
+      `,
+    },
+    {
+      code: `
+declare const foo: { bar?: () => number } | null;
+foo == null ? undefined : foo.bar!();
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 37,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferOptionalChain',
+          suggestions: null,
+        },
+      ],
+      output: `
+declare const foo: { bar?: () => number } | null;
+foo?.bar!();
+      `,
+    },
+    {
+      code: `
+declare const foo: { bar: number } | null;
+foo == null ? undefined : foo.bar;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 34,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferOptionalChain',
+          suggestions: null,
+        },
+      ],
+      options: [{ requireNullish: true }],
+      output: `
+declare const foo: { bar: number } | null;
+foo?.bar;
+      `,
     },
   ],
 });
