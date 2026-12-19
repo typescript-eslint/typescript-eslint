@@ -23,25 +23,21 @@ export type MessageIds =
 type FunctionLiteral =
   TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression;
 
-/** The parameter types a target signature provides, by position. */
-interface ProvidedParameters {
-  /** Type provided past the end of `types`, from a rest parameter. */
+/** Types by position, such as parameters or tuple elements. */
+interface TypeList {
+  /** The type of every position past the end of `types`. */
   rest: ts.Type | undefined;
   types: ts.Type[];
 }
+
+type VisitedPairs = Map<ts.Type, Set<ts.Type>>;
 
 interface WalkState {
   budget: { remaining: number };
   depth: number;
   ownTypeParameters: ReadonlySet<ts.Type>;
-  /** value -> binding -> bitmask of visited `anyIsReceived` values (1: true, 2: false) */
-  visited: Map<ts.Type, Map<ts.Type, number>>;
-}
-
-/** A parameter whose declared type can receive an `any` value. */
-interface Leak {
-  declared: ts.Type;
-  path: string[];
+  /** Walked value -> binding pairs, for `anyIsReceived` true and false. */
+  visited: [VisitedPairs, VisitedPairs];
 }
 
 const MAX_DEPTH = 4;
@@ -181,40 +177,81 @@ export default createRule<[], MessageIds>({
         budget: { remaining: MAX_BUDGET },
         depth: 0,
         ownTypeParameters,
-        visited: new Map(),
+        visited: [new Map() as VisitedPairs, new Map() as VisitedPairs],
       };
     }
 
+    /** @returns Whether the pair was not visited yet. */
     function markVisited(
       value: ts.Type,
       binding: ts.Type,
       anyIsReceived: boolean,
       state: WalkState,
     ): boolean {
-      const bit = anyIsReceived ? 1 : 2;
-      let byBinding = state.visited.get(value);
-      if (!byBinding) {
-        byBinding = new Map();
-        state.visited.set(value, byBinding);
-      }
-      const flags = byBinding.get(binding) ?? 0;
-      if (flags & bit) {
+      const visited = state.visited[anyIsReceived ? 0 : 1];
+      const bindings = visited.get(value) ?? new Set();
+      if (bindings.has(binding)) {
         return false;
       }
-      byBinding.set(binding, flags | bit);
+      visited.set(value, bindings.add(binding));
       return true;
     }
 
-    function getArrayLikeElementTypes(
-      type: ts.Type,
-    ): { array: boolean; elements: readonly ts.Type[] } | undefined {
+    function typeAt(list: TypeList, index: number): ts.Type | undefined {
+      return index < list.types.length ? list.types[index] : list.rest;
+    }
+
+    function sliceList(list: TypeList, start: number): TypeList {
+      return { rest: list.rest, types: list.types.slice(start) };
+    }
+
+    /** Gets the element types of an array or tuple type. */
+    function getElementList(type: ts.Type): TypeList | undefined {
       if (checker.isArrayType(type)) {
-        return { array: true, elements: checker.getTypeArguments(type) };
+        return { rest: checker.getTypeArguments(type)[0], types: [] };
       }
-      if (checker.isTupleType(type)) {
-        return { array: false, elements: checker.getTypeArguments(type) };
+      if (!checker.isTupleType(type)) {
+        return undefined;
       }
-      return undefined;
+      const { elementFlags } = type.target;
+      const types: ts.Type[] = [];
+      for (const [i, element] of checker.getTypeArguments(type).entries()) {
+        if (elementFlags[i] & ts.ElementFlags.Variable) {
+          return {
+            rest: elementFlags[i] & ts.ElementFlags.Rest ? element : undefined,
+            types,
+          };
+        }
+        types.push(element);
+      }
+      return { rest: undefined, types };
+    }
+
+    /** Gets the element types of a rest parameter's type. */
+    function getRestList(type: ts.Type): TypeList {
+      if (isAnyType(type)) {
+        return { rest: type, types: [] };
+      }
+      return (
+        getElementList(type) ?? {
+          rest: checker.getIndexTypeOfType(type, ts.IndexKind.Number),
+          types: [],
+        }
+      );
+    }
+
+    /** Gets a signature's parameter types, with its rest parameter spread. */
+    function getParameterList(signature: ts.Signature): TypeList {
+      const parameters = signature.getParameters();
+      const types = parameters.map(parameter =>
+        checker.getTypeOfSymbol(parameter),
+      );
+      const last = parameters.at(-1)?.valueDeclaration;
+      if (!last || !isRestParameterDeclaration(last)) {
+        return { rest: undefined, types };
+      }
+      const rest = getRestList(types[types.length - 1]);
+      return { rest: rest.rest, types: [...types.slice(0, -1), ...rest.types] };
     }
 
     function prefixed(
@@ -271,42 +308,14 @@ export default createRule<[], MessageIds>({
 
       const next: WalkState = { ...state, depth: state.depth + 1 };
 
-      const valueElements = getArrayLikeElementTypes(value);
-      const bindingElements = getArrayLikeElementTypes(binding);
+      const valueElements = getElementList(value);
+      const bindingElements = getElementList(binding);
       if (valueElements && bindingElements) {
-        const pairs: [ts.Type, ts.Type][] = [];
-        if (bindingElements.array) {
-          for (const element of valueElements.elements) {
-            pairs.push([element, bindingElements.elements[0]]);
-          }
-        } else if (valueElements.array) {
-          for (const element of bindingElements.elements) {
-            pairs.push([valueElements.elements[0], element]);
-          }
-        } else {
-          const length = Math.min(
-            valueElements.elements.length,
-            bindingElements.elements.length,
-          );
-          for (let i = 0; i < length; i++) {
-            pairs.push([
-              valueElements.elements[i],
-              bindingElements.elements[i],
-            ]);
-          }
-        }
-        for (const [valueElement, bindingElement] of pairs) {
-          const path = findAnyFlow(
-            valueElement,
-            bindingElement,
-            anyIsReceived,
-            next,
-          );
-          if (path) {
-            return ['element', ...path];
-          }
-        }
-        return undefined;
+        return prefixed(
+          'element',
+          findListFlow(valueElements, bindingElements, anyIsReceived, next)
+            ?.path,
+        );
       }
 
       const valueSignatures = value.getCallSignatures();
@@ -342,15 +351,14 @@ export default createRule<[], MessageIds>({
           value,
           bindingProperty.name,
         );
-        if (!valueProperty) {
-          continue;
-        }
-        const path = findAnyFlow(
-          checker.getTypeOfSymbol(valueProperty),
-          checker.getTypeOfSymbol(bindingProperty),
-          anyIsReceived,
-          next,
-        );
+        const path =
+          valueProperty &&
+          findAnyFlow(
+            checker.getTypeOfSymbol(valueProperty),
+            checker.getTypeOfSymbol(bindingProperty),
+            anyIsReceived,
+            next,
+          );
         if (path) {
           return [`property \`${bindingProperty.name}\``, ...path];
         }
@@ -361,20 +369,35 @@ export default createRule<[], MessageIds>({
         const valueInfo = valueIndexInfos.find(
           info => info.keyType === bindingInfo.keyType,
         );
-        if (!valueInfo) {
-          continue;
-        }
-        const path = findAnyFlow(
-          valueInfo.type,
-          bindingInfo.type,
-          anyIsReceived,
-          next,
-        );
+        const path =
+          valueInfo &&
+          findAnyFlow(valueInfo.type, bindingInfo.type, anyIsReceived, next);
         if (path) {
           return ['index signature', ...path];
         }
       }
 
+      return undefined;
+    }
+
+    /** Finds an `any` flow between the types at each position of two lists. */
+    function findListFlow(
+      values: TypeList,
+      bindings: TypeList,
+      anyIsReceived: boolean,
+      state: WalkState,
+    ): { index: number; path: string[] } | undefined {
+      // The last index pairs the two lists' rest types.
+      const length = Math.max(values.types.length, bindings.types.length);
+      for (let index = 0; index <= length; index++) {
+        const value = typeAt(values, index);
+        const binding = typeAt(bindings, index);
+        const path =
+          value && binding && findAnyFlow(value, binding, anyIsReceived, state);
+        if (path) {
+          return { index, path };
+        }
+      }
       return undefined;
     }
 
@@ -409,43 +432,20 @@ export default createRule<[], MessageIds>({
         }
       }
 
-      const valueParameters = getProvidedParameterTypes(valueSignature);
-      const bindingParameters = getProvidedParameterTypes(bindingSignature);
-      const length = Math.max(
-        valueParameters.types.length,
-        bindingParameters.types.length,
+      const parameterFlow = findListFlow(
+        getParameterList(bindingSignature),
+        getParameterList(valueSignature),
+        !anyIsReceived,
+        inner,
       );
-      for (let i = 0; i < length; i++) {
-        const valueParameter = getProvidedTypeAt(valueParameters, i);
-        const bindingParameter = getProvidedTypeAt(bindingParameters, i);
-        if (!valueParameter || !bindingParameter) {
-          continue;
-        }
-        const path = findAnyFlow(
-          bindingParameter,
-          valueParameter,
-          !anyIsReceived,
-          inner,
-        );
-        if (path) {
-          return [
-            getParameterLabel(bindingSignature, i) ??
-              getParameterLabel(valueSignature, i) ??
-              `parameter ${i + 1}`,
-            ...path,
-          ];
-        }
-      }
-      if (valueParameters.rest && bindingParameters.rest) {
-        const path = findAnyFlow(
-          bindingParameters.rest,
-          valueParameters.rest,
-          !anyIsReceived,
-          inner,
-        );
-        if (path) {
-          return [`parameter ${length + 1}`, ...path];
-        }
+      if (parameterFlow) {
+        return [
+          getParameterLabel(
+            [bindingSignature, valueSignature],
+            parameterFlow.index,
+          ),
+          ...parameterFlow.path,
+        ];
       }
 
       return prefixed(
@@ -459,92 +459,25 @@ export default createRule<[], MessageIds>({
       );
     }
 
+    /** Labels a parameter position by the first signature that names it. */
     function getParameterLabel(
-      signature: ts.Signature,
+      signatures: readonly ts.Signature[],
       index: number,
-    ): string | undefined {
-      const parameters = signature.getParameters();
-      const parameter = parameters[Math.min(index, parameters.length - 1)] as
-        ts.Symbol | undefined;
-      const declaration = parameter?.valueDeclaration;
-      return declaration &&
-        ts.isParameter(declaration) &&
-        ts.isIdentifier(declaration.name)
-        ? `parameter \`${declaration.name.text}\``
-        : undefined;
-    }
-
-    function getProvidedParameterTypes(
-      signature: ts.Signature,
-    ): ProvidedParameters {
-      const parameters = signature.getParameters();
-      const types: ts.Type[] = [];
-      let rest: ts.Type | undefined;
-
-      parameters.forEach((parameter, index) => {
-        const type = checker.getTypeOfSymbol(parameter);
-        const declaration = parameter.valueDeclaration;
+    ): string {
+      for (const signature of signatures) {
+        const parameters = signature.getParameters();
+        const declaration = parameters.at(
+          Math.min(index, parameters.length - 1),
+        )?.valueDeclaration;
         if (
-          index !== parameters.length - 1 ||
-          !declaration ||
-          !isRestParameterDeclaration(declaration)
+          declaration &&
+          ts.isParameter(declaration) &&
+          ts.isIdentifier(declaration.name)
         ) {
-          types.push(type);
-          return;
+          return `parameter \`${declaration.name.text}\``;
         }
-
-        if (isAnyType(type)) {
-          rest = type;
-        } else if (checker.isArrayType(type)) {
-          rest = checker.getTypeArguments(type)[0];
-        } else if (checker.isTupleType(type)) {
-          const elements = checker.getTypeArguments(type);
-          const { elementFlags } = type.target;
-          for (const [i, element] of elements.entries()) {
-            if (elementFlags[i] & ts.ElementFlags.Variable) {
-              if (elementFlags[i] & ts.ElementFlags.Rest) {
-                rest = element;
-              }
-              break;
-            }
-            types.push(element);
-          }
-        }
-      });
-
-      return { rest, types };
-    }
-
-    function getProvidedTypeAt(
-      provided: ProvidedParameters,
-      index: number,
-    ): ts.Type | undefined {
-      return index < provided.types.length
-        ? provided.types[index]
-        : provided.rest;
-    }
-
-    /**
-     * Gets the element type at `offset` of a rest parameter's declared type.
-     */
-    function getDeclaredRestElement(
-      declared: ts.Type,
-      offset: number,
-    ): ts.Type | undefined {
-      if (checker.isTupleType(declared)) {
-        const elements = checker.getTypeArguments(declared);
-        const { elementFlags } = declared.target;
-        for (const [i, element] of elements.entries()) {
-          if (elementFlags[i] & ts.ElementFlags.Variable) {
-            return elementFlags[i] & ts.ElementFlags.Rest ? element : undefined;
-          }
-          if (i === offset) {
-            return element;
-          }
-        }
-        return undefined;
       }
-      return checker.getIndexTypeOfType(declared, ts.IndexKind.Number);
+      return `parameter ${index + 1}`;
     }
 
     /**
@@ -552,67 +485,50 @@ export default createRule<[], MessageIds>({
      * signature provides for it.
      */
     function findParameterLeak(
-      provided: ProvidedParameters,
+      provided: TypeList,
       index: number,
       declared: ts.Type,
       isRest: boolean,
       ownTypeParameters: ReadonlySet<ts.Type>,
     ): string[] | undefined {
-      if (!isRest) {
-        const providedType = getProvidedTypeAt(provided, index);
-        return (
-          providedType &&
-          findAnyFlow(
-            providedType,
-            declared,
-            true,
-            createWalkState(ownTypeParameters),
-          )
-        );
+      const state = createWalkState(ownTypeParameters);
+      if (isRest) {
+        return findListFlow(
+          sliceList(provided, index),
+          getRestList(declared),
+          true,
+          state,
+        )?.path;
       }
+      const providedType = typeAt(provided, index);
+      return providedType && findAnyFlow(providedType, declared, true, state);
+    }
 
-      const pairs: [ts.Type, ts.Type | undefined][] = [];
-      for (let j = index; j < provided.types.length; j++) {
-        pairs.push([
-          provided.types[j],
-          getDeclaredRestElement(declared, j - index),
-        ]);
-      }
-      if (provided.rest) {
-        const offset = Math.max(0, provided.types.length - index);
-        pairs.push([provided.rest, getDeclaredRestElement(declared, offset)]);
-      }
-
-      for (const [providedType, declaredElement] of pairs) {
-        if (!declaredElement) {
-          break;
-        }
-        const path = findAnyFlow(
-          providedType,
-          declaredElement,
+    function findThisLeak(
+      target: ts.Signature,
+      declared: ts.Type,
+      ownTypeParameters: ReadonlySet<ts.Type>,
+    ): string[] | undefined {
+      return (
+        target.thisParameter &&
+        findAnyFlow(
+          checker.getTypeOfSymbol(target.thisParameter),
+          declared,
           true,
           createWalkState(ownTypeParameters),
-        );
-        if (path) {
-          return path;
-        }
-      }
-      return undefined;
+        )
+      );
     }
 
     function receivesImplicitAny(
-      provided: ProvidedParameters,
+      provided: TypeList,
       index: number,
       isRest: boolean,
     ): boolean {
-      if (!isRest) {
-        const providedType = getProvidedTypeAt(provided, index);
-        return providedType != null && isAnyType(providedType);
-      }
-      return (
-        provided.types.slice(index).some(isAnyType) ||
-        (provided.rest != null && isAnyType(provided.rest))
-      );
+      const received = isRest
+        ? [...provided.types.slice(index), provided.rest]
+        : [typeAt(provided, index)];
+      return received.some(type => type != null && isAnyType(type));
     }
 
     function isPattern(node: TSESTree.Node): boolean {
@@ -694,9 +610,8 @@ export default createRule<[], MessageIds>({
       const { parent } = node;
 
       if (
-        (parent.type === AST_NODE_TYPES.CallExpression ||
-          parent.type === AST_NODE_TYPES.NewExpression) &&
-        parent.callee !== node
+        parent.type === AST_NODE_TYPES.CallExpression ||
+        parent.type === AST_NODE_TYPES.NewExpression
       ) {
         const index = getArgumentIndex(parent, node);
         return index == null
@@ -712,14 +627,6 @@ export default createRule<[], MessageIds>({
           parent.parent,
           parent.expressions.indexOf(node) + 1,
         );
-      }
-
-      if (
-        (parent.type === AST_NODE_TYPES.CallExpression ||
-          parent.type === AST_NODE_TYPES.NewExpression) &&
-        parent.callee === node
-      ) {
-        return undefined;
       }
 
       const tsNode = services.esTreeNodeToTSNodeMap.get(node);
@@ -764,10 +671,7 @@ export default createRule<[], MessageIds>({
       const signature = checker.getResolvedSignature(
         services.esTreeNodeToTSNodeMap.get(node),
       );
-      return (
-        signature &&
-        getProvidedTypeAt(getProvidedParameterTypes(signature), index)
-      );
+      return signature && typeAt(getParameterList(signature), index);
     }
 
     function getObjectMethodTargetType(
@@ -871,15 +775,24 @@ export default createRule<[], MessageIds>({
       }
     }
 
+    function findFirst<T, R>(
+      items: readonly T[],
+      find: (item: T) => R | undefined,
+    ): R | undefined {
+      for (const item of items) {
+        const result = find(item);
+        if (result != null) {
+          return result;
+        }
+      }
+      return undefined;
+    }
+
     function checkDeclaredParameters(
       node: FunctionLiteral | TSESTree.TSEmptyBodyFunctionExpression,
       signatures: readonly ts.Signature[],
       options: { implicit: boolean; ownTypeParameters: ReadonlySet<ts.Type> },
     ): void {
-      if (!signatures.length) {
-        return;
-      }
-
       let params = node.params;
       const [first] = params as (TSESTree.Parameter | undefined)[];
       if (first?.type === AST_NODE_TYPES.Identifier && first.name === 'this') {
@@ -887,32 +800,24 @@ export default createRule<[], MessageIds>({
         const annotation = first.typeAnnotation?.typeAnnotation;
         if (annotation && !reported.has(first)) {
           const declared = services.getTypeFromTypeNode(annotation);
-          for (const signature of signatures) {
-            const path =
-              signature.thisParameter &&
-              findAnyFlow(
-                checker.getTypeOfSymbol(signature.thisParameter),
-                declared,
-                true,
-                createWalkState(options.ownTypeParameters),
-              );
-            if (path) {
-              reported.add(first);
-              context.report({
-                node: first,
-                messageId: 'unsafeParameter',
-                data: {
-                  declared: checker.typeToString(declared),
-                  location: formatLocation(path),
-                },
-              });
-              break;
-            }
+          const path = findFirst(signatures, signature =>
+            findThisLeak(signature, declared, options.ownTypeParameters),
+          );
+          if (path) {
+            reported.add(first);
+            context.report({
+              node: first,
+              messageId: 'unsafeParameter',
+              data: {
+                declared: checker.typeToString(declared),
+                location: formatLocation(path),
+              },
+            });
           }
         }
       }
 
-      const providedBySignature = signatures.map(getProvidedParameterTypes);
+      const providedBySignature = signatures.map(getParameterList);
 
       params.forEach((param, index) => {
         const declaration = getDeclaredParameterTarget(param);
@@ -920,65 +825,59 @@ export default createRule<[], MessageIds>({
           return;
         }
         const { annotation, isRest, target } = declaration;
+        const type = isRest ? 'unknown[]' : 'unknown';
+        const canSuggest =
+          target.type === AST_NODE_TYPES.Identifier &&
+          param.type !== AST_NODE_TYPES.AssignmentPattern;
 
         if (annotation) {
           const declared = services.getTypeFromTypeNode(annotation);
-          for (const provided of providedBySignature) {
-            const path = findParameterLeak(
+          const path = findFirst(providedBySignature, provided =>
+            findParameterLeak(
               provided,
               index,
               declared,
               isRest,
               options.ownTypeParameters,
-            );
-            if (path) {
-              reported.add(param);
-              const type = isRest ? 'unknown[]' : 'unknown';
-              context.report({
-                node: param,
-                messageId: 'unsafeParameter',
-                data: {
-                  declared: checker.typeToString(declared),
-                  location: formatLocation(path),
-                },
-                suggest:
-                  path.length === 0 &&
-                  isTypeScriptFile &&
-                  target.type === AST_NODE_TYPES.Identifier &&
-                  param.type !== AST_NODE_TYPES.AssignmentPattern
-                    ? [
-                        {
-                          messageId: 'suggestUnknown',
-                          data: { type },
-                          fix: (fixer): TSESLint.RuleFix =>
-                            fixer.replaceText(annotation, type),
-                        },
-                      ]
-                    : [],
-              });
-              return;
-            }
+            ),
+          );
+          if (!path) {
+            return;
           }
+          reported.add(param);
+          context.report({
+            node: param,
+            messageId: 'unsafeParameter',
+            data: {
+              declared: checker.typeToString(declared),
+              location: formatLocation(path),
+            },
+            suggest:
+              canSuggest && isTypeScriptFile && path.length === 0
+                ? [
+                    {
+                      messageId: 'suggestUnknown',
+                      data: { type },
+                      fix: (fixer): TSESLint.RuleFix =>
+                        fixer.replaceText(annotation, type),
+                    },
+                  ]
+                : [],
+          });
           return;
         }
 
         if (
-          !options.implicit ||
-          !isTypeScriptFile ||
-          providedBySignature.length !== 1 ||
-          !receivesImplicitAny(providedBySignature[0], index, isRest)
+          options.implicit &&
+          isTypeScriptFile &&
+          providedBySignature.length === 1 &&
+          receivesImplicitAny(providedBySignature[0], index, isRest)
         ) {
-          return;
-        }
-
-        reported.add(param);
-        const type = isRest ? 'unknown[]' : 'unknown';
-        context.report({
-          node: param,
-          messageId: 'implicitAny',
-          suggest:
-            target.type === AST_NODE_TYPES.Identifier &&
-            param.type !== AST_NODE_TYPES.AssignmentPattern
+          reported.add(param);
+          context.report({
+            node: param,
+            messageId: 'implicitAny',
+            suggest: canSuggest
               ? [
                   {
                     messageId: 'suggestAddUnknown',
@@ -994,7 +893,8 @@ export default createRule<[], MessageIds>({
                   },
                 ]
               : [],
-        });
+          });
+        }
       });
     }
 
@@ -1004,12 +904,10 @@ export default createRule<[], MessageIds>({
       }
 
       const { parent } = node;
-      let targetType: ts.Type | undefined;
-      if (parent.type === AST_NODE_TYPES.Property && parent.method) {
-        targetType = getObjectMethodTargetType(node, parent);
-      } else {
-        targetType = getTargetType(node);
-      }
+      const targetType =
+        parent.type === AST_NODE_TYPES.Property && parent.method
+          ? getObjectMethodTargetType(node, parent)
+          : getTargetType(node);
       if (!isUsableTargetType(targetType)) {
         return;
       }
@@ -1026,13 +924,6 @@ export default createRule<[], MessageIds>({
       );
     }
 
-    function getSignatureParameterLabel(
-      signature: ts.Signature,
-      index: number,
-    ): string {
-      return getParameterLabel(signature, index) ?? `parameter ${index + 1}`;
-    }
-
     /**
      * Finds a parameter of a function value's signature that can receive an
      * `any` value from a target signature.
@@ -1040,23 +931,18 @@ export default createRule<[], MessageIds>({
     function findFunctionValueLeak(
       target: ts.Signature,
       source: ts.Signature,
-    ): (Leak & { parameter: string }) | undefined {
+    ): { declared: ts.Type; parameter: string; path: string[] } | undefined {
       const ownTypeParameters = new Set(source.getTypeParameters());
 
-      if (source.thisParameter && target.thisParameter) {
+      if (source.thisParameter) {
         const declared = checker.getTypeOfSymbol(source.thisParameter);
-        const path = findAnyFlow(
-          checker.getTypeOfSymbol(target.thisParameter),
-          declared,
-          true,
-          createWalkState(ownTypeParameters),
-        );
+        const path = findThisLeak(target, declared, ownTypeParameters);
         if (path) {
           return { declared, parameter: '`this` parameter', path };
         }
       }
 
-      const provided = getProvidedParameterTypes(target);
+      const provided = getParameterList(target);
       const parameters = source.getParameters();
       for (const [index, parameter] of parameters.entries()) {
         const declared = checker.getTypeOfSymbol(parameter);
@@ -1074,7 +960,7 @@ export default createRule<[], MessageIds>({
         if (path) {
           return {
             declared,
-            parameter: getSignatureParameterLabel(source, index),
+            parameter: getParameterLabel([source], index),
             path,
           };
         }
@@ -1114,7 +1000,7 @@ export default createRule<[], MessageIds>({
         () => sourceType,
         kind,
       )) {
-        let leak: (Leak & { parameter: string }) | undefined;
+        let leak: ReturnType<typeof findFunctionValueLeak>;
         for (const source of sourceSignatures) {
           const sourceLeak = findFunctionValueLeak(targetSignature, source);
           if (!sourceLeak) {
