@@ -6,7 +6,7 @@
     "additionalProperties": false,
     "properties": {
       "checkImplementations": {
-        "description": "Whether to report functions that use `this` where a type declares the member as a function that can be called without its object.",
+        "description": "Whether to report functions that use `this` when implementing members that are allowed to be called unbound.",
         "type": "boolean"
       },
       "ignoreStatic": {
@@ -23,7 +23,7 @@
 
 type Options = [
   {
-    /** Whether to report functions that use `this` where a type declares the member as a function that can be called without its object. */
+    /** Whether to report functions that use `this` when implementing members that are allowed to be called unbound. */
     checkImplementations?: boolean;
     /** Whether to skip checking whether `static` methods are correctly bound. */
     ignoreStatic?: boolean;

@@ -166,7 +166,7 @@ export default createRule<Options, MessageIds>({
           checkImplementations: {
             type: 'boolean',
             description:
-              'Whether to report functions that use `this` where a type declares the member as a function that can be called without its object.',
+              'Whether to report functions that use `this` when implementing members that are allowed to be called unbound.',
           },
           ignoreStatic: {
             type: 'boolean',
