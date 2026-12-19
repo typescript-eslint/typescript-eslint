@@ -137,7 +137,7 @@ export default createRule<
             left: node.test,
             operator: '&&',
             right: statement.expression,
-          } as TSESTree.LogicalExpression,
+          },
           parserServices,
           context.sourceCode,
           options,
