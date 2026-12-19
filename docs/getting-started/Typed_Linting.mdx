@@ -10,6 +10,11 @@ Some typescript-eslint rules utilize TypeScript's type checking APIs to provide 
 This requires TypeScript to analyze your entire project instead of just the file being linted.
 As a result, these rules are slower than traditional lint rules but are much more powerful.
 
+:::caution
+Type-aware linting requires TypeScript's [`strictNullChecks`](https://www.typescriptlang.org/tsconfig/#strictNullChecks) compiler option to be enabled, either directly or via [`strict`](https://www.typescriptlang.org/tsconfig/#strict).
+Using type-aware rules with `strictNullChecks: false` is not supported and may produce incorrect lint reports.
+:::
+
 To enable typed linting, there are two small changes you need to make to your config file:
 
 <Tabs groupId="eslint-config">
