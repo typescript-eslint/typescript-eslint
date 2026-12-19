@@ -4,11 +4,10 @@ import type {
   Checker as NativeChecker,
   Signature as NativeSignature,
   Symbol as NativeSymbol,
+  SymbolFlags as NativeSymbolFlags,
   Type as NativeType,
 } from '@typescript/native/sync';
 
-import { SyntaxKind as NativeSyntaxKind } from '@typescript/native/ast';
-import { SymbolFlags } from '@typescript/native/sync';
 import debug from 'debug';
 import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
@@ -16,8 +15,14 @@ import * as ts from 'typescript';
 import type { NativeNodeAdapter } from './nativeNodeAdapter';
 import type { NativeTypeAdapter } from './nativeTypeAdapter';
 
+import { getNativeModules } from './nativeModules';
 import { toNativeKind } from './nativeNodeAdapter';
 import { throwOnUnsupportedMembers } from './throwOnUnsupportedMembers';
+
+const {
+  ast: { SyntaxKind: NativeSyntaxKind },
+  sync: { SymbolFlags },
+} = getNativeModules();
 
 const log = debug(
   'typescript-eslint:typescript-estree:native:nativeCheckerAdapter',
@@ -443,7 +448,7 @@ export function createNativeChecker({
       checker
         .getSymbolsInScope(
           unwrapNode(location),
-          meaning as unknown as SymbolFlags,
+          meaning as unknown as NativeSymbolFlags,
         )
         .map(toSymbol),
     getTrueType: () => getBooleanLiteralType(true),
@@ -525,7 +530,7 @@ export function createNativeChecker({
       wrapSymbol(
         checker.resolveName(
           name,
-          meaning as unknown as SymbolFlags,
+          meaning as unknown as NativeSymbolFlags,
           location && unwrapNode(location),
           excludeGlobals,
         ),

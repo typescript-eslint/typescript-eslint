@@ -6,6 +6,7 @@ import type {
   ASTAndProgram,
   CanonicalPath,
 } from './create-program/shared';
+import type { NativeBackendName } from './nativeParserRegistry';
 import type {
   ParserServices,
   ParserServicesNodeMaps,
@@ -42,6 +43,11 @@ import { getFirstSemanticOrSyntacticError } from './semantic-or-syntactic-errors
 import { useProgramFromProjectService } from './useProgramFromProjectService';
 
 const log = debug('typescript-eslint:typescript-estree:parser');
+
+const nativeInstallHints: Record<NativeBackendName, string> = {
+  tsgo: 'Install a supported TypeScript 7.1 build aliased as @typescript/native.',
+  tsrs: 'Install a supported tsrs release.',
+};
 
 /**
  * Cache existing programs for the single run use-case.
@@ -280,14 +286,14 @@ export function parseAndGenerateServices<
     parseSettings.errorOnTypeScriptSyntacticAndSemanticIssues = true;
   }
 
-  if (parseSettings.backend === 'tsgo') {
-    const nativeParser = getNativeParser();
+  if (parseSettings.backend !== 'classic') {
+    const nativeParser = getNativeParser(parseSettings.backend);
     if (!nativeParser) {
       const cause = getNativeBackendLoadError();
       throw new Error(
-        `The experimental tsgo backend could not be loaded${
+        `The experimental ${parseSettings.backend} backend could not be loaded${
           cause instanceof Error ? `: ${cause.message}` : ''
-        }. Install a supported TypeScript 7.1 build aliased as @typescript/native.`,
+        }. ${nativeInstallHints[parseSettings.backend]}`,
         { cause },
       );
     }

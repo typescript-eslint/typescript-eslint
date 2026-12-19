@@ -1,6 +1,8 @@
-import * as nativeAst from '@typescript/native/ast';
-import * as nativeSync from '@typescript/native/sync';
 import * as ts from 'typescript';
+
+import { getNativeModules } from '../../src/native/nativeModules.js';
+
+const { ast: nativeAst, sync: nativeSync } = getNativeModules();
 
 // Composite masks are unions of the single members and are compared only by
 // those members, so a differing composite is not a differing value.
