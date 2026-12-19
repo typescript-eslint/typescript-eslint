@@ -72,6 +72,7 @@ interface TypeFlagsWithName {
 
 interface TypeNodeWithValue {
   literalValue: unknown;
+  memberTypeNode: TSESTree.TypeNode;
   typeNode: TSESTree.TypeNode;
 }
 
@@ -199,6 +200,14 @@ function isNodeInsideReturnType(node: TSESTree.TSUnionType): boolean {
     node.parent.type === AST_NODE_TYPES.TSTypeAnnotation &&
     isFunctionOrFunctionType(node.parent.parent)
   );
+}
+
+function flattenUnionTypeNodes(
+  typeNode: TSESTree.TypeNode,
+): TSESTree.TypeNode[] {
+  return typeNode.type === AST_NODE_TYPES.TSUnionType
+    ? typeNode.types.flatMap(flattenUnionTypeNodes)
+    : [typeNode];
 }
 
 /**
@@ -502,7 +511,10 @@ export default createRule({
           PrimitiveTypeFlag,
           TypeNodeWithValue[]
         >();
-        const seenPrimitiveTypes = new Set<PrimitiveTypeFlag>();
+        const seenPrimitiveTypes = new Map<
+          PrimitiveTypeFlag,
+          TSESTree.TypeNode[]
+        >();
 
         function checkUnionBottomAndTopTypes(
           { typeFlags, typeName }: TypeFlagsWithName,
@@ -546,8 +558,15 @@ export default createRule({
           return false;
         }
 
-        for (const typeNode of node.types) {
-          const typePartFlags = getTypeNodeTypePartFlagsCached(typeNode);
+        const typeNodesWithMembers = node.types.flatMap(typeNode =>
+          flattenUnionTypeNodes(typeNode).map(memberTypeNode => ({
+            memberTypeNode,
+            typeNode,
+          })),
+        );
+
+        for (const { memberTypeNode, typeNode } of typeNodesWithMembers) {
+          const typePartFlags = getTypeNodeTypePartFlagsCached(memberTypeNode);
 
           for (const typePart of typePartFlags) {
             if (checkUnionBottomAndTopTypes(typePart, typeNode)) {
@@ -561,6 +580,7 @@ export default createRule({
                   literalToPrimitiveTypeFlags[literalTypeFlag],
                   {
                     literalValue: typePart.typeName,
+                    memberTypeNode,
                     typeNode,
                   },
                 );
@@ -570,9 +590,67 @@ export default createRule({
 
             for (const primitiveTypeFlag of primitiveTypeFlags) {
               if ((typePart.typeFlags & primitiveTypeFlag) !== 0) {
-                seenPrimitiveTypes.add(primitiveTypeFlag);
+                addToMapGroup(
+                  seenPrimitiveTypes,
+                  primitiveTypeFlag,
+                  memberTypeNode,
+                );
               }
             }
+          }
+        }
+
+        const removedMemberTypeNodes = new Set<TSESTree.TypeNode>();
+
+        function hasReportableLiteral(
+          memberTypeNode: TSESTree.TypeNode,
+        ): boolean {
+          return getTypeNodeTypePartFlagsCached(memberTypeNode).some(
+            ({ typeFlags }) =>
+              seenPrimitiveTypes.has(
+                literalToPrimitiveTypeFlags[
+                  typeFlags as keyof typeof literalToPrimitiveTypeFlags
+                ],
+              ),
+          );
+        }
+
+        function isTypePartCovered(
+          typePart: ts.Type,
+          memberTypeNode: TSESTree.TypeNode,
+        ): boolean {
+          const isRemainingOtherMember = (other: TSESTree.TypeNode): boolean =>
+            other !== memberTypeNode && !removedMemberTypeNodes.has(other);
+
+          return (
+            seenPrimitiveTypes
+              .get(
+                literalToPrimitiveTypeFlags[
+                  typePart.flags as keyof typeof literalToPrimitiveTypeFlags
+                ],
+              )
+              ?.some(isRemainingOtherMember) ||
+            typeNodesWithMembers.some(
+              other =>
+                isRemainingOtherMember(other.memberTypeNode) &&
+                checker.isTypeAssignableTo(
+                  typePart,
+                  services.getTypeAtLocation(other.memberTypeNode),
+                ),
+            )
+          );
+        }
+
+        // Members that will be reported stop covering the ones after them,
+        // so everything reported can be removed together
+        for (const { memberTypeNode } of typeNodesWithMembers) {
+          if (
+            hasReportableLiteral(memberTypeNode) &&
+            tsutils
+              .unionConstituents(services.getTypeAtLocation(memberTypeNode))
+              .every(typePart => isTypePartCovered(typePart, memberTypeNode))
+          ) {
+            removedMemberTypeNodes.add(memberTypeNode);
           }
         }
 
@@ -591,11 +669,17 @@ export default createRule({
         // upsert the literal text and primitive type under the backing type node
         for (const [primitiveTypeFlag, typeNodesWithText] of seenLiteralTypes) {
           if (seenPrimitiveTypes.has(primitiveTypeFlag)) {
-            for (const { literalValue, typeNode } of typeNodesWithText) {
-              addToMapGroup(overriddenTypeNodes, typeNode, {
-                literalValue,
-                primitiveTypeFlag,
-              });
+            for (const {
+              literalValue,
+              memberTypeNode,
+              typeNode,
+            } of typeNodesWithText) {
+              if (removedMemberTypeNodes.has(memberTypeNode)) {
+                addToMapGroup(overriddenTypeNodes, typeNode, {
+                  literalValue,
+                  primitiveTypeFlag,
+                });
+              }
             }
           }
         }
