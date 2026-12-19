@@ -44,4 +44,4 @@ In addition to submitting code and documentation updates, you can help us sustai
 
 ## License
 
-typescript-eslint inherits its licensed under a permissive MIT license.
+typescript-eslint inherits its license under a permissive MIT license.
