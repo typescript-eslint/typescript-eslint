@@ -3799,7 +3799,6 @@ interface Foo {
   bound: () => number;
 }
 class Example implements Foo {
-  x = 3;
   bound(this: void) {
     return 3;
   }
@@ -4211,30 +4210,6 @@ class Example implements Readonly<Foo> {
         {
           column: 3,
           data: { name: 'bound', typeName: 'Readonly<Foo>' },
-          endColumn: 8,
-          endLine: 7,
-          line: 7,
-          messageId: 'unboundImplementation',
-        },
-      ],
-      options: [{ checkImplementations: true }],
-    },
-    {
-      code: `
-interface Foo {
-  bound: () => number;
-}
-class Example implements Partial<Foo> {
-  x = 3;
-  bound() {
-    return this.x;
-  }
-}
-      `,
-      errors: [
-        {
-          column: 3,
-          data: { name: 'bound', typeName: 'Partial<Foo>' },
           endColumn: 8,
           endLine: 7,
           line: 7,

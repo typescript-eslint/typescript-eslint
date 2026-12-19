@@ -155,7 +155,7 @@ export default createRule<Options, MessageIds>({
     messages: {
       unbound: BASE_MESSAGE,
       unboundImplementation:
-        "This function depends on `this`, but '{{ typeName }}' declares '{{ name }}' as a function that can be called without its object, so it may be called unbound. Use an arrow function, or declare '{{ name }}' as a method that can use `this`.",
+        "This function uses `this`, but '{{ typeName }}' allows '{{ name }}' to be called unbound. Consider using an arrow function instead.",
       unboundWithoutThisAnnotation: `${BASE_MESSAGE}\nIf a function does not access \`this\`, it can be annotated with \`this: void\`.`,
     },
     schema: [
@@ -189,10 +189,7 @@ export default createRule<Options, MessageIds>({
     const checker = services.program.getTypeChecker();
     const currentSourceFile = services.program.getSourceFile(context.filename);
 
-    /**
-     * Non-arrow functions whose own `this` (or `super`) is referenced in their
-     * body, including inside nested arrow functions.
-     */
+    /** Non-arrow functions that reference their own `this` or `super`. */
     const functionsUsingThis = new WeakSet<TSESTree.Node>();
 
     function checkIfMethodAndReport(
@@ -320,22 +317,19 @@ export default createRule<Options, MessageIds>({
         return;
       }
 
-      let child: TSESTree.Node = node;
-      for (
-        let parent: TSESTree.Node | undefined = node.parent;
-        parent;
-        child = parent, parent = parent.parent
-      ) {
+      let current: TSESTree.Node = node;
+      while (current.parent) {
+        const { parent }: TSESTree.Node = current;
         switch (parent.type) {
           case AST_NODE_TYPES.FunctionDeclaration:
           case AST_NODE_TYPES.FunctionExpression:
             functionsUsingThis.add(parent);
             return;
 
-          // Field initializers get their own `this`: the instance (or class)
+          // Field initializers have their own `this`
           case AST_NODE_TYPES.AccessorProperty:
           case AST_NODE_TYPES.PropertyDefinition:
-            if (parent.value === child) {
+            if (parent.value === current) {
               return;
             }
             break;
@@ -343,44 +337,37 @@ export default createRule<Options, MessageIds>({
           case AST_NODE_TYPES.StaticBlock:
             return;
         }
+        current = parent;
       }
     }
 
-    function isThisDependent(node: TSESTree.FunctionExpression): boolean {
-      const tsFunction = services.esTreeNodeToTSNodeMap.get(
-        node,
-      ) as ts.SignatureDeclaration;
-      switch (getThisParameterKind(checker, tsFunction.parameters.at(0))) {
-        case 'none':
-          return functionsUsingThis.has(node);
-        case 'other':
-          return true;
-        case 'void':
-          return false;
-      }
+    function usesThis(node: TSESTree.FunctionExpression): boolean {
+      const kind = getThisParameterKind(
+        checker,
+        services.esTreeNodeToTSNodeMap.get(node),
+      );
+      return kind === 'none' ? functionsUsingThis.has(node) : kind === 'other';
     }
 
     /**
-     * Whether code referencing this member is allowed to separate it from its
-     * object: either it's a function-typed property (which this rule treats as
-     * bound, e.g. an arrow function), or it's declared with `this: void`.
+     * Whether a member is a function-typed property or declared with
+     * `this: void`, and so may be separated from its object.
      */
-    function isBoundStyleMember(symbol: ts.Symbol, location: ts.Node): boolean {
+    function canBeCalledUnbound(symbol: ts.Symbol, location: ts.Node): boolean {
       const declarations = symbol.getDeclarations() ?? [];
 
       if (
         declarations.some(
-          declaration => getDeclaredThisKind(checker, declaration) === 'void',
+          declaration =>
+            getThisParameterKind(checker, getDeclaredMethod(declaration)) ===
+            'void',
         )
       ) {
         return true;
       }
 
       // Members of mapped types such as `Record<K, V>` have no declarations
-      if (
-        declarations.length &&
-        !declarations.some(isPropertyLikeDeclaration)
-      ) {
+      if (declarations.length && !declarations.some(isNonMethodProperty)) {
         return false;
       }
 
@@ -394,26 +381,20 @@ export default createRule<Options, MessageIds>({
 
       return (
         signatures.length > 0 &&
-        signatures.every(signature => {
-          const declaration = signature.getDeclaration() as
-            ts.SignatureDeclaration | undefined;
-          return (
-            getThisParameterKind(checker, declaration?.parameters.at(0)) !==
-            'other'
-          );
-        })
+        signatures.every(
+          signature =>
+            getThisParameterKind(checker, signature.getDeclaration()) !==
+            'other',
+        )
       );
     }
 
-    /**
-     * Yields the members named `name` in the types a class or interface
-     * extends or implements, including those its bases extend or implement.
-     */
+    /** Yields all inherited or implemented members with the given name. */
     function* getHeritageMembers(
       declaration: ts.ClassLikeDeclaration | ts.InterfaceDeclaration,
       name: ts.__String,
       isStatic: boolean,
-      visited: Set<ts.Node>,
+      visited = new Set<ts.Node>(),
     ): Generator<{ symbol: ts.Symbol; type: ts.Type }> {
       for (const clause of declaration.heritageClauses ?? []) {
         // Only a class's `extends` clause provides static members
@@ -430,8 +411,7 @@ export default createRule<Options, MessageIds>({
             yield { type, symbol };
           }
 
-          // `implements` clauses aren't part of a class's type, so walk the
-          // base declarations to find the members they promised
+          // Class types don't include members from `implements` clauses
           for (const baseDeclaration of type.getSymbol()?.getDeclarations() ??
             []) {
             if (
@@ -452,10 +432,7 @@ export default createRule<Options, MessageIds>({
       }
     }
 
-    /**
-     * The symbol of a member whose name is statically known: dynamically
-     * computed names (`[getKey()]`) all share one placeholder name.
-     */
+    /** Excludes dynamic names (`[getKey()]`), which all share one symbol name. */
     function getNamedMemberSymbol(
       name: ts.PropertyName | undefined,
     ): ts.Symbol | undefined {
@@ -467,25 +444,21 @@ export default createRule<Options, MessageIds>({
 
     function reportImplementation(
       node: TSESTree.Node,
-      name: string,
+      symbol: ts.Symbol,
       type: ts.Type,
     ): void {
+      const name = symbol.getName();
       context.report({
         node,
         messageId: 'unboundImplementation',
-        data: { name, typeName: checker.typeToString(type) },
+        data: {
+          // Symbol keys have internal names, such as `__@iterator@12`
+          name: name.startsWith('__@')
+            ? `[${context.sourceCode.getText(node)}]`
+            : name,
+          typeName: checker.typeToString(type),
+        },
       });
-    }
-
-    /**
-     * The member's name as written, or e.g. `[Symbol.iterator]` for symbol
-     * keys, whose symbol names are internal (`__@iterator@12`).
-     */
-    function getKeyName(key: TSESTree.Node, symbol: ts.Symbol): string {
-      const name = symbol.getName();
-      return name.startsWith('__@')
-        ? `[${context.sourceCode.getText(key)}]`
-        : name;
     }
 
     function checkClassMember(
@@ -516,48 +489,32 @@ export default createRule<Options, MessageIds>({
         tsClass,
         memberSymbol.escapedName,
         member.static,
-        new Set(),
       )) {
-        if (isBoundStyleMember(symbol, tsMember)) {
-          reportImplementation(
-            member.key,
-            getKeyName(member.key, memberSymbol),
-            type,
-          );
+        if (canBeCalledUnbound(symbol, tsMember)) {
+          reportImplementation(member.key, memberSymbol, type);
           return;
         }
       }
     }
 
-    /**
-     * Whether `this` in methods of this object literal is provided by a
-     * `ThisType<T>` marker on its contextual type, or on the contextual type
-     * of an object literal it's nested in.
-     */
+    /** Whether the object, or one it's nested in, is typed with `ThisType<T>`. */
     function hasThisTypeMarker(node: TSESTree.ObjectExpression): boolean {
-      let current = node;
-      while (true) {
-        const contextualType = services.getContextualType(current);
-        if (
-          contextualType &&
-          tsutils
-            .unionConstituents(contextualType)
-            .some(part =>
-              isBuiltinSymbolLike(services.program, part, 'ThisType'),
-            )
-        ) {
-          return true;
-        }
-
-        const { parent } = current;
-        if (
-          parent.type !== AST_NODE_TYPES.Property ||
-          parent.value !== current
-        ) {
-          return false;
-        }
-        current = parent.parent;
+      const contextualType = services.getContextualType(node);
+      if (
+        contextualType &&
+        tsutils
+          .unionConstituents(contextualType)
+          .some(part => isBuiltinSymbolLike(services.program, part, 'ThisType'))
+      ) {
+        return true;
       }
+
+      const { parent } = node;
+      return (
+        parent.type === AST_NODE_TYPES.Property &&
+        parent.value === node &&
+        hasThisTypeMarker(parent.parent)
+      );
     }
 
     function checkObjectProperty(
@@ -577,9 +534,7 @@ export default createRule<Options, MessageIds>({
         return;
       }
 
-      // The literal may be any of a union's constituents (e.g. a discriminated
-      // union member that declares this member as a method), so only report
-      // if every constituent with the member declares it as bound
+      // The object may match any union constituent, so all of them must agree
       const candidates = tsutils
         .unionConstituents(contextualType)
         .flatMap(part => {
@@ -591,13 +546,9 @@ export default createRule<Options, MessageIds>({
         });
       if (
         candidates.length &&
-        candidates.every(({ symbol }) => isBoundStyleMember(symbol, tsProperty))
+        candidates.every(({ symbol }) => canBeCalledUnbound(symbol, tsProperty))
       ) {
-        reportImplementation(
-          property.key,
-          getKeyName(property.key, memberSymbol),
-          candidates[0].type,
-        );
+        reportImplementation(property.key, memberSymbol, candidates[0].type);
       }
     }
 
@@ -612,8 +563,7 @@ export default createRule<Options, MessageIds>({
         return;
       }
 
-      // Only class members: assigning functions to properties declared on
-      // interfaces (e.g. jQuery-style plugins) is a common, intended pattern
+      // Assigning to interface members is allowed, such as for jQuery plugins
       const classMemberDeclaration = symbol
         .getDeclarations()
         ?.find(
@@ -628,7 +578,7 @@ export default createRule<Options, MessageIds>({
             getModifiers(classMemberDeclaration),
             ts.SyntaxKind.StaticKeyword,
           )) ||
-        !isBoundStyleMember(symbol, services.esTreeNodeToTSNodeMap.get(left))
+        !canBeCalledUnbound(symbol, services.esTreeNodeToTSNodeMap.get(left))
       ) {
         return;
       }
@@ -638,17 +588,16 @@ export default createRule<Options, MessageIds>({
         : classMemberDeclaration.parent;
       reportImplementation(
         left,
-        symbol.getName(),
+        symbol,
         checker.getTypeAtLocation(classDeclaration),
       );
     }
 
     function checkImplementation(node: TSESTree.FunctionExpression): void {
-      if (!isThisDependent(node)) {
+      if (!usesThis(node)) {
         return;
       }
 
-      // The function may be wrapped, e.g. `cond ? function () {} : other`
       const expression = skipTransparentWrappers(node);
       const { parent } = expression;
       switch (parent?.type) {
@@ -787,37 +736,41 @@ function checkIfMethod(
   symbol: ts.Symbol,
   ignoreStatic: boolean,
 ): CheckMethodResult {
-  const { valueDeclaration } = symbol;
-  if (!valueDeclaration) {
-    // working around https://github.com/microsoft/TypeScript/issues/31294
-    return { dangerous: false };
-  }
+  // valueDeclaration may be missing: https://github.com/microsoft/TypeScript/issues/31294
+  const method =
+    symbol.valueDeclaration && getDeclaredMethod(symbol.valueDeclaration);
+  return method ? checkMethod(method, ignoreStatic) : { dangerous: false };
+}
 
-  switch (valueDeclaration.kind) {
+type MethodLike =
+  ts.FunctionExpression | ts.MethodDeclaration | ts.MethodSignature;
+
+/**
+ * Returns the method declared by a class, interface, or object member,
+ * including function expressions assigned to properties.
+ */
+function getDeclaredMethod(
+  declaration: ts.Declaration,
+): MethodLike | undefined {
+  switch (declaration.kind) {
     case ts.SyntaxKind.PropertyAssignment:
     case ts.SyntaxKind.PropertyDeclaration: {
-      const { initializer } = valueDeclaration as
+      const { initializer } = declaration as
         ts.PropertyAssignment | ts.PropertyDeclaration;
-      if (!initializer || !ts.isFunctionExpression(initializer)) {
-        return { dangerous: false };
-      }
-      return checkMethod(initializer, ignoreStatic);
+      return initializer && ts.isFunctionExpression(initializer)
+        ? initializer
+        : undefined;
     }
     case ts.SyntaxKind.MethodDeclaration:
-    case ts.SyntaxKind.MethodSignature: {
-      return checkMethod(
-        valueDeclaration as ts.MethodDeclaration | ts.MethodSignature,
-        ignoreStatic,
-      );
-    }
+    case ts.SyntaxKind.MethodSignature:
+      return declaration as ts.MethodDeclaration | ts.MethodSignature;
   }
 
-  return { dangerous: false };
+  return undefined;
 }
 
 function checkMethod(
-  valueDeclaration:
-    ts.FunctionExpression | ts.MethodDeclaration | ts.MethodSignature,
+  valueDeclaration: MethodLike,
   ignoreStatic: boolean,
 ): CheckMethodResult {
   const firstParam = valueDeclaration.parameters.at(0);
@@ -843,8 +796,8 @@ function checkMethod(
 }
 
 /**
- * Returns the outermost expression that evaluates to `node` (or might),
- * without changing it, e.g. `(cond ? node : other) as Type`.
+ * Returns the outermost expression that may evaluate to `node`, such as
+ * `(condition ? node : other) as Type`.
  */
 function skipTransparentWrappers(node: TSESTree.Node): TSESTree.Node {
   let current = node;
@@ -877,18 +830,15 @@ type ThisParameterKind = 'none' | 'other' | 'void';
 
 function getThisParameterKind(
   checker: ts.TypeChecker,
-  param: ts.Node | undefined,
+  declaration: ts.Node | undefined,
 ): ThisParameterKind {
-  if (
-    !param ||
-    !ts.isParameter(param) ||
-    !ts.isIdentifier(param.name) ||
-    param.name.text !== 'this'
-  ) {
+  const param = ts.isFunctionLike(declaration)
+    ? declaration.parameters.at(0)
+    : undefined;
+  if (!param || !ts.isIdentifier(param.name) || param.name.text !== 'this') {
     return 'none';
   }
 
-  // `this: void` and `this: undefined` both mean "callable without an object"
   return param.type &&
     tsutils
       .unionConstituents(checker.getTypeAtLocation(param.type))
@@ -899,53 +849,14 @@ function getThisParameterKind(
     : 'other';
 }
 
-/**
- * The kind of `this` parameter declared by a method, or by a function
- * expression initializing a property.
- */
-function getDeclaredThisKind(
-  checker: ts.TypeChecker,
-  declaration: ts.Declaration,
-): ThisParameterKind {
-  if (
-    ts.isMethodDeclaration(declaration) ||
-    ts.isMethodSignature(declaration)
-  ) {
-    return getThisParameterKind(checker, declaration.parameters.at(0));
-  }
-
-  if (
-    (ts.isPropertyDeclaration(declaration) ||
-      ts.isPropertyAssignment(declaration)) &&
-    declaration.initializer &&
-    ts.isFunctionExpression(declaration.initializer)
-  ) {
-    return getThisParameterKind(
-      checker,
-      declaration.initializer.parameters.at(0),
-    );
-  }
-
-  return 'none';
-}
-
-/**
- * Whether a declaration declares a property rather than a method, excluding
- * properties initialized with function expressions (which can be unbound).
- */
-function isPropertyLikeDeclaration(declaration: ts.Declaration): boolean {
+function isNonMethodProperty(declaration: ts.Declaration): boolean {
   switch (declaration.kind) {
     case ts.SyntaxKind.Parameter:
+    case ts.SyntaxKind.PropertyAssignment:
+    case ts.SyntaxKind.PropertyDeclaration:
     case ts.SyntaxKind.PropertySignature:
     case ts.SyntaxKind.ShorthandPropertyAssignment:
-      return true;
-
-    case ts.SyntaxKind.PropertyAssignment:
-    case ts.SyntaxKind.PropertyDeclaration: {
-      const { initializer } = declaration as
-        ts.PropertyAssignment | ts.PropertyDeclaration;
-      return !initializer || !ts.isFunctionExpression(initializer);
-    }
+      return !getDeclaredMethod(declaration);
   }
 
   return false;
