@@ -26,6 +26,7 @@ import {
   isClosingParenToken,
   isOpeningParenToken,
   isTypeFlagSet,
+  needsPrecedingSemicolon,
   nullThrows,
   NullThrowsReasons,
   OperatorPrecedence,
@@ -401,6 +402,31 @@ function getReportRange(
   return [leftMost.range[0], rightMost.range[1]];
 }
 
+/**
+ * Gets the code to replace an `if` statement with, given the code for its chain.
+ * Comments in call arguments are already in that code. Any others go before it.
+ */
+function getIfStatementReplacement(
+  sourceCode: SourceCode,
+  node: TSESTree.IfStatement,
+  chainCode: string,
+): string {
+  const comments = sourceCode
+    .getCommentsInside(node)
+    .map(comment => sourceCode.getText(comment))
+    .filter(comment => !chainCode.includes(comment));
+  const semicolon =
+    chainCode.startsWith('(') && needsPrecedingSemicolon(sourceCode, node)
+      ? ';'
+      : '';
+  const statement = [...comments, `${semicolon}${chainCode};`].join('\n');
+
+  return node.parent.type === AST_NODE_TYPES.IfStatement &&
+    node.parent.alternate === node
+    ? `{ ${statement} }`
+    : statement;
+}
+
 function getReportDescriptor(
   sourceCode: SourceCode,
   parserServices: ParserServicesWithTypeInformation,
@@ -565,9 +591,19 @@ function getReportDescriptor(
     newCode = `!${newCode}`;
   }
 
-  const reportRange = getReportRange(chain, node.range, sourceCode);
+  const reportRange =
+    node.type === AST_NODE_TYPES.IfStatement
+      ? node.range
+      : getReportRange(chain, node.range, sourceCode);
 
   const fix: ReportFixFunction = fixer => {
+    if (node.type === AST_NODE_TYPES.IfStatement) {
+      return fixer.replaceText(
+        node,
+        getIfStatementReplacement(sourceCode, node, newCode),
+      );
+    }
+
     let unclosedParens = 0;
 
     const tokensInRange = sourceCode.getTokens(node, {
@@ -725,6 +761,9 @@ function getReportDescriptor(
   }
 }
 
+/**
+ * @returns Whether a chain was found.
+ */
 export function analyzeChain(
   context: RuleContext<
     PreferOptionalChainMessageIds,
@@ -736,14 +775,14 @@ export function analyzeChain(
   operator: TSESTree.LogicalExpression['operator'],
   chain: ValidOperand[],
   lastChainOperand?: LastChainOperand,
-): void {
+): boolean {
   // need at least 2 operands in a chain for it to be a chain
   if (
     chain.length + (lastChainOperand ? 1 : 0) <= 1 ||
     /* istanbul ignore next -- previous checks make this unreachable, but keep it for exhaustiveness check */
     operator === '??'
   ) {
-    return;
+    return false;
   }
 
   const analyzeOperand = (() => {
@@ -761,6 +800,7 @@ export function analyzeChain(
   let subChain: (readonly ValidOperand[])[] = [];
   let lastChain: LastChainOperandForReport | ValidOperand | undefined =
     undefined;
+  let foundChain = false;
 
   const maybeReportThenReset = (
     newChainSeed?: readonly [ValidOperand, ...ValidOperand[]],
@@ -782,8 +822,14 @@ export function analyzeChain(
         }
       }
     }
-    if (subChain.length + (lastChain ? 1 : 0) > 1) {
-      const subChainFlat = subChain.flat();
+    const subChainFlat = subChain.flat();
+    const isChain = subChain.length + (lastChain ? 1 : 0) > 1;
+    // an `if` can only be replaced if its whole test and body are one chain
+    const canReplaceNode =
+      node.type !== AST_NODE_TYPES.IfStatement ||
+      subChainFlat.length === chain.length;
+    if (isChain && canReplaceNode) {
+      foundChain = true;
       const maybeNullishNodes = lastChain
         ? subChainFlat.map(({ node }) => node)
         : subChainFlat.slice(0, -1).map(({ node }) => node);
@@ -905,4 +951,6 @@ export function analyzeChain(
   }
   // check the leftovers
   maybeReportThenReset();
+
+  return foundChain;
 }
