@@ -61,7 +61,8 @@ chai.use((chai, utils) => {
     }
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-callback -- chai's addMethod types matcher arguments as any; the matcher's parameter types are declared in the Chai augmentation
+  // https://github.com/DefinitelyTyped/DefinitelyTyped/pull/76319
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-callback
   chai.Assertion.addMethod(parserServices.name, parserServices);
 
   chai.assert.isParserServices = (services, errorMessage) => {

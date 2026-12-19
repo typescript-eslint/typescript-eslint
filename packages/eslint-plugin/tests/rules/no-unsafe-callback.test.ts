@@ -128,6 +128,20 @@ function first([pick = (v: string) => v.trim()] = picks) {
   return pick;
 }
     `,
+    `
+export function first([pick = v => v.trim()]: ((v: string) => string)[] = []) {
+  return pick;
+}
+    `,
+    `
+export function nested({
+  inner: { fn = s => s.trim() },
+}: {
+  inner: { fn?: (s: string) => string };
+}) {
+  return fn;
+}
+    `,
     // Two call signatures: implicit parameters are not checked
     `
 interface Two {

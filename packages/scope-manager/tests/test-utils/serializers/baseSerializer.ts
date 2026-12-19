@@ -21,7 +21,7 @@ export function createSerializer<Constructor extends ConstructorSignature>(
 
   return {
     serialize(
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-callback -- pretty-format only calls serialize with values that passed test
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-callback
       thing: { $id?: number } & Record<string, unknown>,
       config,
       indentation,
