@@ -83,7 +83,7 @@ type DeclarationKind = TSESTree.VariableDeclaration['kind'];
 /**
  * Returns true if the given ts.Token is the assignment operator
  */
-function isAssignmentOperator(
+export function isAssignmentOperator(
   operator: ts.BinaryOperatorToken,
 ): operator is ts.Token<AssignmentOperatorKind> {
   return (ASSIGNMENT_OPERATORS as ReadonlySet<ts.SyntaxKind>).has(

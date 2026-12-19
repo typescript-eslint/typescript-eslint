@@ -8,6 +8,7 @@ import {
   isValidAssignmentTarget,
   createError,
   hasModifier,
+  isAssignmentOperator,
   getDeclarationKind,
   getTextForTokenKind,
   isEntityNameExpression,
@@ -23,17 +24,6 @@ export function checkSyntaxError(
   allowPattern: boolean,
 ): void {
   checkModifiers(tsNode);
-
-  if (
-    allowPattern &&
-    unwrapAssignmentTarget(tsNode).kind ===
-      SyntaxKind.ExpressionWithTypeArguments
-  ) {
-    throw createError(
-      tsNode,
-      'The left-hand side of an assignment expression must be a variable or a property access.',
-    );
-  }
 
   const node = tsNode as TSNode;
 
@@ -352,6 +342,15 @@ export function checkSyntaxError(
 
     case SyntaxKind.BinaryExpression:
       if (
+        isAssignmentOperator(node.operatorToken) &&
+        unwrapAssignmentTarget(node.left).kind ===
+          SyntaxKind.ExpressionWithTypeArguments
+      ) {
+        throw createError(
+          node.left,
+          'The left-hand side of an assignment expression must be a variable or a property access.',
+        );
+      } else if (
         node.operatorToken.kind !== SyntaxKind.InKeyword &&
         node.left.kind === SyntaxKind.PrivateIdentifier
       ) {
