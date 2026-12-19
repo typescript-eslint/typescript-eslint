@@ -84,7 +84,7 @@ class Counter implements Callbacks {
   count = 0;
 
   onChange() {
-  ~~~~~~~~ This function uses `this`, but 'Callbacks' allows 'onChange' to be called unbound. Consider using an arrow function instead.
+  ~~~~~~~~ This function uses `this`, but 'Callbacks' allows 'onChange' to be called unbound. Consider using an arrow function or avoiding `this`.
     this.count += 1;
   }
 }

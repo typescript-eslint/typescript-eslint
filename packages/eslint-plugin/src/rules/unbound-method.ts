@@ -155,7 +155,7 @@ export default createRule<Options, MessageIds>({
     messages: {
       unbound: BASE_MESSAGE,
       unboundImplementation:
-        "This function uses `this`, but '{{ typeName }}' allows '{{ name }}' to be called unbound. Consider using an arrow function instead.",
+        "This function uses `this`, but '{{ typeName }}' allows '{{ name }}' to be called unbound. Consider using an arrow function or avoiding `this`.",
       unboundWithoutThisAnnotation: `${BASE_MESSAGE}\nIf a function does not access \`this\`, it can be annotated with \`this: void\`.`,
     },
     schema: [
@@ -184,7 +184,7 @@ export default createRule<Options, MessageIds>({
       ignoreStatic: false,
     },
   ],
-  create(context, [{ checkImplementations, ignoreStatic = false }]) {
+  create(context, [{ checkImplementations, ignoreStatic }]) {
     const services = getParserServices(context);
     const checker = services.program.getTypeChecker();
     const currentSourceFile = services.program.getSourceFile(context.filename);
@@ -341,12 +341,27 @@ export default createRule<Options, MessageIds>({
       }
     }
 
-    function usesThis(node: TSESTree.FunctionExpression): boolean {
-      const kind = getThisParameterKind(
+    function requiresThis(node: TSESTree.FunctionExpression): boolean {
+      if (!functionsUsingThis.has(node)) {
+        return false;
+      }
+
+      // Parameters such as `this: unknown` allow for being called unbound
+      const thisType = getThisParameterType(
         checker,
         services.esTreeNodeToTSNodeMap.get(node),
       );
-      return kind === 'none' ? functionsUsingThis.has(node) : kind === 'other';
+      return (
+        !thisType ||
+        !tsutils
+          .unionConstituents(thisType)
+          .some(part =>
+            tsutils.isTypeFlagSet(
+              part,
+              ts.TypeFlags.Undefined | ts.TypeFlags.Unknown | ts.TypeFlags.Void,
+            ),
+          )
+      );
     }
 
     /**
@@ -357,11 +372,13 @@ export default createRule<Options, MessageIds>({
       const declarations = symbol.getDeclarations() ?? [];
 
       if (
-        declarations.some(
-          declaration =>
-            getThisParameterKind(checker, getDeclaredMethod(declaration)) ===
-            'void',
-        )
+        declarations.some(declaration => {
+          const thisType = getThisParameterType(
+            checker,
+            getDeclaredMethod(declaration),
+          );
+          return thisType && isVoidLike(thisType);
+        })
       ) {
         return true;
       }
@@ -381,11 +398,13 @@ export default createRule<Options, MessageIds>({
 
       return (
         signatures.length > 0 &&
-        signatures.every(
-          signature =>
-            getThisParameterKind(checker, signature.getDeclaration()) !==
-            'other',
-        )
+        signatures.every(signature => {
+          const thisType = getThisParameterType(
+            checker,
+            signature.getDeclaration(),
+          );
+          return !thisType || isVoidLike(thisType);
+        })
       );
     }
 
@@ -412,8 +431,9 @@ export default createRule<Options, MessageIds>({
           }
 
           // Class types don't include members from `implements` clauses
-          for (const baseDeclaration of type.getSymbol()?.getDeclarations() ??
-            []) {
+          for (const baseDeclaration of tsutils
+            .intersectionConstituents(type)
+            .flatMap(part => part.getSymbol()?.getDeclarations() ?? [])) {
             if (
               !visited.has(baseDeclaration) &&
               (ts.isClassLike(baseDeclaration) ||
@@ -594,7 +614,7 @@ export default createRule<Options, MessageIds>({
     }
 
     function checkImplementation(node: TSESTree.FunctionExpression): void {
-      if (!usesThis(node)) {
+      if (!requiresThis(node)) {
         return;
       }
 
@@ -734,7 +754,7 @@ interface CheckMethodResult {
 
 function checkIfMethod(
   symbol: ts.Symbol,
-  ignoreStatic: boolean,
+  ignoreStatic: boolean | undefined,
 ): CheckMethodResult {
   // valueDeclaration may be missing: https://github.com/microsoft/TypeScript/issues/31294
   const method =
@@ -771,7 +791,7 @@ function getDeclaredMethod(
 
 function checkMethod(
   valueDeclaration: MethodLike,
-  ignoreStatic: boolean,
+  ignoreStatic: boolean | undefined,
 ): CheckMethodResult {
   const firstParam = valueDeclaration.parameters.at(0);
   const firstParamIsThis =
@@ -826,27 +846,24 @@ function isTransparentWrapper(
   return false;
 }
 
-type ThisParameterKind = 'none' | 'other' | 'void';
-
-function getThisParameterKind(
+function getThisParameterType(
   checker: ts.TypeChecker,
   declaration: ts.Node | undefined,
-): ThisParameterKind {
+): ts.Type | undefined {
   const param = ts.isFunctionLike(declaration)
     ? declaration.parameters.at(0)
     : undefined;
-  if (!param || !ts.isIdentifier(param.name) || param.name.text !== 'this') {
-    return 'none';
-  }
+  return param && ts.isIdentifier(param.name) && param.name.text === 'this'
+    ? checker.getTypeAtLocation(param)
+    : undefined;
+}
 
-  return param.type &&
-    tsutils
-      .unionConstituents(checker.getTypeAtLocation(param.type))
-      .every(part =>
-        tsutils.isTypeFlagSet(part, ts.TypeFlags.Undefined | ts.TypeFlags.Void),
-      )
-    ? 'void'
-    : 'other';
+function isVoidLike(type: ts.Type): boolean {
+  return tsutils
+    .unionConstituents(type)
+    .every(part =>
+      tsutils.isTypeFlagSet(part, ts.TypeFlags.Undefined | ts.TypeFlags.Void),
+    );
 }
 
 function isNonMethodProperty(declaration: ts.Declaration): boolean {
