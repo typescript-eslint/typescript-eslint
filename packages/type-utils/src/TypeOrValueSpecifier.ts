@@ -1,5 +1,4 @@
 import type { TSESTree } from '@typescript-eslint/types';
-import type { JSONSchema4 } from '@typescript-eslint/utils/json-schema';
 import type * as ts from 'typescript';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
@@ -66,7 +65,7 @@ export interface PackageSpecifier {
 export type TypeOrValueSpecifier =
   string | FileSpecifier | LibSpecifier | PackageSpecifier;
 
-export const typeOrValueSpecifiersSchema = {
+const schema = {
   items: {
     oneOf: [
       {
@@ -159,7 +158,19 @@ export const typeOrValueSpecifiersSchema = {
     ],
   },
   type: 'array',
-} as const satisfies JSONSchema4;
+} as const;
+
+// The object above was originally `as const satisfies JSONSchema4`. To turn on
+// `isolatedDeclarations`, we had to remove `satisfies ...`, which makes all
+// the arrays `readonly`.
+// This type makes them mutable again, to keep the original type and comply with `JSONSchema4`.
+type MutableArraysRecursive<T> = T extends readonly unknown[]
+  ? { -readonly [Key in keyof T]: MutableArraysRecursive<T[Key]> }
+  : { [Key in keyof T]: MutableArraysRecursive<T[Key]> };
+
+export const typeOrValueSpecifiersSchema = schema as MutableArraysRecursive<
+  typeof schema
+>;
 
 export function typeMatchesSpecifier(
   type: ts.Type,
