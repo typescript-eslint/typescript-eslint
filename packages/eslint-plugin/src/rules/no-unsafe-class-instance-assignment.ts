@@ -47,14 +47,17 @@ export default createRule({
         : undefined;
     }
 
-    function getNominalClass(type: ts.Type): ts.Type | undefined {
-      let found: ts.Type | undefined;
+    function getNominalClass(
+      type: ts.Type,
+    ): { instanceType: ts.Type; target: ts.Type } | undefined {
+      let found: { instanceType: ts.Type; target: ts.Type } | undefined;
 
       matchesTypeOrBaseType(
         services,
         candidate => {
-          if (getClassTarget(candidate)) {
-            found = candidate;
+          const target = getClassTarget(candidate);
+          if (target) {
+            found = { instanceType: candidate, target };
           }
           return !!found;
         },
@@ -97,15 +100,35 @@ export default createRule({
       );
     }
 
-    function isInstanceOf(source: ts.Type, classType: ts.Type): boolean {
-      const classTarget = getClassTarget(classType);
+    function isMappedClassInstance(
+      type: ts.Type,
+      classTarget: ts.Type,
+    ): boolean {
+      if (
+        !tsutils.isObjectType(type) ||
+        !tsutils.isObjectFlagSet(type, ts.ObjectFlags.Mapped)
+      ) {
+        return false;
+      }
 
+      const mappedType = type.aliasTypeArguments?.[0];
+      if (!mappedType) {
+        return false;
+      }
+
+      return matchesTypeOrBaseType(
+        services,
+        type => getClassTarget(type) === classTarget,
+        mappedType,
+      );
+    }
+
+    function isInstanceOf(source: ts.Type, classTarget: ts.Type): boolean {
       return tsutils
         .intersectionConstituents(source)
         .some(
           part =>
-            (tsutils.isObjectType(part) &&
-              tsutils.isObjectFlagSet(part, ts.ObjectFlags.Mapped)) ||
+            isMappedClassInstance(part, classTarget) ||
             matchesTypeOrBaseType(
               services,
               type => getClassTarget(type) === classTarget,
@@ -222,8 +245,8 @@ export default createRule({
       }
 
       const nominalClass = getNominalClass(resolvedTarget);
-      if (nominalClass && !isInstanceOf(resolvedSource, nominalClass)) {
-        return nominalClass;
+      if (nominalClass && !isInstanceOf(resolvedSource, nominalClass.target)) {
+        return nominalClass.instanceType;
       }
 
       if (shallow) {

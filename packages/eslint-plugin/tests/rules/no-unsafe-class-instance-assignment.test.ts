@@ -1310,6 +1310,29 @@ class Point {
     public y: number,
   ) {}
 }
+
+declare const mappedPlain: { [Key in 'x' | 'y']: number };
+const point: Point = mappedPlain;
+      `,
+      errors: [
+        {
+          column: 22,
+          data: { type: 'Point' },
+          endColumn: 33,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class Point {
+  constructor(
+    public x: number,
+    public y: number,
+  ) {}
+}
 const point: Promise<Point> = Promise.resolve({ x: 1, y: 2 });
       `,
       errors: [
@@ -2514,6 +2537,81 @@ const target: Target = source;
           endColumn: 30,
           endLine: 11,
           line: 11,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class Point {
+  constructor(
+    public x: number,
+    public y: number,
+  ) {}
+}
+
+declare const readonlyPlain: Readonly<{ x: number; y: number }>;
+const point: Point = readonlyPlain;
+      `,
+      errors: [
+        {
+          column: 22,
+          data: { type: 'Point' },
+          endColumn: 35,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class Point {
+  constructor(
+    public x: number,
+    public y: number,
+  ) {}
+}
+
+declare const recordPoint: Record<'x' | 'y', number>;
+const point: Point = recordPoint;
+      `,
+      errors: [
+        {
+          column: 22,
+          data: { type: 'Point' },
+          endColumn: 33,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class Point {
+  constructor(
+    public x: number,
+    public y: number,
+  ) {}
+}
+class Other {
+  constructor(
+    public x: number,
+    public y: number,
+  ) {}
+}
+
+declare const pickedOther: Pick<Other, 'x' | 'y'>;
+const point: Point = pickedOther;
+      `,
+      errors: [
+        {
+          column: 22,
+          data: { type: 'Point' },
+          endColumn: 33,
+          endLine: 16,
+          line: 16,
           messageId: 'nonInstance',
         },
       ],
