@@ -127,6 +127,111 @@ export default createRule({
       return undefined;
     }
 
+    const VARIANCE_COVARIANT = 1;
+    const VARIANCE_CONTRAVARIANT = 2;
+    const VARIANCE_INVARIANT = VARIANCE_COVARIANT | VARIANCE_CONTRAVARIANT;
+
+    const typeParameterVarianceCache = new Map<ts.TypeParameter, number>();
+
+    function getTypeParameterVariance(
+      rootType: ts.Type,
+      typeParameter: ts.TypeParameter,
+    ): number {
+      const cached = typeParameterVarianceCache.get(typeParameter);
+      if (cached != null) {
+        return cached;
+      }
+
+      typeParameterVarianceCache.set(typeParameter, 0);
+
+      let variance = 0;
+      const seenCovariant = new Set<ts.Type>();
+      const seenContravariant = new Set<ts.Type>();
+
+      function visit(type: ts.Type, covariant: boolean): void {
+        if (variance === VARIANCE_INVARIANT) {
+          return;
+        }
+
+        if (type === typeParameter) {
+          variance |= covariant ? VARIANCE_COVARIANT : VARIANCE_CONTRAVARIANT;
+          return;
+        }
+
+        const seen = covariant ? seenCovariant : seenContravariant;
+        if (seen.has(type)) {
+          return;
+        }
+        seen.add(type);
+
+        if (tsutils.isUnionOrIntersectionType(type)) {
+          for (const part of type.types) {
+            visit(part, covariant);
+          }
+          return;
+        }
+
+        if (!tsutils.isObjectType(type)) {
+          return;
+        }
+
+        if (type !== rootType) {
+          if (tsutils.isTypeReference(type)) {
+            const typeArguments = checker.getTypeArguments(type);
+            if (checker.isTupleType(type)) {
+              for (const typeArgument of typeArguments) {
+                visit(typeArgument, covariant);
+              }
+              return;
+            }
+            const innerParameters = type.target.typeParameters;
+            if (innerParameters) {
+              for (const [i, innerParameter] of innerParameters.entries()) {
+                const typeArgument = typeArguments[i];
+                const innerVariance = getTypeParameterVariance(
+                  type.target,
+                  innerParameter,
+                );
+                if ((innerVariance & VARIANCE_COVARIANT) !== 0) {
+                  visit(typeArgument, covariant);
+                }
+                if ((innerVariance & VARIANCE_CONTRAVARIANT) !== 0) {
+                  visit(typeArgument, !covariant);
+                }
+              }
+            }
+            return;
+          }
+
+          if (tsutils.isObjectFlagSet(type, ts.ObjectFlags.ClassOrInterface)) {
+            return;
+          }
+        }
+
+        for (const info of checker.getIndexInfosOfType(type)) {
+          visit(info.type, covariant);
+        }
+
+        for (const signature of [
+          ...checker.getSignaturesOfType(type, ts.SignatureKind.Call),
+          ...checker.getSignaturesOfType(type, ts.SignatureKind.Construct),
+        ]) {
+          visit(signature.getReturnType(), covariant);
+          for (const param of signature.getParameters()) {
+            visit(checker.getTypeOfSymbol(param), !covariant);
+          }
+        }
+
+        for (const prop of checker.getPropertiesOfType(type)) {
+          visit(checker.getTypeOfSymbol(prop), covariant);
+        }
+      }
+
+      visit(rootType, true);
+      typeParameterVarianceCache.set(typeParameter, variance);
+      return variance;
+    }
+
     const activeComparisons: {
       source: ts.Type;
       target: ts.Type;
@@ -236,12 +341,28 @@ export default createRule({
         resolvedSource.target === resolvedTarget.target
       ) {
         const sourceArguments = checker.getTypeArguments(resolvedSource);
+        const typeParameters = resolvedTarget.target.typeParameters;
         return findFirstViolation(
           checker
             .getTypeArguments(resolvedTarget)
             .slice(0, sourceArguments.length),
-          (targetArgument, i) =>
-            findViolation(sourceArguments[i], targetArgument, false),
+          (targetArgument, i) => {
+            if (
+              sourceArguments[i] === targetArgument ||
+              !containsClass(targetArgument)
+            ) {
+              return undefined;
+            }
+            const typeParameter = typeParameters?.[i];
+            if (
+              typeParameter &&
+              getTypeParameterVariance(resolvedTarget.target, typeParameter) ===
+                VARIANCE_CONTRAVARIANT
+            ) {
+              return undefined;
+            }
+            return findViolation(sourceArguments[i], targetArgument, false);
+          },
         );
       }
 
