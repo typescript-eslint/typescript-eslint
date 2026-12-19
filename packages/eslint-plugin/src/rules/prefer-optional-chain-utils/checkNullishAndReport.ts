@@ -16,9 +16,6 @@ import type {
   PreferOptionalChainOptions,
 } from './PreferOptionalChainOptions';
 
-/**
- * @returns Whether the descriptor was reported.
- */
 export function checkNullishAndReport(
   context: RuleContext<
     PreferOptionalChainMessageIds,
@@ -28,7 +25,7 @@ export function checkNullishAndReport(
   { requireNullish }: PreferOptionalChainOptions,
   maybeNullishNodes: TSESTree.Expression[],
   descriptor: ReportDescriptor<PreferOptionalChainMessageIds>,
-): boolean {
+): void {
   if (
     !requireNullish ||
     maybeNullishNodes.some(node =>
@@ -38,8 +35,5 @@ export function checkNullishAndReport(
     )
   ) {
     context.report(descriptor);
-    return true;
   }
-
-  return false;
 }

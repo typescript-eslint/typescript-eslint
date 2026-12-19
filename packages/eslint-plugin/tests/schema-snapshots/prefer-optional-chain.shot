@@ -34,7 +34,7 @@
         "type": "boolean"
       },
       "ignoreIfStatements": {
-        "description": "Whether to ignore `if` statements whose only statement could be an optional chain.",
+        "description": "Whether to ignore `if` statements that could be an optional chain.",
         "type": "boolean"
       },
       "requireNullish": {
@@ -65,7 +65,7 @@ type Options = [
     checkString?: boolean;
     /** Check operands that are typed as `unknown` when inspecting "loose boolean" operands. */
     checkUnknown?: boolean;
-    /** Whether to ignore `if` statements whose only statement could be an optional chain. */
+    /** Whether to ignore `if` statements that could be an optional chain. */
     ignoreIfStatements?: boolean;
     /** Skip operands that are not typed with `null` and/or `undefined` when inspecting "loose boolean" operands. */
     requireNullish?: boolean;

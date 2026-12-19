@@ -14,7 +14,6 @@ Because the optional chain operator _only_ chains when the property value is `nu
 It is also often less code to use `?.` optional chaining than `&&` truthiness checks.
 
 This rule reports on code where an `&&` operator can be safely replaced with `?.` optional chaining.
-It can also report on equivalent `if` statements with the [`ignoreIfStatements`](#ignoreifstatements) option.
 
 ## Examples
 
@@ -267,12 +266,8 @@ thing?.toString();
 
 {/* insert option description */}
 
-By default, this rule does not report on `if` statements.
-Setting this option to `false` makes the rule also report on an `if` statement when all of the following are true:
-
-- It has no `else`
-- Its body is a single function call or property access
-- The body continues the chain that is checked by the whole condition
+When this option is `false`, an `if` statement is treated the same as an `&&` between its condition and its body.
+It's only reported if it has no `else` and its whole condition and body make up a single chain.
 
 Examples of code for this rule with `{ ignoreIfStatements: false }`:
 
@@ -281,14 +276,9 @@ Examples of code for this rule with `{ ignoreIfStatements: false }`:
 
 ```ts option='{ "ignoreIfStatements": false }'
 declare const callback: (() => void) | undefined;
-declare const list: { items?: string[] } | undefined;
 
 if (callback) {
   callback();
-}
-
-if (list != null && list.items != null) {
-  list.items.push('item');
 }
 ```
 
@@ -297,23 +287,8 @@ if (list != null && list.items != null) {
 
 ```ts option='{ "ignoreIfStatements": false }'
 declare const callback: (() => void) | undefined;
-declare const callbacks: (() => void)[];
-declare const list: { items?: string[] } | undefined;
 
 callback?.();
-
-list?.items?.push('item');
-
-// The body doesn't use the checked value as part of a chain
-if (callback) {
-  callbacks.push(callback);
-}
-
-// The body has more than one statement
-if (list?.items) {
-  list.items.push('first');
-  list.items.push('second');
-}
 ```
 
 </TabItem>

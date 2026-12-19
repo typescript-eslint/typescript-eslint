@@ -17,7 +17,6 @@ import {
   defineRuleListener,
 } from '../util';
 import { analyzeChain } from './prefer-optional-chain-utils/analyzeChain';
-import { analyzeIfStatement } from './prefer-optional-chain-utils/analyzeIfStatement';
 import { checkNullishAndReport } from './prefer-optional-chain-utils/checkNullishAndReport';
 import {
   gatherLogicalOperands,
@@ -87,7 +86,7 @@ export default createRule<
           ignoreIfStatements: {
             type: 'boolean',
             description:
-              'Whether to ignore `if` statements whose only statement could be an optional chain.',
+              'Whether to ignore `if` statements that could be an optional chain.',
           },
           requireNullish: {
             type: 'boolean',
@@ -119,18 +118,37 @@ export default createRule<
 
     return defineRuleListener({
       IfStatement(node): void {
-        if (options.ignoreIfStatements) {
+        const statement =
+          node.consequent.type === AST_NODE_TYPES.BlockStatement &&
+          node.consequent.body.length === 1
+            ? node.consequent.body[0]
+            : node.consequent;
+        if (
+          options.ignoreIfStatements ||
+          node.alternate ||
+          statement.type !== AST_NODE_TYPES.ExpressionStatement
+        ) {
           return;
         }
 
-        // the reported chain already covers any logical expressions in the test
-        for (const logical of analyzeIfStatement(
-          context,
+        // `if (foo) { foo.bar(); }` is equivalent to `foo && foo.bar();`
+        const { newlySeenLogicals, operands } = gatherLogicalOperands(
+          {
+            left: node.test,
+            operator: '&&',
+            right: statement.expression,
+          } as TSESTree.LogicalExpression,
           parserServices,
+          context.sourceCode,
           options,
-          node,
-        )) {
-          seenLogicals.add(logical);
+        );
+        if (
+          operands.every(operand => operand.type === OperandValidity.Valid) &&
+          analyzeChain(context, parserServices, options, node, '&&', operands)
+        ) {
+          for (const logical of newlySeenLogicals) {
+            seenLogicals.add(logical);
+          }
         }
       },
 
@@ -140,8 +158,7 @@ export default createRule<
         }
 
         const { newlySeenLogicals, operands } = gatherLogicalOperands(
-          [node],
-          node.operator,
+          node,
           parserServices,
           context.sourceCode,
           options,
