@@ -6,6 +6,7 @@ import * as ts from 'typescript';
 
 import {
   createRule,
+  defineRuleListener,
   findFirstResult,
   getConstrainedTypeAtLocation,
   getParserServices,
@@ -742,10 +743,10 @@ export default createRule({
       }
     }
 
-    return {
+    return defineRuleListener({
       ArrowFunctionExpression: checkFunction,
       FunctionDeclaration: checkFunction,
       FunctionExpression: checkFunction,
-    };
+    });
   },
 });
