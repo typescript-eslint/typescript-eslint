@@ -680,6 +680,28 @@ export default createRule({
       return false;
     }
 
+    /**
+     * A setter parameter without a type annotation takes the return type of
+     * the getter, so that type also describes what can be assigned.
+     */
+    function hasSetterTypedByGetter(
+      getterNode: TSESTree.MethodDefinition | TSESTree.Property,
+    ): boolean {
+      const getterTsNode = services.esTreeNodeToTSNodeMap.get(
+        getterNode,
+      ) as ts.GetAccessorDeclaration;
+
+      return (
+        checker
+          .getSymbolAtLocation(getterTsNode.name)
+          ?.declarations?.some(
+            declaration =>
+              ts.isSetAccessorDeclaration(declaration) &&
+              declaration.parameters.every(parameter => parameter.type == null),
+          ) === true
+      );
+    }
+
     function shouldSkipFunction(node: FunctionNode): boolean {
       if (node.generator) {
         return true;
@@ -707,6 +729,15 @@ export default createRule({
         if (hasBaseClassMember(node.parent)) {
           return true;
         }
+      }
+
+      if (
+        (node.parent.type === AST_NODE_TYPES.MethodDefinition ||
+          node.parent.type === AST_NODE_TYPES.Property) &&
+        node.parent.kind === 'get' &&
+        hasSetterTypedByGetter(node.parent)
+      ) {
+        return true;
       }
 
       if (

@@ -598,6 +598,42 @@ class Values {
 }
     `,
     `
+class Field {
+  #value: string | null = null;
+
+  get value(): string | null {
+    return this.#value ?? '';
+  }
+  set value(value) {
+    this.#value = value;
+  }
+}
+    `,
+    `
+const key = 'value';
+class Field {
+  #value: string | null = null;
+
+  get [key](): string | null {
+    return this.#value ?? '';
+  }
+  set [key](value) {
+    this.#value = value;
+  }
+}
+    `,
+    `
+let current: string | null = null;
+const field = {
+  get value(): string | null {
+    return current ?? '';
+  },
+  set value(value) {
+    current = value;
+  },
+};
+    `,
+    `
 async function getValue(flag: boolean): Promise<string | null> {
   if (flag) {
     return 'value';
@@ -1697,6 +1733,29 @@ const values = {
           endColumn: 31,
           endLine: 3,
           line: 3,
+          messageId: 'unnecessaryType',
+        },
+      ],
+    },
+    {
+      code: `
+class Field {
+  #value = '';
+
+  get value(): string | null {
+    return this.#value;
+  }
+  set value(value: string | null) {
+    this.#value = value ?? '';
+  }
+}
+      `,
+      errors: [
+        {
+          column: 25,
+          endColumn: 29,
+          endLine: 5,
+          line: 5,
           messageId: 'unnecessaryType',
         },
       ],

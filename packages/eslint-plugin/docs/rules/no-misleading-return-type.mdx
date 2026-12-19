@@ -84,6 +84,7 @@ The rule does not report when a returned expression is `any` or `unknown`.
 It also does not report when TypeScript infers the type of a returned expression from the return type, as it does for `[]` or `new Set()`.
 
 To avoid reporting on return types that may describe an external contract, the rule skips overload implementations, contextually typed functions and object methods, inherited or implemented class methods and function-valued fields, decorated members, and members in decorated classes.
+It skips a getter when the parameter of its setter has no type annotation, because that parameter takes the return type of the getter.
 It also skips generators.
 
 The rule follows the types produced by TypeScript's type checker rather than performing separate runtime reachability analysis.
