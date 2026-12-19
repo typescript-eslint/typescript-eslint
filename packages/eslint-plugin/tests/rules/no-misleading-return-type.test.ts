@@ -95,6 +95,11 @@ function getValue(flag: boolean): 'ready' | 'idle' | string | null {
 }
     `,
     `
+function getValue(): 'ready' | string | null {
+  return null;
+}
+    `,
+    `
 function getValue(flag: boolean): true | boolean | null {
   return flag ? false : null;
 }
@@ -1475,24 +1480,8 @@ function getValue(): 'ready' | 'idle' {
     },
     {
       code: `
-function getValue(): 'ready' | string | null {
-  return null;
-}
-      `,
-      errors: [
-        {
-          column: 32,
-          endColumn: 38,
-          endLine: 2,
-          line: 2,
-          messageId: 'unnecessaryType',
-        },
-      ],
-    },
-    {
-      code: `
-function getValue(): true | boolean | null {
-  return null;
+function getValue(): true | boolean | number {
+  return 1;
 }
       `,
       errors: [
@@ -2291,8 +2280,8 @@ async function getValue(): Promise<string | undefined> {
     {
       code: `
 type TextValue = string;
-function getValue(): string | TextValue | null {
-  return null;
+function getValue(): string | TextValue | number {
+  return 1;
 }
       `,
       errors: [
@@ -2441,13 +2430,6 @@ function getResult(): [value: string | null, error: Error | null] {
         {
           column: 40,
           endColumn: 44,
-          endLine: 2,
-          line: 2,
-          messageId: 'unnecessaryType',
-        },
-        {
-          column: 53,
-          endColumn: 58,
           endLine: 2,
           line: 2,
           messageId: 'unnecessaryType',

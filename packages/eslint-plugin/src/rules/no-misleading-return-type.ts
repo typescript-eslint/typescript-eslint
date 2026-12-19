@@ -84,13 +84,17 @@ export default createRule({
     }
 
     // Returns `null` when the types tell nothing about the returned values, as
-    // `any`, `unknown` and `never` do.
+    // `any`, `unknown` and `never` do. A value that is only ever `null` or
+    // `undefined` is often the initial value of a variable or property that
+    // TypeScript still narrows to it after a call assigned another value
+    // (microsoft/TypeScript#9998).
     function getConstituents(types: readonly ts.Type[]): ts.Type[] | null {
       const constituents = types
         .flatMap(type => tsutils.unionConstituents(type))
         .filter(type => !isTypeNeverType(type));
 
-      return constituents.length === 0 || constituents.some(isAnyOrUnknown)
+      return constituents.some(isAnyOrUnknown) ||
+        constituents.every(isNullableType)
         ? null
         : constituents;
     }
