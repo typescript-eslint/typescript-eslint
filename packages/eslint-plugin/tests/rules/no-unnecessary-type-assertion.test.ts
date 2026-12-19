@@ -1075,6 +1075,50 @@ const b: number[] = a ?? ([0] as any);
 const context: { meta: Record<string, unknown> | undefined } = { meta: {} };
 const meta = context.meta as { schema?: object } | undefined;
     `,
+    // https://github.com/typescript-eslint/typescript-eslint/issues/12270
+    `
+type tDocUntypedUpdate = Record<string, unknown> & {
+  Document?: { Form?: string; unid: string };
+};
+type tDocUpdate = tDocUntypedUpdate & { Document?: { className: string } };
+type tDocUpdateAction = { Document?: { action?: 'update' } };
+
+const orgDoc = {} as tDocUpdate;
+const diff = {} as tDocUpdate;
+const diffWithAction = diff as tDocUpdateAction & tDocUpdate;
+diffWithAction.Document = { action: 'update', ...orgDoc.Document! };
+    `,
+    `
+type T1 = { Document?: { className: string } };
+type T2 = { Document?: { className: string; action?: 'update' } };
+declare const t1: T1;
+const t2 = t1 as T2;
+    `,
+    `
+type CompletionEntryData = { name: string };
+declare const entry: { data: CompletionEntryData | undefined };
+const data = entry.data as
+  (CompletionEntryData & { extra?: string }) | undefined;
+    `,
+    `
+type A = { a?: { b?: { c?: string } } };
+type B = { a?: { b?: { c?: string; d?: string } } };
+declare const x: A;
+const y = x as B;
+    `,
+    `
+type A = { __outer?: { x?: string; y?: string } };
+type B = { __outer?: { x?: string; z?: string } };
+declare const a: A;
+const b = a as B;
+    `,
+    `
+type Rec = { child?: Rec; value: string };
+type RecExtra = { child?: RecExtra; value: string; extra?: number };
+type Wrapper = { child?: RecExtra; value: string };
+declare const rec: Rec;
+const wrapped = rec as Wrapper;
+    `,
     // https://github.com/typescript-eslint/typescript-eslint/issues/12250
     `
 type Test<T extends Record<string, unknown>> = {};
@@ -1310,6 +1354,52 @@ r as S<string>;
   ],
 
   invalid: [
+    {
+      code: `
+type A = { nested?: { value: string } };
+type B = { nested?: { value: string } };
+declare const a: A;
+const b = a as B;
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 17,
+          endLine: 5,
+          line: 5,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+type A = { nested?: { value: string } };
+type B = { nested?: { value: string } };
+declare const a: A;
+const b = a;
+      `,
+    },
+    {
+      code: `
+type Rec = { child?: Rec; value: string };
+type Rec2 = { child?: Rec2; value: string };
+declare const rec: Rec;
+const rec2 = rec as Rec2;
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 25,
+          endLine: 5,
+          line: 5,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+type Rec = { child?: Rec; value: string };
+type Rec2 = { child?: Rec2; value: string };
+declare const rec: Rec;
+const rec2 = rec;
+      `,
+    },
     {
       code: `
 interface A {
