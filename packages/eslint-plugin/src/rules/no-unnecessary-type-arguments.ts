@@ -103,7 +103,11 @@ export default createRule<[], MessageIds>({
       TSTypeParameterInstantiation(node): void {
         // TypeScript does not apply default type parameters in instantiation
         // expressions, so explicit type args here are always meaningful.
-        if (node.parent.type === AST_NODE_TYPES.TSInstantiationExpression) {
+        // `typeof make<string>` is one too.
+        if (
+          node.parent.type === AST_NODE_TYPES.TSInstantiationExpression ||
+          node.parent.type === AST_NODE_TYPES.TSTypeQuery
+        ) {
           return;
         }
 

@@ -1,10 +1,22 @@
 import { noFormat } from '@typescript-eslint/rule-tester';
+import * as path from 'node:path';
 
 import rule from '../../src/rules/no-invalid-void-type';
 import { areOptionsValid } from '../areOptionsValid';
-import { createRuleTesterWithTypes } from '../RuleTester';
+import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
 
 const ruleTester = createRuleTesterWithTypes();
+
+const isNativeBackend =
+  process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsgo' ||
+  process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsrs';
+
+// Type parameters declared with JSDoc in a JavaScript file.
+const jsDocLanguageOptions = {
+  parserOptions: {
+    tsconfigRootDir: path.join(getFixturesRootDir(), 'jsdoc-template'),
+  },
+};
 
 ruleTester.run('no-invalid-void-type', rule, {
   valid: [
@@ -330,6 +342,137 @@ type Example = Mapper<void>;
     'type Example = PromiseLike<void>;',
     'declare function generate(): Generator<number, void, unknown>;',
     `
+type Missing = typeof missing<void>;
+    `,
+    `
+type NotGeneric = import('./file')<void>;
+    `,
+    `
+type Named<T> = { entry: [value: T] };
+type VoidNamed = Named<void>;
+    `,
+    `
+type Optional<T> = { entry: [T?] };
+type VoidOptional = Optional<void>;
+    `,
+    `
+type Rest<T> = { entries: [...T[]] };
+type VoidRest = Rest<void>;
+    `,
+    `
+type Both<T> = { entries: Map<T, T> };
+type VoidBoth = Both<void>;
+    `,
+    `
+type IfUnknown<T> = T extends unknown ? () => T : T;
+type Example = IfUnknown<void>;
+    `,
+    `
+type Box<T> = { value: T };
+function box<T>(value: T) {
+  const result: Box<T> = { value };
+  return result;
+}
+box<void>(undefined);
+    `,
+    `
+function run<T>(value: T) {
+  return (callback: () => T): void => {
+    callback();
+  };
+}
+run<void>(undefined);
+    `,
+    `
+export declare function make<T>(): T;
+export type MakeVoid = typeof import('./file').make<void>;
+    `,
+    `
+declare function plain(): void;
+plain<void>();
+    `,
+    `
+type Generic<T> = [T];
+type GenericVoid = Generic<void>;
+    `,
+    `
+type List<T> = { items: T[] };
+type VoidList = List<void>;
+    `,
+    `
+type Pair<T> = { pair: readonly [T, T] };
+type VoidPair = Pair<void>;
+    `,
+    `
+type Holder<T> = { promise: Promise<T | undefined> };
+type VoidHolder = Holder<void>;
+    `,
+    `
+function identity<T>(value: T) {
+  return value;
+}
+identity<void>(undefined);
+    `,
+    `
+function createGetter<T>(value: T) {
+  return () => value;
+}
+createGetter<void>(undefined);
+    `,
+    `
+const wrap = <T,>(value: T) => [value];
+wrap<void>(undefined);
+    `,
+    `
+class Box<T> {
+  constructor(private value: T) {}
+  get() {
+    return this.value;
+  }
+}
+type VoidBox = Box<void>;
+    `,
+    `
+async function settle<T>(value: T) {
+  return value;
+}
+settle<void>(undefined);
+    `,
+    `
+const store = {
+  read<T>(value: T) {
+    return { value };
+  },
+};
+store.read<void>(undefined);
+    `,
+    `
+type ReturnsUnlessString<T> = T extends string ? T : () => T;
+type Example = ReturnsUnlessString<void>;
+    `,
+    `
+type Wrapped<T> = [T] extends [string] ? T : () => T;
+type Example = Wrapped<void>;
+    `,
+    `
+type Depends<T, U> = T extends U ? () => T : T;
+type Example = Depends<void, string>;
+    `,
+    `
+type Unwrap<T> = T extends Promise<infer U> ? U : () => T;
+type Example = Unwrap<void>;
+    `,
+    `
+declare function make<T>(): T;
+type MakeVoid = typeof make<void>;
+    `,
+    `
+export interface Getter<T> {
+  get(): T;
+}
+export type VoidGetter = import('./file').Getter<void>;
+    `,
+    `
 interface Merged<T> {
   value: T;
 }
@@ -337,10 +480,6 @@ interface Merged<T> {
   get(): T;
 }
 type Example = Merged<void>;
-    `,
-    `
-type Conditional<T> = T extends string ? () => T : T;
-type Example = Conditional<void>;
     `,
     `
 interface Getter<T> {
@@ -430,6 +569,181 @@ interface Emitter<T = void> {
     `,
   ],
   invalid: [
+    {
+      code: `
+function label<T>(value: T, text: string) {
+  return { first: text, second: text };
+}
+label<void>(undefined, 'nothing');
+      `,
+      errors: [
+        {
+          column: 7,
+          endColumn: 11,
+          endLine: 5,
+          line: 5,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+type Box<T> = { value: T };
+interface Sink<T> {
+  put(value: T, flush: boolean): void;
+}
+class Fluent {
+  self(): this {
+    return this;
+  }
+}
+function connect<T>(value: T) {
+  return (box: Box<T>, sink: Sink<T>, label: string) => new Fluent();
+}
+connect<void>(undefined);
+      `,
+      errors: [
+        {
+          column: 9,
+          endColumn: 13,
+          endLine: 14,
+          line: 14,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+class Counter<T> {
+  count = 0;
+  constructor(readonly value: T) {}
+}
+type VoidCounter = Counter<void>;
+      `,
+      errors: [
+        {
+          column: 28,
+          endColumn: 32,
+          endLine: 6,
+          line: 6,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+type Conditional<T> = T extends string ? () => T : T;
+type Example = Conditional<void>;
+      `,
+      errors: [
+        {
+          column: 28,
+          endColumn: 32,
+          endLine: 3,
+          line: 3,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+type StringOnly<T> = T extends string ? () => T : never;
+type Example = StringOnly<void>;
+      `,
+      errors: [
+        {
+          column: 27,
+          endColumn: 31,
+          endLine: 3,
+          line: 3,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+type Holder<T> = { value: T | undefined };
+type VoidHolder = Holder<void>;
+      `,
+      errors: [
+        {
+          column: 26,
+          endColumn: 30,
+          endLine: 3,
+          line: 3,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+declare function describe<T>(value: T, label: string): string;
+type DescribeVoid = typeof describe<void>;
+      `,
+      errors: [
+        {
+          column: 37,
+          endColumn: 41,
+          endLine: 3,
+          line: 3,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+export interface Box<T> {
+  value: T;
+}
+export type VoidBox = import('./file').Box<void>;
+      `,
+      errors: [
+        {
+          column: 44,
+          endColumn: 48,
+          endLine: 5,
+          line: 5,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+function describe<T>(value: T, label: string) {
+  return label;
+}
+describe<void>(undefined, 'nothing');
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 14,
+          endLine: 5,
+          line: 5,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+class Store<T> {
+  constructor(private value: T) {}
+  has() {
+    return this.value !== undefined;
+  }
+}
+type VoidStore = Store<void>;
+      `,
+      errors: [
+        {
+          column: 24,
+          endColumn: 28,
+          endLine: 8,
+          line: 8,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
     {
       code: 'function takeVoid(thing: void) {}',
       errors: [
@@ -1006,21 +1320,6 @@ const combinedPromiseArray: Promise<void[]> = Promise.all(promises);
     // Type arguments for type parameters not used in a return type
     {
       code: `
-type Generic<T> = [T];
-type GenericVoid = Generic<void>;
-      `,
-      errors: [
-        {
-          column: 28,
-          endColumn: 32,
-          endLine: 3,
-          line: 3,
-          messageId: 'invalidVoidForTypeParameter',
-        },
-      ],
-    },
-    {
-      code: `
 type Container<T> = {
   value: T;
 };
@@ -1488,6 +1787,100 @@ const takeVoid = take<void>;
         },
       ],
       options: [{ allow: ['other'] }],
+    },
+  ],
+});
+
+ruleTester.run('no-invalid-void-type with JSDoc type parameters', rule, {
+  valid: [
+    {
+      code: `
+import { same } from './templates';
+same<void>(undefined);
+      `,
+      languageOptions: jsDocLanguageOptions,
+    },
+    {
+      code: `
+import { plain } from './templates';
+plain<void>();
+      `,
+      languageOptions: jsDocLanguageOptions,
+    },
+    {
+      code: `
+import { identity } from './templates';
+identity<void>(undefined);
+      `,
+      languageOptions: jsDocLanguageOptions,
+    },
+    {
+      code: `
+import { wrap } from './templates';
+wrap<void>(undefined);
+      `,
+      languageOptions: jsDocLanguageOptions,
+    },
+    {
+      code: `
+import type { Getter } from './templates';
+type VoidGetter = Getter<void>;
+      `,
+      languageOptions: jsDocLanguageOptions,
+    },
+  ],
+  invalid: [
+    {
+      skip: isNativeBackend,
+      code: `
+import type { Listener } from './templates';
+type VoidListener = Listener<void>;
+      `,
+      errors: [
+        {
+          column: 30,
+          endColumn: 34,
+          endLine: 3,
+          line: 3,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+      languageOptions: jsDocLanguageOptions,
+    },
+    {
+      code: `
+import { describe } from './templates';
+describe<void>(undefined, 'nothing');
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 14,
+          endLine: 3,
+          line: 3,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+      languageOptions: jsDocLanguageOptions,
+    },
+    {
+      code: `
+import type { Box } from './templates';
+type VoidBox = Box<void>;
+      `,
+      errors: [
+        {
+          column: 20,
+          endColumn: 24,
+          endLine: 3,
+          line: 3,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+      languageOptions: jsDocLanguageOptions,
+      // Native backends don't expose the declarations of JSDoc `@typedef`s,
+      // so the rule can't tell how they use their type parameters.
+      skip: isNativeBackend,
     },
   ],
 });

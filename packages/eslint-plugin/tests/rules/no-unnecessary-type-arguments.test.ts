@@ -197,8 +197,35 @@ function f<T = number>() {}
 function takesFn(fn: () => void) {}
 takesFn(f<number>);
     `,
+    `
+declare function make<T = string>(): T;
+type MakeString = typeof make<string>;
+    `,
   ],
   invalid: [
+    {
+      code: `
+export interface Box<T = string> {
+  value: T;
+}
+export type StringBox = import('./file').Box<string>;
+      `,
+      errors: [
+        {
+          column: 46,
+          endColumn: 52,
+          endLine: 5,
+          line: 5,
+          messageId: 'unnecessaryTypeParameter',
+        },
+      ],
+      output: `
+export interface Box<T = string> {
+  value: T;
+}
+export type StringBox = import('./file').Box;
+      `,
+    },
     {
       code: `
 function f<T = number>() {}

@@ -1,9 +1,10 @@
 import type { TSESTree } from '@typescript-eslint/utils';
+import type * as ts from 'typescript';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
-import * as ts from 'typescript';
 
 import type { TypeOrValueSpecifier } from '../util';
+import type { TypeParameterUses } from './no-invalid-void-type-utils';
 
 import {
   createRule,
@@ -18,6 +19,7 @@ import {
   typeOrValueSpecifiersSchema,
   valueMatchesSomeSpecifier,
 } from '../util';
+import { getTypeParameterUses } from './no-invalid-void-type-utils';
 
 export interface Options {
   allow?: TypeOrValueSpecifier[];
@@ -43,9 +45,9 @@ export default createRule<[Options], MessageIds>({
     },
     messages: {
       invalidVoidForTypeParameter:
-        'void is only valid for a type parameter that is used in a return type.',
+        'void is only valid for a type parameter that is used in a return type or an array or tuple type.',
       invalidVoidForTypeParameterOrThisParam:
-        'void is only valid for a type parameter that is used in a return type or as the type of a `this` parameter.',
+        'void is only valid for a type parameter that is used in a return type, an array or tuple type, or as the type of a `this` parameter.',
       invalidVoidNotReturnOrThisParamOrTypeArgument:
         'void is only valid as a return type, a type argument, or the type of a `this` parameter.',
       invalidVoidNotReturnOrTypeArgument:
@@ -78,6 +80,7 @@ export default createRule<[Options], MessageIds>({
     const services = getParserServices(context);
     const checker = services.program.getTypeChecker();
     const typeParametersAcceptingVoid = new Map<ts.Symbol, boolean>();
+    const typeParameterUses = new Map<ts.Symbol, TypeParameterUses>();
 
     const invalidGrandParents: AST_NODE_TYPES[] = [
       AST_NODE_TYPES.TSPropertySignature,
@@ -100,9 +103,9 @@ export default createRule<[Options], MessageIds>({
     }
 
     /**
-     * Whether `void` may be passed to a type parameter: either the type
-     * parameter is used in a return type, or it is passed on to another type
-     * parameter that may receive `void`.
+     * Whether `void` may be passed to a type parameter: either `void` is
+     * meaningful for it, or it is passed on to a type parameter that `void`
+     * may be passed to.
      */
     function typeParameterAcceptsVoid(typeParameter: ts.Symbol): boolean {
       const cached = typeParametersAcceptingVoid.get(typeParameter);
@@ -112,7 +115,7 @@ export default createRule<[Options], MessageIds>({
 
       // Type parameters may be passed on to each other in cycles, so this
       // searches every type parameter reachable from `typeParameter`, and
-      // only concludes `false` once none of them is used in a return type.
+      // only concludes `false` once `void` is meaningful for none of them.
       // Each reachable type parameter maps to the one that passes it on.
       const passedFrom = new Map<ts.Symbol, ts.Symbol | undefined>([
         [typeParameter, undefined],
@@ -120,18 +123,11 @@ export default createRule<[Options], MessageIds>({
       const queue = [typeParameter];
 
       for (const current of queue) {
-        if (
-          typeParametersAcceptingVoid.get(current) ||
-          isUsedInReturnType(current, passedTo => {
-            if (
-              !passedFrom.has(passedTo) &&
-              typeParametersAcceptingVoid.get(passedTo) !== false
-            ) {
-              passedFrom.set(passedTo, current);
-              queue.push(passedTo);
-            }
-          })
-        ) {
+        const uses = typeParametersAcceptingVoid.get(current)
+          ? undefined
+          : getUses(current);
+
+        if (!uses || isVoidMeaningful(uses)) {
           // Every type parameter on the way from `typeParameter` to `current`
           // passes `void` on to it, so they all accept `void`.
           for (
@@ -143,6 +139,17 @@ export default createRule<[Options], MessageIds>({
           }
           return true;
         }
+
+        for (const passedTo of uses.passedTo) {
+          if (
+            passedTo &&
+            !passedFrom.has(passedTo) &&
+            typeParametersAcceptingVoid.get(passedTo) !== false
+          ) {
+            passedFrom.set(passedTo, current);
+            queue.push(passedTo);
+          }
+        }
       }
 
       for (const current of passedFrom.keys()) {
@@ -151,115 +158,23 @@ export default createRule<[Options], MessageIds>({
       return false;
     }
 
-    /**
-     * Checks the declarations of a type parameter for whether it is used in a
-     * return type, and calls `passedTo` with each type parameter it is passed
-     * on to as a type argument or a type parameter default. Passing it on to a
-     * type parameter that cannot be resolved counts as a use in a return type.
-     */
-    function isUsedInReturnType(
-      typeParameter: ts.Symbol,
-      passedTo: (typeParameter: ts.Symbol) => void,
-    ): boolean {
-      function isTypeParameter(node: ts.Node): boolean {
-        return (
-          ts.isTypeReferenceNode(node) &&
-          ts.isIdentifier(node.typeName) &&
-          node.typeName.text === typeParameter.name &&
-          checker.getSymbolAtLocation(node.typeName) === typeParameter
-        );
+    function getUses(typeParameter: ts.Symbol): TypeParameterUses {
+      let uses = typeParameterUses.get(typeParameter);
+      if (!uses) {
+        uses = getTypeParameterUses(typeParameter, checker);
+        typeParameterUses.set(typeParameter, uses);
       }
+      return uses;
+    }
 
-      function visitSignature(node: ts.SignatureDeclaration): boolean {
-        if (node.type && visit(node.type, true)) {
-          return true;
-        }
-
-        for (const parameter of node.parameters) {
-          if (!parameter.type) {
-            continue;
-          }
-
-          if (
-            allowAsThisParameter &&
-            ts.isIdentifier(parameter.name) &&
-            parameter.name.text === 'this' &&
-            isTypeParameter(parameter.type)
-          ) {
-            return true;
-          }
-
-          if (visit(parameter.type, false)) {
-            return true;
-          }
-        }
-
-        node.typeParameters?.forEach(child => visit(child, false));
-        return false;
-      }
-
-      // `inReturnType` is true within a return type, other than in the
-      // parameters of a function type nested in it.
-      function visit(node: ts.Node, inReturnType: boolean): boolean {
-        if (isTypeParameter(node)) {
-          return inReturnType;
-        }
-
-        if (ts.isTypeParameterDeclaration(node)) {
-          if (node.default && isTypeParameter(node.default)) {
-            passedTo(getTypeParameterSymbol(node));
-          }
-          return false;
-        }
-
-        if (ts.isFunctionLike(node) && !ts.isIndexSignatureDeclaration(node)) {
-          return visitSignature(node);
-        }
-
-        // A conditional type's check and extends types test the type
-        // parameter, rather than resolve to it.
-        if (ts.isConditionalTypeNode(node)) {
-          return (
-            visit(node.trueType, inReturnType) ||
-            visit(node.falseType, inReturnType)
-          );
-        }
-
-        if (
-          !inReturnType &&
-          (ts.isTypeReferenceNode(node) ||
-            ts.isExpressionWithTypeArguments(node)) &&
-          node.typeArguments?.some(isTypeParameter)
-        ) {
-          const declarations = getTypeParametersForTypeArguments(node, checker);
-          for (const [index, typeArgument] of node.typeArguments.entries()) {
-            if (!isTypeParameter(typeArgument)) {
-              continue;
-            }
-
-            const declaration = declarations?.[index];
-            // Without the type parameter it is passed to, there's no telling
-            // whether it ends up in a return type.
-            if (!declaration) {
-              return true;
-            }
-
-            passedTo(getTypeParameterSymbol(declaration));
-          }
-        }
-
-        return (
-          ts.forEachChild(
-            node,
-            child => visit(child, inReturnType) || undefined,
-          ) ?? false
-        );
-      }
-
-      return nullThrows(
-        typeParameter.getDeclarations(),
-        'Expected a type parameter symbol to have declarations.',
-      ).some(declaration => visit(declaration.parent, false));
+    function isVoidMeaningful(uses: TypeParameterUses): boolean {
+      return (
+        uses.meaningful ||
+        (allowAsThisParameter && uses.thisParameter) ||
+        // Without the type parameter it is passed to, there's no telling
+        // whether `void` is meaningful for it.
+        uses.passedTo.has(undefined)
+      );
     }
 
     function isAllowedReceiver(node: TSESTree.Node): boolean {

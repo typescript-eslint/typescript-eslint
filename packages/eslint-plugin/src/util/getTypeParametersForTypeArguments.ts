@@ -1,3 +1,4 @@
+import { nullThrows } from '@typescript-eslint/utils/eslint-utils';
 import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
@@ -32,17 +33,21 @@ export function getTypeParametersForTypeArguments(
     return getTypeParametersFromType(node, node.typeName, checker);
   }
 
-  if (
-    ts.isCallExpression(node) ||
-    ts.isNewExpression(node) ||
-    ts.isTaggedTemplateExpression(node) ||
-    ts.isJsxOpeningElement(node) ||
-    ts.isJsxSelfClosingElement(node)
-  ) {
-    return getTypeParametersFromCall(node, checker);
+  // `typeof make<string>` instantiates a value, as `make<string>` would.
+  if (ts.isTypeQueryNode(node)) {
+    return getTypeParametersFromValue(node, node.exprName, checker);
   }
 
-  return undefined;
+  if (ts.isImportTypeNode(node)) {
+    if (!node.qualifier) {
+      return undefined;
+    }
+    return node.isTypeOf
+      ? getTypeParametersFromValue(node, node.qualifier, checker)
+      : getTypeParametersFromType(node, node.qualifier, checker);
+  }
+
+  return getTypeParametersFromCall(node, checker);
 }
 
 function getTypeParametersFromType(
@@ -70,13 +75,18 @@ function getTypeParametersFromType(
     if (
       ts.isTypeAliasDeclaration(decl) ||
       ts.isInterfaceDeclaration(decl) ||
-      ts.isClassLike(decl)
+      ts.isClassLike(decl) ||
+      ts.isJSDocTypedefTag(decl) ||
+      ts.isJSDocCallbackTag(decl)
     ) {
-      return decl.typeParameters;
+      return getDeclaredTypeParameters(decl);
     }
     if (ts.isVariableDeclaration(decl)) {
-      return getConstructSignatureDeclaration(symAtLocation, checker)
-        ?.typeParameters;
+      const signature = getConstructSignatureDeclaration(
+        symAtLocation,
+        checker,
+      );
+      return signature && getDeclaredTypeParameters(signature);
     }
     return undefined;
   });
@@ -99,7 +109,7 @@ function getTypeParametersFromCall(
       : undefined;
   }
 
-  return sigDecl.typeParameters;
+  return getDeclaredTypeParameters(sigDecl);
 }
 
 // An instantiation expression, such as `make<string>`, has no resolved
@@ -110,11 +120,69 @@ function getTypeParametersFromInstantiationExpression(
 ): readonly ts.TypeParameterDeclaration[] | undefined {
   return (
     getTypeParametersFromType(node, node.expression, checker) ??
-    findFirstResult(
-      checker.getTypeAtLocation(node.expression).getCallSignatures(),
-      signature => signature.getDeclaration().typeParameters,
-    )
+    getTypeParametersFromSignatures(checker.getTypeAtLocation(node.expression))
   );
+}
+
+function getTypeParametersFromValue(
+  node: ts.ImportTypeNode | ts.TypeQueryNode,
+  name: ts.EntityName,
+  checker: ts.TypeChecker,
+): readonly ts.TypeParameterDeclaration[] | undefined {
+  const symbol = checker.getSymbolAtLocation(name);
+  return symbol
+    ? (getTypeParametersFromType(node, name, checker) ??
+        getTypeParametersFromSignatures(
+          checker.getTypeOfSymbol(getAliasedSymbol(symbol, checker)),
+        ))
+    : undefined;
+}
+
+function getTypeParametersFromSignatures(
+  type: ts.Type,
+): readonly ts.TypeParameterDeclaration[] | undefined {
+  return findFirstResult(type.getCallSignatures(), signature =>
+    getDeclaredTypeParameters(signature.getDeclaration()),
+  );
+}
+
+/**
+ * Gets the type parameters a declaration declares, which JavaScript files
+ * declare with JSDoc `@template` tags.
+ */
+function getDeclaredTypeParameters(
+  declaration:
+    | ts.ClassLikeDeclaration
+    | ts.InterfaceDeclaration
+    | ts.JSDocCallbackTag
+    | ts.JSDocTypedefTag
+    | ts.SignatureDeclaration
+    | ts.TypeAliasDeclaration,
+): readonly ts.TypeParameterDeclaration[] | undefined {
+  if (ts.isJSDocTypedefTag(declaration) || ts.isJSDocCallbackTag(declaration)) {
+    return getJSDocTemplateTypeParameters(
+      nullThrows(
+        declaration.parent.tags,
+        'Expected a JSDoc comment with a type tag to have tags.',
+      ),
+    );
+  }
+
+  return (
+    declaration.typeParameters ??
+    ((declaration.flags & ts.NodeFlags.JavaScriptFile) !== 0
+      ? getJSDocTemplateTypeParameters(ts.getJSDocTags(declaration))
+      : undefined)
+  );
+}
+
+function getJSDocTemplateTypeParameters(
+  tags: readonly ts.JSDocTag[],
+): readonly ts.TypeParameterDeclaration[] | undefined {
+  const typeParameters = tags
+    .filter(ts.isJSDocTemplateTag)
+    .flatMap(tag => tag.typeParameters);
+  return typeParameters.length ? typeParameters : undefined;
 }
 
 /**
@@ -132,6 +200,7 @@ export function getAliasedSymbol(
 function isInTypeContext(node: TSNodeWithTypeArguments) {
   return (
     ts.isTypeReferenceNode(node) ||
+    (ts.isImportTypeNode(node) && !node.isTypeOf) ||
     (ts.isExpressionWithTypeArguments(node) &&
       ts.isHeritageClause(node.parent) &&
       (node.parent.token === ts.SyntaxKind.ImplementsKeyword ||

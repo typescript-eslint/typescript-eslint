@@ -20,11 +20,19 @@ This rule uses type information to check `void` type arguments, such as `Promise
 A `void` type argument is allowed if the type parameter receiving it is:
 
 - Used in a return type, such as `T` in `type Callback<T> = () => T`, other than in the parameters of a function type within that return type
+- Used as the element type of an array or tuple type, such as `T` in `type List<T> = { items: T[] }`, because `T[]` is `Array<T>`
 - Passed on as a type argument or a default to another type parameter that allows `void`, such as `T` in `type Task<T> = Callback<T>`
 - The type of a `this` parameter, if the [`allowAsThisParameter` option](#allowasthisparameter) is enabled
 
 One such use is enough, even if the type parameter is also used elsewhere, such as in a parameter type.
 The same check applies to `void` as a type parameter default, such as `<T = void>`.
+
+The rule also follows:
+
+- Return types inferred from function bodies, such as `() => T` for `function createGetter<T>(value: T) { return () => value; }`
+- The branch a conditional type takes when its checked type is `void`, such as the false branch of `T extends string ? () => T : T`
+- Type parameters declared with JSDoc `@template` tags in JavaScript files
+- Type arguments of `typeof` queries and `import()` types, such as `typeof make<void>`
 
 :::info[Migration from `allowInGenericTypeArguments`]
 
@@ -174,17 +182,12 @@ type VoidHandler = Handler<void>;
 
 ## Limitations
 
-Return types are only checked where they are written as type annotations. A type parameter used only in a return type inferred from a function body is not considered to be used in a return type:
+Everything within a return type counts as used in it, other than the parameters of function types within it.
+Types such as `Generator<T, TReturn>` only use some type parameters in properties of their methods' return types, so a type parameter used in `(): Box<T>` allows `void` even if `Box` only uses its type parameter in a property.
 
-```ts showPlaygroundButton
-function createGetter<T>(value: T) {
-  return () => value;
-}
+The rule doesn't report a `void` type argument when it can't tell which type parameter receives it, such as when the type or function can't be found.
 
-createGetter<void>(undefined);
-```
-
-Annotating the return type, such as `(): () => T`, allows `void` as the type argument.
+On the experimental native TypeScript backends, JSDoc `@typedef` and `@callback` types in JavaScript files aren't analyzed, so `void` type arguments for them aren't reported.
 
 ## When Not To Use It
 
