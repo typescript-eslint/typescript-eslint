@@ -57,6 +57,26 @@ describe(getParsedConfigFile, () => {
     expect(host.getCurrentDirectory()).toBe(__dirname);
   });
 
+  it('passes realpath to the host when tsserver.sys defines it', () => {
+    const realpath = (filePath: string): string => filePath;
+    getParsedConfigFile(
+      { ...mockTsserver, sys: { realpath } as ts.System },
+      './tsconfig.json',
+    );
+    expect(mockGetParsedCommandLineOfConfigFile).toHaveBeenCalledOnce();
+    const [_configFileName, _optionsToExtend, host] =
+      mockGetParsedCommandLineOfConfigFile.mock.calls[0];
+    expect(host.realpath).toBe(realpath);
+  });
+
+  it('omits realpath from the host when tsserver.sys does not define it', () => {
+    getParsedConfigFile(mockTsserver, './tsconfig.json');
+    expect(mockGetParsedCommandLineOfConfigFile).toHaveBeenCalledOnce();
+    const [_configFileName, _optionsToExtend, host] =
+      mockGetParsedCommandLineOfConfigFile.mock.calls[0];
+    expect(host).not.toHaveProperty('realpath');
+  });
+
   it('throws a diagnostic error when getParsedCommandLineOfConfigFile returns an error', () => {
     mockGetParsedCommandLineOfConfigFile.mockReturnValue({
       errors: [
