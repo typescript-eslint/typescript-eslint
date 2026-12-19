@@ -1,0 +1,55 @@
+Program {
+  type: "Program",
+  body: [
+    ExpressionStatement {
+      type: "ExpressionStatement",
+      expression: AssignmentExpression {
+        type: "AssignmentExpression",
+        left: Identifier {
+          type: "Identifier",
+          decorators: [],
+          name: "x",
+          optional: false,
+
+          range: [20, 21],
+          loc: {
+            start: { column: 20, line: 1 },
+            end: { column: 21, line: 1 },
+          },
+        },
+        operator: "=",
+        right: Identifier {
+          type: "Identifier",
+          decorators: [],
+          name: "y",
+          optional: false,
+
+          range: [25, 26],
+          loc: {
+            start: { column: 25, line: 1 },
+            end: { column: 26, line: 1 },
+          },
+        },
+
+        range: [19, 26],
+        loc: {
+          start: { column: 19, line: 1 },
+          end: { column: 26, line: 1 },
+        },
+      },
+
+      range: [19, 27],
+      loc: {
+        start: { column: 19, line: 1 },
+        end: { column: 27, line: 1 },
+      },
+    },
+  ],
+  sourceType: "script",
+
+  range: [0, 28],
+  loc: {
+    start: { column: 0, line: 1 },
+    end: { column: 0, line: 2 },
+  },
+}

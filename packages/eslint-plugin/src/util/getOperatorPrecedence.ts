@@ -288,6 +288,8 @@ export function getOperatorPrecedenceForNode(
     case AST_NODE_TYPES.FunctionExpression:
     case AST_NODE_TYPES.ClassExpression:
     case AST_NODE_TYPES.TemplateLiteral:
+    case AST_NODE_TYPES.JSDocSatisfiesExpression:
+    case AST_NODE_TYPES.JSDocTypeAssertion:
     case AST_NODE_TYPES.JSXElement:
     case AST_NODE_TYPES.JSXFragment:
       // we don't have nodes for these cases

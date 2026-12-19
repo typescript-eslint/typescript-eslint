@@ -4,7 +4,12 @@ import { AST_NODE_TYPES, ESLintUtils } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
-import { createRule, nullThrows, defineRuleListener } from '../util';
+import {
+  createRule,
+  nullThrows,
+  defineRuleListener,
+  getRangeWithJSDoc,
+} from '../util';
 
 export type Options = [
   {
@@ -58,9 +63,13 @@ export default createRule<
     return defineRuleListener({
       'UnaryExpression[operator="void"]'(node): void {
         const fix = (fixer: TSESLint.RuleFixer): TSESLint.RuleFix => {
+          const [voidToken, argumentToken] = context.sourceCode.getTokens(node);
           return fixer.removeRange([
-            context.sourceCode.getTokens(node)[0].range[0],
-            context.sourceCode.getTokens(node)[1].range[0],
+            voidToken.range[0],
+            Math.min(
+              argumentToken.range[0],
+              getRangeWithJSDoc(node.argument, context.sourceCode)[0],
+            ),
           ]);
         };
 
@@ -137,6 +146,8 @@ function unwrapVoidArgument(node: TSESTree.Expression): TSESTree.Expression {
   while (true) {
     switch (current.type) {
       case AST_NODE_TYPES.ChainExpression:
+      case AST_NODE_TYPES.JSDocSatisfiesExpression:
+      case AST_NODE_TYPES.JSDocTypeAssertion:
       case AST_NODE_TYPES.TSAsExpression:
       case AST_NODE_TYPES.TSNonNullExpression:
       case AST_NODE_TYPES.TSSatisfiesExpression:

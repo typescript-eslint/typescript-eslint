@@ -33,7 +33,10 @@ const fixturesWithErrorDifferences = {
 
 describe('AST Fixtures', async () => {
   const VALID_FIXTURES = await glob(
-    ['**/fixtures/*/fixture.ts?(x)', '**/fixtures/_error_/*/fixture.ts?(x)'],
+    [
+      '**/fixtures/*/fixture.{js,ts}?(x)',
+      '**/fixtures/_error_/*/fixture.{js,ts}?(x)',
+    ],
     {
       absolute: true,
       cwd: SRC_DIR,
@@ -82,7 +85,12 @@ describe('AST Fixtures', async () => {
 
       await fs.mkdir(snapshotPath, { recursive: true });
 
-      const TSESTreeParsed = parseTSESTree({ config, contents, isJSX });
+      const TSESTreeParsed = parseTSESTree({
+        config,
+        contents,
+        ext,
+        isJSX,
+      });
       const babelParsed = parseBabel({ contents, isJSX });
       const isBabelError = babelParsed.type === ParserResponseType.Error;
       const isTSESTreeError = TSESTreeParsed.type === ParserResponseType.Error;

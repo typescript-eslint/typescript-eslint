@@ -1,0 +1,62 @@
+[
+  Punctuator {
+    type: "Punctuator",
+    value: "(",
+
+    range: [22, 23],
+    loc: {
+      start: { column: 22, line: 1 },
+      end: { column: 23, line: 1 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: "(",
+
+    range: [46, 47],
+    loc: {
+      start: { column: 46, line: 1 },
+      end: { column: 47, line: 1 },
+    },
+  },
+  Identifier {
+    type: "Identifier",
+    value: "x",
+
+    range: [47, 48],
+    loc: {
+      start: { column: 47, line: 1 },
+      end: { column: 48, line: 1 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: ")",
+
+    range: [48, 49],
+    loc: {
+      start: { column: 48, line: 1 },
+      end: { column: 49, line: 1 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: ")",
+
+    range: [49, 50],
+    loc: {
+      start: { column: 49, line: 1 },
+      end: { column: 50, line: 1 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: ";",
+
+    range: [50, 51],
+    loc: {
+      start: { column: 50, line: 1 },
+      end: { column: 51, line: 1 },
+    },
+  },
+]

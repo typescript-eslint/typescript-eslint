@@ -1,3 +1,4 @@
+import { noFormat } from '@typescript-eslint/rule-tester';
 import * as path from 'node:path';
 
 import rule from '../../src/rules/no-floating-promises';
@@ -906,6 +907,92 @@ function wrapNode<T>(getNode: () => CustomNode<T>) {
   ],
 
   invalid: [
+    {
+      code: noFormat`
+/** @param {unknown} value */
+async function test(value) {
+  /** @type {Promise<void>} */ (value) || value;
+}
+      `,
+      errors: [
+        {
+          column: 32,
+          endColumn: 49,
+          endLine: 4,
+          line: 4,
+          messageId: 'floatingVoid',
+          suggestions: [
+            {
+              messageId: 'floatingFixVoid',
+              output: `
+/** @param {unknown} value */
+async function test(value) {
+  void (/** @type {Promise<void>} */ (value) || value);
+}
+      `,
+            },
+            {
+              messageId: 'floatingFixAwait',
+              output: `
+/** @param {unknown} value */
+async function test(value) {
+  await (/** @type {Promise<void>} */ (value) || value);
+}
+      `,
+            },
+          ],
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+async function test(value) {
+  /** @satisfies {unknown} */ (Promise.resolve());
+}
+      `,
+      errors: [
+        {
+          column: 31,
+          endColumn: 51,
+          endLine: 4,
+          line: 4,
+          messageId: 'floatingVoid',
+          suggestions: [
+            {
+              messageId: 'floatingFixVoid',
+              output: `
+/** @param {unknown} value */
+async function test(value) {
+  void /** @satisfies {unknown} */ (Promise.resolve());
+}
+      `,
+            },
+            {
+              messageId: 'floatingFixAwait',
+              output: `
+/** @param {unknown} value */
+async function test(value) {
+  await /** @satisfies {unknown} */ (Promise.resolve());
+}
+      `,
+            },
+          ],
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
     {
       code: `
 async function test() {
@@ -6123,6 +6210,49 @@ document.addEventListener('click', () => {
         },
       ],
       options: [{ ignoreVoid: false }],
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+function foo(value) {
+  /** @type {Promise<void>} */ (value);
+}
+      `,
+      errors: [
+        {
+          column: 32,
+          endColumn: 40,
+          endLine: 4,
+          line: 4,
+          messageId: 'floatingVoid',
+          suggestions: [
+            {
+              messageId: 'floatingFixVoid',
+              output: `
+/** @param {unknown} value */
+function foo(value) {
+  void /** @type {Promise<void>} */ (value);
+}
+      `,
+            },
+            {
+              messageId: 'floatingFixAwait',
+              output: `
+/** @param {unknown} value */
+function foo(value) {
+  await /** @type {Promise<void>} */ (value);
+}
+      `,
+            },
+          ],
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
     },
   ],
 });

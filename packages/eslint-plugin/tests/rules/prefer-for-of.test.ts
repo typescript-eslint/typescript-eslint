@@ -1,4 +1,4 @@
-import { RuleTester } from '@typescript-eslint/rule-tester';
+import { noFormat, RuleTester } from '@typescript-eslint/rule-tester';
 
 import rule from '../../src/rules/prefer-for-of';
 
@@ -245,6 +245,22 @@ for (let i = 0; i < this.length; ++i) {
   yield this[i];
 }
     `,
+    {
+      code: noFormat`
+for (let i = 0; i < arr.length; i++) {
+  /** @type {any} */ (arr[i]) = 0;
+}
+      `,
+      filename: 'file.js',
+    },
+    {
+      code: noFormat`
+for (let i = 0; i < arr.length; i++) {
+  /** @satisfies {number} */ (arr[i]) = 0;
+}
+      `,
+      filename: 'file.js',
+    },
   ],
   invalid: [
     {

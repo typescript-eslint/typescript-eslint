@@ -116,6 +116,8 @@ export default createRule<[], MessageIds>({
         case AST_NODE_TYPES.SpreadElement:
           markChecked(node.argument);
           break;
+        case AST_NODE_TYPES.JSDocSatisfiesExpression:
+        case AST_NODE_TYPES.JSDocTypeAssertion:
         case AST_NODE_TYPES.TSAsExpression:
         case AST_NODE_TYPES.TSNonNullExpression:
         case AST_NODE_TYPES.TSSatisfiesExpression:
@@ -366,10 +368,17 @@ export default createRule<[], MessageIds>({
     }
 
     function checkTypeAssertion(
-      node: TSESTree.TSAsExpression | TSESTree.TSTypeAssertion,
+      node:
+        | TSESTree.JSDocTypeAssertion
+        | TSESTree.TSAsExpression
+        | TSESTree.TSTypeAssertion,
     ) {
       checkAssignment(
-        services.getTypeAtLocation(node.typeAnnotation),
+        services.getTypeAtLocation(
+          node.type === AST_NODE_TYPES.JSDocTypeAssertion
+            ? node
+            : node.typeAnnotation,
+        ),
         node.expression,
         node,
         'unsafeEnumAssertion',
@@ -420,6 +429,7 @@ export default createRule<[], MessageIds>({
       'CallExpression, NewExpression'(node) {
         checkArguments(node, node.arguments);
       },
+      JSDocTypeAssertion: checkTypeAssertion,
       'JSXAttribute > JSXExpressionContainer > :not(JSXEmptyExpression)'(node) {
         const receiverType = getContextualType(node);
         if (receiverType) {

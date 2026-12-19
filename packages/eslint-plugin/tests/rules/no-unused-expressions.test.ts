@@ -1,4 +1,4 @@
-import { RuleTester } from '@typescript-eslint/rule-tester';
+import { noFormat, RuleTester } from '@typescript-eslint/rule-tester';
 
 import rule from '../../src/rules/no-unused-expressions';
 
@@ -74,6 +74,13 @@ new Foo<string>();
     {
       code: "foo ? import('./foo') : import('./bar');",
       options: [{ allowTernary: true }],
+    },
+    {
+      code: noFormat`
+/** @type {Foo} */ (foo());
+/** @satisfies {Foo} */ (foo());
+      `,
+      filename: 'file.js',
     },
   ],
   invalid: [
@@ -392,6 +399,36 @@ foo!;
           messageId: 'unusedExpression',
         },
       ],
+    },
+    {
+      code: noFormat`
+/** @type {Foo} */ (foo);
+      `,
+      errors: [
+        {
+          column: 20,
+          endColumn: 26,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedExpression',
+        },
+      ],
+      filename: 'file.js',
+    },
+    {
+      code: noFormat`
+/** @satisfies {Foo} */ (/** @type {Foo} */ (foo));
+      `,
+      errors: [
+        {
+          column: 25,
+          endColumn: 52,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedExpression',
+        },
+      ],
+      filename: 'file.js',
     },
   ],
 });

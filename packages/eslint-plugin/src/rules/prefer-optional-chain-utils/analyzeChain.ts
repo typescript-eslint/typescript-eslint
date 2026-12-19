@@ -23,6 +23,7 @@ import {
   getConstrainedTypeAtLocation,
   getFixOrSuggest,
   getOperatorPrecedenceForNode,
+  getRangeWithJSDoc,
   isClosingParenToken,
   isOpeningParenToken,
   isTypeFlagSet,
@@ -692,7 +693,9 @@ function getReportDescriptor(
       }
 
       case AST_NODE_TYPES.MemberExpression: {
-        const propertyText = sourceCode.getText(node.property);
+        const propertyText = sourceCode.text.slice(
+          ...getRangeWithJSDoc(node.property, sourceCode),
+        );
         return [
           ...flattenChainExpression(sourceCode, node.object),
           {

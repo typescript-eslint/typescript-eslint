@@ -1,4 +1,4 @@
-import { RuleTester } from '@typescript-eslint/rule-tester';
+import { noFormat, RuleTester } from '@typescript-eslint/rule-tester';
 import * as path from 'node:path';
 
 import rule from '../../src/rules/no-unsafe-return';
@@ -205,6 +205,20 @@ class Foo {
 
 export {};
       `,
+    },
+    {
+      code: noFormat`
+/** @param {any} value */
+function foo(value) {
+  return /** @type {string} */ (value);
+}
+      `,
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
     },
   ],
   invalid: [

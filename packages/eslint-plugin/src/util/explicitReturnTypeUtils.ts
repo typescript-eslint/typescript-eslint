@@ -82,6 +82,7 @@ function isTypedParent(
 ): boolean {
   return (
     isTypeAssertion(parent) ||
+    parent.type === AST_NODE_TYPES.JSDocTypeAssertion ||
     isVariableDeclaratorWithTypeAnnotation(parent) ||
     isDefaultFunctionParameterWithTypeAnnotation(parent) ||
     isPropertyDefinitionWithTypeAnnotation(parent) ||

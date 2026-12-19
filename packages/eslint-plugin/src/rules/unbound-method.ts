@@ -486,6 +486,8 @@ function isSafeUse(node: TSESTree.Node): boolean {
       );
 
     case AST_NODE_TYPES.ChainExpression:
+    case AST_NODE_TYPES.JSDocSatisfiesExpression:
+    case AST_NODE_TYPES.JSDocTypeAssertion:
     case AST_NODE_TYPES.TSNonNullExpression:
     case AST_NODE_TYPES.TSAsExpression:
     case AST_NODE_TYPES.TSTypeAssertion:

@@ -19,6 +19,8 @@ export const isNodeOfTypes =
   ): node is Extract<TSESTree.Node, { type: NodeTypes[number] }> =>
     !!node && nodeTypes.includes(node.type);
 
+// Intersecting with Conditions directly would make TypeScript distribute its constraint
+// over every node type, which is "too complex to represent".
 export function isNodeOfTypeWithConditions<
   NodeType extends AST_NODE_TYPES,
   ExtractedNode extends Extract<TSESTree.Node, { type: NodeType }>,
@@ -28,12 +30,12 @@ export function isNodeOfTypeWithConditions<
   conditions: Conditions,
 ): (
   node: TSESTree.Node | null | undefined,
-) => node is Conditions & ExtractedNode {
+) => node is ExtractedNode & Pick<Conditions, keyof Conditions> {
   const entries = Object.entries(conditions) as ObjectEntries<TSESTree.Node>;
 
   return (
     node: TSESTree.Node | null | undefined,
-  ): node is Conditions & ExtractedNode =>
+  ): node is ExtractedNode & Pick<Conditions, keyof Conditions> =>
     node?.type === nodeType &&
     entries.every(([key, value]) => node[key as keyof TSESTree.Node] === value);
 }

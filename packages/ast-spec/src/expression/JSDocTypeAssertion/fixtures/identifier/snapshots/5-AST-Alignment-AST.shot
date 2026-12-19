@@ -1,0 +1,57 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`AST Fixtures > expression > JSDocTypeAssertion > identifier > AST Alignment - AST`]
+Snapshot Diff:
+- TSESTree
++ Babel
+
+  Program {
+    type: 'Program',
+    body: Array [
+      ExpressionStatement {
+        type: 'ExpressionStatement',
+-       expression: JSDocTypeAssertion {
+-         type: 'JSDocTypeAssertion',
+-         expression: Identifier {
+-           type: 'Identifier',
+-           decorators: Array [],
+-           name: 'x',
+-           optional: false,
+-
+-           range: [23, 24],
+-           loc: {
+-             start: { column: 23, line: 1 },
+-             end: { column: 24, line: 1 },
+-           },
+-         },
++       expression: Identifier {
++         type: 'Identifier',
++         decorators: Array [],
++         name: 'x',
++         optional: false,
+
+-         range: [22, 25],
++         range: [23, 24],
+          loc: {
+-           start: { column: 22, line: 1 },
+-           end: { column: 25, line: 1 },
++           start: { column: 23, line: 1 },
++           end: { column: 24, line: 1 },
+          },
+        },
+
+        range: [22, 26],
+        loc: {
+          start: { column: 22, line: 1 },
+          end: { column: 26, line: 1 },
+        },
+      },
+    ],
+    sourceType: 'script',
+
+    range: [0, 27],
+    loc: {
+      start: { column: 0, line: 1 },
+      end: { column: 0, line: 2 },
+    },
+  }

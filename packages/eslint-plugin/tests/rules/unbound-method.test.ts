@@ -1,5 +1,8 @@
+import { noFormat } from '@typescript-eslint/rule-tester';
+import * as path from 'node:path';
+
 import rule from '../../src/rules/unbound-method';
-import { createRuleTesterWithTypes } from '../RuleTester';
+import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
 
 const ruleTester = createRuleTesterWithTypes();
 
@@ -1826,6 +1829,22 @@ declare const foo: Foo;
 declare const bazz: string;
 foo[bazz];
     `,
+    {
+      code: noFormat`
+class Foo {
+  bar() {}
+}
+const foo = new Foo();
+/** @type {Function} */ (foo.bar).call(foo);
+/** @satisfies {Function} */ (foo.bar).call(foo);
+      `,
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
   ],
   invalid: [
     {
