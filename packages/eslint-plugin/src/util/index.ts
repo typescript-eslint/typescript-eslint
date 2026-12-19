@@ -18,6 +18,7 @@ export * from './getStringLength';
 export * from './getTextWithParentheses';
 export * from './getThisExpression';
 export * from './getTypeConstituentTokens';
+export * from './getTypeParametersForTypeArguments';
 export * from './getWrappingFixer';
 export * from './hasOverloadSignatures';
 export * from './isArrayMethodCallWithPredicate';

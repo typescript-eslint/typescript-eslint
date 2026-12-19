@@ -72,7 +72,7 @@ export function arraysAreEqual<T>(
 
 /** Returns the first non-`undefined` result. */
 export function findFirstResult<T, U>(
-  inputs: T[],
+  inputs: readonly T[],
   getResult: (t: T) => U | undefined,
 ): U | undefined {
   for (const element of inputs) {

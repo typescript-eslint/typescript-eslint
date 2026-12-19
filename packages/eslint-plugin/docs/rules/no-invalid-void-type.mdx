@@ -1,5 +1,5 @@
 ---
-description: 'Disallow `void` type outside of generic or return types.'
+description: 'Disallow `void` type outside of return types and type arguments.'
 ---
 
 import Tabs from '@theme/Tabs';
@@ -10,11 +10,29 @@ import TabItem from '@theme/TabItem';
 > See **https://typescript-eslint.io/rules/no-invalid-void-type/** for documentation.
 
 `void` in TypeScript refers to a function return that is meant to be ignored.
-Attempting to use a `void` type outside of a return type or generic type argument is often a sign of programmer error.
+Attempting to use a `void` type outside of a return type or a type argument is often a sign of programmer error.
 `void` can also be misleading for other developers even if used correctly.
 
-> The `void` type means cannot be mixed with any other types, other than `never`, which accepts all types.
+> The `void` type cannot be mixed with any other types, other than `never`, which accepts all types.
 > If you think you need this then you probably want the `undefined` type instead.
+
+This rule uses type information to check `void` type arguments, such as `Promise<void>`.
+A `void` type argument is allowed if the type parameter receiving it is:
+
+- Used in a return type, such as `T` in `type Callback<T> = () => T`, other than in the parameters of a function type within that return type
+- Passed on as a type argument or a default to another type parameter that allows `void`, such as `T` in `type Task<T> = Callback<T>`
+- The type of a `this` parameter, if the [`allowAsThisParameter` option](#allowasthisparameter) is enabled
+
+One such use is enough, even if the type parameter is also used elsewhere, such as in a parameter type.
+The same check applies to `void` as a type parameter default, such as `<T = void>`.
+
+:::info[Migration from `allowInGenericTypeArguments`]
+
+The `allowInGenericTypeArguments` option has been removed, and this rule now requires type information.
+To allow `void` type arguments for specific types or functions regardless of how they use the type parameter, list them in the [`allow` option](#allow).
+There is no option to report `void` in every type argument.
+
+:::
 
 ## Examples
 
@@ -28,8 +46,6 @@ type MorePossibleValues = string | ((number & any) | (string | void));
 function logSomething(thing: void) {}
 function printArg<T = void>(arg: T) {}
 
-logAndReturn<void>(undefined);
-
 interface Interface {
   lambda: () => void;
   prop: void;
@@ -38,6 +54,12 @@ interface Interface {
 class MyClass {
   private readonly propName: void;
 }
+
+type Container<T> = { value: T };
+type VoidContainer = Container<void>;
+
+declare function log<T>(value: T): string;
+log<void>(undefined);
 ```
 
 </TabItem>
@@ -53,6 +75,12 @@ let trulyUndefined = void 0;
 async function promiseMeSomething(): Promise<void> {}
 
 type stillVoid = void | never;
+
+type Callback<T> = () => T;
+type VoidCallback = Callback<void>;
+
+declare function logAndReturn<T>(value: T): T;
+logAndReturn<void>(undefined);
 ```
 
 </TabItem>
@@ -60,41 +88,49 @@ type stillVoid = void | never;
 
 ## Options
 
-### `allowInGenericTypeArguments`
+### `allow`
 
 {/* insert option description */}
 
-Alternatively, you can provide an array of strings which allowlist which types may accept `void` as a generic type parameter.
+Some APIs use a `void` type argument for a type parameter that is not used in a return type, such as to mark a parameter as unused. This option allows `void` type arguments for such types and functions. See [the issue that proposed this option](https://github.com/typescript-eslint/typescript-eslint/issues/8113).
 
-Any types considered valid by this option will be considered valid as part of a union type with `void`.
+This option takes the shared [`TypeOrValueSpecifier` format](/packages/type-utils/type-or-value-specifier).
+For type arguments in a type, such as `Mutation<void>`, the specifier is matched against the type.
+For type arguments of a call, `new` expression, tagged template, JSX element, class `extends` clause, or instantiation expression, the specifier is matched against the type or the name of the value receiving them.
+A type parameter that passes `void` on to an allowed type is not itself allowed.
 
-This option is `true` by default.
+Examples of code for this rule with:
 
-The following patterns are considered warnings with `{ allowInGenericTypeArguments: false }`:
-
-```ts option='{ "allowInGenericTypeArguments": false }' showPlaygroundButton
-logAndReturn<void>(undefined);
-
-let voidPromise: Promise<void> = new Promise<void>(() => {});
-let voidMap: Map<string, void> = new Map<string, void>();
+```json
+{
+  "allow": [{ "from": "file", "name": "Mutation" }]
+}
 ```
 
-The following patterns are considered warnings with `{ allowInGenericTypeArguments: ['Ex.Mx.Tx'] }`:
+<Tabs>
+<TabItem value="❌ Incorrect">
 
-```ts option='{ "allowInGenericTypeArguments": ["Ex.Mx.Tx"] }' showPlaygroundButton
-logAndReturn<void>(undefined);
+```ts option='{"allow":[{"from":"file","name":"Mutation"}]}'
+interface Query<TVariables> {
+  fetch(variables: TVariables): Promise<string>;
+}
 
-type NotAllowedVoid1 = Mx.Tx<void>;
-type NotAllowedVoid2 = Tx<void>;
-type NotAllowedVoid3 = Promise<void>;
+type VoidQuery = Query<void>;
 ```
 
-The following patterns are not considered warnings with `{ allowInGenericTypeArguments: ['Ex.Mx.Tx'] }`:
+</TabItem>
+<TabItem value="✅ Correct">
 
-```ts option='{ "allowInGenericTypeArguments": ["Ex.Mx.Tx"] }' showPlaygroundButton
-type AllowedVoid = Ex.Mx.Tx<void>;
-type AllowedVoidUnion = void | Ex.Mx.Tx<void>;
+```ts option='{"allow":[{"from":"file","name":"Mutation"}]}'
+interface Mutation<TVariables> {
+  mutate(variables: TVariables): Promise<string>;
+}
+
+type VoidMutation = Mutation<void>;
 ```
+
+</TabItem>
+</Tabs>
 
 ### `allowAsThisParameter`
 
@@ -102,17 +138,53 @@ type AllowedVoidUnion = void | Ex.Mx.Tx<void>;
 
 This pattern can be useful to explicitly label function types that do not use a `this` argument. [See the TypeScript docs for more information](https://www.typescriptlang.org/docs/handbook/functions.html#this-parameters-in-callbacks).
 
+This option also allows `void` type arguments for type parameters used as the type of a `this` parameter.
+
 This option is `false` by default.
 
-The following patterns are considered warnings with `{ allowAsThisParameter: false }` but valid with `{ allowAsThisParameter: true }`:
+Examples of code for this rule with `{ allowAsThisParameter: true }`:
 
-```ts option='{ "allowAsThisParameter": false }' showPlaygroundButton
+<Tabs>
+<TabItem value="❌ Incorrect">
+
+```ts option='{ "allowAsThisParameter": true }'
+function doThing(thing: void) {}
+
+type Handler<T> = (value: T) => string;
+type VoidHandler = Handler<void>;
+```
+
+</TabItem>
+<TabItem value="✅ Correct">
+
+```ts option='{ "allowAsThisParameter": true }'
 function doThing(this: void) {}
+
 class Example {
   static helper(this: void) {}
   callback(this: void) {}
 }
+
+type Handler<T> = (this: T) => string;
+type VoidHandler = Handler<void>;
 ```
+
+</TabItem>
+</Tabs>
+
+## Limitations
+
+Return types are only checked where they are written as type annotations. A type parameter used only in a return type inferred from a function body is not considered to be used in a return type:
+
+```ts showPlaygroundButton
+function createGetter<T>(value: T) {
+  return () => value;
+}
+
+createGetter<void>(undefined);
+```
+
+Annotating the return type, such as `(): () => T`, allows `void` as the type argument.
 
 ## When Not To Use It
 

@@ -34,6 +34,7 @@ export default (
       '@typescript-eslint/no-generated-empty-object-type': 'error',
       'no-implied-eval': 'off',
       '@typescript-eslint/no-implied-eval': 'error',
+      '@typescript-eslint/no-invalid-void-type': 'error',
       '@typescript-eslint/no-meaningless-void-operator': 'error',
       '@typescript-eslint/no-misused-promises': 'error',
       '@typescript-eslint/no-misused-spread': 'error',

@@ -176,7 +176,6 @@ describe('Validating rule docs', () => {
     'no-explicit-any',
     'no-floating-promises',
     'no-inferrable-types',
-    'no-invalid-void-type',
     'no-meaningless-void-operator',
     'no-misused-promises',
     'no-type-alias',
