@@ -342,6 +342,24 @@ type Example = Mapper<void>;
     'type Example = PromiseLike<void>;',
     'declare function generate(): Generator<number, void, unknown>;',
     `
+function listOf<T>(value: T, count: number) {
+  return [value];
+}
+listOf<void>(undefined, 1);
+    `,
+    `
+function pairWith<T>(value: T, label: string) {
+  return [value, label] as const;
+}
+pairWith<void>(undefined, 'label');
+    `,
+    `
+async function settleLater<T>(value: T, delay: number) {
+  return value;
+}
+settleLater<void>(undefined, 0);
+    `,
+    `
 declare function make<T>(): T & { tag: string };
 make<void>();
     `,
@@ -1848,6 +1866,48 @@ type Result = Container<void>;
   invalid: [
     {
       code: `
+interface Store<T> {
+  write(value: T, label: string): void;
+}
+interface Queue<T> {
+  push(value: T, label: string): void;
+}
+type Uses = [Store<void>, Queue<void>];
+      `,
+      errors: [
+        {
+          column: 33,
+          endColumn: 37,
+          endLine: 8,
+          line: 8,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+      options: [{ allow: ['Store'] }],
+    },
+    {
+      code: `
+interface Store<T> {
+  write(value: T, label: string): void;
+}
+interface Queue<T> {
+  push(value: T, label: string): void;
+}
+type Uses = [Store<void>, Queue<void>];
+      `,
+      errors: [
+        {
+          column: 20,
+          endColumn: 24,
+          endLine: 8,
+          line: 8,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+      options: [{ allow: ['Queue'] }],
+    },
+    {
+      code: `
 declare class Base<T> {
   value: T;
 }
@@ -2327,6 +2387,267 @@ type VoidBox = Box<void>;
       // Native backends don't expose the declarations of JSDoc `@typedef`s,
       // so the rule can't tell how they use their type parameters.
       skip: isNativeBackend,
+    },
+  ],
+});
+
+ruleTester.run('no-invalid-void-type with recursive and deep types', rule, {
+  valid: [
+    `
+type C0<T> = { next: C1<T> };
+type C1<T> = { next: C2<T> };
+type C2<T> = { next: C3<T> };
+type C3<T> = { next: C4<T> };
+type C4<T> = { next: C5<T> };
+type C5<T> = { next: C6<T> };
+type C6<T> = { next: C7<T> };
+type C7<T> = { next: C8<T> };
+type C8<T> = { next: C9<T> };
+type C9<T> = { next: C10<T> };
+type C10<T> = { next: C11<T> };
+type C11<T> = { next: C12<T> };
+type C12<T> = { next: C13<T> };
+type C13<T> = { next: C14<T> };
+type C14<T> = { next: C15<T> };
+type C15<T> = { next: C16<T> };
+type C16<T> = { next: C17<T> };
+type C17<T> = { next: C18<T> };
+type C18<T> = { next: C19<T> };
+type C19<T> = { next: C20<T> };
+type C20<T> = { next: C21<T> };
+type C21<T> = { next: C22<T> };
+type C22<T> = { next: C23<T> };
+type C23<T> = { next: C24<T> };
+type C24<T> = { next: C25<T> };
+type C25<T> = { next: C26<T> };
+type C26<T> = { next: C27<T> };
+type C27<T> = { next: C28<T> };
+type C28<T> = { next: C29<T> };
+type C29<T> = { next: C30<T> };
+type C30<T> = { next: C31<T> };
+type C31<T> = { next: C32<T> };
+type C32<T> = { next: C33<T> };
+type C33<T> = { next: C34<T> };
+type C34<T> = { next: C35<T> };
+type C35<T> = { next: C36<T> };
+type C36<T> = { next: C37<T> };
+type C37<T> = { next: C38<T> };
+type C38<T> = { next: C39<T> };
+type C39<T> = { next: C40<T> };
+type C40<T> = () => T;
+type Start = C0<void>;
+    `,
+    `
+type Box<T> = { value: T };
+declare function make<T>(): Box<
+  Box<
+    Box<
+      Box<
+        Box<
+          Box<
+            Box<
+              Box<
+                Box<
+                  Box<
+                    Box<
+                      Box<
+                        Box<
+                          Box<
+                            Box<
+                              Box<
+                                Box<Box<Box<Box<Box<Box<Box<Box<Box<T>>>>>>>>>
+                              >
+                            >
+                          >
+                        >
+                      >
+                    >
+                  >
+                >
+              >
+            >
+          >
+        >
+      >
+    >
+  >
+>;
+make<void>();
+    `,
+    `
+type Ping<X, Y> = { pong: Pong<Y, X> };
+type Pong<X, Y> = { ping: Ping<X, Y>; get(): X };
+type VoidFirst = Ping<void, string>;
+type VoidSecond = Ping<string, void>;
+    `,
+  ],
+  invalid: [
+    {
+      code: `
+type C0<T> = { next: C1<T> };
+type C1<T> = { next: C2<T> };
+type C2<T> = { next: C3<T> };
+type C3<T> = { next: C4<T> };
+type C4<T> = { next: C5<T> };
+type C5<T> = { next: C6<T> };
+type C6<T> = { next: C7<T> };
+type C7<T> = { next: C8<T> };
+type C8<T> = { next: C9<T> };
+type C9<T> = { next: C10<T> };
+type C10<T> = { next: C11<T> };
+type C11<T> = { next: C12<T> };
+type C12<T> = { next: C13<T> };
+type C13<T> = { next: C14<T> };
+type C14<T> = { next: C15<T> };
+type C15<T> = { next: C16<T> };
+type C16<T> = { next: C17<T> };
+type C17<T> = { next: C18<T> };
+type C18<T> = { next: C19<T> };
+type C19<T> = { next: C20<T> };
+type C20<T> = { next: C21<T> };
+type C21<T> = { next: C22<T> };
+type C22<T> = { next: C23<T> };
+type C23<T> = { next: C24<T> };
+type C24<T> = { next: C25<T> };
+type C25<T> = { next: C26<T> };
+type C26<T> = { next: C27<T> };
+type C27<T> = { next: C28<T> };
+type C28<T> = { next: C29<T> };
+type C29<T> = { next: C30<T> };
+type C30<T> = { next: C31<T> };
+type C31<T> = { next: C32<T> };
+type C32<T> = { next: C33<T> };
+type C33<T> = { next: C34<T> };
+type C34<T> = { next: C35<T> };
+type C35<T> = { next: C36<T> };
+type C36<T> = { next: C37<T> };
+type C37<T> = { next: C38<T> };
+type C38<T> = { next: C39<T> };
+type C39<T> = { next: C40<T> };
+type C40<T> = { value: T };
+type Start = C0<void>;
+      `,
+      errors: [
+        {
+          column: 17,
+          endColumn: 21,
+          endLine: 43,
+          line: 43,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+type Box<T> = { value: T };
+type Take<T> = (
+  value: Box<
+    Box<
+      Box<
+        Box<
+          Box<
+            Box<
+              Box<
+                Box<
+                  Box<
+                    Box<
+                      Box<
+                        Box<
+                          Box<
+                            Box<
+                              Box<
+                                Box<
+                                  Box<Box<Box<Box<Box<Box<Box<Box<Box<T>>>>>>>>>
+                                >
+                              >
+                            >
+                          >
+                        >
+                      >
+                    >
+                  >
+                >
+              >
+            >
+          >
+        >
+      >
+    >
+  >,
+  label: string,
+) => void;
+type VoidTake = Take<void>;
+      `,
+      errors: [
+        {
+          column: 22,
+          endColumn: 26,
+          endLine: 39,
+          line: 39,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+type P<T> = { q: Q<T> };
+type Q<T> = { r: R<T> };
+type R<T> = { p: P<T>; value: T };
+type Uses = [P<void>, Q<void>, R<void>];
+      `,
+      errors: [
+        {
+          column: 16,
+          endColumn: 20,
+          endLine: 5,
+          line: 5,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+        {
+          column: 25,
+          endColumn: 29,
+          endLine: 5,
+          line: 5,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+        {
+          column: 34,
+          endColumn: 38,
+          endLine: 5,
+          line: 5,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+type Tree<T> = { children: Tree<T>[]; value: T };
+type VoidTree = Tree<void>;
+      `,
+      errors: [
+        {
+          column: 22,
+          endColumn: 26,
+          endLine: 3,
+          line: 3,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+type Json<T> = T | Json<T>[] | { [key: string]: Json<T> };
+type VoidJson = Json<void>;
+      `,
+      errors: [
+        {
+          column: 22,
+          endColumn: 26,
+          endLine: 3,
+          line: 3,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
     },
   ],
 });

@@ -46,6 +46,16 @@ interface PassedOn {
 }
 
 /**
+ * Once `void` is meaningful for a type parameter, nothing else about how it
+ * is used matters, so all such type parameters share one result.
+ */
+const meaningfulUses: TypeParameterUses = {
+  meaningful: true,
+  passedTo: new Set(),
+  thisParameter: false,
+};
+
+/**
  * Looks through the declarations of a type parameter for how it is used.
  * Once it finds a use that makes `void` meaningful, it stops looking, as
  * nothing else matters then.
@@ -58,6 +68,9 @@ export function getTypeParameterUses(
   let thisParameter = false;
   const passedTo = new Set<ts.Symbol | undefined>();
   const typeParameterType = checker.getDeclaredTypeOfSymbol(typeParameter);
+  // Inferring a return type has the checker check the function's body, so
+  // it waits until the syntax of every declaration turns out not to be enough.
+  const inferredReturnTypes: ts.SignatureDeclaration[] = [];
 
   /** Records a use, and returns whether to stop looking. */
   function use(position: Position): boolean {
@@ -268,8 +281,8 @@ export function getTypeParameterUses(
       if (visit(returnType, 'return')) {
         return true;
       }
-    } else if (hasInferredReturnType(node) && visitInferredReturnType(node)) {
-      return true;
+    } else if (hasInferredReturnType(node)) {
+      inferredReturnTypes.push(node);
     }
 
     const lastRequiredParameter = getLastRequiredParameter(node);
@@ -432,16 +445,14 @@ export function getTypeParameterUses(
     );
   }
 
-  for (const declaration of nullThrows(
-    typeParameter.getDeclarations(),
-    'Expected a type parameter symbol to have declarations.',
-  )) {
-    if (visit(getTypeParameterOwner(declaration), 'other')) {
-      break;
-    }
-  }
+  const found =
+    nullThrows(
+      typeParameter.getDeclarations(),
+      'Expected a type parameter symbol to have declarations.',
+    ).some(declaration => visit(getTypeParameterOwner(declaration), 'other')) ||
+    inferredReturnTypes.some(visitInferredReturnType);
 
-  return { meaningful, passedTo, thisParameter };
+  return found ? meaningfulUses : { meaningful, passedTo, thisParameter };
 }
 
 /**

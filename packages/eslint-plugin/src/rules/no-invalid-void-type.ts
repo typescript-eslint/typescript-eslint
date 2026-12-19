@@ -36,6 +36,58 @@ export type MessageIds =
   | 'invalidVoidNotReturnOrTypeArgument'
   | 'invalidVoidUnionConstituent';
 
+interface ProgramCaches {
+  /** Whether type parameters accept `void`, by the rule's options. */
+  readonly acceptingVoid: Map<string, Map<ts.Symbol, boolean>>;
+  /** How type parameters are used, which doesn't depend on the options. */
+  readonly uses: Map<ts.Symbol, TypeParameterUses>;
+}
+
+/**
+ * The files of a program share what the rule finds out about its type
+ * parameters. A program doesn't change: a new one replaces it when files
+ * change, and its caches go with it.
+ */
+const cachesByProgram = new WeakMap<ts.Program, ProgramCaches>();
+
+function getProgramCaches(
+  program: ts.Program,
+  optionsKey: string,
+): {
+  acceptingVoid: Map<ts.Symbol, boolean>;
+  uses: Map<ts.Symbol, TypeParameterUses>;
+} {
+  const caches = getOrCreate(cachesByProgram, program, (): ProgramCaches => ({
+    acceptingVoid: new Map(),
+    uses: new Map(),
+  }));
+
+  return {
+    acceptingVoid: getOrCreate(
+      caches.acceptingVoid,
+      optionsKey,
+      () => new Map<ts.Symbol, boolean>(),
+    ),
+    uses: caches.uses,
+  };
+}
+
+function getOrCreate<Key, Value>(
+  map: {
+    get(key: Key): Value | undefined;
+    set(key: Key, value: Value): unknown;
+  },
+  key: Key,
+  create: () => Value,
+): Value {
+  let value = map.get(key);
+  if (value == null) {
+    value = create();
+    map.set(key, value);
+  }
+  return value;
+}
+
 export default createRule<[Options], MessageIds>({
   name: 'no-invalid-void-type',
   meta: {
@@ -82,8 +134,13 @@ export default createRule<[Options], MessageIds>({
   create(context, [{ allow, allowAsThisParameter }]) {
     const services = getParserServices(context);
     const checker = services.program.getTypeChecker();
-    const typeParametersAcceptingVoid = new Map<ts.Symbol, boolean>();
-    const typeParameterUses = new Map<ts.Symbol, TypeParameterUses>();
+    const {
+      acceptingVoid: typeParametersAcceptingVoid,
+      uses: typeParameterUses,
+    } = getProgramCaches(
+      services.program,
+      JSON.stringify([allow, allowAsThisParameter]),
+    );
 
     const invalidGrandParents: AST_NODE_TYPES[] = [
       AST_NODE_TYPES.TSPropertySignature,
