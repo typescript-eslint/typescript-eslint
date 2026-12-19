@@ -71,7 +71,7 @@ export default createRule<
           checkIfStatements: {
             type: 'boolean',
             description:
-              'Whether to check `if` statements that could be an optional chain.',
+              'Check `if` statements that could be written as an optional chain.',
           },
           checkNumber: {
             type: 'boolean',
@@ -118,34 +118,43 @@ export default createRule<
 
     return defineRuleListener({
       IfStatement(node): void {
-        const statement =
+        if (!options.checkIfStatements || node.alternate) {
+          return;
+        }
+
+        const body =
           node.consequent.type === AST_NODE_TYPES.BlockStatement &&
           node.consequent.body.length === 1
             ? node.consequent.body[0]
             : node.consequent;
-        if (
-          !options.checkIfStatements ||
-          node.alternate ||
-          statement.type !== AST_NODE_TYPES.ExpressionStatement
-        ) {
+        if (body.type !== AST_NODE_TYPES.ExpressionStatement) {
           return;
         }
 
         // `if (foo) { foo.bar(); }` is equivalent to `foo && foo.bar();`
         const { newlySeenLogicals, operands } = gatherLogicalOperands(
-          {
-            left: node.test,
-            operator: '&&',
-            right: statement.expression,
-          },
+          { left: node.test, operator: '&&', right: body.expression },
           parserServices,
           context.sourceCode,
           options,
         );
         if (
-          operands.every(operand => operand.type === OperandValidity.Valid) &&
-          analyzeChain(context, parserServices, options, node, '&&', operands)
+          !operands.every(operand => operand.type === OperandValidity.Valid)
         ) {
+          return;
+        }
+
+        const foundChain = analyzeChain(
+          context,
+          parserServices,
+          options,
+          node,
+          '&&',
+          operands,
+        );
+
+        // otherwise, the test and body might still have smaller chains to report
+        if (foundChain) {
           for (const logical of newlySeenLogicals) {
             seenLogicals.add(logical);
           }

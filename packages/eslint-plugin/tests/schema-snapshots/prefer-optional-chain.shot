@@ -22,7 +22,7 @@
         "type": "boolean"
       },
       "checkIfStatements": {
-        "description": "Whether to check `if` statements that could be an optional chain.",
+        "description": "Check `if` statements that could be written as an optional chain.",
         "type": "boolean"
       },
       "checkNumber": {
@@ -59,7 +59,7 @@ type Options = [
     checkBigInt?: boolean;
     /** Check operands that are typed as `boolean` when inspecting "loose boolean" operands. */
     checkBoolean?: boolean;
-    /** Whether to check `if` statements that could be an optional chain. */
+    /** Check `if` statements that could be written as an optional chain. */
     checkIfStatements?: boolean;
     /** Check operands that are typed as `number` when inspecting "loose boolean" operands. */
     checkNumber?: boolean;

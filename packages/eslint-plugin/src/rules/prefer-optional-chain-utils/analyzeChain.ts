@@ -403,7 +403,8 @@ function getReportRange(
 }
 
 /**
- * Moves comments that aren't already in the chain to before it.
+ * Gets the code to replace an `if` statement with, given the code for its chain.
+ * Comments in call arguments are already in that code. Any others go before it.
  */
 function getIfStatementReplacement(
   sourceCode: SourceCode,
@@ -590,13 +591,19 @@ function getReportDescriptor(
     newCode = `!${newCode}`;
   }
 
-  let reportRange = getReportRange(chain, node.range, sourceCode);
-  if (node.type === AST_NODE_TYPES.IfStatement) {
-    newCode = getIfStatementReplacement(sourceCode, node, newCode);
-    reportRange = node.range;
-  }
+  const reportRange =
+    node.type === AST_NODE_TYPES.IfStatement
+      ? node.range
+      : getReportRange(chain, node.range, sourceCode);
 
   const fix: ReportFixFunction = fixer => {
+    if (node.type === AST_NODE_TYPES.IfStatement) {
+      return fixer.replaceText(
+        node,
+        getIfStatementReplacement(sourceCode, node, newCode),
+      );
+    }
+
     let unclosedParens = 0;
 
     const tokensInRange = sourceCode.getTokens(node, {
@@ -816,12 +823,12 @@ export function analyzeChain(
       }
     }
     const subChainFlat = subChain.flat();
-    if (
-      subChain.length + (lastChain ? 1 : 0) > 1 &&
-      // an `if` can only be replaced if all of its test and body are one chain
-      (node.type !== AST_NODE_TYPES.IfStatement ||
-        subChainFlat.length === chain.length)
-    ) {
+    const isChain = subChain.length + (lastChain ? 1 : 0) > 1;
+    // an `if` can only be replaced if its whole test and body are one chain
+    const canReplaceNode =
+      node.type !== AST_NODE_TYPES.IfStatement ||
+      subChainFlat.length === chain.length;
+    if (isChain && canReplaceNode) {
       foundChain = true;
       const maybeNullishNodes = lastChain
         ? subChainFlat.map(({ node }) => node)
