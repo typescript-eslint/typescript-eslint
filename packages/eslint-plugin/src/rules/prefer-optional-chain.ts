@@ -17,6 +17,7 @@ import {
   defineRuleListener,
 } from '../util';
 import { analyzeChain } from './prefer-optional-chain-utils/analyzeChain';
+import { analyzeIfStatement } from './prefer-optional-chain-utils/analyzeIfStatement';
 import { checkNullishAndReport } from './prefer-optional-chain-utils/checkNullishAndReport';
 import {
   gatherLogicalOperands,
@@ -83,6 +84,11 @@ export default createRule<
             description:
               'Check operands that are typed as `unknown` when inspecting "loose boolean" operands.',
           },
+          ignoreIfStatements: {
+            type: 'boolean',
+            description:
+              'Whether to ignore `if` statements whose only statement could be an optional chain.',
+          },
           requireNullish: {
             type: 'boolean',
             description:
@@ -102,6 +108,7 @@ export default createRule<
       checkNumber: true,
       checkString: true,
       checkUnknown: true,
+      ignoreIfStatements: true,
       requireNullish: false,
     },
   ],
@@ -111,13 +118,30 @@ export default createRule<
     const seenLogicals = new Set<TSESTree.LogicalExpression>();
 
     return defineRuleListener({
+      IfStatement(node): void {
+        if (options.ignoreIfStatements) {
+          return;
+        }
+
+        // the reported chain already covers any logical expressions in the test
+        for (const logical of analyzeIfStatement(
+          context,
+          parserServices,
+          options,
+          node,
+        )) {
+          seenLogicals.add(logical);
+        }
+      },
+
       'LogicalExpression[operator!="??"]'(node): void {
         if (seenLogicals.has(node)) {
           return;
         }
 
         const { newlySeenLogicals, operands } = gatherLogicalOperands(
-          node,
+          [node],
+          node.operator,
           parserServices,
           context.sourceCode,
           options,

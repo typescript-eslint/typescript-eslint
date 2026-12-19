@@ -42,7 +42,7 @@ type LastChainOperandForReport = Omit<LastChainOperand, 'yoda'> & {
   isYoda: boolean;
 };
 
-function includesType(
+export function includesType(
   parserServices: ParserServicesWithTypeInformation,
   node: TSESTree.Node,
   typeFlagIn: ts.TypeFlags,
@@ -152,7 +152,7 @@ type OperandAnalyzer = (
   index: number,
   chain: readonly ValidOperand[],
 ) => readonly [ValidOperand, ValidOperand] | readonly [ValidOperand] | null;
-const analyzeAndChainOperand: OperandAnalyzer = (
+export const analyzeAndChainOperand: OperandAnalyzer = (
   parserServices,
   operand,
   index,

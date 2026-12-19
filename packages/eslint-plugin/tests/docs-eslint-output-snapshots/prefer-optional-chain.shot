@@ -146,6 +146,48 @@ declare const thing: bigint;
 thing?.toString();
 
 Incorrect
+Options: { "ignoreIfStatements": false }
+
+declare const callback: (() => void) | undefined;
+declare const list: { items?: string[] } | undefined;
+
+if (callback) {
+~~~~~~~~~~~~~~~ Prefer using an optional chain expression instead, as it's more concise and easier to read.
+  callback();
+~~~~~~~~~~~~~
+}
+~
+
+if (list != null && list.items != null) {
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ Prefer using an optional chain expression instead, as it's more concise and easier to read.
+  list.items.push('item');
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+}
+~
+
+Correct
+Options: { "ignoreIfStatements": false }
+
+declare const callback: (() => void) | undefined;
+declare const callbacks: (() => void)[];
+declare const list: { items?: string[] } | undefined;
+
+callback?.();
+
+list?.items?.push('item');
+
+// The body doesn't use the checked value as part of a chain
+if (callback) {
+  callbacks.push(callback);
+}
+
+// The body has more than one statement
+if (list?.items) {
+  list.items.push('first');
+  list.items.push('second');
+}
+
+Incorrect
 Options: { "requireNullish": true }
 
 declare const thing1: string | null;

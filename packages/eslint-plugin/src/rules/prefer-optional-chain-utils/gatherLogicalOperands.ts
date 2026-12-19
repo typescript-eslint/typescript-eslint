@@ -145,8 +145,12 @@ function isValidFalseBooleanCheckType(
   return primitiveAndObjectParts.every(t => isTypeFlagSet(t, allowedFlags));
 }
 
+/**
+ * @param nodes Expressions to treat as though they were joined by `operator`.
+ */
 export function gatherLogicalOperands(
-  node: TSESTree.LogicalExpression,
+  nodes: readonly TSESTree.Expression[],
+  operator: TSESTree.LogicalExpression['operator'],
   parserServices: ParserServicesWithTypeInformation,
   sourceCode: Readonly<SourceCode>,
   options: PreferOptionalChainOptions,
@@ -155,7 +159,7 @@ export function gatherLogicalOperands(
   operands: Operand[];
 } {
   const result: Operand[] = [];
-  const { newlySeenLogicals, operands } = flattenLogicalOperands(node);
+  const { newlySeenLogicals, operands } = flattenLogicalOperands();
 
   for (const operand of operands) {
     const areMoreOperands = operand !== operands.at(-1);
@@ -213,7 +217,7 @@ export function gatherLogicalOperands(
           continue;
         }
 
-        if (operand.operator.startsWith('!') !== (node.operator === '||')) {
+        if (operand.operator.startsWith('!') !== (operator === '||')) {
           switch (operand.operator) {
             case '!=':
             case '==':
@@ -322,7 +326,7 @@ export function gatherLogicalOperands(
           (!areMoreOperands ||
             isValidFalseBooleanCheckType(
               operand.argument,
-              node.operator === '||',
+              operator === '||',
               parserServices,
               options,
             ))
@@ -349,7 +353,7 @@ export function gatherLogicalOperands(
           !areMoreOperands ||
           isValidFalseBooleanCheckType(
             operand,
-            node.operator === '&&',
+            operator === '&&',
             parserServices,
             options,
           )
@@ -394,19 +398,19 @@ export function gatherLogicalOperands(
   Note that this function purposely does not inspect mixed logical expressions
   like `foo || foo.bar && foo.bar.baz` - separate selector
   */
-  function flattenLogicalOperands(node: TSESTree.LogicalExpression): {
+  function flattenLogicalOperands(): {
     newlySeenLogicals: Set<TSESTree.LogicalExpression>;
     operands: TSESTree.Expression[];
   } {
     const operands: TSESTree.Expression[] = [];
-    const newlySeenLogicals = new Set<TSESTree.LogicalExpression>([node]);
+    const newlySeenLogicals = new Set<TSESTree.LogicalExpression>();
 
-    const stack: TSESTree.Expression[] = [node.right, node.left];
+    const stack: TSESTree.Expression[] = [...nodes].reverse();
     let current: TSESTree.Expression | undefined;
     while ((current = stack.pop())) {
       if (
         current.type === AST_NODE_TYPES.LogicalExpression &&
-        current.operator === node.operator
+        current.operator === operator
       ) {
         newlySeenLogicals.add(current);
         stack.push(current.right);
