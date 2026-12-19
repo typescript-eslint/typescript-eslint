@@ -18,6 +18,7 @@ Within `|` unions:
 - `never` is dropped from unions in any position except when in a return type position
 - primitive types such as `string` "override" any of their literal types such as `""`
 - array types such as `string[]` "override" any tuple types of their element type such as `[string]`
+- wider object types "override" narrower anonymous object types with the same shape
 
 Within `&` intersections:
 
@@ -26,6 +27,7 @@ Within `&` intersections:
 - literal types "override" any primitive types in an intersection
 - literal types such as `""` "override" any of their primitive types such as `string`
 - tuple types such as `[string]` "override" any array types of their element type such as `string[]`
+- narrower object types "override" wider anonymous object types with the same shape
 
 ## Examples
 
@@ -41,6 +43,7 @@ type UnionBooleanLiteral = boolean | false;
 type UnionNumberLiteral = number | 1;
 type UnionStringLiteral = string | 'foo';
 type UnionArrayTuple = string[] | [string];
+type UnionObjectLiteral = { a: string } | { a: 'foo' };
 
 type IntersectionAny = any & 'foo';
 type IntersectionUnknown = string & unknown;
@@ -50,6 +53,7 @@ type IntersectionBooleanLiteral = boolean & false;
 type IntersectionNumberLiteral = number & 1;
 type IntersectionStringLiteral = string & 'foo';
 type IntersectionArrayTuple = string[] & [string];
+type IntersectionObjectLiteral = { a: string } & { a: 'foo' };
 ```
 
 </TabItem>
@@ -64,6 +68,7 @@ type UnionBooleanLiteral = boolean;
 type UnionNumberLiteral = number;
 type UnionStringLiteral = string;
 type UnionArrayTuple = string[];
+type UnionObjectLiteral = { a: string };
 
 type IntersectionAny = any;
 type IntersectionUnknown = string;
@@ -73,6 +78,7 @@ type IntersectionBooleanLiteral = false;
 type IntersectionNumberLiteral = 1;
 type IntersectionStringLiteral = 'foo';
 type IntersectionArrayTuple = [string];
+type IntersectionObjectLiteral = { a: 'foo' };
 ```
 
 </TabItem>
@@ -80,7 +86,7 @@ type IntersectionArrayTuple = [string];
 
 ## Limitations
 
-This rule plays it safe and only works with bottom types, top types, comparing literal types to primitive types, and comparing tuple types to array types.
+This rule plays it safe and works with bottom types, top types, comparing literal types to primitive types, comparing tuple types to array types, and comparing anonymous object types with the same shape.
 
 ## When Not To Use It
 

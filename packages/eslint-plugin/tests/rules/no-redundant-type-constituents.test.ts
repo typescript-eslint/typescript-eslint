@@ -1,6 +1,9 @@
-import rule from '../../src/rules/no-redundant-type-constituents';
-import { createRuleTesterWithTypes } from '../RuleTester';
+import path from 'node:path';
 
+import rule from '../../src/rules/no-redundant-type-constituents';
+import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
+
+const rootDir = getFixturesRootDir();
 const ruleTester = createRuleTesterWithTypes();
 
 ruleTester.run('no-redundant-type-constituents', rule, {
@@ -159,6 +162,117 @@ type T = 'a' | 1 | 'b';
 type U = T & string;
     `,
     "declare function fn(): never | 'foo';",
+    'type T = { a: string } | { b: string };',
+    'type T = { a: string; b: number } | { a: string };',
+    'type T = { a: string; b: number } & { a: string };',
+    'type T = { a?: string } | { a: string };',
+    'type T = { a?: string } & { a: string };',
+    'type T = { [key: string]: string } | { a: string };',
+    'type T = { [key: string]: string } & { a: string };',
+    `
+type GetMethod = ({ a: 1; b: 2 } & { c: 3 }) | ({ a: 2; b: 2 } & { c: 3 });
+type T = { a: 1 | 2 } & GetMethod;
+    `,
+    `
+interface A {
+  a: 1;
+}
+interface B {
+  a: number;
+}
+type T = A | B;
+type U = A & B;
+    `,
+    `
+type A = { a: 1 };
+type T = A | { a: number };
+    `,
+    `
+type B = { a: number };
+type T = { a: 1 } & B;
+    `,
+    'type T = {} | { a: string };',
+    'type T = {} & { a: string };',
+    'type T = Record<string, never> | { a: string };',
+    `
+interface Empty {}
+type T = Empty | { a: string };
+type U = Empty & { a: string };
+    `,
+    'type T = object | { a: string };',
+    'type T = object & { a: string };',
+    'type T = (object & { a: number }) | { a: 1 };',
+    'type T = (() => void) | { (): void; a: string };',
+    'type T = (() => void) & { (): void; a: string };',
+    'type T = Function | { a: string };',
+    'type T = (new () => object) | { new (): object; a: string };',
+    'type T = { (): void; a: 1 } | { a: number };',
+    'type T = { new (): object; a: 1 } | { a: number };',
+    'type T = { a: 1 } | { a: 1 };',
+    'type T = { a: 1 } & { a: 1 };',
+    'type T = [1, 2] | [1, 2];',
+    'type T = number[] | { length: number };',
+    'type T = ({ a: 1 } & string) | { a: number };',
+    'type T = { readonly a: 1 } | { a: number };',
+    'type T = { readonly a: 1 } & { a: number };',
+    'type T = { readonly [k: string]: 1 } | { [k: string]: number };',
+    'type T = { readonly [k: string]: 1 } & { [k: string]: number };',
+    'type T = { [k: string]: 1 } | { [k: number]: number };',
+    'type X<T extends { a: number; b: string }> = T & { a: number };',
+    'type Y<T extends Record<string, number>> = T & { a?: number };',
+    'type Shape = { a: { b: 1; c: 1 } } | { a: { b: 1 } };',
+    'type Any = { a: any; b: 1 } | { a: string; b: number };',
+    'type Callable = { f: (x: string) => void } & { f: () => void };',
+    'type NestedIndex = { [k: string]: { b: 1; c: 1 } } | { [k: string]: { b: 1 } };',
+    'type NestedArray = { b: 1; c: 1 }[] | { b: 1 }[];',
+    'type NestedMixed = { a: { b: 1 } } | { a: string };',
+    `
+// #11787
+type T0 = number | T0[];
+type T1 = T0 | T0[];
+    `,
+    `
+// #11790
+export type TuiLooseUnion<U> =
+  | U
+  | (U extends string
+      ? Record<never, never> & string
+      : U extends number
+        ? Record<never, never> & number
+        : never);
+    `,
+    {
+      // #11800
+      code: `
+type T = string | undefined;
+type U = string | null;
+type V = { a: string } | { a: null };
+      `,
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(rootDir, 'unstrict'),
+        },
+      },
+    },
+    `
+// #11810
+export interface TypeA {
+  _id?: string;
+}
+export type TypeB = TypeA & { _id: string };
+function something(value: object | object[]) {
+  void value;
+}
+function mockFetch(body: ArrayBuffer | Error | object | string | null = null) {
+  void body;
+}
+    `,
+    `
+// #11811
+type Foo = Record<string, any>;
+type Bar = Foo & { bar?: string };
+type Baz = Bar & { baz?: string };
+    `,
     'type T = string[] | number[];',
     'type T = [string] | [number];',
     'type T = number[] | [string];',
@@ -1235,6 +1349,279 @@ type U = S & T & string & number;
           endLine: 4,
           line: 4,
           messageId: 'primitiveOverridden',
+        },
+      ],
+    },
+    {
+      code: 'type T = { a: 1 } | { a: number };',
+      errors: [
+        {
+          column: 10,
+          data: { container: 'union', typeName: '{ a: 1; }' },
+          endColumn: 18,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type T = { a: 1 } & { a: number };',
+      errors: [
+        {
+          column: 21,
+          data: { container: 'intersection', typeName: '{ a: number; }' },
+          endColumn: 34,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: `
+interface Wide {
+  a: number;
+}
+type T = Wide | { a: 1 };
+      `,
+      errors: [
+        {
+          column: 17,
+          data: { container: 'union', typeName: '{ a: 1; }' },
+          endColumn: 25,
+          endLine: 5,
+          line: 5,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: `
+interface Narrow {
+  a: 1;
+}
+type T = Narrow & { a: number };
+      `,
+      errors: [
+        {
+          column: 19,
+          data: { container: 'intersection', typeName: '{ a: number; }' },
+          endColumn: 32,
+          endLine: 5,
+          line: 5,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type T = ({ a: number } | string) | { a: 1 };',
+      errors: [
+        {
+          column: 37,
+          data: { container: 'union', typeName: '{ a: 1; }' },
+          endColumn: 45,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type T = { a: { b: 1 } } | { a: { b: number } };',
+      errors: [
+        {
+          column: 10,
+          data: { container: 'union', typeName: '{ a: { b: 1; }; }' },
+          endColumn: 25,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type T = { [key: string]: 1 } | { [key: string]: number };',
+      errors: [
+        {
+          column: 10,
+          data: { container: 'union', typeName: '{ [key: string]: 1; }' },
+          endColumn: 30,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type T = { [key: string]: 1 } & { [key: string]: number };',
+      errors: [
+        {
+          column: 33,
+          data: {
+            container: 'intersection',
+            typeName: '{ [key: string]: number; }',
+          },
+          endColumn: 58,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type T = { a?: 1 } | { a?: number };',
+      errors: [
+        {
+          column: 10,
+          data: { container: 'union', typeName: '{ a?: 1 | undefined; }' },
+          endColumn: 19,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type T = string[] | (string | number)[];',
+      errors: [
+        {
+          column: 10,
+          data: { container: 'union', typeName: 'string[]' },
+          endColumn: 18,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type T = string[] & (string | number)[];',
+      errors: [
+        {
+          column: 21,
+          data: { container: 'intersection', typeName: '(string | number)[]' },
+          endColumn: 40,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type T = [1, 2] | [number, number];',
+      errors: [
+        {
+          column: 10,
+          data: { container: 'union', typeName: '[1, 2]' },
+          endColumn: 16,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type T = [1, 2] & [number, number];',
+      errors: [
+        {
+          column: 19,
+          data: { container: 'intersection', typeName: '[number, number]' },
+          endColumn: 35,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type T = ({ a: 1 } & { b: 1 }) | { a: number; b: number };',
+      errors: [
+        {
+          column: 11,
+          data: { container: 'union', typeName: '{ a: 1; } & { b: 1; }' },
+          endColumn: 30,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type T = { a: 1; b: 1 } & ({ a: number } & { b: number });',
+      errors: [
+        {
+          column: 28,
+          data: {
+            container: 'intersection',
+            typeName: '{ a: number; } & { b: number; }',
+          },
+          endColumn: 57,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type Nested = { a: 1 } | ({ a: number } | { b: 1 });',
+      errors: [
+        {
+          column: 15,
+          data: { container: 'union', typeName: '{ a: 1; }' },
+          endColumn: 23,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: "type T = ({ a: string; b: number } | { a: string }) | { a: 'foo' };",
+      errors: [
+        {
+          column: 55,
+          data: { container: 'union', typeName: '{ a: "foo"; }' },
+          endColumn: 67,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type NestedSameShape = { a: { b: 1 } } | { a: { b: number } };',
+      errors: [
+        {
+          column: 24,
+          data: { container: 'union', typeName: '{ a: { b: 1; }; }' },
+          endColumn: 39,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: `
+interface RecursiveA {
+  next?: RecursiveA;
+  value: 1;
+}
+interface RecursiveB {
+  next?: RecursiveB;
+  value: number;
+}
+type T = { node: RecursiveA } | { node: RecursiveB };
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { container: 'union', typeName: '{ node: RecursiveA; }' },
+          endColumn: 30,
+          endLine: 10,
+          line: 10,
+          messageId: 'overridden',
         },
       ],
     },
