@@ -342,6 +342,90 @@ type Example = Mapper<void>;
     'type Example = PromiseLike<void>;',
     'declare function generate(): Generator<number, void, unknown>;',
     `
+declare function make<T>(): T & { tag: string };
+make<void>();
+    `,
+    `
+declare function emit<T>(
+  event: string,
+  payload: T,
+  options?: { once: boolean },
+): void;
+emit<void>('done');
+    `,
+    `
+declare function spread<T>(value: T, ...rest: string[]): void;
+spread<void>();
+    `,
+    `
+function retry<T>(value: T, attempts = 3) {}
+retry<void>(undefined);
+    `,
+    `
+declare function settle<T>(value: T | PromiseLike<T>): void;
+settle<void>();
+    `,
+    `
+type Handler<T> = (value: T) => string;
+type VoidHandler = Handler<void>;
+    `,
+    `
+function makeSetter<T>() {
+  return (value: T) => {};
+}
+const setVoid = makeSetter<void>();
+    `,
+    `
+function bound<T>(this: Window, value: T) {}
+type VoidBound = typeof bound<void>;
+    `,
+    `
+class Emitter<T> {
+  emit(value: T): void {}
+}
+type VoidEmitter = Emitter<void>;
+    `,
+    'declare function voidArray(args: void[]): void[];',
+    'function takesThings(...things: void[]): void {}',
+    'type ManyVoid = readonly void[];',
+    'function foo(arr: readonly void[]) {}',
+    `
+declare const promises: Promise<void>[];
+const combinedPromiseArray: Promise<void[]> = Promise.all(promises);
+    `,
+    `
+declare const promise1: Promise<void>;
+declare const promise2: Promise<void>;
+const combinedPromises: Promise<[void, void]> = Promise.all([
+  promise1,
+  promise2,
+]);
+    `,
+    'type Results = [first: void, second?: void];',
+    'type MaybeResult = [void?];',
+    'const arrowGeneric1 = <T = void,>(arg: T) => {};',
+    'declare function functionDeclaration1<T = void>(arg: T): void;',
+    `
+declare function useMutation<TData, TError, TVariables = void>(): {
+  mutate(variables: TVariables): void;
+};
+    `,
+    `
+declare function functionGeneric<T>(arg: T): void;
+functionGeneric<void>(undefined);
+    `,
+    `
+type Mutation<T> = {
+  mutate: (variables: T) => void;
+};
+declare const mutation: Mutation<void>;
+    `,
+    `
+declare function load<T>(id: string): Promise<T>;
+declare function load<T>(id: string, value: T): void;
+load<void>('id', undefined);
+    `,
+    `
 type Missing = typeof missing<void>;
     `,
     `
@@ -571,6 +655,132 @@ interface Emitter<T = void> {
   invalid: [
     {
       code: `
+declare function printArg<T = void>(arg: T, label: string): void;
+      `,
+      errors: [
+        {
+          column: 31,
+          endColumn: 35,
+          endLine: 2,
+          line: 2,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+interface Box<T = void> {
+  value: T;
+}
+      `,
+      errors: [
+        {
+          column: 19,
+          endColumn: 23,
+          endLine: 2,
+          line: 2,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+declare function maybe<T>(value?: T): void;
+maybe<void>();
+      `,
+      errors: [
+        {
+          column: 7,
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+class Field<T> {
+  set value(value: T) {}
+}
+type VoidField = Field<void>;
+      `,
+      errors: [
+        {
+          column: 24,
+          endColumn: 28,
+          endLine: 5,
+          line: 5,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+declare function pair<T>(first: T, second: string): void;
+pair<void>(undefined, 'second');
+      `,
+      errors: [
+        {
+          column: 6,
+          endColumn: 10,
+          endLine: 3,
+          line: 3,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+declare function merge<T>(value: T & object): void;
+type VoidMerge = typeof merge<void>;
+      `,
+      errors: [
+        {
+          column: 31,
+          endColumn: 35,
+          endLine: 3,
+          line: 3,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+function makeMerge<T>() {
+  return (value: T & object) => {};
+}
+const mergeVoid = makeMerge<void>();
+      `,
+      errors: [
+        {
+          column: 29,
+          endColumn: 33,
+          endLine: 5,
+          line: 5,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+function makeOptional<T>() {
+  return (value?: T) => {};
+}
+const optionalVoid = makeOptional<void>();
+      `,
+      errors: [
+        {
+          column: 35,
+          endColumn: 39,
+          endLine: 5,
+          line: 5,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
 function label<T>(value: T, text: string) {
   return { first: text, second: text };
 }
@@ -597,10 +807,10 @@ class Fluent {
     return this;
   }
 }
-function connect<T>(value: T) {
+function connect<T>(value: T, name: string) {
   return (box: Box<T>, sink: Sink<T>, label: string) => new Fluent();
 }
-connect<void>(undefined);
+connect<void>(undefined, 'name');
       `,
       errors: [
         {
@@ -616,7 +826,10 @@ connect<void>(undefined);
       code: `
 class Counter<T> {
   count = 0;
-  constructor(readonly value: T) {}
+  constructor(
+    readonly value: T,
+    readonly label: string,
+  ) {}
 }
 type VoidCounter = Counter<void>;
       `,
@@ -624,8 +837,8 @@ type VoidCounter = Counter<void>;
         {
           column: 28,
           endColumn: 32,
-          endLine: 6,
-          line: 6,
+          endLine: 9,
+          line: 9,
           messageId: 'invalidVoidForTypeParameter',
         },
       ],
@@ -727,7 +940,10 @@ describe<void>(undefined, 'nothing');
     {
       code: `
 class Store<T> {
-  constructor(private value: T) {}
+  constructor(
+    private value: T,
+    private label: string,
+  ) {}
   has() {
     return this.value !== undefined;
   }
@@ -738,8 +954,8 @@ type VoidStore = Store<void>;
         {
           column: 24,
           endColumn: 28,
-          endLine: 8,
-          line: 8,
+          endLine: 11,
+          line: 11,
           messageId: 'invalidVoidForTypeParameter',
         },
       ],
@@ -778,13 +994,6 @@ type VoidStore = Store<void>;
           line: 1,
           messageId: 'invalidVoidNotReturnOrTypeArgument',
         },
-        {
-          column: 41,
-          endColumn: 45,
-          endLine: 1,
-          line: 1,
-          messageId: 'invalidVoidForTypeParameter',
-        },
       ],
     },
     {
@@ -808,13 +1017,6 @@ type VoidStore = Store<void>;
           endLine: 1,
           line: 1,
           messageId: 'invalidVoidNotReturnOrTypeArgument',
-        },
-        {
-          column: 44,
-          endColumn: 48,
-          endLine: 1,
-          line: 1,
-          messageId: 'invalidVoidForTypeParameter',
         },
       ],
     },
@@ -840,87 +1042,6 @@ type VoidStore = Store<void>;
           line: 1,
           messageId: 'invalidVoidNotReturnOrTypeArgument',
         },
-        {
-          column: 56,
-          endColumn: 60,
-          endLine: 1,
-          line: 1,
-          messageId: 'invalidVoidForTypeParameter',
-        },
-      ],
-    },
-    {
-      code: 'const arrowGeneric1 = <T = void,>(arg: T) => {};',
-      errors: [
-        {
-          column: 28,
-          endColumn: 32,
-          endLine: 1,
-          line: 1,
-          messageId: 'invalidVoidForTypeParameter',
-        },
-      ],
-    },
-    {
-      code: 'declare function functionDeclaration1<T = void>(arg: T): void;',
-      errors: [
-        {
-          column: 43,
-          endColumn: 47,
-          endLine: 1,
-          line: 1,
-          messageId: 'invalidVoidForTypeParameter',
-        },
-      ],
-    },
-    {
-      code: `
-declare function useMutation<TData, TError, TVariables = void>(): {
-  mutate(variables: TVariables): void;
-};
-      `,
-      errors: [
-        {
-          column: 58,
-          endColumn: 62,
-          endLine: 2,
-          line: 2,
-          messageId: 'invalidVoidForTypeParameter',
-        },
-      ],
-    },
-    {
-      code: `
-declare function functionGeneric<T>(arg: T): void;
-functionGeneric<void>(undefined);
-      `,
-      errors: [
-        {
-          column: 17,
-          endColumn: 21,
-          endLine: 3,
-          line: 3,
-          messageId: 'invalidVoidForTypeParameter',
-        },
-      ],
-    },
-    {
-      code: 'declare function voidArray(args: void[]): void[];',
-      errors: [
-        {
-          column: 34,
-          endColumn: 38,
-          endLine: 1,
-          line: 1,
-          messageId: 'invalidVoidNotReturnOrTypeArgument',
-        },
-        {
-          column: 43,
-          endColumn: 47,
-          endLine: 1,
-          line: 1,
-          messageId: 'invalidVoidNotReturnOrTypeArgument',
-        },
       ],
     },
     {
@@ -941,18 +1062,6 @@ functionGeneric<void>(undefined);
         {
           column: 14,
           endColumn: 18,
-          endLine: 1,
-          line: 1,
-          messageId: 'invalidVoidNotReturnOrTypeArgument',
-        },
-      ],
-    },
-    {
-      code: 'function takesThings(...things: void[]): void {}',
-      errors: [
-        {
-          column: 33,
-          endColumn: 37,
           endLine: 1,
           line: 1,
           messageId: 'invalidVoidNotReturnOrTypeArgument',
@@ -1156,30 +1265,6 @@ type ConditionalType<T> = {
       ],
     },
     {
-      code: 'type ManyVoid = readonly void[];',
-      errors: [
-        {
-          column: 26,
-          endColumn: 30,
-          endLine: 1,
-          line: 1,
-          messageId: 'invalidVoidNotReturnOrTypeArgument',
-        },
-      ],
-    },
-    {
-      code: 'function foo(arr: readonly void[]) {}',
-      errors: [
-        {
-          column: 28,
-          endColumn: 32,
-          endLine: 1,
-          line: 1,
-          messageId: 'invalidVoidNotReturnOrTypeArgument',
-        },
-      ],
-    },
-    {
       code: 'type invalidVoidUnion = void | Map<string, number>;',
       errors: [
         {
@@ -1298,21 +1383,6 @@ class SomeClass {
           endLine: 1,
           line: 1,
           messageId: 'invalidVoidUnionConstituent',
-        },
-      ],
-    },
-    {
-      code: `
-declare const promises: Promise<void>[];
-const combinedPromiseArray: Promise<void[]> = Promise.all(promises);
-      `,
-      errors: [
-        {
-          column: 37,
-          endColumn: 41,
-          endLine: 3,
-          line: 3,
-          messageId: 'invalidVoidNotReturnOrTypeArgument',
         },
       ],
     },
@@ -1502,23 +1572,6 @@ type Result = A<void>;
     },
     {
       code: `
-type Mutation<T> = {
-  mutate: (variables: T) => void;
-};
-declare const mutation: Mutation<void>;
-      `,
-      errors: [
-        {
-          column: 34,
-          endColumn: 38,
-          endLine: 5,
-          line: 5,
-          messageId: 'invalidVoidForTypeParameter',
-        },
-      ],
-    },
-    {
-      code: `
 type WithThis<T> = {
   execute(this: T): string;
 };
@@ -1563,22 +1616,6 @@ type Example = IsString<void>;
     },
     {
       code: `
-declare function load<T>(id: string): Promise<T>;
-declare function load<T>(id: string, value: T): void;
-load<void>('id', undefined);
-      `,
-      errors: [
-        {
-          column: 6,
-          endColumn: 10,
-          endLine: 4,
-          line: 4,
-          messageId: 'invalidVoidForTypeParameter',
-        },
-      ],
-    },
-    {
-      code: `
 declare class Box<T> {}
 new Box<void>();
       `,
@@ -1597,6 +1634,76 @@ new Box<void>();
 
 ruleTester.run('no-invalid-void-type with allow', rule, {
   valid: [
+    {
+      code: `
+type Container<T> = { value: T };
+type Wrapper<T> = Container<T>;
+type Result = Wrapper<void>;
+      `,
+      options: [{ allow: ['Container'] }],
+    },
+    {
+      code: `
+type Container<T = void> = { value: T };
+      `,
+      options: [{ allow: ['Container'] }],
+    },
+    {
+      code: `
+type Container<T> = { value: T };
+type Wrapper<T = void> = Container<T>;
+      `,
+      options: [{ allow: ['Container'] }],
+    },
+    {
+      code: `
+type Maybe<T> = T | null;
+type Result = { value: Maybe<void> };
+      `,
+      options: [{ allow: ['Maybe'] }],
+    },
+    {
+      code: `
+type Id<T> = T;
+type Result = { value: Id<void> };
+      `,
+      options: [{ allow: ['Id'] }],
+    },
+    {
+      code: `
+declare const api: { send: <T>(value: T, label: string) => void };
+api.send<void>(undefined, 'label');
+      `,
+      options: [{ allow: ['send'] }],
+    },
+    {
+      code: `
+declare const UI: { Show: <T>(props: { value: T }) => null };
+const element = <UI.Show<void> value={undefined} />;
+      `,
+      languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+      options: [{ allow: ['Show'] }],
+    },
+    {
+      code: `
+declare namespace Vendor {
+  const take: <T>(arg: T, label: string) => void;
+}
+import takeIt = Vendor.take;
+takeIt<void>(undefined, 'label');
+      `,
+      options: [{ allow: [{ from: 'file', name: 'take' }] }],
+    },
+    {
+      code: `
+interface Factory {
+  <T>(value: T, label: string): void;
+}
+declare const make: Factory;
+make<void>(undefined, 'label');
+      `,
+      options: [{ allow: ['Factory'] }],
+    },
     {
       code: `
 type Container<T> = {
@@ -1623,7 +1730,7 @@ type Result = Container<void>;
       code: `
 declare module 'mutation-library' {
   export function useMutation<TVariables>(): {
-    mutate(variables: TVariables): void;
+    mutate(variables: TVariables, options: { retry: boolean }): void;
   };
 }
 declare const library: typeof import('mutation-library');
@@ -1643,8 +1750,8 @@ library.useMutation<void>();
     },
     {
       code: `
-declare function take<T>(arg: T): void;
-take<void>(undefined);
+declare function take<T>(arg: T, label: string): void;
+take<void>(undefined, 'label');
       `,
       options: [{ allow: ['take'] }],
     },
@@ -1657,8 +1764,12 @@ new Box<void>();
     },
     {
       code: `
-declare function tag<T>(strings: TemplateStringsArray, value: T): string;
-tag<void>\`\${undefined}\`;
+declare function tag<T>(
+  strings: TemplateStringsArray,
+  value: T,
+  label: string,
+): string;
+tag<void>\`\${undefined}\${'label'}\`;
       `,
       options: [{ allow: ['tag'] }],
     },
@@ -1690,16 +1801,16 @@ const element = <Show<void> value={undefined} />;
     },
     {
       code: `
-declare function take<T>(arg: T): void;
+declare function take<T>(arg: T, label: string): void;
 const takeVoid = take<void>;
       `,
       options: [{ allow: ['take'] }],
     },
     {
       code: `
-declare function take<T>(arg: T): void;
+declare function take<T>(arg: T, label: string): void;
 const alias = take;
-alias<void>(undefined);
+alias<void>(undefined, 'label');
       `,
       options: [{ allow: ['alias'] }],
     },
@@ -1735,6 +1846,201 @@ type Result = Container<void>;
     },
   ],
   invalid: [
+    {
+      code: `
+declare class Base<T> {
+  value: T;
+}
+class Derived extends Base<void> {}
+      `,
+      errors: [
+        {
+          column: 28,
+          endColumn: 32,
+          endLine: 5,
+          line: 5,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+      options: [{ allow: ['Other'] }],
+    },
+    {
+      code: `
+declare class Base<T> {
+  value: T;
+}
+const Derived = class extends Base<void> {};
+      `,
+      errors: [
+        {
+          column: 36,
+          endColumn: 40,
+          endLine: 5,
+          line: 5,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+      options: [{ allow: ['Other'] }],
+    },
+    {
+      code: `
+declare function tag<T>(
+  strings: TemplateStringsArray,
+  value: T,
+  label: string,
+): string;
+tag<void>\`\${undefined}\${'label'}\`;
+      `,
+      errors: [
+        {
+          column: 5,
+          endColumn: 9,
+          endLine: 7,
+          line: 7,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+      options: [{ allow: ['Other'] }],
+    },
+    {
+      code: `
+declare function take<T>(arg: T, label: string): void;
+take<void>(undefined, 'label');
+      `,
+      errors: [
+        {
+          column: 6,
+          endColumn: 10,
+          endLine: 3,
+          line: 3,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+      options: [{ allow: [{ from: 'lib', name: 'take' }] }],
+    },
+    {
+      code: `
+declare function getTake(): <T>(arg: T, label: string) => void;
+getTake()<void>(undefined, 'label');
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 15,
+          endLine: 3,
+          line: 3,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+      options: [{ allow: ['getTake'] }],
+    },
+    {
+      code: `
+declare function Show<T>(props: { value: T }): null;
+const element = <Show<void> value={undefined} />;
+      `,
+      errors: [
+        {
+          column: 23,
+          endColumn: 27,
+          endLine: 3,
+          line: 3,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+      languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+      options: [{ allow: ['Other'] }],
+    },
+    {
+      code: `
+declare namespace Lib {
+  type Container<T> = { value: T };
+}
+type Result = Lib.Container<void>;
+      `,
+      errors: [
+        {
+          column: 29,
+          endColumn: 33,
+          endLine: 5,
+          line: 5,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+      options: [{ allow: ['Other'] }],
+    },
+    {
+      code: `
+interface Holder<T> {
+  value: T;
+}
+class VoidHolder implements Holder<void> {
+  value = undefined;
+}
+      `,
+      errors: [
+        {
+          column: 36,
+          endColumn: 40,
+          endLine: 5,
+          line: 5,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+      options: [{ allow: ['Other'] }],
+    },
+    {
+      code: `
+interface Holder<T> {
+  value: T;
+}
+interface VoidHolder extends Holder<void> {}
+      `,
+      errors: [
+        {
+          column: 37,
+          endColumn: 41,
+          endLine: 5,
+          line: 5,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+      options: [{ allow: ['Other'] }],
+    },
+    {
+      code: `
+declare function take<T>(arg: T, label: string): void;
+type TakeVoid = typeof take<void>;
+      `,
+      errors: [
+        {
+          column: 29,
+          endColumn: 33,
+          endLine: 3,
+          line: 3,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+      options: [{ allow: ['Other'] }],
+    },
+    {
+      code: `
+export interface Box<T> {
+  value: T;
+}
+export type VoidBox = import('./file').Box<void>;
+      `,
+      errors: [
+        {
+          column: 44,
+          endColumn: 48,
+          endLine: 5,
+          line: 5,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+      options: [{ allow: ['Other'] }],
+    },
     {
       code: `
 type Container<T> = {
@@ -1773,8 +2079,8 @@ type Result = Container<void>;
     },
     {
       code: `
-declare function take<T>(arg: T): void;
-declare function other<T>(arg: T): void;
+declare function take<T>(arg: T, label: string): void;
+declare function other<T>(arg: T, label: string): void;
 const takeVoid = take<void>;
       `,
       errors: [
@@ -1793,6 +2099,63 @@ const takeVoid = take<void>;
 
 ruleTester.run('no-invalid-void-type with JSDoc type parameters', rule, {
   valid: [
+    {
+      code: `
+import { makeSetter } from './templates';
+const setVoid = makeSetter<void>();
+      `,
+      languageOptions: jsDocLanguageOptions,
+    },
+    {
+      code: `
+import { makeVariadic } from './templates';
+const variadic = makeVariadic<void>();
+      `,
+      languageOptions: jsDocLanguageOptions,
+    },
+    {
+      code: `
+import { withLogger } from './templates';
+withLogger<void>(undefined);
+      `,
+      languageOptions: jsDocLanguageOptions,
+    },
+    {
+      code: `
+import { makeBox } from './templates';
+makeBox<void>(undefined);
+      `,
+      languageOptions: jsDocLanguageOptions,
+    },
+    {
+      code: `
+import { notify } from './templates';
+notify<void>(undefined);
+      `,
+      languageOptions: jsDocLanguageOptions,
+    },
+    {
+      code: `
+import type { Setter } from './templates';
+type VoidSetter = Setter<void>;
+      `,
+      languageOptions: jsDocLanguageOptions,
+    },
+    {
+      code: `
+import type { Untyped } from './templates';
+type VoidUntyped = Untyped<void>;
+      `,
+      languageOptions: jsDocLanguageOptions,
+    },
+    {
+      code: `
+import { tagged } from './templates';
+tagged<void>(undefined, 'label');
+      `,
+      languageOptions: jsDocLanguageOptions,
+      options: [{ allow: ['tagged'] }],
+    },
     {
       code: `
 import { same } from './templates';
@@ -1830,6 +2193,89 @@ type VoidGetter = Getter<void>;
     },
   ],
   invalid: [
+    {
+      code: `
+import { makeBoxReader } from './templates';
+const readVoidBox = makeBoxReader<void>();
+      `,
+      errors: [
+        {
+          column: 35,
+          endColumn: 39,
+          endLine: 3,
+          line: 3,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+      languageOptions: jsDocLanguageOptions,
+      // Native backends don't expose the declarations of JSDoc `@typedef`s.
+      skip: isNativeBackend,
+    },
+    {
+      code: `
+import { maybe } from './templates';
+maybe<void>();
+      `,
+      errors: [
+        {
+          column: 7,
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+      languageOptions: jsDocLanguageOptions,
+    },
+    {
+      code: `
+import { maybeTyped } from './templates';
+maybeTyped<void>();
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 16,
+          endLine: 3,
+          line: 3,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+      languageOptions: jsDocLanguageOptions,
+    },
+    {
+      skip: isNativeBackend,
+      code: `
+import type { MaybeSetter } from './templates';
+type VoidSetter = MaybeSetter<void>;
+      `,
+      errors: [
+        {
+          column: 31,
+          endColumn: 35,
+          endLine: 3,
+          line: 3,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+      languageOptions: jsDocLanguageOptions,
+    },
+    {
+      code: `
+import { tagged } from './templates';
+tagged<void>(undefined, 'label');
+      `,
+      errors: [
+        {
+          column: 8,
+          endColumn: 12,
+          endLine: 3,
+          line: 3,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+      languageOptions: jsDocLanguageOptions,
+    },
     {
       skip: isNativeBackend,
       code: `

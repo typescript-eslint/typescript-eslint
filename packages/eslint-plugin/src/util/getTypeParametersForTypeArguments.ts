@@ -150,7 +150,7 @@ function getTypeParametersFromSignatures(
  * Gets the type parameters a declaration declares, which JavaScript files
  * declare with JSDoc `@template` tags.
  */
-function getDeclaredTypeParameters(
+export function getDeclaredTypeParameters(
   declaration:
     | ts.ClassLikeDeclaration
     | ts.InterfaceDeclaration

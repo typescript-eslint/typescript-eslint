@@ -21,8 +21,13 @@ A `void` type argument is allowed if the type parameter receiving it is:
 
 - Used in a return type, such as `T` in `type Callback<T> = () => T`, other than in the parameters of a function type within that return type
 - Used as the element type of an array or tuple type, such as `T` in `type List<T> = { items: T[] }`, because `T[]` is `Array<T>`
+- The type of a function's last required parameter, or a member of a union that is, such as `T` in `type Handler<T> = (value: T, options?: Options) => void`, because callers may leave out a trailing `void` argument
 - Passed on as a type argument or a default to another type parameter that allows `void`, such as `T` in `type Task<T> = Callback<T>`
+- Declared by a type or function listed in the [`allow` option](#allow)
 - The type of a `this` parameter, if the [`allowAsThisParameter` option](#allowasthisparameter) is enabled
+
+A parameter is the last required one if every parameter after it is optional, has a default value, or is a rest parameter.
+Optional parameters, setter parameters and intersections such as `T & object` don't count, since `void` doesn't make them any more optional.
 
 One such use is enough, even if the type parameter is also used elsewhere, such as in a parameter type.
 The same check applies to `void` as a type parameter default, such as `<T = void>`.
@@ -33,6 +38,7 @@ The rule also follows:
 - The branch a conditional type takes when its checked type is `void`, such as the false branch of `T extends string ? () => T : T`
 - Type parameters declared with JSDoc `@template` tags in JavaScript files
 - Type arguments of `typeof` queries and `import()` types, such as `typeof make<void>`
+- `void` as the element type of an array or tuple type, such as `void[]` or `[void, void]`
 
 :::info[Migration from `allowInGenericTypeArguments`]
 
@@ -52,7 +58,7 @@ type PossibleValues = string | number | void;
 type MorePossibleValues = string | ((number & any) | (string | void));
 
 function logSomething(thing: void) {}
-function printArg<T = void>(arg: T) {}
+function printArg<T = void>(arg: T, label: string) {}
 
 interface Interface {
   lambda: () => void;
@@ -66,8 +72,8 @@ class MyClass {
 type Container<T> = { value: T };
 type VoidContainer = Container<void>;
 
-declare function log<T>(value: T): string;
-log<void>(undefined);
+declare function log<T>(value: T, label: string): string;
+log<void>(undefined, 'label');
 ```
 
 </TabItem>
@@ -89,6 +95,11 @@ type VoidCallback = Callback<void>;
 
 declare function logAndReturn<T>(value: T): T;
 logAndReturn<void>(undefined);
+
+declare function resolve<T>(value: T, options?: { delay: number }): void;
+resolve<void>();
+
+type Results = void[];
 ```
 
 </TabItem>
@@ -103,9 +114,11 @@ logAndReturn<void>(undefined);
 Some APIs use a `void` type argument for a type parameter that is not used in a return type, such as to mark a parameter as unused. This option allows `void` type arguments for such types and functions. See [the issue that proposed this option](https://github.com/typescript-eslint/typescript-eslint/issues/8113).
 
 This option takes the shared [`TypeOrValueSpecifier` format](/packages/type-utils/type-or-value-specifier).
-For type arguments in a type, such as `Mutation<void>`, the specifier is matched against the type.
-For type arguments of a call, `new` expression, tagged template, JSX element, class `extends` clause, or instantiation expression, the specifier is matched against the type or the name of the value receiving them.
-A type parameter that passes `void` on to an allowed type is not itself allowed.
+A specifier allows `void` for the type parameters that a type alias, interface, class or function matching it declares, such as the type alias `Maybe` in `type Maybe<T> = T | null`, including as a type parameter default.
+It also allows `void` type arguments that the type, or the name of the value, receiving them matches, such as the import `run` in `import { mutate as run } from 'library'`.
+Specifiers are matched by name and by where the type or value is declared, so `{ "from": "package", "name": "mutate", "package": "library" }` matches `mutate` from `library` under any name.
+
+A type parameter that passes `void` on to an allowed type parameter is allowed too, such as `T` in `type MyMutation<T> = Mutation<T>` with `Mutation` allowed.
 
 Examples of code for this rule with:
 
@@ -120,7 +133,7 @@ Examples of code for this rule with:
 
 ```ts option='{"allow":[{"from":"file","name":"Mutation"}]}'
 interface Query<TVariables> {
-  fetch(variables: TVariables): Promise<string>;
+  fetch(variables: TVariables, options: FetchOptions): Promise<string>;
 }
 
 type VoidQuery = Query<void>;
@@ -131,10 +144,13 @@ type VoidQuery = Query<void>;
 
 ```ts option='{"allow":[{"from":"file","name":"Mutation"}]}'
 interface Mutation<TVariables> {
-  mutate(variables: TVariables): Promise<string>;
+  mutate(variables: TVariables, options: MutateOptions): Promise<string>;
 }
 
 type VoidMutation = Mutation<void>;
+
+type MyMutation<TVariables> = Mutation<TVariables>;
+type VoidMyMutation = MyMutation<void>;
 ```
 
 </TabItem>
@@ -158,7 +174,7 @@ Examples of code for this rule with `{ allowAsThisParameter: true }`:
 ```ts option='{ "allowAsThisParameter": true }'
 function doThing(thing: void) {}
 
-type Handler<T> = (value: T) => string;
+type Handler<T> = (value: T, label: string) => string;
 type VoidHandler = Handler<void>;
 ```
 
@@ -186,6 +202,9 @@ Everything within a return type counts as used in it, other than the parameters 
 Types such as `Generator<T, TReturn>` only use some type parameters in properties of their methods' return types, so a type parameter used in `(): Box<T>` allows `void` even if `Box` only uses its type parameter in a property.
 
 The rule doesn't report a `void` type argument when it can't tell which type parameter receives it, such as when the type or function can't be found.
+
+Whether a parameter may be left out is decided by its declaration: `?`, a default value, `...`, or a JSDoc `[name]` or `{T=}` type.
+A parameter whose type merely includes `undefined` still counts as required.
 
 On the experimental native TypeScript backends, JSDoc `@typedef` and `@callback` types in JavaScript files aren't analyzed, so `void` type arguments for them aren't reported.
 

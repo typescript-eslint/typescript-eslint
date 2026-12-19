@@ -7,8 +7,8 @@ type MorePossibleValues = string | ((number & any) | (string | void));
 
 function logSomething(thing: void) {}
                              ~~~~ void is only valid as a return type or a type argument.
-function printArg<T = void>(arg: T) {}
-                      ~~~~ void is only valid for a type parameter that is used in a return type or an array or tuple type.
+function printArg<T = void>(arg: T, label: string) {}
+                      ~~~~ void is only valid for a type parameter that is used in a return type, an array or tuple type, or as the type of a last required parameter.
 
 interface Interface {
   lambda: () => void;
@@ -23,11 +23,11 @@ class MyClass {
 
 type Container<T> = { value: T };
 type VoidContainer = Container<void>;
-                               ~~~~ void is only valid for a type parameter that is used in a return type or an array or tuple type.
+                               ~~~~ void is only valid for a type parameter that is used in a return type, an array or tuple type, or as the type of a last required parameter.
 
-declare function log<T>(value: T): string;
-log<void>(undefined);
-    ~~~~ void is only valid for a type parameter that is used in a return type or an array or tuple type.
+declare function log<T>(value: T, label: string): string;
+log<void>(undefined, 'label');
+    ~~~~ void is only valid for a type parameter that is used in a return type, an array or tuple type, or as the type of a last required parameter.
 
 Correct
 
@@ -47,24 +47,32 @@ type VoidCallback = Callback<void>;
 declare function logAndReturn<T>(value: T): T;
 logAndReturn<void>(undefined);
 
+declare function resolve<T>(value: T, options?: { delay: number }): void;
+resolve<void>();
+
+type Results = void[];
+
 Incorrect
 Options: {"allow":[{"from":"file","name":"Mutation"}]}
 
 interface Query<TVariables> {
-  fetch(variables: TVariables): Promise<string>;
+  fetch(variables: TVariables, options: FetchOptions): Promise<string>;
 }
 
 type VoidQuery = Query<void>;
-                       ~~~~ void is only valid for a type parameter that is used in a return type or an array or tuple type.
+                       ~~~~ void is only valid for a type parameter that is used in a return type, an array or tuple type, or as the type of a last required parameter.
 
 Correct
 Options: {"allow":[{"from":"file","name":"Mutation"}]}
 
 interface Mutation<TVariables> {
-  mutate(variables: TVariables): Promise<string>;
+  mutate(variables: TVariables, options: MutateOptions): Promise<string>;
 }
 
 type VoidMutation = Mutation<void>;
+
+type MyMutation<TVariables> = Mutation<TVariables>;
+type VoidMyMutation = MyMutation<void>;
 
 Incorrect
 Options: { "allowAsThisParameter": true }
@@ -72,9 +80,9 @@ Options: { "allowAsThisParameter": true }
 function doThing(thing: void) {}
                         ~~~~ void is only valid as a return type, a type argument, or the type of a `this` parameter.
 
-type Handler<T> = (value: T) => string;
+type Handler<T> = (value: T, label: string) => string;
 type VoidHandler = Handler<void>;
-                           ~~~~ void is only valid for a type parameter that is used in a return type, an array or tuple type, or as the type of a `this` parameter.
+                           ~~~~ void is only valid for a type parameter that is used in a return type, an array or tuple type, or as the type of a last required parameter or a `this` parameter.
 
 Correct
 Options: { "allowAsThisParameter": true }

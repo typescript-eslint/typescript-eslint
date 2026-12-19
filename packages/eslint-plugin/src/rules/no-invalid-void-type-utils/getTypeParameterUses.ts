@@ -3,7 +3,12 @@ import * as ts from 'typescript';
 
 import type { TSNodeWithTypeArguments } from '../../util';
 
-import { getTypeParametersForTypeArguments, nullThrows } from '../../util';
+import {
+  findLastIndex,
+  getDeclaredTypeParameters,
+  getTypeParametersForTypeArguments,
+  nullThrows,
+} from '../../util';
 
 /**
  * How a type parameter is used, as far as passing `void` to it goes.
@@ -11,7 +16,9 @@ import { getTypeParametersForTypeArguments, nullThrows } from '../../util';
 export interface TypeParameterUses {
   /**
    * Whether `void` is meaningful for the type parameter whatever the rule's
-   * options are: it is used in a return type, or as an array or tuple element.
+   * options are: it is used in a return type, as an array or tuple element, or
+   * as the type of a required last parameter, which callers may then leave
+   * out.
    */
   readonly meaningful: boolean;
   /**
@@ -24,13 +31,14 @@ export interface TypeParameterUses {
 }
 
 /**
- * Where a type is used: in a return type, as an array or tuple element,
- * passed on to a type parameter, or anywhere else. Everything in a return
+ * Where a type is used: in a return type, as an array or tuple element, as
+ * the type of the last required parameter of a function, passed on to a type
+ * parameter, or anywhere else. Everything in a return
  * type is used in it, other than the parameters of function types: types
  * such as `Generator<T, TReturn>` only use some of their type parameters in
  * properties of their methods' return types.
  */
-type Position = 'element' | 'other' | 'return' | PassedOn;
+type Position = 'element' | 'other' | 'parameter' | 'return' | PassedOn;
 
 interface PassedOn {
   /** Gets the type parameter the type is passed on to. */
@@ -88,8 +96,12 @@ export function getTypeParameterUses(
       return visit(node.type, position);
     }
 
-    if (ts.isUnionTypeNode(node) || ts.isIntersectionTypeNode(node)) {
+    if (ts.isUnionTypeNode(node)) {
       return node.types.some(type => visit(type, position));
+    }
+
+    if (ts.isIntersectionTypeNode(node)) {
+      return node.types.some(type => visit(type, inIntersection(position)));
     }
 
     if (ts.isConditionalTypeNode(node)) {
@@ -260,22 +272,21 @@ export function getTypeParameterUses(
       return true;
     }
 
+    const lastRequiredParameter = getLastRequiredParameter(node);
     for (const parameter of node.parameters) {
       const type = parameter.type ?? getJSDocType(parameter);
       if (!type) {
         continue;
       }
 
-      if (
-        ts.isIdentifier(parameter.name) &&
-        parameter.name.text === 'this' &&
-        isTypeParameter(type)
-      ) {
+      if (isThisParameter(parameter) && isTypeParameter(type)) {
         thisParameter = true;
         continue;
       }
 
-      if (visit(type, 'other')) {
+      if (
+        visit(type, parameter === lastRequiredParameter ? 'parameter' : 'other')
+      ) {
         return true;
       }
     }
@@ -315,13 +326,19 @@ export function getTypeParameterUses(
 
     const nested = position === 'return' ? 'return' : 'other';
 
-    if (tsutils.isUnionType(type) || tsutils.isIntersectionType(type)) {
+    if (tsutils.isUnionType(type)) {
       return type.types.some(part => visitType(part, position, visited));
+    }
+
+    if (tsutils.isIntersectionType(type)) {
+      return type.types.some(part =>
+        visitType(part, inIntersection(position), visited),
+      );
     }
 
     const aliasDeclaration = type.aliasSymbol
       ?.getDeclarations()
-      ?.find(ts.isTypeAliasDeclaration);
+      ?.find(isTypeAliasDeclarationLike);
     if (aliasDeclaration && type.aliasTypeArguments) {
       return type.aliasTypeArguments.some((typeArgument, index) =>
         visitType(
@@ -331,7 +348,7 @@ export function getTypeParameterUses(
             : {
                 getTypeParameter: () =>
                   getSymbolOfTypeParameter(
-                    aliasDeclaration.typeParameters?.[index],
+                    getDeclaredTypeParameters(aliasDeclaration)?.[index],
                   ),
               },
           visited,
@@ -366,13 +383,20 @@ export function getTypeParameterUses(
       ...type.getCallSignatures(),
       ...type.getConstructSignatures(),
     ]) {
+      const parameters = signature.getParameters();
+      const lastRequired = findLastIndex(
+        parameters,
+        parameter => !isOptionalParameterSymbol(parameter),
+      );
       if (
         visitType(signature.getReturnType(), 'return', visited) ||
-        signature
-          .getParameters()
-          .some(parameter =>
-            visitType(checker.getTypeOfSymbol(parameter), 'other', visited),
-          )
+        parameters.some((parameter, index) =>
+          visitType(
+            checker.getTypeOfSymbol(parameter),
+            index === lastRequired ? 'parameter' : 'other',
+            visited,
+          ),
+        )
       ) {
         return true;
       }
@@ -389,24 +413,22 @@ export function getTypeParameterUses(
    * Visits what declares a type parameter declared with a JSDoc `@template`
    * tag in a JavaScript file.
    */
-  function visitJSDocTemplateTag(node: ts.JSDocTemplateTag): boolean {
-    // `@template` tags are tags of JSDoc comments, rather than of type
-    // literals in them.
-    const jsDoc = node.parent as ts.JSDoc;
-
-    // A comment with a `@typedef` or `@callback` tag declares a type with
-    // its `@template` tags; any other declares what the comment is on.
-    const typeTag = jsDoc.tags?.find(
-      tag => ts.isJSDocTypedefTag(tag) || ts.isJSDocCallbackTag(tag),
-    );
-
-    return visit(typeTag ?? jsDoc.parent, 'other');
-  }
-
   function visitJSDocSignature(node: ts.JSDocSignature): boolean {
-    return (
-      (node.type != null && visit(node.type, 'return')) ||
-      node.parameters.some(parameter => visit(parameter, 'other'))
+    if (node.type != null && visit(node.type, 'return')) {
+      return true;
+    }
+
+    const lastRequired = findLastIndex(
+      node.parameters,
+      parameter => !isOptionalJSDocParameterTag(parameter),
+    );
+    return node.parameters.some(
+      (parameter, index) =>
+        parameter.typeExpression != null &&
+        visit(
+          parameter.typeExpression.type,
+          index === lastRequired ? 'parameter' : 'other',
+        ),
     );
   }
 
@@ -414,16 +436,115 @@ export function getTypeParameterUses(
     typeParameter.getDeclarations(),
     'Expected a type parameter symbol to have declarations.',
   )) {
-    if (
-      ts.isJSDocTemplateTag(declaration.parent)
-        ? visitJSDocTemplateTag(declaration.parent)
-        : visit(declaration.parent, 'other')
-    ) {
+    if (visit(getTypeParameterOwner(declaration), 'other')) {
       break;
     }
   }
 
   return { meaningful, passedTo, thisParameter };
+}
+
+/**
+ * Gets the declaration that declares a type parameter, such as the function
+ * or type alias it's a type parameter of. In JavaScript files, a JSDoc
+ * `@template` tag declares a type parameter of the `@typedef` or `@callback`
+ * in the same comment, or else of what the comment is on.
+ */
+export function getTypeParameterOwner(declaration: ts.Declaration): ts.Node {
+  const owner = declaration.parent;
+  if (!ts.isJSDocTemplateTag(owner)) {
+    return owner;
+  }
+
+  // `@template` tags are tags of JSDoc comments, rather than of type literals
+  // in them.
+  const jsDoc = owner.parent as ts.JSDoc;
+  return (
+    jsDoc.tags?.find(
+      tag => ts.isJSDocTypedefTag(tag) || ts.isJSDocCallbackTag(tag),
+    ) ?? jsDoc.parent
+  );
+}
+
+/**
+ * Callers may leave out a parameter of type `void`, but not one of an
+ * intersection of `void` and another type.
+ */
+function inIntersection(position: Position): Position {
+  return position === 'parameter' ? 'other' : position;
+}
+
+function isThisParameter(node: ts.ParameterDeclaration): boolean {
+  return ts.isIdentifier(node.name) && node.name.text === 'this';
+}
+
+/**
+ * Gets the parameter after which every parameter may be left out. Callers may
+ * leave it out too when its type is `void`, other than a setter's.
+ */
+function getLastRequiredParameter(
+  node: ts.SignatureDeclaration,
+): ts.ParameterDeclaration | undefined {
+  if (ts.isSetAccessorDeclaration(node)) {
+    return undefined;
+  }
+
+  return node.parameters[
+    findLastIndex(
+      node.parameters,
+      parameter =>
+        !isThisParameter(parameter) && !isOptionalParameter(parameter),
+    )
+  ];
+}
+
+/** Whether callers may leave out a parameter whatever its type is. */
+function isOptionalParameter(node: ts.ParameterDeclaration): boolean {
+  return (
+    node.questionToken != null ||
+    node.initializer != null ||
+    node.dotDotDotToken != null ||
+    (isInJavaScriptFile(node) &&
+      ts.getJSDocParameterTags(node).some(isOptionalJSDocParameterTag))
+  );
+}
+
+function isOptionalParameterSymbol(symbol: ts.Symbol): boolean {
+  const declaration = symbol.valueDeclaration;
+
+  // The rest parameter TypeScript gives JavaScript functions that use
+  // `arguments` has no declaration.
+  if (!declaration) {
+    return true;
+  }
+
+  // `@param` tags declare the parameters of JSDoc `@callback`s, which are
+  // visited as type aliases when they have type parameters.
+  return ts.isParameter(declaration) && isOptionalParameter(declaration);
+}
+
+/**
+ * Whether a declaration declares a type alias, as JSDoc `@typedef` and
+ * `@callback` tags do in JavaScript files.
+ */
+function isTypeAliasDeclarationLike(
+  declaration: ts.Declaration,
+): declaration is
+  ts.JSDocCallbackTag | ts.JSDocTypedefTag | ts.TypeAliasDeclaration {
+  return (
+    ts.isTypeAliasDeclaration(declaration) ||
+    ts.isJSDocTypedefTag(declaration) ||
+    ts.isJSDocCallbackTag(declaration)
+  );
+}
+
+/** Whether a JSDoc `@param` tag is for an optional parameter: `[name]` or `{T=}`. */
+function isOptionalJSDocParameterTag(tag: ts.JSDocParameterTag): boolean {
+  return (
+    tag.isBracketed ||
+    (tag.typeExpression != null &&
+      ts.isJSDocOptionalType(tag.typeExpression.type))
+  );
 }
 
 type NodeWithTypeArguments = {
