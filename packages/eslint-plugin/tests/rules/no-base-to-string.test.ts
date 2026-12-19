@@ -936,7 +936,111 @@ const partial: Partial<HasToString> = {};
     `
 declare const value: object;
 const asserted = value as { toString(): string };
+    `,
+    {
+      code: `
+declare const value: object;
 const satisfied = value satisfies { toString(): string };
+      `,
+      dependencyConstraints: { typescript: '4.9' },
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+export class Declared implements Stringable {}
+      `,
+      filename: 'definition.d.ts',
+    },
+    `
+interface Stringable {
+  toString(): string;
+}
+declare const value: [string, object];
+const tuple: [Stringable, object] = value;
+    `,
+    `
+function unconstrained<T>(value: T) {
+  const other: T = value;
+}
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+function unconstrained<T>(value: T) {
+  const other: Stringable = value;
+}
+    `,
+    `
+type Nested = (Nested | object)[];
+declare const value: Nested;
+const nested: Nested = value;
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+type Source = (Source | string)[];
+type Target = (Stringable | Target)[];
+declare const value: Source;
+const nested: Target = value;
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+declare const value: [string, object];
+// @ts-expect-error
+const tuple: [Stringable] = value;
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+declare function accept<T extends [Stringable, object]>(value: T): void;
+declare const value: [string, object];
+accept<[Stringable, object]>(value);
+    `,
+    `
+declare function accept<T extends unknown[]>(...values: T): void;
+declare const value: object;
+accept(value);
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+declare function accept<T extends Stringable>(text: T): void;
+declare const value: object;
+// @ts-expect-error
+accept('text', value);
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+declare function accept<T extends Stringable>(text: T, other: object): void;
+declare const value: object;
+accept('text', value);
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+function returnsNothing(): Stringable | void {
+  return;
+}
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+function* yieldsNothing(): Generator<Stringable | undefined> {
+  yield;
+  yield* ['text'];
+}
     `,
     `
 interface Stringable {
@@ -3186,7 +3290,7 @@ async function awaited(): Promise<Stringable> {
           data: {
             certainty: 'will',
             name: 'value',
-            type: 'PromiseLike<Stringable> | Stringable',
+            type: 'Stringable',
           },
           endColumn: 15,
           endLine: 7,
@@ -3747,6 +3851,240 @@ const label = <Label text={{}} />;
         },
       ],
       filename: 'react.tsx',
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+function constrained<T extends object>(value: T) {
+  const other: Stringable = value;
+}
+      `,
+      errors: [
+        {
+          column: 29,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 34,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: (object | string)[];
+const values: Stringable[] = value;
+      `,
+      errors: [
+        {
+          column: 30,
+          data: { certainty: 'may', name: 'value', type: 'Stringable[]' },
+          endColumn: 35,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: (object | string)[];
+const values: Stringable[] | undefined = value;
+      `,
+      errors: [
+        {
+          column: 42,
+          data: {
+            certainty: 'may',
+            name: 'value',
+            type: 'Stringable[] | undefined',
+          },
+          endColumn: 47,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+const other: Stringable & { extra?: string } = value;
+      `,
+      errors: [
+        {
+          column: 48,
+          data: {
+            certainty: 'will',
+            name: 'value',
+            type: 'Stringable & { extra?: string | undefined; }',
+          },
+          endColumn: 53,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: { first: string } & { second: string };
+const other: Stringable = value;
+      `,
+      errors: [
+        {
+          column: 27,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 32,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+type Source = (Source | object)[];
+type Target = (Stringable | Target)[];
+declare const value: Source;
+const nested: Target = value;
+      `,
+      errors: [
+        {
+          column: 24,
+          data: { certainty: 'may', name: 'value', type: 'Target' },
+          endColumn: 29,
+          endLine: 8,
+          line: 8,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+let first: Stringable;
+let second: object;
+let third: object;
+first = second = third = value;
+      `,
+      errors: [
+        {
+          column: 26,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 31,
+          endLine: 9,
+          line: 9,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+declare let current: object | undefined;
+const other: Stringable = (current ||= value);
+      `,
+      errors: [
+        {
+          column: 28,
+          data: {
+            certainty: 'will',
+            name: 'current ||= value',
+            type: 'Stringable',
+          },
+          endColumn: 45,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+declare const texts: string[];
+declare function accept<T extends Stringable>(text: T, ...rest: string[]): void;
+accept(value, ...texts);
+      `,
+      errors: [
+        {
+          column: 8,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 13,
+          endLine: 8,
+          line: 8,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+const values: (Stringable | undefined)[] = [, value];
+      `,
+      errors: [
+        {
+          column: 47,
+          data: {
+            certainty: 'will',
+            name: 'value',
+            type: 'Stringable | undefined',
+          },
+          endColumn: 52,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+interface Empty {}
+class Both implements Empty, Stringable {}
+      `,
+      errors: [
+        {
+          column: 30,
+          data: { certainty: 'will', type: 'Stringable' },
+          endColumn: 40,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringImplements',
+        },
+      ],
     },
   ],
 });

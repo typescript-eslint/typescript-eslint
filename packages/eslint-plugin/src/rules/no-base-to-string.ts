@@ -672,6 +672,15 @@ export default createRule<Options, MessageIds>({
       }
     }
 
+    // Values returned from async functions are contextually typed as `T | PromiseLike<T>`
+    function getDisplayedTargetType(type: ts.Type) {
+      return tsutils
+        .unionConstituents(type)
+        .some(part => part.getSymbol()?.name === 'PromiseLike')
+        ? (checker.getAwaitedType(type) ?? type)
+        : type;
+    }
+
     function checkAssignedValue(
       node: TSESTree.Expression,
       targetTypeGetters: TargetTypeGetter[],
@@ -713,7 +722,7 @@ export default createRule<Options, MessageIds>({
           messageId: 'baseToStringAssignment',
           data: {
             name: context.sourceCode.getText(node),
-            type: checker.typeToString(targetType),
+            type: checker.typeToString(getDisplayedTargetType(targetType)),
             certainty,
           },
         });
