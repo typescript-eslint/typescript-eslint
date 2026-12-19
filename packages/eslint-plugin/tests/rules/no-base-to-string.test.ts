@@ -869,6 +869,211 @@ String(x);
 declare const x: any;
 '' += x;
     `,
+    `
+declare const foo: { a: string; toString(): string };
+function acceptsA(obj: { a: string; toString(): string }) {
+  return \`\${obj}\`;
+}
+acceptsA(foo);
+    `,
+    `
+class HasToString {
+  toString() {
+    return 'value';
+  }
+}
+declare function log(value: { toString(): string }): void;
+log(new HasToString());
+    `,
+    `
+class Base {
+  toString() {
+    return 'base';
+  }
+}
+class Derived extends Base {}
+const value: { toString(): string } = new Derived();
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+interface Named extends Stringable {
+  name: string;
+}
+declare const named: Named;
+const value: Stringable = named;
+    `,
+    `
+declare function log(value: { toString(): string }): void;
+log('text');
+log(1);
+log(true);
+log([1, 2]);
+log(() => {});
+log(/regex/);
+log(new Error('error'));
+    `,
+    `
+declare const value: object;
+const asObject: Object = value;
+const asEmpty: {} = value;
+const asUnknown: unknown = value;
+const asObjectType: object = value;
+    `,
+    `
+declare const value: object;
+const either: { toString(): string } | object = value;
+    `,
+    `
+class HasToString {
+  toString() {
+    return 'value';
+  }
+}
+const partial: Partial<HasToString> = {};
+    `,
+    `
+declare const value: object;
+const asserted = value as { toString(): string };
+const satisfied = value satisfies { toString(): string };
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+declare const condition: boolean;
+const branch = (condition ? value : value) as Stringable;
+const list = [value, ...[value]] as Stringable[];
+const nested = { inner: value } as { inner: Stringable };
+const angled = <Stringable>(value ?? value);
+    `,
+    `
+declare const value: any;
+const fromAny: { toString(): string } = value;
+    `,
+    `
+declare const value: object;
+const unannotated = value;
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+abstract class Abstract implements Stringable {}
+declare class Declared implements Stringable {}
+class Base {
+  toString() {
+    return '';
+  }
+}
+class Extended extends Base implements Stringable {}
+    `,
+    `
+declare namespace Ambient {
+  interface Stringable {
+    toString(): string;
+  }
+  class Implemented implements Stringable {}
+}
+declare module 'ambient' {
+  interface Stringable {
+    toString(): string;
+  }
+  export class Implemented implements Stringable {}
+}
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+declare const strings: string[];
+declare function logAll(...values: Stringable[]): void;
+const fromStrings: Stringable = ['text', ...strings];
+logAll(...strings);
+    `,
+    `
+class Custom {
+  toString() {
+    return 'custom';
+  }
+}
+declare const custom: Custom;
+declare const rest: [{ a?: number }];
+declare function takesTuple(...values: [Custom, { a?: number }]): void;
+takesTuple(custom, ...rest);
+const fromTupleSpread: [Custom, { a?: number }] = [custom, ...rest];
+    `,
+    `
+class Custom {
+  toString() {
+    return 'custom';
+  }
+}
+declare const source: [{ a?: number }, { a?: number }, Custom];
+declare function takesTrailing(...values: [...{ a?: number }[], Custom]): void;
+takesTrailing(...source);
+const trailing: [...{ a?: number }[], Custom] = source;
+    `,
+    `
+class Custom {
+  toString() {
+    return 'custom';
+  }
+}
+declare const promise: Promise<Custom>;
+async function* generator(): AsyncGenerator<{ toString(): string }> {
+  yield promise;
+}
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+declare const value: Stringable;
+declare const condition: boolean;
+declare function sideEffect(): void;
+async function* generator(): AsyncGenerator<Stringable> {
+  yield condition ? Promise.resolve(value) : value;
+  yield value || Promise.resolve(value);
+  yield (sideEffect(), Promise.resolve(value));
+}
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+class Merged implements Stringable {}
+interface Merged extends Stringable {}
+    `,
+    `
+declare function generic<T>(value: T): void;
+generic({ a: 1 });
+    `,
+    `
+declare const values: { a: string }[];
+const objects: object[] = values;
+const tuple: [object] = [{ a: 'a' }];
+    `,
+    `
+const callback: (value: { toString(): string }) => void = (value: object) => {};
+    `,
+    `
+class Holder {
+  value = { a: 1 };
+}
+    `,
+    `
+const sum: { toString(): string } = 1 + 2;
+    `,
+    {
+      code: `
+declare function Label(props: { text: { toString(): string } }): null;
+const label = <Label text="text" />;
+      `,
+      filename: 'react.tsx',
+    },
   ],
   invalid: [
     {
@@ -2602,6 +2807,946 @@ declare const x: Mapped;
           messageId: 'baseToString',
         },
       ],
+    },
+    {
+      code: `
+declare const foo: { a: string };
+function acceptsA(obj: { a: string; toString(): string }) {
+  return \`\${obj}\`;
+}
+acceptsA(foo);
+      `,
+      errors: [
+        {
+          column: 10,
+          data: {
+            certainty: 'will',
+            name: 'foo',
+            type: '{ a: string; toString(): string; }',
+          },
+          endColumn: 13,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+class Plain {}
+declare function log(value: { toString(): string }): void;
+log(new Plain());
+      `,
+      errors: [
+        {
+          column: 5,
+          data: {
+            certainty: 'will',
+            name: 'new Plain()',
+            type: '{ toString(): string; }',
+          },
+          endColumn: 16,
+          endLine: 4,
+          line: 4,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+declare class Logger {
+  constructor(value: { toLocaleString(): string });
+}
+new Logger({});
+      `,
+      errors: [
+        {
+          column: 12,
+          data: {
+            certainty: 'will',
+            name: '{}',
+            type: '{ toLocaleString(): string; }',
+          },
+          endColumn: 14,
+          endLine: 5,
+          line: 5,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: { a: string };
+declare function generic<T extends Stringable>(value: T): void;
+generic(value);
+      `,
+      errors: [
+        {
+          column: 9,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 14,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: { a: string };
+declare function generic<T extends Stringable>(...values: T[]): void;
+generic(value);
+      `,
+      errors: [
+        {
+          column: 9,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 14,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: { a: string };
+declare function tag<T extends Stringable>(
+  strings: TemplateStringsArray,
+  value: T,
+): void;
+tag\`\${value}\`;
+      `,
+      errors: [
+        {
+          column: 7,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 12,
+          endLine: 10,
+          line: 10,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+const declared: Stringable = value;
+      `,
+      errors: [
+        {
+          column: 30,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 35,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+let assigned: Stringable | undefined;
+assigned = value;
+      `,
+      errors: [
+        {
+          column: 12,
+          data: {
+            certainty: 'will',
+            name: 'value',
+            type: 'Stringable | undefined',
+          },
+          endColumn: 17,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+let assigned: Stringable | undefined;
+assigned ??= value;
+      `,
+      errors: [
+        {
+          column: 14,
+          data: {
+            certainty: 'will',
+            name: 'value',
+            type: 'Stringable | undefined',
+          },
+          endColumn: 19,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+const property: { inner: Stringable } = { inner: value };
+      `,
+      errors: [
+        {
+          column: 50,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 55,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+const empty: Stringable = {};
+      `,
+      errors: [
+        {
+          column: 27,
+          data: { certainty: 'will', name: '{}', type: 'Stringable' },
+          endColumn: 29,
+          endLine: 5,
+          line: 5,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+interface Named extends Stringable {
+  name: string;
+}
+const named: Named = { name: 'named' };
+      `,
+      errors: [
+        {
+          column: 22,
+          data: { certainty: 'will', name: "{ name: 'named' }", type: 'Named' },
+          endColumn: 39,
+          endLine: 8,
+          line: 8,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+class Plain {}
+const fromLiteral: Stringable[] = [new Plain()];
+      `,
+      errors: [
+        {
+          column: 36,
+          data: { certainty: 'will', name: 'new Plain()', type: 'Stringable' },
+          endColumn: 47,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+class Plain {}
+declare const plains: Plain[];
+const fromSpread: Stringable[] = [...plains];
+      `,
+      errors: [
+        {
+          column: 38,
+          data: { certainty: 'will', name: 'plains', type: 'Stringable[]' },
+          endColumn: 44,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+class Plain {}
+declare const plains: Plain[];
+const fromArray: readonly Stringable[] = plains;
+      `,
+      errors: [
+        {
+          column: 42,
+          data: {
+            certainty: 'will',
+            name: 'plains',
+            type: 'readonly Stringable[]',
+          },
+          endColumn: 48,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+class Plain {}
+declare const pair: [Plain, string];
+const fromTuple: [Stringable, string] = pair;
+      `,
+      errors: [
+        {
+          column: 41,
+          data: {
+            certainty: 'will',
+            name: 'pair',
+            type: '[Stringable, string]',
+          },
+          endColumn: 45,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+function returned(): Stringable {
+  return value;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 15,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+async function awaited(): Promise<Stringable> {
+  return value;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          data: {
+            certainty: 'will',
+            name: 'value',
+            type: 'PromiseLike<Stringable> | Stringable',
+          },
+          endColumn: 15,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+const arrow = (): Stringable => value;
+      `,
+      errors: [
+        {
+          column: 33,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 38,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+function* generator(): Generator<Stringable> {
+  yield value;
+}
+      `,
+      errors: [
+        {
+          column: 9,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 14,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+function withDefault(param: Stringable = value) {}
+      `,
+      errors: [
+        {
+          column: 42,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 47,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+const { destructured = value }: { destructured?: Stringable } = {};
+      `,
+      errors: [
+        {
+          column: 24,
+          data: {
+            certainty: 'will',
+            name: 'value',
+            type: 'Stringable | undefined',
+          },
+          endColumn: 29,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const maybe: object | string;
+const union: string | Stringable = maybe;
+      `,
+      errors: [
+        {
+          column: 36,
+          data: {
+            certainty: 'may',
+            name: 'maybe',
+            type: 'string | Stringable',
+          },
+          endColumn: 41,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+declare const condition: boolean;
+const branches: Stringable = condition ? 'text' : value;
+      `,
+      errors: [
+        {
+          column: 51,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 56,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+declare const condition: boolean;
+const logical: Stringable = condition && value;
+      `,
+      errors: [
+        {
+          column: 42,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 47,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+declare function sideEffect(): void;
+const sequence: Stringable = (sideEffect(), value);
+      `,
+      errors: [
+        {
+          column: 45,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 50,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+class Holder {
+  property: Stringable = value;
+}
+      `,
+      errors: [
+        {
+          column: 26,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 31,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: object;
+const withValueOf: { valueOf(): unknown } = value;
+      `,
+      errors: [
+        {
+          column: 45,
+          data: {
+            certainty: 'will',
+            name: 'value',
+            type: '{ valueOf(): unknown; }',
+          },
+          endColumn: 50,
+          endLine: 3,
+          line: 3,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+declare const condition: boolean;
+declare function generic<T extends Stringable>(value: T): void;
+generic(condition ? 'text' : value);
+      `,
+      errors: [
+        {
+          column: 30,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 35,
+          endLine: 8,
+          line: 8,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+declare const fallback: Stringable;
+declare function generic<T extends Stringable>(value: T): void;
+generic(fallback ?? value);
+      `,
+      errors: [
+        {
+          column: 21,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 26,
+          endLine: 8,
+          line: 8,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+declare function sideEffect(): void;
+declare function generic<T extends Stringable>(value: T): void;
+generic((sideEffect(), value));
+      `,
+      errors: [
+        {
+          column: 24,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 29,
+          endLine: 8,
+          line: 8,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+let assigned: Stringable;
+declare function log(value: Stringable): void;
+log((assigned = value));
+      `,
+      errors: [
+        {
+          column: 17,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 22,
+          endLine: 8,
+          line: 8,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+let assigned: object;
+declare function log(value: Stringable): void;
+log((assigned = value));
+      `,
+      errors: [
+        {
+          column: 17,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 22,
+          endLine: 8,
+          line: 8,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+class Plain {}
+declare function log(value: Stringable): void;
+log([new Plain()]);
+      `,
+      errors: [
+        {
+          column: 5,
+          data: {
+            certainty: 'will',
+            name: '[new Plain()]',
+            type: 'Stringable',
+          },
+          endColumn: 18,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+class Plain {}
+declare const plains: Plain[];
+const joined: Stringable = [...plains];
+      `,
+      errors: [
+        {
+          column: 28,
+          data: { certainty: 'will', name: '[...plains]', type: 'Stringable' },
+          endColumn: 39,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+class Plain {}
+declare const plains: Plain[];
+declare function logAll(...values: Stringable[]): void;
+logAll(...plains);
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { certainty: 'will', name: 'plains', type: 'Stringable[]' },
+          endColumn: 17,
+          endLine: 8,
+          line: 8,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const promise: Promise<object>;
+async function* generator(): AsyncGenerator<Stringable> {
+  yield promise;
+}
+      `,
+      errors: [
+        {
+          column: 9,
+          data: { certainty: 'will', name: 'promise', type: 'Stringable' },
+          endColumn: 16,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare function logAll(values: readonly Stringable[]): void;
+logAll([{}] as const);
+      `,
+      errors: [
+        {
+          column: 9,
+          data: { certainty: 'will', name: '{}', type: 'Stringable' },
+          endColumn: 11,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare function logAll(values: readonly Stringable[]): void;
+logAll([{}]!);
+      `,
+      errors: [
+        {
+          column: 9,
+          data: { certainty: 'will', name: '{}', type: 'Stringable' },
+          endColumn: 11,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+async function* generator(): AsyncGenerator<Stringable[]> {
+  yield [{}];
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { certainty: 'will', name: '{}', type: 'Stringable' },
+          endColumn: 12,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare function sideEffect(): void;
+async function* generator(): AsyncGenerator<Stringable> {
+  yield (sideEffect(), {});
+}
+      `,
+      errors: [
+        {
+          column: 24,
+          data: { certainty: 'will', name: '{}', type: 'Stringable' },
+          endColumn: 26,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+const asserted: readonly Stringable[] = <const>[{}];
+      `,
+      errors: [
+        {
+          column: 49,
+          data: { certainty: 'will', name: '{}', type: 'Stringable' },
+          endColumn: 51,
+          endLine: 5,
+          line: 5,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+class Implemented implements Stringable {}
+      `,
+      errors: [
+        {
+          column: 30,
+          data: { certainty: 'will', type: 'Stringable' },
+          endColumn: 40,
+          endLine: 5,
+          line: 5,
+          messageId: 'baseToStringImplements',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+const Expression = class implements Stringable {
+  value = 1;
+};
+      `,
+      errors: [
+        {
+          column: 37,
+          data: { certainty: 'will', type: 'Stringable' },
+          endColumn: 47,
+          endLine: 5,
+          line: 5,
+          messageId: 'baseToStringImplements',
+        },
+      ],
+    },
+    {
+      code: `
+declare function Label(props: { text: { toString(): string } }): null;
+const label = <Label text={{}} />;
+      `,
+      errors: [
+        {
+          column: 28,
+          data: {
+            certainty: 'will',
+            name: '{}',
+            type: '{ toString(): string; }',
+          },
+          endColumn: 30,
+          endLine: 3,
+          line: 3,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+      filename: 'react.tsx',
     },
   ],
 });
