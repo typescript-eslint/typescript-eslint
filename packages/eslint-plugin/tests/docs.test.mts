@@ -109,6 +109,10 @@ const eslintOutputSnapshotFolder = path.join(
   'docs-eslint-output-snapshots',
 );
 
+afterAll(() => {
+  tseslintParser.clearCaches();
+});
+
 describe('Validating rule docs', () => {
   beforeAll(async () => {
     await fs.mkdir(eslintOutputSnapshotFolder, { recursive: true });
