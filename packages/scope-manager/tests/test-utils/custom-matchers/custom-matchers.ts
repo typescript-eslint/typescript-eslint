@@ -186,6 +186,7 @@ const DEFAULT_PARSER_OPTIONS = {
   range: true,
 } as const satisfies TSESTreeOptions;
 
+/* eslint-disable @typescript-eslint/no-unsafe-callback */
 expect.extend({
   toHaveDeclaredVariables(
     code: string,
@@ -276,3 +277,4 @@ expect.extend({
     };
   },
 });
+/* eslint-enable @typescript-eslint/no-unsafe-callback */

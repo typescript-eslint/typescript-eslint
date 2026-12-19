@@ -1,6 +1,6 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
-import { AST_NODE_TYPES } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, ASTUtils } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
@@ -11,6 +11,7 @@ import {
   getParserServices,
   isParenlessArrowFunction,
   isRestParameterDeclaration,
+  isTypeAnyType,
 } from '../util';
 
 export type MessageIds =
@@ -74,10 +75,6 @@ export default createRule<[], MessageIds>({
     const isTypeScriptFile = /\.[cm]?tsx?$/.test(context.filename);
     const reported = new Set<TSESTree.Node>();
 
-    function isAnyType(type: ts.Type): boolean {
-      return tsutils.isTypeFlagSet(type, ts.TypeFlags.Any);
-    }
-
     function isTopType(type: ts.Type): boolean {
       return tsutils.isTypeFlagSet(
         type,
@@ -106,9 +103,6 @@ export default createRule<[], MessageIds>({
      * (such as `void | PromiseLike<void>` for a Promise's `resolve`) do too.
      */
     function acceptsAnything(binding: ts.Type, state: WalkState): boolean {
-      if (isTopType(binding)) {
-        return true;
-      }
       const constituents = tsutils
         .unionConstituents(binding)
         .filter(
@@ -229,7 +223,7 @@ export default createRule<[], MessageIds>({
 
     /** Gets the element types of a rest parameter's type. */
     function getRestList(type: ts.Type): TypeList {
-      if (isAnyType(type)) {
+      if (isTypeAnyType(type)) {
         return { rest: type, types: [] };
       }
       return (
@@ -283,7 +277,7 @@ export default createRule<[], MessageIds>({
         return undefined;
       }
 
-      if (isAnyType(value)) {
+      if (isTypeAnyType(value)) {
         return anyIsReceived && !acceptsAnything(binding, state)
           ? []
           : undefined;
@@ -296,6 +290,8 @@ export default createRule<[], MessageIds>({
         return undefined;
       }
 
+      // Matching up union and intersection members could pair them wrongly
+      // and report safe code, so they're left unchecked.
       value = checker.getNonNullableType(value);
       binding = checker.getNonNullableType(binding);
       if (
@@ -528,23 +524,13 @@ export default createRule<[], MessageIds>({
       const received = isRest
         ? [...provided.types.slice(index), provided.rest]
         : [typeAt(provided, index)];
-      return received.some(type => type != null && isAnyType(type));
+      return received.some(type => type != null && isTypeAnyType(type));
     }
 
     function isPattern(node: TSESTree.Node): boolean {
       return (
         node.type === AST_NODE_TYPES.ArrayPattern ||
         node.type === AST_NODE_TYPES.ObjectPattern
-      );
-    }
-
-    function isFunction(node: TSESTree.Node): boolean {
-      return (
-        node.type === AST_NODE_TYPES.ArrowFunctionExpression ||
-        node.type === AST_NODE_TYPES.FunctionDeclaration ||
-        node.type === AST_NODE_TYPES.FunctionExpression ||
-        node.type === AST_NODE_TYPES.TSDeclareFunction ||
-        node.type === AST_NODE_TYPES.TSEmptyBodyFunctionExpression
       );
     }
 
@@ -562,12 +548,21 @@ export default createRule<[], MessageIds>({
         child = parent, parent = parent.parent
       ) {
         switch (parent.type) {
+          // Arguments get their types from the call's signature.
+          case AST_NODE_TYPES.CallExpression:
+          case AST_NODE_TYPES.NewExpression:
+            if (child !== parent.callee) {
+              return false;
+            }
+            break;
+          case AST_NODE_TYPES.TaggedTemplateExpression:
+            return false;
           case AST_NODE_TYPES.AssignmentPattern:
             if (
               child === parent.right &&
               !(
                 parent.left.type === AST_NODE_TYPES.Identifier &&
-                isFunction(parent.parent)
+                ASTUtils.isFunction(parent.parent)
               )
             ) {
               return true;
@@ -596,7 +591,7 @@ export default createRule<[], MessageIds>({
     }
 
     function isUsableTargetType(type: ts.Type | undefined): type is ts.Type {
-      return type != null && !isAnyType(type);
+      return type != null && !isTypeAnyType(type);
     }
 
     /**
@@ -629,10 +624,7 @@ export default createRule<[], MessageIds>({
         );
       }
 
-      const tsNode = services.esTreeNodeToTSNodeMap.get(node);
-      return ts.isExpression(tsNode)
-        ? checker.getContextualType(tsNode)
-        : undefined;
+      return services.getContextualType(node);
     }
 
     const argumentIndexes = new WeakMap<
@@ -674,31 +666,60 @@ export default createRule<[], MessageIds>({
       return signature && typeAt(getParameterList(signature), index);
     }
 
-    function getObjectMethodTargetType(
+    const objectContextMembers = new WeakMap<
+      TSESTree.ObjectExpression,
+      ts.Type[]
+    >();
+
+    /**
+     * Gets the members of an object literal's contextual type that the object
+     * is assignable to.
+     */
+    function getObjectContextMembers(
+      object: TSESTree.ObjectExpression,
+    ): ts.Type[] {
+      let members = objectContextMembers.get(object);
+      if (!members) {
+        const contextualType = services.getContextualType(object);
+        members = isUsableTargetType(contextualType)
+          ? tsutils.unionConstituents(
+              checker.getNonNullableType(contextualType),
+            )
+          : [];
+        if (members.length > 1) {
+          const objectType = services.getTypeAtLocation(object);
+          members = members.filter(member =>
+            checker.isTypeAssignableTo(objectType, member),
+          );
+        }
+        objectContextMembers.set(object, members);
+      }
+      return members;
+    }
+
+    function getObjectMethodTargetTypes(
       node: FunctionLiteral,
       property: TSESTree.Property,
-    ): ts.Type | undefined {
+    ): ts.Type[] {
       if (
         property.computed ||
         property.parent.type !== AST_NODE_TYPES.ObjectExpression ||
         isInUnannotatedDestructuringInitializer(node)
       ) {
-        return undefined;
+        return [];
       }
       const name =
         property.key.type === AST_NODE_TYPES.Identifier
           ? property.key.name
           : String(property.key.value);
       const objectTsNode = services.esTreeNodeToTSNodeMap.get(property.parent);
-      const objectType = checker.getContextualType(objectTsNode);
-      if (!isUsableTargetType(objectType)) {
-        return undefined;
-      }
-      const symbol = checker.getPropertyOfType(
-        checker.getNonNullableType(objectType),
-        name,
-      );
-      return symbol && checker.getTypeOfSymbolAtLocation(symbol, objectTsNode);
+      return getObjectContextMembers(property.parent).flatMap(member => {
+        const symbol = checker.getPropertyOfType(member, name);
+        const type = symbol
+          ? checker.getTypeOfSymbolAtLocation(symbol, objectTsNode)
+          : checker.getIndexTypeOfType(member, ts.IndexKind.String);
+        return isUsableTargetType(type) ? [type] : [];
+      });
     }
 
     /**
@@ -728,9 +749,7 @@ export default createRule<[], MessageIds>({
       );
     }
 
-    function getOwnTypeParameters(
-      node: FunctionLiteral | TSESTree.TSEmptyBodyFunctionExpression,
-    ): ReadonlySet<ts.Type> {
+    function getOwnTypeParameters(node: FunctionLiteral): ReadonlySet<ts.Type> {
       return new Set(
         node.typeParameters?.params.map(typeParameter =>
           checker.getTypeAtLocation(
@@ -789,7 +808,7 @@ export default createRule<[], MessageIds>({
     }
 
     function checkDeclaredParameters(
-      node: FunctionLiteral | TSESTree.TSEmptyBodyFunctionExpression,
+      node: FunctionLiteral,
       signatures: readonly ts.Signature[],
       options: { implicit: boolean; ownTypeParameters: ReadonlySet<ts.Type> },
     ): void {
@@ -904,24 +923,22 @@ export default createRule<[], MessageIds>({
       }
 
       const { parent } = node;
-      const targetType =
+      const targetTypes =
         parent.type === AST_NODE_TYPES.Property && parent.method
-          ? getObjectMethodTargetType(node, parent)
-          : getTargetType(node);
-      if (!isUsableTargetType(targetType)) {
-        return;
-      }
-
-      checkDeclaredParameters(
-        node,
-        getTargetSignatures(
-          targetType,
-          () =>
-            checker.getTypeAtLocation(services.esTreeNodeToTSNodeMap.get(node)),
-          ts.SignatureKind.Call,
+          ? getObjectMethodTargetTypes(node, parent)
+          : [getTargetType(node)].filter(isUsableTargetType);
+      const getSource = (): ts.Type =>
+        checker.getTypeAtLocation(services.esTreeNodeToTSNodeMap.get(node));
+      const signatures = new Set(
+        targetTypes.flatMap(targetType =>
+          getTargetSignatures(targetType, getSource, ts.SignatureKind.Call),
         ),
-        { implicit: true, ownTypeParameters: getOwnTypeParameters(node) },
       );
+
+      checkDeclaredParameters(node, [...signatures], {
+        implicit: true,
+        ownTypeParameters: getOwnTypeParameters(node),
+      });
     }
 
     /**
@@ -1117,7 +1134,6 @@ export default createRule<[], MessageIds>({
         const { parent } = node;
         if (
           parent.type === AST_NODE_TYPES.MethodDefinition ||
-          parent.type === AST_NODE_TYPES.TSAbstractMethodDefinition ||
           (parent.type === AST_NODE_TYPES.Property && parent.kind !== 'init')
         ) {
           return;
@@ -1133,15 +1149,13 @@ export default createRule<[], MessageIds>({
         checkValueSite(node);
       },
       AssignmentExpression(node): void {
-        if (isValueAssignment(node)) {
-          checkValueSite(node.right);
-        }
+        checkValueSite(node.right);
       },
       AssignmentPattern(node): void {
         if (
           node.left.type === AST_NODE_TYPES.Identifier &&
           node.left.typeAnnotation &&
-          isFunction(node.parent)
+          ASTUtils.isFunction(node.parent)
         ) {
           checkValueSite(node.right);
         }
@@ -1159,9 +1173,7 @@ export default createRule<[], MessageIds>({
         checkValueSite(node.expression);
       },
       'ObjectExpression > Property'(node: TSESTree.Property): void {
-        if (node.kind === 'init' && !node.method) {
-          checkValueSite(node.value);
-        }
+        checkValueSite(node.value);
       },
       'PropertyDefinition, AccessorProperty'(
         node: TSESTree.AccessorProperty | TSESTree.PropertyDefinition,
@@ -1185,9 +1197,7 @@ export default createRule<[], MessageIds>({
         }
       },
       YieldExpression(node): void {
-        if (!node.delegate) {
-          checkValueSite(node.argument);
-        }
+        checkValueSite(node.argument);
       },
 
       // Class members
