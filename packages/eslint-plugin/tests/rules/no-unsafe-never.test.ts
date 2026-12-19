@@ -1476,13 +1476,13 @@ function getCount() {
   if (flag) {
     return 1;
   }
-  return flag ? (flag ? value : 2) : 3;
+  return flag ? (flag ? value : 1) : 1;
 }
       `,
       errors: [
         {
           column: 25,
-          data: { receiver: '1 | 2 | 3' },
+          data: { receiver: 'number' },
           endColumn: 30,
           endLine: 8,
           line: 8,
