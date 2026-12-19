@@ -2,7 +2,7 @@ import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule, objectReduceKey } from '../util';
+import { createRule, objectReduceKey, defineRuleListener } from '../util';
 
 type Types = Record<
   string,
@@ -193,7 +193,7 @@ export default createRule<Options, MessageIds>({
       {},
     );
 
-    return {
+    return defineRuleListener({
       ...keywordSelectors,
 
       TSClassImplements(node): void {
@@ -227,6 +227,6 @@ export default createRule<Options, MessageIds>({
           checkBannedTypes(node);
         }
       },
-    };
+    });
   },
 });

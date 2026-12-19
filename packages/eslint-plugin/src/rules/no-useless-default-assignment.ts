@@ -6,7 +6,10 @@ import * as ts from 'typescript';
 
 import {
   createRule,
+  getConstrainedTypeAtLocation,
+  getLiteralPropertyNames,
   getParserServices,
+  getStaticStringValue,
   isFunction,
   isRestParameterDeclaration,
   isTypeAnyType,
@@ -14,6 +17,7 @@ import {
   isTypeUnknownType,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 
 type MessageId =
@@ -210,12 +214,12 @@ export default createRule<Options, MessageId>({
       }
 
       if (parent.type === AST_NODE_TYPES.Property) {
-        const propertyType = getTypeOfProperty(parent);
-        if (!propertyType) {
-          return;
-        }
+        // A computed key can point to more than one property, so we need to check all of them.
+        const propertyTypes = getPropertyNames(parent)?.map(propertyName =>
+          getTypeOfProperty(parent, propertyName),
+        );
 
-        if (!canBeUndefined(propertyType)) {
+        if (propertyTypes?.every(type => type && !canBeUndefined(type))) {
           reportUselessDefaultAssignment(node, 'property');
         }
       } else if (parent.type === AST_NODE_TYPES.ArrayPattern) {
@@ -250,15 +254,13 @@ export default createRule<Options, MessageId>({
       }
     }
 
-    function getTypeOfProperty(node: TSESTree.Property): ts.Type | null {
+    function getTypeOfProperty(
+      node: TSESTree.Property,
+      propertyName: string,
+    ): ts.Type | null {
       const objectPattern = node.parent as TSESTree.ObjectPattern;
       const sourceType = getSourceTypeForPattern(objectPattern);
       if (!sourceType) {
-        return null;
-      }
-
-      const propertyName = getPropertyName(node.key);
-      if (!propertyName) {
         return null;
       }
 
@@ -289,7 +291,7 @@ export default createRule<Options, MessageId>({
         if (parent.type === AST_NODE_TYPES.Property) {
           steps.unshift({
             name: nullThrows(
-              getPropertyName(parent.key),
+              getStaticPropertyName(parent),
               NullThrowsReasons.MissingToken('property name', 'property'),
             ),
             type: 'property',
@@ -354,7 +356,9 @@ export default createRule<Options, MessageId>({
       }
 
       if (parent.type === AST_NODE_TYPES.Property) {
-        return getTypeOfProperty(parent);
+        const propertyName = getStaticPropertyName(parent);
+
+        return propertyName ? getTypeOfProperty(parent, propertyName) : null;
       }
 
       if (parent.type === AST_NODE_TYPES.ArrayPattern) {
@@ -371,19 +375,20 @@ export default createRule<Options, MessageId>({
       return null;
     }
 
-    function getPropertyName(
-      key: TSESTree.Expression | TSESTree.PrivateIdentifier,
-    ): string | null {
-      switch (key.type) {
-        case AST_NODE_TYPES.Identifier:
-          return key.name;
-        case AST_NODE_TYPES.Literal:
-          return String(key.value);
-        case AST_NODE_TYPES.TemplateLiteral:
-          return key.expressions.length ? null : key.quasis[0].value.cooked;
-        default:
-          return null;
-      }
+    function getPropertyNames(node: TSESTree.Property): string[] | null {
+      const staticName = getStaticPropertyName(node);
+
+      return staticName
+        ? [staticName]
+        : getLiteralPropertyNames(
+            getConstrainedTypeAtLocation(services, node.key),
+          );
+    }
+
+    function getStaticPropertyName(node: TSESTree.Property): string | null {
+      return !node.computed && node.key.type === AST_NODE_TYPES.Identifier
+        ? node.key.name
+        : getStaticStringValue(node.key);
     }
 
     function reportUselessDefaultAssignment(
@@ -481,7 +486,7 @@ export default createRule<Options, MessageId>({
           expression.properties.some(
             prop =>
               prop.type === AST_NODE_TYPES.Property &&
-              getPropertyName(prop.key) === step.name &&
+              getStaticPropertyName(prop) === step.name &&
               hasConditionalAlongPath(prop.value, steps, stepIndex + 1),
           )
         );
@@ -518,7 +523,7 @@ export default createRule<Options, MessageId>({
           expression.properties.some(
             prop =>
               prop.type === AST_NODE_TYPES.Property &&
-              getPropertyName(prop.key) === step.name &&
+              getStaticPropertyName(prop) === step.name &&
               (stepIndex === steps.length - 1 ||
                 hasPropertyAlongPath(prop.value, steps, stepIndex + 1)),
           )
@@ -536,8 +541,8 @@ export default createRule<Options, MessageId>({
       );
     }
 
-    return {
+    return defineRuleListener({
       AssignmentPattern: checkAssignmentPattern,
-    };
+    });
   },
 });

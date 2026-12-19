@@ -15,6 +15,7 @@ import type { UpdateModel } from './linter/types';
 import type { ErrorGroup, RuleDetails, SelectedRange, TabType } from './types';
 
 import ASTViewer from './ast/ASTViewer';
+import { CodePathViewer } from './codePath/CodePathViewer';
 import ConfigEslint from './config/ConfigEslint';
 import ConfigTypeScript from './config/ConfigTypeScript';
 import { EditorEmbed } from './editor/EditorEmbed';
@@ -201,6 +202,11 @@ function Playground(): React.JSX.Element {
                   onHoverNode={setSelectedRange}
                   typeChecker={astModel.typeChecker}
                   value={astModel.storedTsAST}
+                />
+              ) : state.showAST === 'codePath' ? (
+                <CodePathViewer
+                  cursorPosition={position}
+                  value={astModel.storedCodePaths ?? []}
                 />
               ) : (
                 <ASTViewer
