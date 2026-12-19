@@ -760,6 +760,42 @@ export default createRule({
     }
 
     /**
+     * A member that overrides or implements another one has to be assignable
+     * to it, so the return type of a member of a base class is also a
+     * contract for those members.
+     */
+    function mayBeOverridden(
+      memberNode:
+        | TSESTree.AccessorProperty
+        | TSESTree.MethodDefinition
+        | TSESTree.PropertyDefinition,
+    ): boolean {
+      if (
+        memberNode.accessibility === 'private' ||
+        memberNode.key.type === AST_NODE_TYPES.PrivateIdentifier
+      ) {
+        return false;
+      }
+
+      const classNode = memberNode.parent.parent;
+
+      return (
+        classNode.abstract ||
+        context.sourceCode
+          .getDeclaredVariables(classNode)
+          .some(variable =>
+            variable.references.some(
+              ({ identifier: { parent } }) =>
+                parent.type === AST_NODE_TYPES.ClassDeclaration ||
+                parent.type === AST_NODE_TYPES.ClassExpression ||
+                parent.type === AST_NODE_TYPES.TSClassImplements ||
+                parent.type === AST_NODE_TYPES.TSInterfaceHeritage,
+            ),
+          )
+      );
+    }
+
+    /**
      * A setter parameter without a type annotation takes the return type of
      * the getter, so that type also describes what can be assigned.
      */
@@ -799,6 +835,7 @@ export default createRule({
           node.parent.decorators.length > 0 ||
           node.parent.parent.parent.decorators.length > 0 ||
           node.parent.override ||
+          mayBeOverridden(node.parent) ||
           (node.parent.type === AST_NODE_TYPES.MethodDefinition &&
             hasOverloadSignatures(node.parent, context))
         ) {

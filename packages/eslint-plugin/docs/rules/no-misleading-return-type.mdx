@@ -110,7 +110,11 @@ class Machine {
 
 To avoid reporting on return types that may describe an external contract, the rule skips overload implementations, contextually typed functions and object methods, inherited or implemented class methods and function-valued fields, decorated members, and members in decorated classes.
 It skips a getter when the parameter of its setter has no type annotation, because that parameter takes the return type of the getter.
+It skips the members of an abstract class, and of a class that an `extends` or `implements` clause in the same file names, unless they are private, because a member that overrides one of them has to be assignable to it.
 It also skips generators.
+
+The rule still reports in a class that only another file extends.
+Removing the reported type is then a type error in a subclass that returns it.
 
 The rule follows the types produced by TypeScript's type checker rather than performing separate runtime reachability analysis.
 Compiler options therefore affect its results.

@@ -575,6 +575,55 @@ class Derived extends Base {
 }
     `,
     `
+class Base {
+  getLabel(): string | null {
+    return 'default';
+  }
+}
+class Derived extends Base {
+  override getLabel(): string | null {
+    return null;
+  }
+}
+    `,
+    `
+class Base {
+  getLabel(): string | null {
+    return 'default';
+  }
+}
+const Derived = class extends Base {};
+    `,
+    `
+class Base {
+  getLabel(): string | null {
+    return 'default';
+  }
+}
+class Implementation implements Base {
+  getLabel(): string | null {
+    return null;
+  }
+}
+    `,
+    `
+class Base {
+  getLabel(): string | null {
+    return 'default';
+  }
+}
+interface Labeled extends Base {
+  getLabel(): string | null;
+}
+    `,
+    `
+abstract class Base {
+  getLabel(): string | null {
+    return 'default';
+  }
+}
+    `,
+    `
 function preserveClass<T extends Function>(value: T): T {
   return value;
 }
@@ -1093,6 +1142,63 @@ class Derived extends Base {
           endColumn: 35,
           endLine: 6,
           line: 6,
+          messageId: 'unnecessaryType',
+        },
+      ],
+    },
+    {
+      code: `
+class Base {
+  private getLabel(): string | null {
+    return 'default';
+  }
+}
+class Derived extends Base {}
+      `,
+      errors: [
+        {
+          column: 32,
+          endColumn: 36,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryType',
+        },
+      ],
+    },
+    {
+      code: `
+class Base {
+  #getLabel(): string | null {
+    return 'default';
+  }
+}
+class Derived extends Base {}
+      `,
+      errors: [
+        {
+          column: 25,
+          endColumn: 29,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryType',
+        },
+      ],
+    },
+    {
+      code: `
+class Values {
+  getValue(): string | null {
+    return 'value';
+  }
+}
+new Values();
+      `,
+      errors: [
+        {
+          column: 24,
+          endColumn: 28,
+          endLine: 3,
+          line: 3,
           messageId: 'unnecessaryType',
         },
       ],
