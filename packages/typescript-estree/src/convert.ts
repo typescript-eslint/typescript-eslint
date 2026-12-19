@@ -73,6 +73,24 @@ export class Converter {
   private readonly esTreeNodeToTSNodeMap = new WeakMap();
   private readonly options: ConverterOptions;
   private readonly tsNodeToESTreeNodeMap = new WeakMap();
+  /**
+   * Collected (estree, ts) node pairs, flushed into `esTreeNodeToTSNodeMap`
+   * lazily on first access via `getASTMaps()`. Avoids populating the WeakMap
+   * for conversions whose maps are never read.
+   */
+  private esTreeToTSNodePairs: Array<[TSESTree.Node, ts.Node]> = [];
+  /**
+   * Collected (ts, estree) node pairs, flushed into `tsNodeToESTreeNodeMap`
+   * lazily on first access via `getASTMaps()`.
+   */
+  private tsNodeToESTreePairs: Array<[ts.Node, TSESTree.Node]> = [];
+  private nodeMapsPopulated = false;
+  /**
+   * TS nodes already registered in `tsNodeToESTreeNodeMap`. Mirrors the
+   * original `!this.tsNodeToESTreeNodeMap.has(node)` guard so a node isn't
+   * registered twice (e.g. once by `fixExports` and once by `converter`).
+   */
+  private registeredTsNodes = new Set<ts.Node>();
 
   /**
    * Converts a TypeScript node into an ESTree node
@@ -2902,7 +2920,7 @@ export class Converter {
     result.loc ??= getLocFor(result.range, this.ast);
 
     if (result && this.options.shouldPreserveNodeMaps) {
-      this.esTreeNodeToTSNodeMap.set(result, node);
+      this.esTreeToTSNodePairs.push([result as unknown as TSESTree.Node, node]);
     }
     return result as T;
   }
@@ -3084,6 +3102,17 @@ export class Converter {
   }
 
   getASTMaps(): ASTMaps {
+    if (!this.nodeMapsPopulated) {
+      for (const [estree, tsNode] of this.esTreeToTSNodePairs) {
+        this.esTreeNodeToTSNodeMap.set(estree, tsNode);
+      }
+      for (const [tsNode, estree] of this.tsNodeToESTreePairs) {
+        this.tsNodeToESTreeNodeMap.set(tsNode, estree);
+      }
+      this.nodeMapsPopulated = true;
+      this.esTreeToTSNodePairs = [];
+      this.tsNodeToESTreePairs = [];
+    }
     return {
       esTreeNodeToTSNodeMap: this.esTreeNodeToTSNodeMap,
       tsNodeToESTreeNodeMap: this.tsNodeToESTreeNodeMap,
@@ -3100,9 +3129,10 @@ export class Converter {
     if (
       result &&
       this.options.shouldPreserveNodeMaps &&
-      !this.tsNodeToESTreeNodeMap.has(node)
+      !this.registeredTsNodes.has(node)
     ) {
-      this.tsNodeToESTreeNodeMap.set(node, result);
+      this.registeredTsNodes.add(node);
+      this.tsNodeToESTreePairs.push([node, result as unknown as TSESTree.Node]);
     }
   }
 }
