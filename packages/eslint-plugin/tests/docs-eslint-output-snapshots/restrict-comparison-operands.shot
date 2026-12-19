@@ -1,0 +1,46 @@
+Incorrect
+
+interface Box {
+  value: number;
+}
+
+declare const first: Box;
+declare const second: Box;
+
+// Compares "[object Object]" < "[object Object]", which is always false
+first < second;
+~~~~~ Invalid operand for a '<' operation. Operands must each be a primitive or an object that coerces to a primitive. Got `Box`.
+        ~~~~~~ Invalid operand for a '<' operation. Operands must each be a primitive or an object that coerces to a primitive. Got `Box`.
+
+// Compares "10" < "9", which is true
+[10] < [9];
+~~~~ Invalid operand for a '<' operation. Operands must each be a primitive or an object that coerces to a primitive. Got `number[]`.
+       ~~~ Invalid operand for a '<' operation. Operands must each be a primitive or an object that coerces to a primitive. Got `number[]`.
+
+Correct
+
+interface Box {
+  value: number;
+}
+
+declare const first: Box;
+declare const second: Box;
+
+// Compare the values inside the objects instead
+first.value < second.value;
+
+// Dates convert to their timestamps, so they compare as expected
+declare const start: Date;
+declare const end: Date;
+start < end;
+
+// Classes can define valueOf() to choose what they compare as
+class Score {
+  constructor(private readonly points: number) {}
+
+  valueOf() {
+    return this.points;
+  }
+}
+
+new Score(10) > new Score(5);
