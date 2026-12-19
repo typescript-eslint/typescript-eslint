@@ -1,14 +1,13 @@
 import type {
   Node as NativeNode,
   SourceFile as NativeSourceFile,
+  SyntaxKind as NativeSyntaxKindEnum,
 } from '@typescript/native/ast';
 import type {
   Diagnostic as NativeDiagnostic,
   Program as NativeProgram,
 } from '@typescript/native/sync';
 import type * as ts from 'typescript';
-
-import { SyntaxKind as NativeSyntaxKind } from '@typescript/native/ast';
 
 import type { ParseAndGenerateServicesResult } from '../parser';
 import type { TSESTreeOptions } from '../parser-options';
@@ -21,9 +20,13 @@ import { createParserServices } from '../createParserServices';
 import { getFirstSemanticOrSyntacticError } from '../semantic-or-syntactic-errors';
 import { getNativeProjectService } from './createNativeProjectService';
 import { createNativeChecker } from './nativeCheckerAdapter';
+import { getNativeModules } from './nativeModules';
 import { createNativeNodeAdapter } from './nativeNodeAdapter';
 import { createNativeProgram } from './nativeProgramAdapter';
 import { createNativeTypeAdapter } from './nativeTypeAdapter';
+
+const { SyntaxKind: NativeSyntaxKind } = getNativeModules().ast;
+type NativeSyntaxKind = NativeSyntaxKindEnum;
 
 const PREFETCH_KINDS = new Set(
   Object.entries(NativeSyntaxKind)

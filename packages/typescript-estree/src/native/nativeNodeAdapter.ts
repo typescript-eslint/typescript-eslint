@@ -2,18 +2,22 @@ import type {
   Node as NativeNode,
   NodeArray as NativeNodeArray,
   SourceFile as NativeSourceFile,
+  SyntaxKind as NativeSyntaxKindEnum,
 } from '@typescript/native/ast';
 import type { Diagnostic as NativeDiagnostic } from '@typescript/native/sync';
 
-import {
-  isAsExpression,
-  isSatisfiesExpression,
-  NodeFlags as NativeNodeFlags,
-  SyntaxKind as NativeSyntaxKind,
-} from '@typescript/native/ast';
 import * as ts from 'typescript';
 
+import { getNativeModules } from './nativeModules';
 import { createFlagTranslations, translateFlags } from './translateFlags';
+
+const {
+  isAsExpression,
+  isSatisfiesExpression,
+  NodeFlags: NativeNodeFlags,
+  SyntaxKind: NativeSyntaxKind,
+} = getNativeModules().ast;
+type NativeSyntaxKind = NativeSyntaxKindEnum;
 
 export interface NativeNodeAdapter {
   releaseChildren(sourceFile: NativeSourceFile): void;
@@ -84,7 +88,7 @@ nativeToClassicKind.set(
   ts.SyntaxKind.EndOfFileToken,
 );
 
-export function toNativeKind(kind: ts.SyntaxKind): NativeSyntaxKind {
+export function toNativeKind(kind: ts.SyntaxKind): NativeSyntaxKindEnum {
   const translated = classicToNativeKind.get(kind);
   if (translated != null) {
     return translated;
@@ -429,6 +433,12 @@ export function createNativeNodeAdapter({
         ? undefined
         : adapted;
     }
+
+    // Native keeps some node lists, such as `jsDoc`, in plain arrays.
+    if (Array.isArray(value) && value.every(isNativeNode)) {
+      return value.map(node => wrapNode(node));
+    }
+
     return value;
   }
 

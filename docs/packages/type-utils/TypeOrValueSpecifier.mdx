@@ -123,6 +123,18 @@ Matching the `describe`, `it`, and `test` values from `vitest`:
 { "from": "package", "name": ["describe", "it", "test"], "package": "vitest" }
 ```
 
+## Regular Expressions
+
+`name` and `package` also accept regular expressions, written as regex literal strings such as `"/^Mutable/u"`.
+
+For example, matching all types from any `@foo/*` package:
+
+```json
+{ "from": "package", "name": "/.*/", "package": "/^@foo\\//" }
+```
+
+`package` patterns are tested against the package name only, such as `@types/semver` and `semver`, not the path of the declaration file inside it.
+
 ## Universal String Specifiers
 
 `TypeOrValueSpecifier` also allows providing a plain string specifier to match all names regardless of declaration source.
