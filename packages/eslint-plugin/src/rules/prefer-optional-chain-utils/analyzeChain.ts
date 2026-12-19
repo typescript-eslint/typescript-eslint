@@ -568,56 +568,36 @@ function getReportDescriptor(
   const reportRange = getReportRange(chain, node.range, sourceCode);
 
   const fix: ReportFixFunction = fixer => {
-    let unclosedParens = 0;
+    const isReplaced = (token: TSESTree.Token) =>
+      token.range[0] >= reportRange[0] && token.range[1] <= reportRange[1];
 
-    const tokensInRange = sourceCode.getTokens(node, {
-      filter: token =>
-        token.range[0] >= reportRange[0] && token.range[1] <= reportRange[1],
-    });
+    // The report range can contain only one half of a pair of parentheses, e.g.
+    // `foo && (foo.bar` in `foo && (foo.bar && baz)`. The other half is outside
+    // of the replaced text, so each of those pairs has to be balanced again.
+    const openingParens: TSESTree.Token[] = [];
+    const danglingClosingParens: TSESTree.Token[] = [];
+    let replacement = newCode;
 
-    for (const token of tokensInRange) {
+    for (const token of sourceCode.getTokens(node)) {
       if (isOpeningParenToken(token)) {
-        unclosedParens++;
+        openingParens.push(token);
       } else if (isClosingParenToken(token)) {
-        unclosedParens--;
+        const openingParen = nullThrows(
+          openingParens.pop(),
+          NullThrowsReasons.MissingToken('(', node.type),
+        );
+        if (isReplaced(openingParen) && !isReplaced(token)) {
+          danglingClosingParens.push(token);
+        } else if (!isReplaced(openingParen) && isReplaced(token)) {
+          replacement += ')';
+        }
       }
     }
 
-    if (unclosedParens > 0 && reportRange[1] < node.range[1]) {
-      const openParensOutsideRange: number[] = [];
-      const unmatchedCloseParens: number[] = [];
-
-      const tokensOutRange = sourceCode.getTokens(node, {
-        filter: token => token.range[1] > reportRange[1],
-      });
-
-      for (const token of tokensOutRange) {
-        if (isOpeningParenToken(token)) {
-          openParensOutsideRange.push(token.range[0]);
-        }
-        if (isClosingParenToken(token)) {
-          if (openParensOutsideRange.length > 0) {
-            openParensOutsideRange.pop();
-          } else {
-            unmatchedCloseParens.push(token.range[0]);
-          }
-        }
-      }
-
-      let leftCode = sourceCode.getText(node);
-      unmatchedCloseParens.reverse();
-      for (const unmatchedParenIndex of unmatchedCloseParens) {
-        leftCode =
-          leftCode.slice(0, unmatchedParenIndex) +
-          leftCode.slice(unmatchedParenIndex + 1);
-      }
-
-      leftCode = leftCode.slice(reportRange[1]);
-
-      return fixer.replaceTextRange(node.range, newCode + leftCode);
-    }
-
-    return fixer.replaceTextRange(reportRange, newCode);
+    return [
+      fixer.replaceTextRange(reportRange, replacement),
+      ...danglingClosingParens.map(token => fixer.remove(token)),
+    ];
   };
 
   return {
