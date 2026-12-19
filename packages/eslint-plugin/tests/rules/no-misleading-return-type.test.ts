@@ -872,6 +872,38 @@ async function getValue(): Async<string | null> {
   return 'value';
 }
     `,
+    `
+declare function run(callback: () => void): void;
+function getStatus(): 'idle' | 'loading' {
+  let status: 'idle' | 'loading' = 'idle';
+  run(() => {
+    status = 'loading';
+  });
+  return status;
+}
+    `,
+    `
+declare function run(callback: () => void): void;
+function getStatus(): 'idle' | 'loading' {
+  let status: 'idle' | 'loading' = 'idle';
+  run(() => {
+    status = 'loading';
+  });
+  const current = status;
+  return current;
+}
+    `,
+    `
+declare function tick(): Promise<void>;
+let phase: 'idle' | 'busy' = 'idle';
+async function work(): Promise<'idle' | 'busy'> {
+  phase = 'busy';
+  await tick();
+  phase = 'idle';
+  await tick();
+  return phase;
+}
+    `,
     // Without strictNullChecks, every type already includes null and undefined.
     {
       code: `
@@ -2594,6 +2626,102 @@ function createFactory<T>(first: T) {
           endColumn: 44,
           endLine: 9,
           line: 9,
+          messageId: 'unnecessaryType',
+        },
+      ],
+    },
+    {
+      code: `
+function findLast(items: string[]): string | null | undefined {
+  let result: string | null = null;
+  items.forEach(item => {
+    result = item;
+  });
+  return result;
+}
+      `,
+      errors: [
+        {
+          column: 53,
+          endColumn: 62,
+          endLine: 2,
+          line: 2,
+          messageId: 'unnecessaryType',
+        },
+      ],
+    },
+    {
+      code: `
+function getLabel(): string | null {
+  let count = 0;
+  setTimeout(() => {
+    count += 1;
+  });
+  return String(count);
+}
+      `,
+      errors: [
+        {
+          column: 31,
+          endColumn: 35,
+          endLine: 2,
+          line: 2,
+          messageId: 'unnecessaryType',
+        },
+      ],
+    },
+    {
+      code: `
+function getValue(): string | null {
+  let value: string | null = null;
+  value = 'value';
+  return value;
+}
+      `,
+      errors: [
+        {
+          column: 31,
+          endColumn: 35,
+          endLine: 2,
+          line: 2,
+          messageId: 'unnecessaryType',
+        },
+      ],
+    },
+    {
+      code: `
+const value: string | null = Math.random() > 0.5 ? 'value' : null;
+function getValue(): string | null {
+  if (value === null) {
+    return 'fallback';
+  }
+  return value;
+}
+      `,
+      errors: [
+        {
+          column: 31,
+          endColumn: 35,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryType',
+        },
+      ],
+    },
+    {
+      code: `
+declare const CustomPromise: PromiseConstructor;
+function install(): PromiseConstructor | null {
+  Promise = CustomPromise;
+  return Promise;
+}
+      `,
+      errors: [
+        {
+          column: 42,
+          endColumn: 46,
+          endLine: 3,
+          line: 3,
           messageId: 'unnecessaryType',
         },
       ],

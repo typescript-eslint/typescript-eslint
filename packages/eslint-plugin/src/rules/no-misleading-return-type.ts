@@ -1,4 +1,4 @@
-import type { TSESTree } from '@typescript-eslint/utils';
+import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
@@ -229,6 +229,74 @@ export default createRule({
       }
     }
 
+    function* getReferences(
+      scope: TSESLint.Scope.Scope,
+    ): Generator<TSESLint.Scope.Reference> {
+      yield* scope.references;
+      for (const childScope of scope.childScopes) {
+        yield* getReferences(childScope);
+      }
+    }
+
+    /**
+     * TypeScript keeps a variable narrowed across function calls
+     * (microsoft/TypeScript#9998). The narrowed type can only be relied on
+     * when nothing but the current call of the function assigns the variable.
+     */
+    function canBeAssignedElsewhere(
+      variable: TSESLint.Scope.Variable,
+      functionScope: TSESLint.Scope.Scope,
+    ): boolean {
+      // A variable of an outer scope is shared with other calls of the function.
+      const isShared = variable.scope.variableScope !== functionScope;
+
+      return variable.references.some(
+        reference =>
+          reference.isWrite() &&
+          !reference.init &&
+          (isShared || reference.from.variableScope !== functionScope),
+      );
+    }
+
+    /**
+     * Returns the declared types of the returned variables whose narrowed
+     * types cannot be relied on. Returns `null` when the function reads such a
+     * narrowed type anywhere else, because any type in it can then depend on
+     * that read.
+     */
+    function getDeclaredVariableTypes(
+      node: FunctionNode,
+      expressions: readonly TSESTree.Expression[],
+    ): Map<TSESTree.Node, ts.Type> | null {
+      const returnedNodes = new Set<TSESTree.Node>(expressions);
+      const variableTypes = new Map<TSESTree.Node, ts.Type>();
+      for (const { from, identifier, resolved } of getReferences(
+        context.sourceCode.getScope(node),
+      )) {
+        if (
+          resolved == null ||
+          !canBeAssignedElsewhere(resolved, from.variableScope) ||
+          // A global of the default library is not declared in the file.
+          resolved.identifiers.length === 0
+        ) {
+          continue;
+        }
+
+        const declaredType = services.getTypeAtLocation(
+          resolved.identifiers[0],
+        );
+        if (services.getTypeAtLocation(identifier) === declaredType) {
+          continue;
+        }
+        if (!returnedNodes.has(identifier)) {
+          return null;
+        }
+        variableTypes.set(identifier, declaredType);
+      }
+
+      return variableTypes;
+    }
+
     function getReturnedTypes(
       node: FunctionNode,
       typeNode: TSESTree.TypeNode,
@@ -262,8 +330,15 @@ export default createRule({
         return null;
       }
 
-      const returnedTypes = expressions.map(expression =>
-        services.getTypeAtLocation(expression),
+      const variableTypes = getDeclaredVariableTypes(node, expressions);
+      if (variableTypes == null) {
+        return null;
+      }
+
+      const returnedTypes = expressions.map(
+        expression =>
+          variableTypes.get(expression) ??
+          services.getTypeAtLocation(expression),
       );
       if (canCompleteWithoutValue) {
         returnedTypes.push(checker.getUndefinedType());
