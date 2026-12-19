@@ -23,6 +23,10 @@ import { getFixturesRootDir } from './RuleTester.js';
 
 const docsRoot = path.join(import.meta.dirname, '..', 'docs', 'rules');
 
+// Array.isArray narrows to any[], which loses the schema's element type.
+const isReadonlyArray: (arg: unknown) => arg is readonly unknown[] =
+  Array.isArray;
+
 const FIXTURES_DIR = getFixturesRootDir();
 
 const rulesData = Object.entries(rules);
@@ -305,7 +309,7 @@ describe('Validating rule docs', () => {
     const getObjectSchemaPropertyKeys = (): string[] => {
       if (
         !rulesWithComplexOptions.has(ruleName) &&
-        Array.isArray(schema) &&
+        isReadonlyArray(schema) &&
         doesNotExtendBaseRule &&
         !rulesWithComplexOptionHeadings.has(ruleName)
       ) {
@@ -351,8 +355,10 @@ describe('Validating rule docs', () => {
 
         expect(htmlTokens).toContainEqual(
           expect.objectContaining({
-            raw: expect.toSatisfy((raw: string) =>
-              rawTabs.some(rawTab => raw.includes(rawTab)),
+            raw: expect.toSatisfy(
+              (raw: unknown) =>
+                typeof raw === 'string' &&
+                rawTabs.some(rawTab => raw.includes(rawTab)),
             ),
           }),
         );

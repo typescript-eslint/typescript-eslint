@@ -213,7 +213,7 @@ function noFixContext(context: Context): Context {
   // and non-writable. So we proxy `customContext` and redirect all
   // property access to the original context except for `report`
   return new Proxy(customContext as typeof context, {
-    get(target, path, receiver): unknown {
+    get(target, path, receiver: unknown): unknown {
       if (path !== 'report') {
         return Reflect.get(context, path, receiver);
       }

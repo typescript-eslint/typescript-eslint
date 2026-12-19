@@ -148,7 +148,7 @@ export class Converter {
 
             return node[valueKey];
           },
-      set(value): void {
+      set(value: unknown): void {
         Object.defineProperty(node, aliasKey, {
           enumerable: true,
           value,
@@ -189,7 +189,7 @@ export class Converter {
 
             return value;
           },
-      set(value): void {
+      set(value: unknown): void {
         Object.defineProperty(node, deprecatedKey, {
           enumerable: true,
           value,
@@ -251,7 +251,7 @@ export class Converter {
           return child; // child can be null, but it's filtered below
         })
         // filter out unknown nodes for now
-        .filter(statement => statement)
+        .filter((statement: unknown) => statement)
     );
   }
 

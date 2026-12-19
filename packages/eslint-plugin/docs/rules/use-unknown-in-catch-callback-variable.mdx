@@ -9,6 +9,19 @@ import TabItem from '@theme/TabItem';
 >
 > See **https://typescript-eslint.io/rules/use-unknown-in-catch-callback-variable/** for documentation.
 
+:::danger Deprecated
+
+This rule has been deprecated in favor of [`no-unsafe-callback`](./no-unsafe-callback.mdx), which reports parameters that receive `any` values in all callbacks, not just Promise rejection callbacks.
+
+`no-unsafe-callback` reports unannotated rejection callback parameters and parameters with narrower types such as `Error`, as this rule does.
+It differs from this rule in that it:
+
+- Doesn't report parameters explicitly typed as `any`, which [`no-explicit-any`](./no-explicit-any.mdx) reports.
+- Only reports narrower types when the rejection value is typed as `any`, which it is for built-in Promises.
+- Reports any parameter of any callback that receives `any`, such as `JSON.parse` revivers and callbacks of `any[]` array methods.
+
+:::
+
 This rule enforces that you always use the `unknown` type for the parameter of a Promise rejection callback.
 
 <Tabs>

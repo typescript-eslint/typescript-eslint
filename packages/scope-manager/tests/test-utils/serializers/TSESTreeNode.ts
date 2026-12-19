@@ -21,6 +21,7 @@ type Identifier = { name: string; type: AST_NODE_TYPES.Identifier } & Node;
 const SEEN_NODES = new Map<Node, number>();
 
 export const serializer: NewPlugin = {
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-callback
   serialize(node: Node): string {
     if (node.type === AST_NODE_TYPES.Identifier) {
       return `Identifier<"${(node as Identifier).name}">`;
@@ -39,7 +40,7 @@ export const serializer: NewPlugin = {
     SEEN_NODES.set(node, id);
     return `${node.type}$${id}`;
   },
-  test(val): boolean {
+  test(val: unknown): boolean {
     return !!(
       val &&
       typeof val === 'object' &&

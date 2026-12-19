@@ -1,0 +1,57 @@
+Incorrect
+
+declare function onMessage(callback: (data: any) => void): void;
+
+onMessage((data: string) => {
+           ~~~~~~~~~~~~ This parameter is typed as `string`, but it can receive an `any` value.
+  console.log(data.toUpperCase());
+});
+
+declare function logMessage(data: string): void;
+onMessage(logMessage);
+          ~~~~~~~~~~ This function's parameter `data` is typed as `string`, but it can receive an `any` value.
+
+Promise.reject(new Error('Oops')).catch((error: Error) => {
+                                         ~~~~~~~~~~~~ This parameter is typed as `Error`, but it can receive an `any` value.
+  console.log(error.message);
+});
+
+Promise.reject(new Error('Oops')).catch(error => {
+                                        ~~~~~ This parameter implicitly receives an `any` value. Annotate it as `unknown` instead.
+  console.log(error);
+});
+
+declare function onEvent(callback: (event: { payload: any }) => void): void;
+
+onEvent((event: { payload: number }) => {
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~ This parameter is typed as `{ payload: number; }`, but it can receive an `any` value in property `payload`.
+  console.log(event.payload.toFixed());
+});
+
+Correct
+
+declare function onMessage(callback: (data: any) => void): void;
+
+onMessage((data: unknown) => {
+  if (typeof data === 'string') {
+    console.log(data.toUpperCase());
+  }
+});
+
+Promise.reject(new Error('Oops')).catch((error: unknown) => {
+  if (error instanceof Error) {
+    console.log(error.message);
+  }
+});
+
+declare function onEvent(callback: (event: { payload: any }) => void): void;
+
+onEvent((event: { payload: unknown }) => {
+  console.log(event.payload);
+});
+
+declare function onTyped(callback: (data: string) => void): void;
+
+onTyped((data: string) => {
+  console.log(data.toUpperCase());
+});
