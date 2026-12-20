@@ -117,6 +117,12 @@ takesUnion((x: number, y: string) => {});
     `,
     // Own type parameters, including in nullable unions
     `
+declare function takes(cb: (...args: [any, any]) => void): void;
+function wrap<T extends any[]>() {
+  takes((...args: [any, ...T]) => {});
+}
+    `,
+    `
 declare function takes(cb: (x: any) => void): void;
 takes(<T extends unknown>(x: T) => {});
     `,
@@ -396,6 +402,59 @@ invokesCallback1(myCallback1);
           endLine: 5,
           line: 5,
           messageId: 'unsafeFunction',
+        },
+      ],
+    },
+    // `null` and `undefined` parameters can still receive `any`
+    {
+      code: `
+declare function takes(cb: (a: any, b: any) => void): void;
+takes((a: null, b: undefined) => {});
+      `,
+      errors: [
+        {
+          column: 8,
+          data: {
+            declared: 'null',
+          },
+          endColumn: 15,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeParameter',
+          suggestions: [
+            {
+              data: {
+                type: 'unknown',
+              },
+              messageId: 'suggestUnknown',
+              output: `
+declare function takes(cb: (a: any, b: any) => void): void;
+takes((a: unknown, b: undefined) => {});
+      `,
+            },
+          ],
+        },
+        {
+          column: 17,
+          data: {
+            declared: 'undefined',
+          },
+          endColumn: 29,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeParameter',
+          suggestions: [
+            {
+              data: {
+                type: 'unknown',
+              },
+              messageId: 'suggestUnknown',
+              output: `
+declare function takes(cb: (a: any, b: any) => void): void;
+takes((a: null, b: unknown) => {});
+      `,
+            },
+          ],
         },
       ],
     },
@@ -754,6 +813,33 @@ const o: { m(x: any): void } | {} = { m(x: unknown) {} };
     // Implicit any
     {
       code: `
+declare function takes(cb: (a: any) => void): void;
+takes((a, b) => {});
+      `,
+      errors: [
+        {
+          column: 8,
+          endColumn: 9,
+          endLine: 3,
+          line: 3,
+          messageId: 'implicitAny',
+          suggestions: [
+            {
+              data: {
+                type: 'unknown',
+              },
+              messageId: 'suggestAddUnknown',
+              output: `
+declare function takes(cb: (a: any) => void): void;
+takes((a: unknown, b) => {});
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
 Promise.resolve().catch((e = 1) => {});
       `,
       errors: [
@@ -794,6 +880,25 @@ anyArray.forEach((x: unknown,) => {});
       ],
     },
     // Function values stored, returned, yielded or checked with `satisfies`
+    {
+      code: `
+declare function takes(cb?: (x: any) => void): void;
+declare const o: { f?: (x: string) => void } | undefined;
+takes(o?.f);
+      `,
+      errors: [
+        {
+          column: 7,
+          data: {
+            declared: 'string',
+          },
+          endColumn: 11,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeFunction',
+        },
+      ],
+    },
     {
       code: `
 type Callback1 = (x: any) => void;
