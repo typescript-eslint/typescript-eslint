@@ -156,14 +156,6 @@ function isOnlyUsedForTruthiness(node: TSESTree.Expression): boolean {
   }
 }
 
-const unknowableFlags = (ts.TypeFlags.Any |
-  ts.TypeFlags.Conditional |
-  ts.TypeFlags.Index |
-  ts.TypeFlags.Never |
-  ts.TypeFlags.Substitution |
-  ts.TypeFlags.TypeVariable |
-  ts.TypeFlags.Unknown) as ts.TypeFlags;
-
 const disjointDomainFlags = (ts.TypeFlags.BigIntLike |
   ts.TypeFlags.BooleanLike |
   ts.TypeFlags.ESSymbolLike |
@@ -188,13 +180,8 @@ function areAtomicTypesDisjoint(
   checker: ts.TypeChecker,
   a: ts.Type,
   b: ts.Type,
-  tsNode: ts.Node,
   checkDiscriminants: boolean,
 ): boolean {
-  if (isTypeFlagSet(a, unknowableFlags) || isTypeFlagSet(b, unknowableFlags)) {
-    return false;
-  }
-
   const constrainedA = isTypeFlagSet(a, patternStringFlags)
     ? checker.getBaseConstraintOfType(a)
     : undefined;
@@ -209,7 +196,6 @@ function areAtomicTypesDisjoint(
       checker,
       constrainedA ?? a,
       constrainedB ?? b,
-      tsNode,
       checkDiscriminants,
     );
   }
@@ -219,10 +205,8 @@ function areAtomicTypesDisjoint(
   }
 
   if (
-    (isNullishType(a) &&
-      isTypeFlagSet(b, ts.TypeFlags.NonPrimitive | ts.TypeFlags.Object)) ||
-    (isNullishType(b) &&
-      isTypeFlagSet(a, ts.TypeFlags.NonPrimitive | ts.TypeFlags.Object))
+    (isNullishType(a) && isTypeFlagSet(b, ts.TypeFlags.Object)) ||
+    (isNullishType(b) && isTypeFlagSet(a, ts.TypeFlags.Object))
   ) {
     return true;
   }
@@ -259,12 +243,12 @@ function areAtomicTypesDisjoint(
         continue;
       }
 
-      const typeA = checker.getTypeOfSymbolAtLocation(propA, tsNode);
-      const typeB = checker.getTypeOfSymbolAtLocation(propB, tsNode);
+      const typeA = checker.getTypeOfSymbol(propA);
+      const typeB = checker.getTypeOfSymbol(propB);
 
       if (
         (isDiscriminantType(typeA) || isDiscriminantType(typeB)) &&
-        areTypesDisjoint(checker, typeA, typeB, tsNode, false)
+        areTypesDisjoint(checker, typeA, typeB, false)
       ) {
         return true;
       }
@@ -278,16 +262,8 @@ function areTypesDisjoint(
   checker: ts.TypeChecker,
   argumentType: ts.Type,
   predicateType: ts.Type,
-  tsNode: ts.Node,
   checkDiscriminants = true,
 ): boolean {
-  if (
-    isTypeFlagSet(argumentType, unknowableFlags) ||
-    isTypeFlagSet(predicateType, unknowableFlags)
-  ) {
-    return false;
-  }
-
   return tsutils.unionConstituents(argumentType).every(argUnionPart =>
     tsutils.unionConstituents(predicateType).every(predUnionPart => {
       const argInterParts = tsutils.intersectionConstituents(argUnionPart);
@@ -298,7 +274,6 @@ function areTypesDisjoint(
             checker,
             argInterPart,
             predInterPart,
-            tsNode,
             checkDiscriminants,
           ),
         ),
@@ -894,9 +869,6 @@ export default createRule<Options, MessageId>({
               checker,
               typeOfArgument,
               typeGuardAssertedArgument.type,
-              services.esTreeNodeToTSNodeMap.get(
-                typeGuardAssertedArgument.argument,
-              ),
             )
           ) {
             context.report({
