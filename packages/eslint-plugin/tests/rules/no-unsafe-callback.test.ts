@@ -25,6 +25,10 @@ takes(x => {});
     `,
     '[1].map((n: number) => n);',
     `
+declare function onEvent(callback: (event: { payload: any }) => void): void;
+onEvent((event: { payload: unknown }) => {});
+    `,
+    `
 declare function takes(cb: (x: any) => void): void;
 takes(() => {});
     `,
@@ -765,6 +769,76 @@ takes((x: PromiseLike<void>) => {});
               },
               messageId: 'suggestUnknown',
               output: `
+declare function takes(cb: (x: any) => void): void;
+takes((x: unknown) => {});
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare function takes(cb: (x: any) => void): void;
+takes((x: void | PromiseLike<any>) => {});
+      `,
+      errors: [
+        {
+          column: 8,
+          data: {
+            declared: 'void | PromiseLike<any>',
+            location: '',
+          },
+          endColumn: 34,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeParameter',
+          suggestions: [
+            {
+              data: {
+                type: 'unknown',
+              },
+              messageId: 'suggestUnknown',
+              output: `
+declare function takes(cb: (x: any) => void): void;
+takes((x: unknown) => {});
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+interface Mixed {
+  then(onfulfilled: (value: void) => void): void;
+  then(onfulfilled: (value: string) => void, onrejected: () => void): void;
+}
+declare function takes(cb: (x: any) => void): void;
+takes((x: void | Mixed) => {});
+      `,
+      errors: [
+        {
+          column: 8,
+          data: {
+            declared: 'void | Mixed',
+            location: '',
+          },
+          endColumn: 23,
+          endLine: 7,
+          line: 7,
+          messageId: 'unsafeParameter',
+          suggestions: [
+            {
+              data: {
+                type: 'unknown',
+              },
+              messageId: 'suggestUnknown',
+              output: `
+interface Mixed {
+  then(onfulfilled: (value: void) => void): void;
+  then(onfulfilled: (value: string) => void, onrejected: () => void): void;
+}
 declare function takes(cb: (x: any) => void): void;
 takes((x: unknown) => {});
       `,
@@ -1625,7 +1699,28 @@ takesTuple((x: { a: string }[]) => {});
         },
       ],
     },
-    // Walk state: polarity and identical types
+    {
+      code: `
+declare function takes(
+  cb: (f: (g: ({ a }: any) => void) => void) => void,
+): void;
+takes((f: (g: (b: string) => void) => void) => {});
+      `,
+      errors: [
+        {
+          column: 8,
+          data: {
+            declared: '(g: (b: string) => void) => void',
+            location: ' in parameter `g` → parameter `b`',
+          },
+          endColumn: 43,
+          endLine: 5,
+          line: 5,
+          messageId: 'unsafeParameter',
+        },
+      ],
+    },
+    // Walk state: polarity, identical types, depth and walk budget
     {
       code: `
 type Loose = { a: any };
@@ -1744,6 +1839,27 @@ takes((x: Declared) => {});
           endColumn: 19,
           endLine: 81,
           line: 81,
+          messageId: 'unsafeParameter',
+          suggestions: [],
+        },
+      ],
+    },
+    {
+      code: `
+declare function takes(cb: (o: { a: { b: { c: { d: any } } } }) => void): void;
+takes((o: { a: { b: { c: { d: string } } } }) => {});
+      `,
+      errors: [
+        {
+          column: 8,
+          data: {
+            declared: '{ a: { b: { c: { d: string; }; }; }; }',
+            location:
+              ' in property `a` → property `b` → property `c` → property `d`',
+          },
+          endColumn: 45,
+          endLine: 3,
+          line: 3,
           messageId: 'unsafeParameter',
           suggestions: [],
         },
