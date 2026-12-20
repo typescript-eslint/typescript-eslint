@@ -324,6 +324,16 @@ describe('native parser services', () => {
     expect(services.tsNodeToESTreeNodeMap.get(tsNode)).toBe(estreeNode);
   });
 
+  it('gets any for a node without a TypeScript node', () => {
+    const { ast, services } = parse('declare const value: string;');
+    const declaration = ast.body[0] as TSESTree.VariableDeclaration;
+    const typeAnnotation = declaration.declarations[0].id.typeAnnotation!;
+
+    const [type] = services.native.getTypesAtLocations([typeAnnotation]);
+
+    expect(type).toBe(services.native.checker.getAnyType());
+  });
+
   it('counts prefetched types used through getTypeAtLocation', () => {
     // Both files are in the same program, so how many prefetched types were
     // used in the first file affects when the second one prefetches.

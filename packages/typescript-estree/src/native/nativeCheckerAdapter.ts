@@ -115,7 +115,9 @@ export function createNativeChecker({
   typeAdapter,
 }: NativeCheckerAdapterContext): {
   checker: ts.TypeChecker;
-  getTypesAtLocations: (nodes: readonly ts.Node[]) => NativeType[];
+  getTypesAtLocations: (
+    nodes: readonly (ts.Node | undefined)[],
+  ) => NativeType[];
   prefetch: (nodes: {
     calls: readonly ts.Node[];
     contextual: readonly ts.Node[];
@@ -684,10 +686,13 @@ export function createNativeChecker({
     // It shares the cache with `getTypeAtLocation`, so a type fetched by
     // either one is free for the other.
     getTypesAtLocations(nodes) {
-      fetchTypes(nodes);
+      fetchTypes(nodes.filter(node => node != null));
 
+      // Like `getTypeAtLocation`, `any` for a node without a TypeScript node.
       return nodes.map(node =>
-        unwrapType(getCachedTypeEntry(node).result as ts.Type),
+        node == null
+          ? checker.getAnyType()
+          : unwrapType(getCachedTypeEntry(node).result as ts.Type),
       );
     },
     prefetch({ calls, contextual, typed }) {
