@@ -36,6 +36,7 @@ The same check applies to `void` as a type parameter default, such as `<T = void
 The rule also follows:
 
 - Return types inferred from function bodies, such as `() => T` for `function createGetter<T>(value: T) { return () => value; }`
+- Fields initialized with functions, such as `get = (): T => this.value`, as it does methods
 - The branch a conditional type takes when its checked type is `void`, such as the false branch of `T extends string ? () => T : T`
 - Type parameters declared with JSDoc `@template` tags in JavaScript files
 - Type arguments of `typeof` queries and `import()` types, such as `typeof make<void>`

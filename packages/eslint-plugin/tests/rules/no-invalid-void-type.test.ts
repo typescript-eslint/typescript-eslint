@@ -694,6 +694,52 @@ interface BoxConstructor {
 declare const Box: BoxConstructor;
 new Box<void>(undefined, 'label');
     `,
+
+    // A field initialized with a function is used as a method is.
+    `
+class Store<T> {
+  value!: T;
+  get(): T {
+    return this.value;
+  }
+}
+type VoidStore = Store<void>;
+    `,
+    `
+class Store<T> {
+  value!: T;
+  get = (): T => this.value;
+}
+type VoidStore = Store<void>;
+    `,
+    `
+class Emitter<T> {
+  emit(payload: T): void {}
+}
+type VoidEmitter = Emitter<void>;
+    `,
+    `
+class Emitter<T> {
+  emit = (payload: T): void => {};
+}
+type VoidEmitter = Emitter<void>;
+    `,
+    `
+class Store<T> {
+  value!: T;
+  get = () => this.value;
+}
+type VoidStore = Store<void>;
+    `,
+    `
+class Store<T> {
+  value!: T;
+  get = function (this: Store<T>): T {
+    return this.value;
+  };
+}
+type VoidStore = Store<void>;
+    `,
   ],
   invalid: [
     {
@@ -1747,6 +1793,78 @@ new Boxes.Box<void>('label');
           endColumn: 19,
           endLine: 8,
           line: 8,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+
+    // A field initialized with a function is used as a method is.
+    {
+      code: `
+class Store<T> {
+  value = undefined as T;
+}
+type VoidStore = Store<void>;
+      `,
+      errors: [
+        {
+          column: 24,
+          endColumn: 28,
+          endLine: 5,
+          line: 5,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+declare function make<T>(): T;
+class Store<T> {
+  value = make<T>();
+}
+type VoidStore = Store<void>;
+      `,
+      errors: [
+        {
+          column: 24,
+          endColumn: 28,
+          endLine: 6,
+          line: 6,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+class Logger<T> {
+  value!: T;
+  log = (message: string): void => {};
+}
+type VoidLogger = Logger<void>;
+      `,
+      errors: [
+        {
+          column: 26,
+          endColumn: 30,
+          endLine: 6,
+          line: 6,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+class Emitter<T> {
+  emit = (payload: T, label: string): void => {};
+}
+type VoidEmitter = Emitter<void>;
+      `,
+      errors: [
+        {
+          column: 28,
+          endColumn: 32,
+          endLine: 5,
+          line: 5,
           messageId: 'invalidVoidForTypeParameter',
         },
       ],

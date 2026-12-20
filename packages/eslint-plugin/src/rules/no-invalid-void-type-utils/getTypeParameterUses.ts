@@ -175,9 +175,23 @@ export function getTypeParameterUses(
       ts.isPropertySignature(node) ||
       ts.isMappedTypeNode(node)
     ) {
-      // Initializers and mapped type keys aren't uses of a type.
       const type = node.type ?? getJSDocType(node);
-      return type != null && visit(type, nested);
+      if (type) {
+        return visit(type, nested);
+      }
+
+      // A field initialized with a function, such as
+      // `get = (): T => this.value`, is used as a method is. Other
+      // initializers and mapped type keys aren't uses of a type.
+      const initializer = ts.isPropertyDeclaration(node)
+        ? node.initializer
+        : undefined;
+      return (
+        initializer != null &&
+        (ts.isArrowFunction(initializer) ||
+          ts.isFunctionExpression(initializer)) &&
+        visitSignature(initializer)
+      );
     }
 
     return (
