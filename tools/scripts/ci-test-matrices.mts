@@ -120,7 +120,12 @@ function toProjectServiceMatrix(affected: string[]): ProjectServiceGroup[] {
   return groups.filter(group => group.projects.length > 0);
 }
 
-export function getTestMatrices(affected: string[]): TestMatrices {
+export function getTestMatrices(affectedByNx: string[]): TestMatrices {
+  // The `ast-spec` tests run `typescript-estree`, but that dependency is excluded from the Nx graph because `typescript-estree` is built after `ast-spec`.
+  const affected = affectedByNx.includes('typescript-estree')
+    ? [...new Set([...affectedByNx, 'ast-spec'])]
+    : affectedByNx;
+
   const unitTests = affected.filter(pkg => !EXCLUDED_PACKAGES.includes(pkg));
 
   // Fail instead of silently skipping the tests of packages that aren't in any group (e.g. new packages).

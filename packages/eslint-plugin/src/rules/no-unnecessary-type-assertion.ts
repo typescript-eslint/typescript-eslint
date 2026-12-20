@@ -12,6 +12,7 @@ import * as ts from 'typescript';
 import type * as NativeNoUnnecessaryTypeAssertion from './native/no-unnecessary-type-assertion';
 
 import {
+  arraysAreEqual,
   createRule,
   getConstrainedTypeAtLocation,
   getContextualType,
@@ -40,7 +41,7 @@ export type MessageIds =
   | 'contextuallyUnnecessary'
   | 'unnecessaryAssertion';
 
-const MAX_TYPE_CONTAINS_DEPTH = 50;
+const MAX_TYPE_DEPTH = 50;
 
 export default createRule<Options, MessageIds>({
   name: 'no-unnecessary-type-assertion',
@@ -210,20 +211,48 @@ export default createRule<Options, MessageIds>({
     }
 
     function isTypeUnchanged(
-      node: TSESTree.TSAsExpression | TSESTree.TSTypeAssertion,
-      expression: TSESTree.Expression,
       uncast: ts.Type,
       cast: ts.Type,
+      expression: TSESTree.Expression,
     ): boolean {
       if (uncast === cast) {
         return true;
       }
 
       if (
-        node.typeAnnotation.type === AST_NODE_TYPES.TSIntersectionType &&
-        containsTypeVariable(cast)
+        isConceptuallyLiteral(expression) &&
+        (expression.type !== AST_NODE_TYPES.ObjectExpression ||
+          expression.properties.length === 0 ||
+          cast
+            .getProperties()
+            .some(p => isTypeLiteral(checker.getTypeOfSymbol(p))))
       ) {
         return false;
+      }
+
+      return isTypeEquivalent(uncast, cast);
+    }
+
+    /**
+     * Falls back to mutual assignability, so differences it ignores are treated as equivalent,
+     * e.g. `{ a: { b: string } }` and `{ a: { b: string; c?: string } }`.
+     * @see https://github.com/typescript-eslint/typescript-eslint/issues/12270
+     */
+    function isTypeEquivalent(
+      uncast: ts.Type,
+      cast: ts.Type,
+      comparisonStack: [ts.Type, ts.Type][] = [],
+    ): boolean {
+      if (comparisonStack.length > MAX_TYPE_DEPTH) {
+        return false;
+      }
+
+      if (uncast === cast) {
+        return true;
+      }
+
+      if (comparisonStack.some(([u, c]) => u === uncast && c === cast)) {
+        return true;
       }
 
       if (
@@ -249,17 +278,6 @@ export default createRule<Options, MessageIds>({
         return false;
       }
 
-      if (
-        isConceptuallyLiteral(expression) &&
-        (expression.type !== AST_NODE_TYPES.ObjectExpression ||
-          expression.properties.length === 0 ||
-          cast
-            .getProperties()
-            .some(p => isTypeLiteral(checker.getTypeOfSymbol(p))))
-      ) {
-        return false;
-      }
-
       if (cast.isIntersection() && !uncast.isIntersection()) {
         const castParts = cast.types;
         const otherPart = castParts.find(part => part !== uncast);
@@ -279,9 +297,20 @@ export default createRule<Options, MessageIds>({
         return false;
       }
 
+      // If `T` and `U` are functions, `T & U` and `U & T` pick different overloads, so require the same parts in the same order
+      // TODO: compare the parts with `isTypeEquivalent` once comparing object types no longer causes false positives (#12270)
+      if (
+        uncast.isIntersection() &&
+        cast.isIntersection() &&
+        (containsTypeVariable(uncast) || containsTypeVariable(cast))
+      ) {
+        return arraysAreEqual(uncast.types, cast.types, (u, c) => u === c);
+      }
+
       if (
         !haveSameTypeArguments(uncast, cast) ||
-        !hasSameProperties(uncast, cast)
+        !hasSameProperties(uncast, cast) ||
+        !hasSameSignatures(uncast, cast, [...comparisonStack, [uncast, cast]])
       ) {
         return false;
       }
@@ -339,7 +368,7 @@ export default createRule<Options, MessageIds>({
       seen = new Set<ts.Type>(),
       depth = 0,
     ): boolean {
-      if (seen.has(type) || depth > MAX_TYPE_CONTAINS_DEPTH) {
+      if (seen.has(type) || depth > MAX_TYPE_DEPTH) {
         return false;
       }
       seen.add(type);
@@ -431,6 +460,55 @@ export default createRule<Options, MessageIds>({
       );
     }
 
+    function hasSameSignatures(
+      uncast: ts.Type,
+      cast: ts.Type,
+      comparisonStack: [ts.Type, ts.Type][] = [],
+    ): boolean {
+      const isSignatureEquivalent = (
+        uncast: ts.Signature,
+        cast: ts.Signature,
+      ): boolean => {
+        // Comparing generic signatures would require matching their type parameters, so treat them as different to be safe
+        if (hasTypeParams(uncast) || hasTypeParams(cast)) {
+          return false;
+        }
+
+        return (
+          arraysAreEqual(
+            uncast.getParameters(),
+            cast.getParameters(),
+            (u, c) =>
+              hasSameOptionality(u, c) &&
+              isTypeEquivalent(
+                checker.getTypeOfSymbol(u),
+                checker.getTypeOfSymbol(c),
+                comparisonStack,
+              ),
+          ) &&
+          isTypeEquivalent(
+            checker.getReturnTypeOfSignature(uncast),
+            checker.getReturnTypeOfSignature(cast),
+            comparisonStack,
+          )
+        );
+      };
+
+      // Unless the overloads match in both count and order, the signatures can't be guaranteed to be the same
+      return (
+        arraysAreEqual(
+          uncast.getCallSignatures(),
+          cast.getCallSignatures(),
+          isSignatureEquivalent,
+        ) &&
+        arraysAreEqual(
+          uncast.getConstructSignatures(),
+          cast.getConstructSignatures(),
+          isSignatureEquivalent,
+        )
+      );
+    }
+
     function areMutuallyAssignable(a: ts.Type, b: ts.Type): boolean {
       return (
         checker.isTypeAssignableTo(a, b) && checker.isTypeAssignableTo(b, a)
@@ -484,8 +562,8 @@ export default createRule<Options, MessageIds>({
       const castType = services.getTypeAtLocation(node);
 
       if (
-        isTypeUnchanged(node, innerExpression, originalType, castType) &&
-        !isTypeFlagSet(castType, ts.TypeFlags.Any)
+        !isTypeFlagSet(castType, ts.TypeFlags.Any) &&
+        isTypeUnchanged(originalType, castType, innerExpression)
       ) {
         return 'unnecessaryAssertion';
       }
@@ -1006,10 +1084,9 @@ export default createRule<Options, MessageIds>({
 
         const uncastType = getUncastType(node);
         const typeIsUnchanged = isTypeUnchanged(
-          node,
-          node.expression,
           uncastType,
           castType,
+          node.expression,
         );
         const wouldSameTypeBeInferred = castTypeIsLiteral
           ? isImplicitlyNarrowedLiteralDeclaration(node)
@@ -1232,3 +1309,24 @@ export default createRule<Options, MessageIds>({
     return native.createNative(createDefault);
   },
 });
+
+function hasSameOptionality(uncast: ts.Symbol, cast: ts.Symbol): boolean {
+  const uncastDeclaration = uncast.valueDeclaration;
+  const castDeclaration = cast.valueDeclaration;
+
+  if (!uncastDeclaration || !castDeclaration) {
+    return false;
+  }
+
+  return (
+    isOptionalParameterDeclaration(uncastDeclaration) ===
+    isOptionalParameterDeclaration(castDeclaration)
+  );
+}
+
+function isOptionalParameterDeclaration(decl: ts.Declaration): boolean {
+  return (
+    ts.isParameter(decl) &&
+    (decl.questionToken != null || decl.initializer != null)
+  );
+}

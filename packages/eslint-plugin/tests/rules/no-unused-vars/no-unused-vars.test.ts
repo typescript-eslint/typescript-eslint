@@ -905,6 +905,30 @@ export const ComponentFoo: Fragment = () => {
         },
       },
     },
+    {
+      code: `
+/* @jsx MD */
+/* @jsxFrag Fragment */
+import MD from '..';
+import { Fragment } from '.';
+<>Test</>;
+      `,
+      languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+    },
+    {
+      code: `
+/** @jsxRuntime classic */
+/** @jsx jsx */
+import { jsx } from '@emotion/react';
+
+export const ComponentFoo = () => {
+  return <div>Foo Foo</div>;
+};
+      `,
+      languageOptions: {
+        parserOptions: { ecmaFeatures: { jsx: true }, jsxPragma: null },
+      },
+    },
     `
 declare module 'foo' {
   type Test = 1;
@@ -2261,6 +2285,40 @@ export const ComponentFoo = () => {
       languageOptions: {
         parserOptions: { ecmaFeatures: { jsx: true }, jsxPragma: null },
       },
+    },
+    {
+      code: `
+/** @jsxImportSource preact */
+import React from 'react';
+
+export const ComponentFoo = () => {
+  return <div>Foo Foo</div>;
+};
+      `,
+      errors: [
+        {
+          column: 8,
+          data: { action: 'defined', additional: '', varName: 'React' },
+          endColumn: 13,
+          endLine: 3,
+          line: 3,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'React' },
+              messageId: 'removeUnusedImportDeclaration',
+              output: `
+/** @jsxImportSource preact */
+
+export const ComponentFoo = () => {
+  return <div>Foo Foo</div>;
+};
+      `,
+            },
+          ],
+        },
+      ],
+      languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
     },
     {
       code: `
