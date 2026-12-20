@@ -458,18 +458,17 @@ export default createRule<[], MessageIds>({
     }
 
     /**
-     * Checks one parameter against what a target signature provides for it.
+     * Checks one parameter against what a target parameter list gives it.
      * Position 0 is for `this`, and 1 for the first parameter. With no
      * `declared` type (an unannotated parameter), it leaks if it receives `any`.
      */
     function findParameterLeak(
-      targetSignature: ts.Signature,
+      list: TypeList,
       position: number,
       declared: ts.Type | undefined,
       isRest: boolean,
       ownTypeParameters: ReadonlySet<ts.Type>,
     ): number | undefined {
-      const list = getParameterList(targetSignature);
       const provided = list.slice(Math.min(position, list.length - 1));
       // A rest parameter receives every remaining position, any other only one.
       const reaching = isRest ? provided : provided.slice(0, 1);
@@ -552,15 +551,15 @@ export default createRule<[], MessageIds>({
     }
 
     /**
-     * Gets the signatures of target types, such as a contextual type or a base
-     * class member's type.
+     * Gets the parameter lists of target types' signatures, such as a contextual
+     * type's or a base class member's.
      * @param getSource Lazily gets the function's own type, used to pick union members.
      */
-    function getTargetSignatures(
+    function getTargetLists(
       targetTypes: readonly ts.Type[],
       getSource: () => ts.Type,
       kind = ts.SignatureKind.Call,
-    ): ts.Signature[] {
+    ): TypeList[] {
       const signatures = targetTypes.flatMap(targetType => {
         const candidates = tsutils
           .unionConstituents(targetType)
@@ -573,7 +572,7 @@ export default createRule<[], MessageIds>({
           checker.getSignaturesOfType(member, kind),
         );
       });
-      return [...new Set(signatures)];
+      return [...new Set(signatures)].map(getParameterList);
     }
 
     // Reporting parameters and function values
@@ -611,12 +610,12 @@ export default createRule<[], MessageIds>({
 
     function checkDeclaredParameters(
       node: FunctionLiteral,
-      signatures: readonly ts.Signature[],
+      lists: readonly TypeList[],
       implicit: boolean,
     ): void {
       // Also keeps the checker away from literals inside destructuring
       // initializers (#13274): their contextual types are empty.
-      if (!signatures.length) {
+      if (!lists.length) {
         return;
       }
       const ownTypeParameters = new Set(
@@ -642,17 +641,16 @@ export default createRule<[], MessageIds>({
         const position = index + firstPosition;
         const canAnnotate = position > 0 && isTypeScriptFile;
         const isChecked =
-          annotation != null ||
-          (implicit && canAnnotate && signatures.length === 1);
+          annotation != null || (implicit && canAnnotate && lists.length === 1);
         if (reported.has(param) || !isChecked) {
           return;
         }
         const isRest = declaration.type === AST_NODE_TYPES.RestElement;
         const declared = annotation && services.getTypeFromTypeNode(annotation);
-        const depth = signatures
-          .map(signature =>
+        const depth = lists
+          .map(list =>
             findParameterLeak(
-              signature,
+              list,
               position,
               declared,
               isRest,
@@ -677,10 +675,10 @@ export default createRule<[], MessageIds>({
 
     /**
      * Finds a parameter of a function value's signature that can receive an
-     * `any` value from a target signature.
+     * `any` value from a target parameter list.
      */
     function findFunctionValueLeak(
-      targetSignature: ts.Signature,
+      targetList: TypeList,
       sourceSignature: ts.Signature,
     ) {
       const ownTypeParameters = new Set(sourceSignature.getTypeParameters());
@@ -695,7 +693,7 @@ export default createRule<[], MessageIds>({
         }
         const declared = checker.getTypeOfSymbol(symbol);
         const depth = findParameterLeak(
-          targetSignature,
+          targetList,
           position,
           declared,
           isRestParameter(symbol),
@@ -725,14 +723,14 @@ export default createRule<[], MessageIds>({
         return;
       }
 
-      for (const targetSignature of getTargetSignatures(
+      for (const targetList of getTargetLists(
         getContextualTypes(site),
         () => sourceType,
         kind,
       )) {
         // Every overload of the value has to leak.
         const results = sourceSignatures.map(sourceSignature =>
-          findFunctionValueLeak(targetSignature, sourceSignature),
+          findFunctionValueLeak(targetList, sourceSignature),
         );
         if (results.every(result => result != null)) {
           reported.add(node);
@@ -800,7 +798,7 @@ export default createRule<[], MessageIds>({
       ): void {
         checkDeclaredParameters(
           node,
-          getTargetSignatures(getContextualTypes(node), () =>
+          getTargetLists(getContextualTypes(node), () =>
             services.getTypeAtLocation(node),
           ),
           true,
@@ -817,7 +815,7 @@ export default createRule<[], MessageIds>({
           node,
           [...getBaseTypesOfClassMember(services, node.parent)].flatMap(
             ({ baseMemberType }) =>
-              getTargetSignatures([baseMemberType], () => baseMemberType),
+              getTargetLists([baseMemberType], () => baseMemberType),
           ),
           false,
         );
