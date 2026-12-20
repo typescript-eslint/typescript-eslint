@@ -12,6 +12,12 @@
   font: inherit;
 }
 
+@media print {
+  .codeBlockLines {
+    white-space: pre-wrap;
+  }
+}
+
 .codeBlockLinesWithNumbering {
   display: table;
   padding: var(--ifm-pre-padding) 0;
