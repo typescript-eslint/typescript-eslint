@@ -552,7 +552,8 @@ export default createRule<[], MessageIds>({
     /**
      * Gets the parameter lists of target types' signatures, such as a contextual
      * type's or a base class member's.
-     * @param getFunctionType Lazily gets the function's own type, used to pick union members.
+     * @param getFunctionType Lazily gets the function's own type, used to pick
+     * union members.
      */
     function getTargetLists(
       targetTypes: readonly ts.Type[],
