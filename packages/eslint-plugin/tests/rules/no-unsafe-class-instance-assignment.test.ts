@@ -585,26 +585,10 @@ const target: Target = source;
     `
 class User {
   name = '';
-  greet(): string {
-    return this.name;
-  }
 }
 interface Observer<T> {
-  id: number;
-  label: string;
-  date: Date;
+  lastSeen: User;
   next(value: T): void;
-}
-declare const logName: Observer<{ name: string }>;
-const userObserver: Observer<User> = logName;
-const secondObserver: Observer<User> = logName;
-    `,
-    `
-class User {
-  name = '';
-}
-interface Observer<T> {
-  next: (value: T) => void;
 }
 declare const logName: Observer<{ name: string }>;
 const userObserver: Observer<User> = logName;
@@ -615,7 +599,7 @@ class User {
 }
 interface RecursiveObserver<T> {
   (value: T): void;
-  child?: RecursiveObserver<T>;
+  child?: RecursiveObserver<T | null>;
 }
 declare const logName: RecursiveObserver<{ name: string }>;
 const userObserver: RecursiveObserver<User> = logName;
@@ -629,6 +613,48 @@ interface Transformer<T, U> {
 }
 declare const toLen: Transformer<{ name: string }, number>;
 const userToLen: Transformer<User, number> = toLen;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Logger<T> {
+  log(...values: T[]): void;
+  logAll(values: T[]): void;
+  logReadonly(values: readonly T[]): void;
+}
+declare const plain: Logger<{ name: string }>;
+const users: Logger<User> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Registry<T> {
+  register(items: Record<string, T>, meta: Readonly<{ primary: T }>): void;
+}
+declare const plain: Registry<{ name: string }>;
+const users: Registry<User> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Handler<T> {
+  handle(this: T): void;
+}
+declare const plain: Handler<{ name: string }>;
+const handler: Handler<User> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Logger<T> {
+  log<U extends T>(value: U): void;
+}
+declare const plain: Logger<{ name: string }>;
+const logger: Logger<User> = plain;
     `,
   ],
   invalid: [
@@ -2596,14 +2622,14 @@ class User {
 interface Transformer<T, U> {
   transform(input: T): U;
 }
-declare const makePlain: Transformer<number, { name: string }>;
-const makeUser: Transformer<number, User> = makePlain;
+declare const makePlain: Transformer<{ name: string }, { name: string }>;
+const makeUser: Transformer<User, User> = makePlain;
       `,
       errors: [
         {
-          column: 45,
+          column: 43,
           data: { type: 'User' },
-          endColumn: 54,
+          endColumn: 52,
           endLine: 9,
           line: 9,
           messageId: 'nonInstance',
@@ -2660,24 +2686,349 @@ const userDc: DoubleConsumer<User> = dc;
         },
       ],
     },
+    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
     {
       code: `
 class User {
   name = '';
 }
-interface ReadonlyBox<T> {
-  value: Readonly<T>;
+interface Leaf<T> {
+  tree: Tree<T>;
+  value: T;
 }
-declare const box: ReadonlyBox<{ name: string }>;
-const userBox: ReadonlyBox<User> = box;
+interface Tree<T> {
+  root: Leaf<T>;
+  insert(value: T): void;
+}
+declare const plainLeaf: Leaf<{ name: string }>;
+declare const plainTree: Tree<{ name: string }>;
+const leaf: Leaf<User> = plainLeaf;
+const tree: Tree<User> = plainTree;
       `,
       errors: [
         {
-          column: 36,
+          column: 26,
           data: { type: 'User' },
-          endColumn: 39,
-          endLine: 9,
-          line: 9,
+          endColumn: 35,
+          endLine: 15,
+          line: 15,
+          messageId: 'nonInstance',
+        },
+        {
+          column: 26,
+          data: { type: 'User' },
+          endColumn: 35,
+          endLine: 16,
+          line: 16,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    {
+      code: `
+class User {
+  name = '';
+}
+type Query<T> = {
+  batch(): Query<T[]>;
+};
+interface Repository<T> {
+  query: Query<T>;
+}
+declare const plain: Repository<{ name: string }>;
+const users: Repository<User> = plain;
+      `,
+      errors: [
+        {
+          column: 33,
+          data: { type: 'User' },
+          endColumn: 38,
+          endLine: 12,
+          line: 12,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Store<T> {
+  get(): Readonly<T>;
+  set(value: T): void;
+}
+declare const plain: Store<{ name: string }>;
+const users: Store<User> = plain;
+      `,
+      errors: [
+        {
+          column: 28,
+          data: { type: 'User' },
+          endColumn: 33,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Store<T> {
+  get(): Awaited<T>;
+  set(value: T): void;
+}
+declare const plain: Store<{ name: string }>;
+const users: Store<User> = plain;
+      `,
+      errors: [
+        {
+          column: 28,
+          data: { type: 'User' },
+          endColumn: 33,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Store<T extends { name: string }> {
+  get(): Readonly<T>;
+  set(value: T): void;
+}
+declare const plain: Store<{ name: string }>;
+const users: Store<User> = plain;
+      `,
+      errors: [
+        {
+          column: 28,
+          data: { type: 'User' },
+          endColumn: 33,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Schema<T> {
+  is(value: unknown): value is T;
+  serialize(value: T): string;
+}
+declare const plain: Schema<{ name: string }>;
+const users: Schema<User> = plain;
+      `,
+      errors: [
+        {
+          column: 29,
+          data: { type: 'User' },
+          endColumn: 34,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Emitter<T> {
+  on(cb: (this: T) => void): void;
+  emit(value: T): void;
+}
+declare const plain: Emitter<{ name: string }>;
+const users: Emitter<User> = plain;
+      `,
+      errors: [
+        {
+          column: 30,
+          data: { type: 'User' },
+          endColumn: 35,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface A<T> {
+  callback(b: B<T>): void;
+  consume(value: T): void;
+}
+interface B<T> {
+  a: A<T>;
+}
+declare const plain: A<{ name: string }>;
+const userA: A<User> = plain;
+      `,
+      errors: [
+        {
+          column: 24,
+          data: { type: 'User' },
+          endColumn: 29,
+          endLine: 13,
+          line: 13,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+class Scope<T> {
+  obs = class {
+    next(value: T): void {
+      void value;
+    }
+  };
+  box = class {
+    value!: T;
+  };
+}
+declare const plain: Scope<{ name: string }>;
+const userObs: InstanceType<Scope<User>['obs']> = new plain.obs();
+const userBox: InstanceType<Scope<User>['box']> = new plain.box();
+      `,
+      errors: [
+        {
+          column: 51,
+          data: { type: 'User' },
+          endColumn: 66,
+          endLine: 17,
+          line: 17,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Store<T> {
+  get(): NoInfer<T>;
+  set(value: T): void;
+}
+declare const plain: Store<{ name: string }>;
+const users: Store<User> = plain;
+      `,
+      // NoInfer requires TS 5.4
+      dependencyConstraints: { typescript: '5.4' },
+      errors: [
+        {
+          column: 28,
+          data: { type: 'User' },
+          endColumn: 33,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Store<T> {
+  invert?: Store<(value: T) => void>;
+  consume(value: T): void;
+}
+declare const plain: Store<{ name: string }>;
+const users: Store<User> = plain;
+      `,
+      errors: [
+        {
+          column: 28,
+          data: { type: 'User' },
+          endColumn: 33,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Repository<T> {
+  find<U = T>(id: string): U;
+  save(item: T): void;
+}
+declare const plain: Repository<{ name: string }>;
+const users: Repository<User> = plain;
+      `,
+      errors: [
+        {
+          column: 33,
+          data: { type: 'User' },
+          endColumn: 38,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Node1<T> {
+  a: Node2<T | 1>;
+  b: Node2<T | 2>;
+  c: Node2<T | 3>;
+  d: Node2<T | 4>;
+}
+interface Node2<T> {
+  a: Node3<T | 1>;
+  b: Node3<T | 2>;
+  c: Node3<T | 3>;
+  d: Node3<T | 4>;
+}
+interface Node3<T> {
+  a: Node4<T | 1>;
+  b: Node4<T | 2>;
+  c: Node4<T | 3>;
+  d: Node4<T | 4>;
+}
+interface Node4<T> {
+  back: Node1<T>;
+  accept(value: T): void;
+}
+declare const plain: Node1<{ name: string }>;
+const node: Node1<User> = plain;
+      `,
+      errors: [
+        {
+          column: 27,
+          data: { type: 'User' },
+          endColumn: 32,
+          endLine: 28,
+          line: 28,
           messageId: 'nonInstance',
         },
       ],
