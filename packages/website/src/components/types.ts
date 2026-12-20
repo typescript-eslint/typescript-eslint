@@ -47,6 +47,7 @@ export interface ErrorFix {
   preview: {
     after: string;
     before: string;
+    language: string;
   };
 }
 

@@ -1,6 +1,7 @@
 import type Monaco from 'monaco-editor';
 
 import Link from '@docusaurus/Link';
+import CodeBlock from '@theme/CodeBlock';
 import IconExternalLink from '@theme/Icon/ExternalLink';
 import clsx from 'clsx';
 import React, { useEffect, useState } from 'react';
@@ -72,19 +73,28 @@ function FixButton(props: FixButtonProps): React.JSX.Element {
 }
 
 function FixPreview({ label, preview }: FixPreviewProps): React.JSX.Element {
+  const [isOpen, setIsOpen] = useState(false);
+
   return (
-    <details className={styles.fixPreview}>
+    <details
+      className={styles.fixPreview}
+      onToggle={event => setIsOpen(event.currentTarget.open)}
+    >
       <summary>{label}</summary>
-      <dl>
-        <dt>Before</dt>
-        <dd>
-          <pre>{preview.before || <em>(empty)</em>}</pre>
-        </dd>
-        <dt>After</dt>
-        <dd>
-          <pre>{preview.after || <em>(empty)</em>}</pre>
-        </dd>
-      </dl>
+      {isOpen && (
+        <>
+          <CodeBlock
+            language={preview.language}
+            metastring="raw"
+            title="Before"
+          >
+            {preview.before || '(empty)'}
+          </CodeBlock>
+          <CodeBlock language={preview.language} metastring="raw" title="After">
+            {preview.after || '(empty)'}
+          </CodeBlock>
+        </>
+      )}
     </details>
   );
 }
@@ -112,7 +122,7 @@ function ErrorBlock({
         )}
       </div>
       {item.fixer && (
-        <FixPreview label="preview fix" preview={item.fixer.preview} />
+        <FixPreview label="Preview fix" preview={item.fixer.preview} />
       )}
       {item.suggestions && item.suggestions.length > 0 && (
         <div>
@@ -128,7 +138,7 @@ function ErrorBlock({
                   apply suggestion
                 </FixButton>
               </div>
-              <FixPreview label="preview suggestion" preview={fixer.preview} />
+              <FixPreview label="Preview suggestion" preview={fixer.preview} />
             </div>
           ))}
         </div>

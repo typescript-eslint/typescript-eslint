@@ -31,14 +31,11 @@
 
 .fixPreview summary {
   cursor: pointer;
+  font-weight: var(--ifm-font-weight-bold);
 }
 
-.fixPreview dl {
-  margin: 0.5rem 0 0;
-}
-
-.fixPreview dd {
-  margin: 0;
+.fixPreview[open] summary {
+  margin-bottom: 0.5rem;
 }
 
 .errorPre {
