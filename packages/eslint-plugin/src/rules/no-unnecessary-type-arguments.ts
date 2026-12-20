@@ -1,7 +1,9 @@
 import type { TSESTree } from '@typescript-eslint/utils';
-import type * as ts from 'typescript';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
+import * as ts from 'typescript';
+
+import type { TSNodeWithTypeArguments } from '../util';
 
 import {
   createRule,
@@ -99,6 +101,19 @@ export default createRule<[], MessageIds>({
       });
     }
 
+    /**
+     * Whether a node is a `new` expression calling a declared constructor,
+     * whose arguments, rather than the defaults, may decide the type
+     * arguments.
+     */
+    function callsDeclaredConstructor(node: TSNodeWithTypeArguments): boolean {
+      if (!ts.isNewExpression(node)) {
+        return false;
+      }
+      const declaration = checker.getResolvedSignature(node)?.getDeclaration();
+      return declaration != null && ts.isConstructorDeclaration(declaration);
+    }
+
     return defineRuleListener({
       TSTypeParameterInstantiation(node): void {
         // TypeScript does not apply default type parameters in instantiation
@@ -115,6 +130,10 @@ export default createRule<[], MessageIds>({
         }
 
         const expression = services.esTreeNodeToTSNodeMap.get(node);
+        if (callsDeclaredConstructor(expression)) {
+          return;
+        }
+
         const typeParameters = getTypeParametersForTypeArguments(
           expression,
           checker,

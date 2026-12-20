@@ -670,6 +670,30 @@ interface Emitter<T = void> {
   emit(): T;
 }
     `,
+    // `new` passes type arguments to the type parameters of the class, which its constructors share.
+    `
+class Box<T> {
+  constructor(label: string) {}
+  get(): T {
+    return undefined as T;
+  }
+}
+new Box<void>('label');
+    `,
+    `
+class Base<U> {
+  constructor(value: U) {}
+}
+class Box<T> extends Base<T> {}
+new Box<void>(undefined);
+    `,
+    `
+interface BoxConstructor {
+  new <T>(value: T, label: string): { value: T };
+}
+declare const Box: BoxConstructor;
+new Box<void>(undefined, 'label');
+    `,
   ],
   invalid: [
     {
@@ -1644,6 +1668,85 @@ new Box<void>();
           endColumn: 13,
           endLine: 3,
           line: 3,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    // `new` passes type arguments to the type parameters of the class, which its constructors share.
+    {
+      code: `
+class Box<T> {
+  value!: T;
+  constructor(value: T, label: string) {}
+}
+new Box<void>(undefined, 'label');
+      `,
+      errors: [
+        {
+          column: 9,
+          endColumn: 13,
+          endLine: 6,
+          line: 6,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+class Box<T> {
+  value!: T;
+  constructor(label: string);
+  constructor(value: T, label: string);
+  constructor(...args: unknown[]) {}
+}
+new Box<void>(undefined, 'label');
+      `,
+      errors: [
+        {
+          column: 9,
+          endColumn: 13,
+          endLine: 8,
+          line: 8,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+class Base<U> {
+  constructor(value: U, label: string) {}
+}
+class Box<T> extends Base<string> {
+  value!: T;
+}
+new Box<void>('value', 'label');
+      `,
+      errors: [
+        {
+          column: 9,
+          endColumn: 13,
+          endLine: 8,
+          line: 8,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+namespace Boxes {
+  export class Box<T> {
+    value!: T;
+    constructor(label: string) {}
+  }
+}
+new Boxes.Box<void>('label');
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 19,
+          endLine: 8,
+          line: 8,
           messageId: 'invalidVoidForTypeParameter',
         },
       ],

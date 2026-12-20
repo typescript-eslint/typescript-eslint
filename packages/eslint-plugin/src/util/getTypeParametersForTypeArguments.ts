@@ -103,7 +103,9 @@ function getTypeParametersFromCall(
 ): readonly ts.TypeParameterDeclaration[] | undefined {
   const sig = checker.getResolvedSignature(node);
   const sigDecl = sig?.getDeclaration();
-  if (!sigDecl) {
+  // Constructors, declared or inherited, use their class's type parameters:
+  // the class that `new` names, which might extend the one declaring them.
+  if (!sigDecl || ts.isConstructorDeclaration(sigDecl)) {
     return ts.isNewExpression(node)
       ? getTypeParametersFromType(node, node.expression, checker)
       : undefined;

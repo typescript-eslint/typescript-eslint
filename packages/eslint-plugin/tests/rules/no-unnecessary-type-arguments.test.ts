@@ -230,6 +230,21 @@ export declare class Box<T = string> {
 }
 export type StringBoxClass = typeof import('./file').Box<string>;
     `,
+
+    // Explicit type arguments of `new` for a class with a declared constructor are left alone.
+    `
+class C<T = number> {
+  constructor() {}
+}
+new C<number>();
+    `,
+    `
+class Base {
+  constructor() {}
+}
+class C<T = number> extends Base {}
+new C<number>();
+    `,
   ],
   invalid: [
     {
