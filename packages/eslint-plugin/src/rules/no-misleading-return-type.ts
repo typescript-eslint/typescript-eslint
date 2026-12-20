@@ -104,13 +104,11 @@ export default createRule({
       type: ts.Type,
     ): boolean {
       // TypeScript rejects an object literal with excess properties, but the
-      // object is still a value of the type.
-      return checker.isTypeAssignableTo(
-        tsutils.isObjectType(returnedType) &&
-          tsutils.isObjectFlagSet(returnedType, ts.ObjectFlags.ObjectLiteral)
-          ? checker.getWidenedType(returnedType)
-          : returnedType,
-        type,
+      // object is still a value of the type. Widening skips that check, but
+      // can add `undefined` properties that an index signature rejects.
+      return (
+        checker.isTypeAssignableTo(returnedType, type) ||
+        checker.isTypeAssignableTo(checker.getWidenedType(returnedType), type)
       );
     }
 

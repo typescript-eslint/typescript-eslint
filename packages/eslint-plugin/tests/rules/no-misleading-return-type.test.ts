@@ -84,6 +84,14 @@ function createValue(): { key: string } | Sized {
 }
     `,
     `
+function getOptions(flag: boolean): { sizes: Record<string, number>[] } | null {
+  if (flag) {
+    return null;
+  }
+  return { sizes: [{ small: 1 }, { large: 2 }] };
+}
+    `,
+    `
 declare const value: string;
 function getValue(): string | 'value' {
   return value;
@@ -1706,6 +1714,23 @@ function createValue(): { key: string } | { key: string; size: number } | null {
           endColumn: 79,
           endLine: 2,
           line: 2,
+          messageId: 'unnecessaryType',
+        },
+      ],
+    },
+    {
+      code: `
+function createValues():
+  { key: string }[] | { key: string; size: number }[] | null {
+  return [{ key: 'value', size: 1 }];
+}
+      `,
+      errors: [
+        {
+          column: 57,
+          endColumn: 61,
+          endLine: 3,
+          line: 3,
           messageId: 'unnecessaryType',
         },
       ],
