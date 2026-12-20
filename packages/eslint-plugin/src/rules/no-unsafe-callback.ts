@@ -25,11 +25,11 @@ export type MessageIds =
  * Vocabulary: a walk compares a "value" (the type being stored, passed or
  * returned) with a "binding" (the type that receives it). `incoming` means the
  * `any` is in the value; walking a callback's parameters flips that.
- * A "leak" is the "path" of segments to an `any` that lands in a spot typed to
- * reject it; a message's "location" is that path as text. A "position" indexes
- * a parameter list, where 0 is `this`. A "target" signature is what a function
- * is called with, the "source" is the function being checked, and a "site" is
- * the node the function flows into.
+ * A "leak" is an `any` that lands in a spot typed to reject it, found at some
+ * "depth" of the walk (0 when the parameter itself receives it). A "position"
+ * indexes a parameter list, where 0 is `this`. A "target" signature is what a
+ * function is called with, the "source" is the function being checked, and a
+ * "site" is the node the function flows into.
  */
 
 type FunctionLiteral =
@@ -399,7 +399,7 @@ export default createRule<[], MessageIds>({
      * Finds where an `any` that comes from the provided side would be stored
      * in a narrower spot when a value of type `value` is stored in a binding
      * of type `binding`. Unresolved (error) types are skipped, not read as `any`.
-     * @returns The path to the first such spot, if any (empty when `value`
+     * @returns The depth of the first such spot, if any (0 when `value`
      * itself is the `any`).
      */
     function findAnyFlow(
@@ -470,17 +470,15 @@ export default createRule<[], MessageIds>({
     ): number | undefined {
       const list = getParameterList(targetSignature);
       const provided = list.slice(Math.min(position, list.length - 1));
+      // A rest parameter receives every remaining position, any other only one.
+      const reaching = isRest ? provided : provided.slice(0, 1);
       if (!declared) {
-        const reaching = isRest ? provided : [provided[0]];
         return reaching.some(type => type != null && isTypeAnyType(type))
           ? 0
           : undefined;
       }
       return findPairsFlow(
-        pairLists(
-          provided,
-          isRest ? getRestList(declared) : [declared, undefined],
-        ),
+        pairLists(reaching, isRest ? getRestList(declared) : [declared]),
         true,
         {
           budget: { remaining: MAX_BUDGET },
@@ -492,6 +490,20 @@ export default createRule<[], MessageIds>({
     }
 
     // Finding the types and signatures that a function flows into
+    /** With several union members, keeps those that a value is assignable to. */
+    function narrowUnion(
+      members: ts.Type[],
+      getValue: () => ts.Type,
+    ): ts.Type[] {
+      if (members.length < 2) {
+        return members;
+      }
+      const value = getValue();
+      return members.filter(member =>
+        checker.isTypeAssignableTo(value, member),
+      );
+    }
+
     /**
      * Gets the types that a function literal or value at `node` flows into.
      * For an object literal's method, those are the matching members of the
@@ -521,15 +533,14 @@ export default createRule<[], MessageIds>({
         return [];
       }
       const contextualType = services.getContextualType(object);
-      let members = contextualType
-        ? tsutils.unionConstituents(checker.getNonNullableType(contextualType))
-        : [];
-      if (members.length > 1) {
-        const objectType = services.getTypeAtLocation(object);
-        members = members.filter(member =>
-          checker.isTypeAssignableTo(objectType, member),
-        );
-      }
+      const members = narrowUnion(
+        contextualType
+          ? tsutils.unionConstituents(
+              checker.getNonNullableType(contextualType),
+            )
+          : [],
+        () => services.getTypeAtLocation(object),
+      );
       return members.flatMap(member => {
         const symbol = checker.getPropertyOfType(member, name);
         const type = symbol
@@ -555,12 +566,7 @@ export default createRule<[], MessageIds>({
           .filter(
             member => checker.getSignaturesOfType(member, kind).length > 0,
           );
-        const source = candidates.length > 1 ? getSource() : undefined;
-        const assignable = source
-          ? candidates.filter(member =>
-              checker.isTypeAssignableTo(source, member),
-            )
-          : [];
+        const assignable = narrowUnion(candidates, getSource);
         return (assignable.length ? assignable : candidates).flatMap(member =>
           checker.getSignaturesOfType(member, kind),
         );
