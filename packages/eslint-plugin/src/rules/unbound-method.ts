@@ -105,7 +105,7 @@ const isNotImported = (
 ): boolean => {
   const { valueDeclaration } = symbol;
   if (!valueDeclaration) {
-    // working around https://github.com/microsoft/TypeScript/issues/31294
+    // Some symbols omit valueDeclaration and cannot be attributed to another file.
     return false;
   }
 
@@ -391,15 +391,30 @@ function checkIfMethod(
   ignoreStatic: boolean,
 ): CheckMethodResult {
   const { valueDeclaration } = symbol;
-  if (!valueDeclaration) {
-    // working around https://github.com/microsoft/TypeScript/issues/31294
-    return { dangerous: false };
+  if (valueDeclaration) {
+    return checkIfMethodDeclaration(valueDeclaration, ignoreStatic);
   }
 
-  switch (valueDeclaration.kind) {
+  // Synthesized symbols for mapped types can omit valueDeclaration while
+  // retaining the original method declarations.
+  for (const declaration of symbol.getDeclarations() ?? []) {
+    const result = checkIfMethodDeclaration(declaration, ignoreStatic);
+    if (result.dangerous) {
+      return result;
+    }
+  }
+
+  return { dangerous: false };
+}
+
+function checkIfMethodDeclaration(
+  declaration: ts.Declaration,
+  ignoreStatic: boolean,
+): CheckMethodResult {
+  switch (declaration.kind) {
     case ts.SyntaxKind.PropertyAssignment:
     case ts.SyntaxKind.PropertyDeclaration: {
-      const { initializer } = valueDeclaration as
+      const { initializer } = declaration as
         ts.PropertyAssignment | ts.PropertyDeclaration;
       if (!initializer || !ts.isFunctionExpression(initializer)) {
         return { dangerous: false };
@@ -409,7 +424,7 @@ function checkIfMethod(
     case ts.SyntaxKind.MethodDeclaration:
     case ts.SyntaxKind.MethodSignature: {
       return checkMethod(
-        valueDeclaration as ts.MethodDeclaration | ts.MethodSignature,
+        declaration as ts.MethodDeclaration | ts.MethodSignature,
         ignoreStatic,
       );
     }

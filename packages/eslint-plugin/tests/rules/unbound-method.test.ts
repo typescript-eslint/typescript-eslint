@@ -1826,6 +1826,18 @@ declare const foo: Foo;
 declare const bazz: string;
 foo[bazz];
     `,
+    `
+interface Foo {
+  safe(this: void): number;
+  arrow: () => number;
+}
+declare const readonly: Readonly<Foo>;
+declare const record: Record<'m', () => number>;
+
+readonly.safe;
+readonly.arrow;
+record.m;
+    `,
   ],
   invalid: [
     {
@@ -1850,6 +1862,7 @@ Promise.resolve().then(console.log);
         },
       ],
     },
+    // Import aliases omit valueDeclaration and must not be treated as native globals.
     {
       code: `
 import { console } from './class';
@@ -3304,6 +3317,117 @@ const f = collator.compare;
           endColumn: 27,
           endLine: 8,
           line: 8,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  m(): number;
+}
+declare const partial: Partial<Foo>;
+
+partial.m;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 10,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  m(): number;
+}
+declare const readonly: Readonly<Foo>;
+
+readonly.m;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 11,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  m(): number;
+}
+declare const partial: Partial<Foo>;
+
+const { m } = partial;
+      `,
+      errors: [
+        {
+          column: 9,
+          endColumn: 10,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  m(): number;
+}
+declare const picked: Pick<Foo, 'm'>;
+
+picked.m;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 9,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  m(): number;
+  m(this: void): number;
+}
+declare const readonly: Readonly<Foo>;
+
+readonly.m;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 11,
+          endLine: 8,
+          line: 8,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+import { console } from './class';
+console.log;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 12,
+          endLine: 3,
+          line: 3,
           messageId: 'unboundWithoutThisAnnotation',
         },
       ],
