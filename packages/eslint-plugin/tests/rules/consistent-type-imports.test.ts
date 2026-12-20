@@ -1259,6 +1259,27 @@ type T = typeof Type;
         },
         {
           code: `
+import defer from 'foo';
+
+type T = defer;
+          `,
+          errors: [
+            {
+              column: 1,
+              endColumn: 25,
+              endLine: 2,
+              line: 2,
+              messageId: 'typeOverValue',
+            },
+          ],
+          output: `
+import type defer from 'foo';
+
+type T = defer;
+          `,
+        },
+        {
+          code: `
 import type Type from 'foo';
 
 type T = typeof Type;
