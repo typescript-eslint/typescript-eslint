@@ -1,3 +1,25 @@
+## 8.76.0 (2026-12-14)
+
+### 🚀 Features
+
+- **eslint-plugin:** type rule listeners automatically ([#13340](https://github.com/typescript-eslint/typescript-eslint/pull/13340))
+
+### ❤️ Thank You
+
+- Evyatar Daud @StyleShit
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.76.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning/) and [releases](https://typescript-eslint.io/users/releases/) on our website.
+
+## 8.75.0 (2026-12-07)
+
+This was a version bump only for utils to align it with other projects, there were no code changes.
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.75.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning/) and [releases](https://typescript-eslint.io/users/releases/) on our website.
+
 ## 8.74.0 (2026-11-23)
 
 ### 🩹 Fixes

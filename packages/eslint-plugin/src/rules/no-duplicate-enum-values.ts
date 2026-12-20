@@ -2,7 +2,7 @@ import type { TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule } from '../util';
+import { createRule, defineRuleListener } from '../util';
 
 export default createRule({
   name: 'no-duplicate-enum-values',
@@ -78,8 +78,8 @@ export default createRule({
       }
     }
 
-    return {
-      TSEnumDeclaration(node: TSESTree.TSEnumDeclaration): void {
+    return defineRuleListener({
+      TSEnumDeclaration(node): void {
         const enumMembers = node.body.members;
         const seenValues: (number | string)[] = [];
 
@@ -109,6 +109,6 @@ export default createRule({
           }
         });
       },
-    };
+    });
   },
 });
