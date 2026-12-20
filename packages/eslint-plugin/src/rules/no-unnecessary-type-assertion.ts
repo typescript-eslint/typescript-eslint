@@ -207,30 +207,44 @@ export default createRule<Options, MessageIds>({
 
     /**
      * Whether a literal only meets a declared type, so removing its const
-     * assertion can't change any type. Arguments are checked against the
-     * callee's declared signature, since their contextual type reflects the
-     * assertion itself once type arguments are inferred.
+     * assertion can't change any type.
      */
     function isLiteralUnaffectedByConstAssertion(
       node: TSESTree.TSAsExpression | TSESTree.TSTypeAssertion,
     ): boolean {
-      let literal: TSESTree.Node = node;
-      while (
-        literal.parent.type === AST_NODE_TYPES.ArrayExpression ||
-        (literal.parent.type === AST_NODE_TYPES.Property &&
-          literal.parent.value === literal &&
-          !literal.parent.computed &&
-          literal.parent.parent.type === AST_NODE_TYPES.ObjectExpression)
-      ) {
-        literal =
-          literal.parent.type === AST_NODE_TYPES.Property
-            ? literal.parent.parent
-            : literal.parent;
+      if (isTemplateLiteralWithExpressions(node.expression)) {
+        return false;
       }
-      const { parent } = literal;
+
+      let literal: TSESTree.Expression = node;
+      let { parent } = literal;
+      for (;;) {
+        if (parent.type === AST_NODE_TYPES.ArrayExpression) {
+          literal = parent;
+        } else if (
+          parent.type === AST_NODE_TYPES.Property &&
+          parent.value === literal &&
+          !parent.computed &&
+          parent.parent.type === AST_NODE_TYPES.ObjectExpression
+        ) {
+          literal = parent.parent;
+        } else {
+          break;
+        }
+        ({ parent } = literal);
+      }
 
       if (parent.type === AST_NODE_TYPES.VariableDeclarator) {
-        return parent.init === literal && parent.id.typeAnnotation != null;
+        // Assigning a fresh boolean literal narrows the variable to a type that a later `let` widens
+        return (
+          parent.init === literal &&
+          parent.id.typeAnnotation != null &&
+          !(
+            literal === node &&
+            node.expression.type === AST_NODE_TYPES.Literal &&
+            typeof node.expression.value === 'boolean'
+          )
+        );
       }
 
       if (
@@ -247,7 +261,10 @@ export default createRule<Options, MessageIds>({
         argumentIndex === -1 ||
         parent.arguments
           .slice(0, argumentIndex)
-          .some(argument => argument.type === AST_NODE_TYPES.SpreadElement)
+          .some(argument => argument.type === AST_NODE_TYPES.SpreadElement) ||
+        // An immediately invoked function infers its parameters from its arguments
+        parent.callee.type === AST_NODE_TYPES.ArrowFunctionExpression ||
+        parent.callee.type === AST_NODE_TYPES.FunctionExpression
       ) {
         return false;
       }
@@ -265,62 +282,55 @@ export default createRule<Options, MessageIds>({
         return false;
       }
 
-      // A rest parameter takes every remaining argument
-      const parameters = signatures[0].getParameters();
-      const parameter = parameters.at(
-        Math.min(argumentIndex, parameters.length - 1),
-      );
-      if (!parameter) {
-        return false;
-      }
-
-      const parameterType = checker.getTypeOfSymbol(parameter);
-      return (
-        !containsTypeVariable(parameterType) ||
-        (literal === node &&
-          tsutils.isTypeParameter(parameterType) &&
-          isLiteralPreservingTypeParameter(parameterType))
-      );
-    }
-
-    /** Mirrors when TypeScript keeps a type parameter's inferred literals */
-    function isLiteralPreservingTypeParameter(type: ts.Type): boolean {
-      const declaration = type
-        .getSymbol()
-        ?.declarations?.find(ts.isTypeParameterDeclaration);
-      if (!declaration) {
-        return false;
-      }
-
       if (
-        tsutils.includesModifier(
-          declaration.modifiers,
-          ts.SyntaxKind.ConstKeyword,
-        )
+        signatures[0]
+          .getTypeParameters()
+          ?.every(isLiteralPreservingTypeParameter) ??
+        true
       ) {
         return true;
       }
 
+      // Inference left the parameter's type alone, so nothing was inferred from the argument
+      const parameter = signatures[0].getParameters().at(argumentIndex);
       return (
-        declaration.constraint != null &&
-        tsutils
-          .intersectionConstituents(
-            checker.getTypeFromTypeNode(declaration.constraint),
-          )
-          .some(part =>
-            isTypeFlagSet(
-              part,
-              ts.TypeFlags.StringLike |
-                ts.TypeFlags.NumberLike |
-                ts.TypeFlags.BigIntLike |
-                ts.TypeFlags.BooleanLike |
-                ts.TypeFlags.EnumLike |
-                ts.TypeFlags.ESSymbolLike |
-                ts.TypeFlags.VoidLike |
-                ts.TypeFlags.Null |
-                ts.TypeFlags.Index,
-            ),
-          )
+        parameter != null &&
+        services.getContextualType(literal) ===
+          checker.getTypeOfSymbol(parameter)
+      );
+    }
+
+    /** Mirrors when TypeScript keeps a type parameter's inferred literals */
+    function isLiteralPreservingTypeParameter(type: ts.TypeParameter): boolean {
+      const constraint = checker.getBaseConstraintOfType(type);
+      return (
+        !!type.symbol
+          .getDeclarations()
+          ?.some(
+            declaration =>
+              ts.isTypeParameterDeclaration(declaration) &&
+              tsutils.includesModifier(
+                declaration.modifiers,
+                ts.SyntaxKind.ConstKeyword,
+              ),
+          ) ||
+        (constraint != null &&
+          tsutils
+            .typeConstituents(constraint)
+            .some(part =>
+              isTypeFlagSet(
+                part,
+                ts.TypeFlags.StringLike |
+                  ts.TypeFlags.NumberLike |
+                  ts.TypeFlags.BigIntLike |
+                  ts.TypeFlags.BooleanLike |
+                  ts.TypeFlags.EnumLike |
+                  ts.TypeFlags.ESSymbolLike |
+                  ts.TypeFlags.VoidLike |
+                  ts.TypeFlags.Null |
+                  ts.TypeFlags.Index,
+              ),
+            ))
       );
     }
 

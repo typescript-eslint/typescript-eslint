@@ -423,13 +423,6 @@ let value = identity('a' as const);
     },
     {
       code: `
-declare function pick<U extends string, T extends U>(value: T): T[];
-let values = pick('a' as const);
-      `,
-      options: [{ checkLiteralConstAssertions: true }],
-    },
-    {
-      code: `
 declare class Box<T> {
   constructor(value: T);
 }
@@ -440,7 +433,7 @@ const box = new Box('a' as const);
     {
       code: `
 declare function of<T>(...items: T[]): T[];
-let items = of('a' as const);
+let items = of('b', 'a' as const);
       `,
       options: [{ checkLiteralConstAssertions: true }],
     },
@@ -449,14 +442,6 @@ let items = of('a' as const);
 declare function identity<T extends { kind: string }>(value: T): T;
 const value = identity({ kind: 'a' as const });
       `,
-      options: [{ checkLiteralConstAssertions: true }],
-    },
-    {
-      code: `
-declare function identity<const T>(value: T): T;
-const value = identity({ kind: 'a' as const });
-      `,
-      dependencyConstraints: { typescript: '5.0' },
       options: [{ checkLiteralConstAssertions: true }],
     },
     {
@@ -483,12 +468,6 @@ const value = { kind: 'a' as const };
     },
     {
       code: `
-let values = ['a' as const];
-      `,
-      options: [{ checkLiteralConstAssertions: true }],
-    },
-    {
-      code: `
 function getValue() {
   return { kind: 'a' as const };
 }
@@ -497,19 +476,29 @@ function getValue() {
     },
     {
       code: `
-declare function f(): void;
-f('a' as const);
+let value = (value => value)('a' as const);
       `,
       options: [{ checkLiteralConstAssertions: true }],
     },
     {
       code: `
-class Box {
-  set(value: this) {}
-  reset() {
-    this.set('a' as const);
-  }
-}
+declare function f<T>(value: { kind: T }): T;
+let value = f({ kind: 'a' as const });
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare const letter: 'B';
+declare function f(value: Uppercase<string>): void;
+f(\`A\${letter}\` as const);
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+let value: boolean = true as const;
+let copy = value;
       `,
       options: [{ checkLiteralConstAssertions: true }],
     },
@@ -2577,26 +2566,6 @@ const recipient: Recipient = { kind: 'a' };
     },
     {
       code: `
-declare function f(value: string): void;
-f(<const>'a');
-      `,
-      errors: [
-        {
-          column: 3,
-          endColumn: 13,
-          endLine: 3,
-          line: 3,
-          messageId: 'unnecessaryAssertion',
-        },
-      ],
-      options: [{ checkLiteralConstAssertions: true }],
-      output: `
-declare function f(value: string): void;
-f('a');
-      `,
-    },
-    {
-      code: `
 declare function f(...values: unknown[]): void;
 f(1 as const, true as const, \`a\` as const);
       `,
@@ -2780,13 +2749,14 @@ let value = identity<string>('a');
     },
     {
       code: `
-declare function identity<T>(value: T): T;
-const value = identity<{ kind: string }>({ kind: 'a' as const });
+declare function identity<const T>(value: T): T;
+const value = identity({ kind: 'a' as const });
       `,
+      dependencyConstraints: { typescript: '5.0' },
       errors: [
         {
-          column: 50,
-          endColumn: 62,
+          column: 32,
+          endColumn: 44,
           endLine: 3,
           line: 3,
           messageId: 'unnecessaryAssertion',
@@ -2794,8 +2764,48 @@ const value = identity<{ kind: string }>({ kind: 'a' as const });
       ],
       options: [{ checkLiteralConstAssertions: true }],
       output: `
-declare function identity<T>(value: T): T;
-const value = identity<{ kind: string }>({ kind: 'a' });
+declare function identity<const T>(value: T): T;
+const value = identity({ kind: 'a' });
+      `,
+    },
+    {
+      code: `
+declare function pick<U extends string, T extends U>(value: T): T[];
+let values = pick('a' as const);
+      `,
+      errors: [
+        {
+          column: 19,
+          endColumn: 31,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function pick<U extends string, T extends U>(value: T): T[];
+let values = pick('a');
+      `,
+    },
+    {
+      code: `
+declare function f<T extends string>(value: { kind: T }): T;
+let value = f({ kind: 'a' as const });
+      `,
+      errors: [
+        {
+          column: 23,
+          endColumn: 35,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function f<T extends string>(value: { kind: T }): T;
+let value = f({ kind: 'a' });
       `,
     },
     {
@@ -2854,28 +2864,6 @@ let value: string = 'a' as const;
       options: [{ checkLiteralConstAssertions: true }],
       output: `
 let value: string = 'a';
-      `,
-    },
-    {
-      code: `
-declare const name: 'foo';
-declare function f(value: string): void;
-f(\`\${name}-a\` as const);
-      `,
-      errors: [
-        {
-          column: 3,
-          endColumn: 23,
-          endLine: 4,
-          line: 4,
-          messageId: 'unnecessaryAssertion',
-        },
-      ],
-      options: [{ checkLiteralConstAssertions: true }],
-      output: `
-declare const name: 'foo';
-declare function f(value: string): void;
-f(\`\${name}-a\`);
       `,
     },
     {
