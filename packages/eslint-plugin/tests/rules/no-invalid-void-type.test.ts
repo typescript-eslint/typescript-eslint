@@ -740,6 +740,68 @@ class Store<T> {
 }
 type VoidStore = Store<void>;
     `,
+
+    // A type is checked in every position it is used in.
+    `
+class Pair<T> {
+  make() {
+    return {
+      set(value: T | null, label: string): void {},
+      get(): T | null {
+        return null;
+      },
+    };
+  }
+}
+type VoidPair = Pair<void>;
+    `,
+    `
+class Pair<T> {
+  make() {
+    return {
+      get(): T | null {
+        return null;
+      },
+      set(value: T | null, label: string): void {},
+    };
+  }
+}
+type VoidPair = Pair<void>;
+    `,
+    `
+interface Sink<S> {
+  write(value: S, label: string): void;
+}
+interface Source<S> {
+  read(): S;
+}
+class Pipe<T> {
+  make() {
+    return {
+      sink(sink: Sink<T | null>, label: string): void {},
+      source(source: Source<T | null>, label: string): void {},
+    };
+  }
+}
+type VoidPipe = Pipe<void>;
+    `,
+    `
+interface Sink<S> {
+  write(value: S, label: string): void;
+}
+interface Source<S> {
+  read(): S;
+}
+class Pipe<T> {
+  make() {
+    return {
+      source(source: Source<T | null>, label: string): void {},
+      sink(sink: Sink<T | null>, label: string): void {},
+    };
+  }
+}
+type VoidPipe = Pipe<void>;
+    `,
   ],
   invalid: [
     {
@@ -1865,6 +1927,30 @@ type VoidEmitter = Emitter<void>;
           endColumn: 32,
           endLine: 5,
           line: 5,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+
+    // A type is checked in every position it is used in.
+    {
+      code: `
+class Pair<T> {
+  make() {
+    return {
+      first(value: T | null, label: string): void {},
+      second(value: T | null, label: string): void {},
+    };
+  }
+}
+type VoidPair = Pair<void>;
+      `,
+      errors: [
+        {
+          column: 22,
+          endColumn: 26,
+          endLine: 10,
+          line: 10,
           messageId: 'invalidVoidForTypeParameter',
         },
       ],

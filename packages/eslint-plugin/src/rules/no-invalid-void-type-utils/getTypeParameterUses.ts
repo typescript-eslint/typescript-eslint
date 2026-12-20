@@ -71,6 +71,7 @@ export function getTypeParameterUses(
   // Inferring a return type has the checker check the function's body, so
   // it waits until the syntax of every declaration turns out not to be enough.
   const inferredReturnTypes: ts.SignatureDeclaration[] = [];
+  const passedOnPositions = new Map<ts.Symbol | undefined, PassedOn>();
 
   /** Records a use, and returns whether to stop looking. */
   function use(position: Position): boolean {
@@ -328,9 +329,23 @@ export function getTypeParameterUses(
       visitType(
         checker.getReturnTypeOfSignature(signature),
         'return',
-        new Set(),
+        new Map(),
       )
     );
+  }
+
+  /**
+   * Gets the position of a type passed on to a type parameter in an inferred
+   * type: one for each type parameter, so that `visitType` can tell them
+   * apart.
+   */
+  function passedOnTo(typeParameter: ts.Symbol | undefined): PassedOn {
+    let position = passedOnPositions.get(typeParameter);
+    if (!position) {
+      position = { getTypeParameter: () => typeParameter };
+      passedOnPositions.set(typeParameter, position);
+    }
+    return position;
   }
 
   /**
@@ -340,16 +355,22 @@ export function getTypeParameterUses(
   function visitType(
     type: ts.Type,
     position: Position,
-    visited: Set<ts.Type>,
+    visited: Map<ts.Type, Set<Position>>,
   ): boolean {
     if (type === typeParameterType) {
       return use(position);
     }
 
-    if (visited.has(type)) {
+    // The checker reuses types such as `T | null`, which can be used in a
+    // parameter and in a return type alike, so each position is visited.
+    let positions = visited.get(type);
+    if (!positions) {
+      positions = new Set();
+      visited.set(type, positions);
+    } else if (positions.has(position)) {
       return false;
     }
-    visited.add(type);
+    positions.add(position);
 
     const nested = position === 'return' ? 'return' : 'other';
 
@@ -367,17 +388,13 @@ export function getTypeParameterUses(
       ?.getDeclarations()
       ?.find(isTypeAliasDeclarationLike);
     if (aliasDeclaration && type.aliasTypeArguments) {
+      const typeParameters = getDeclaredTypeParameters(aliasDeclaration);
       return type.aliasTypeArguments.some((typeArgument, index) =>
         visitType(
           typeArgument,
           position === 'return'
             ? nested
-            : {
-                getTypeParameter: () =>
-                  getSymbolOfTypeParameter(
-                    getDeclaredTypeParameters(aliasDeclaration)?.[index],
-                  ),
-              },
+            : passedOnTo(getSymbolOfTypeParameter(typeParameters?.[index])),
           visited,
         ),
       );
@@ -398,9 +415,7 @@ export function getTypeParameterUses(
       return (type.target.typeParameters ?? []).some((target, index) =>
         visitType(
           typeArguments[index],
-          position === 'return'
-            ? nested
-            : { getTypeParameter: () => target.getSymbol() },
+          position === 'return' ? nested : passedOnTo(target.getSymbol()),
           visited,
         ),
       );
