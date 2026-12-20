@@ -398,10 +398,7 @@ function collectTypeParameterUsageCounts(
           assumeMultipleUses || polarity === 'output-contravariant',
         );
 
-        // Visiting the type of a constrained type parameter will recurse into
-        // the constraint. At declaration sites we allow revisiting under a
-        // different polarity (e.g. a mutable function property); at use sites
-        // we skip if already visited so a single constraint isn't double-counted.
+        // Revisit constraints at declaration sites per polarity; skip use-site revisits.
         if (
           declaration.constraint &&
           shouldVisitTypeParamNode(
@@ -540,23 +537,19 @@ function collectTypeParameterUsageCounts(
         return;
       }
 
-      // Instantiated mapped types populate `templateType` lazily, which
-      // building a type node forces.
+      // Force lazy population of templateType on instantiated mapped types.
       if (!mappedType.templateType) {
         checker.typeToTypeNode(mappedType, undefined, undefined);
       }
 
-      // TS treats mapped types like `{[k in "a"]: T}` like `{a: T}`.
-      // They have properties, so we need to avoid double-counting.
+      // Mapped types with properties (e.g. {[k in "a"]: T}) are handled above.
       visitType(mappedType.templateType, false, polarity);
       if (isOutputPolarity(polarity) && !readonly) {
         visitType(mappedType.templateType, false, getParamPolarity(polarity));
       }
 
-      // `templateType` is a lazily populated checker cache. Once it is
-      // populated on an instantiated mapped type, its constraint is
-      // reachable only here: the type parameter's declaration holds the
-      // original constraint from before instantiation.
+      // Instantiated mapped type constraints are only reachable here because
+      // typeParameter's declaration still holds the original constraint.
       if (
         mappedType.templateType &&
         mappedType.constraintType &&
@@ -567,10 +560,8 @@ function collectTypeParameterUsageCounts(
       }
     }
 
-    // TS doesn't count mapped types key remapping (`{[K in 'a' as T]: K}`)
-    // but handles this under `MappedType.nameType`, so we need to visit that too.
-    // Instantiated mapped types populate it lazily, which getting the
-    // awaited type forces.
+    // Key remapping ({[K in 'a' as T]: K}) lives on nameType, lazily
+    // populated by getAwaitedType on instantiated mapped types.
     if (!mappedType.nameType) {
       checker.getAwaitedType(mappedType);
     }
