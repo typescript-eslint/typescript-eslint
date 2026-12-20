@@ -1,3 +1,5 @@
+/* Change: adds styles for lint diagnostics over the highlighted code. */
+
 .codeBlock {
   --ifm-pre-background: var(--prism-background-color);
 

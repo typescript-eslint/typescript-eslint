@@ -1,3 +1,5 @@
+// Change: renders lint diagnostics over the highlighted code.
+
 import type { Props } from '@theme/CodeBlock/Content';
 import type { Token } from 'prism-react-renderer';
 import type { ComponentProps, ReactNode, Ref } from 'react';
