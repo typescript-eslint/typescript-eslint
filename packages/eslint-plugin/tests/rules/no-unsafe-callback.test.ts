@@ -1,7 +1,7 @@
 import { noFormat } from '@typescript-eslint/rule-tester';
 
 import rule from '../../src/rules/no-unsafe-callback';
-import { createRuleTesterWithTypes } from '../RuleTester';
+import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
 
 const ruleTester = createRuleTesterWithTypes();
 
@@ -171,6 +171,18 @@ class Derived extends Base {
   declare y: (a: string) => void = (a: string) => {};
 }
     `,
+    // Implicit parameters are only checked in TypeScript files
+    {
+      code: `
+Promise.resolve().catch(e => {});
+      `,
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: `${getFixturesRootDir()}/javascript`,
+        },
+      },
+    },
     // Destructuring (#13274): initializers are never asked for types, even in an immediately invoked function
     `
 declare let a: (x: any) => void;
