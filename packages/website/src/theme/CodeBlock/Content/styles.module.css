@@ -57,39 +57,15 @@
 
 .diagnostic {
   --diagnostic-color: #c62828;
+  --diagnostic-squiggle: url('./diagnosticSquiggleLight.svg');
 
-  appearance: none;
-  position: relative;
-  display: inline-block;
-  padding: 0;
-  border: 0;
-  background-color: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: inherit;
-}
-
-.diagnostic::after,
-.diagnosticUnderline {
-  position: absolute;
-  bottom: 0;
-  height: 3px;
-  background-color: var(--diagnostic-color);
-  mask-image: url('./diagnosticSquiggle.svg');
-  mask-position: bottom left;
-  mask-repeat: repeat-x;
-  mask-size: 6px 3px;
-  pointer-events: none;
-}
-
-.diagnostic::after {
-  right: 0;
-  left: 0;
-  content: '';
-}
-
-.diagnosticWrapped::after {
-  display: none;
+  background-image: var(--diagnostic-squiggle);
+  background-position: left bottom;
+  background-repeat: repeat-x;
+  background-size: 6px 3px;
+  padding-bottom: 3px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 .diagnostic:focus-visible {
@@ -124,6 +100,21 @@
 
 :global(html[data-theme='dark']) .diagnostic {
   --diagnostic-color: #ff8a80;
+  --diagnostic-squiggle: url('./diagnosticSquiggleDark.svg');
+}
+
+/*
+ * Chromium does not paint the squiggle background images in forced colors mode
+ * (e.g. Windows contrast themes), so fall back to a native wavy underline
+ * in the system text color.
+ */
+@media (forced-colors: active) {
+  .diagnostic {
+    background-image: none;
+    text-decoration: underline wavy CanvasText;
+    text-decoration-skip-ink: none;
+    text-underline-offset: 3px;
+  }
 }
 
 :global(html[data-theme='dark']) .diagnosticTooltip {
