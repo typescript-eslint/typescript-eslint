@@ -15,6 +15,7 @@ import type {
   LinterOnParse,
   PlaygroundSystem,
   RegisterFile,
+  UpdateModel,
   WebLinterModule,
 } from './types';
 
@@ -23,6 +24,7 @@ import { createEventsBinder } from '../lib/createEventsBinder';
 import { parseESLintRC, parseTSConfig } from '../lib/parseConfig';
 import { fileTypes } from '../options';
 import { defaultEslintLanguageConfig } from './config';
+import { createCodePathCollector } from './createCodePathCollector';
 import { createParser } from './createParser';
 
 export interface CreateLinter {
@@ -32,10 +34,10 @@ export interface CreateLinter {
   rules: Map<
     string,
     {
-      description?: string;
+      description?: string | undefined;
       name: string;
       schema: JSONSchema.JSONSchema4 | readonly JSONSchema.JSONSchema4[];
-      url?: string;
+      url?: string | undefined;
     }
   >;
   triggerFix(filename: string): Linter.FixReport | undefined;
@@ -55,11 +57,18 @@ export function createLinter(
   const rules: CreateLinter['rules'] = new Map();
   const configs = new Map(Object.entries(webLinterModule.configs));
   let compilerOptions = createCompilerOptions({ allowJs: true });
+
+  // The code paths are collected while linting, so we hold the parsed model
+  // until linting is done and send both together
+  let parsedModel: UpdateModel | undefined;
+
+  const codePathCollector = createCodePathCollector();
+
   const parser = createParser(
     system,
     compilerOptions,
-    (filename, model): void => {
-      onParse.trigger(filename, model);
+    (_filename, model): void => {
+      parsedModel = model;
     },
     webLinterModule,
     vfs,
@@ -74,7 +83,9 @@ export function createLinter(
     },
     plugins: {
       '@typescript-eslint': webLinterModule.plugin,
+      playground: { rules: { 'code-path': codePathCollector.rule } },
     },
+    rules: { 'playground/code-path': 'error' },
   };
 
   const eslintExtendedConfig: FlatConfig.ConfigArray = [];
@@ -132,6 +143,15 @@ export function createLinter(
         lintMessage.endLine = node.loc.end.line;
       }
       onLint.trigger(filename, [lintMessage]);
+    }
+
+    if (parsedModel) {
+      onParse.trigger(filename, {
+        ...parsedModel,
+        storedCodePaths: codePathCollector.getGraphs(),
+      });
+
+      parsedModel = undefined;
     }
   };
 

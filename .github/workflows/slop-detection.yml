@@ -31,7 +31,7 @@ jobs:
           restore-keys: agentscan-cache-
 
       - name: AgentScan
-        uses: MatteoGabriele/agentscan-action@686cb0ad53e79b34a55cfe740b12724356a66c0e # v2.7.0
+        uses: MatteoGabriele/agentscan-action@7ad606f1e21df2119da8be99b763f282a670a1c5 # v2.8.0
         with:
           auto-close-classifications: automation
           auto-close: true
@@ -53,7 +53,7 @@ jobs:
       pull-requests: write
     steps:
       - name: Anti Slop
-        uses: peakoss/anti-slop@57858eead489d08b255fab2af45a506c2ca6eab2 # v0.3.0
+        uses: peakoss/anti-slop@5de8894f2b5a196bd261fd7a4cdd275218c0284e # v0.4.0
         with:
           close-pr: true
           exempt-label: spam:exempt

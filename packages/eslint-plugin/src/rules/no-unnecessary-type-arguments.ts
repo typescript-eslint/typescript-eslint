@@ -9,6 +9,7 @@ import {
   findFirstResult,
   getParserServices,
   isTypeReferenceType,
+  defineRuleListener,
 } from '../util';
 
 type ParameterCapableTSNode =
@@ -110,7 +111,7 @@ export default createRule<[], MessageIds>({
       });
     }
 
-    return {
+    return defineRuleListener({
       TSTypeParameterInstantiation(node): void {
         // TypeScript does not apply default type parameters in instantiation
         // expressions, so explicit type args here are always meaningful.
@@ -129,7 +130,7 @@ export default createRule<[], MessageIds>({
           checkTSArgsAndParameters(node, typeParameters);
         }
       },
-    };
+    });
   },
 });
 

@@ -1,4 +1,4 @@
-import type { CodeDiagnostic } from '../../../plugins/generated-rule-docs/codeDiagnostics';
+import type { CodeDiagnostic } from '../../../plugins/generated-rule-docs/codeBlockUtils';
 
 export interface LineDiagnosticRange {
   diagnostic: CodeDiagnostic;

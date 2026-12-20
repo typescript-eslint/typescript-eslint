@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 
-import type { CodeDiagnostic } from '../../../plugins/generated-rule-docs/codeDiagnostics';
+import type { CodeDiagnostic } from '../../../plugins/generated-rule-docs/codeBlockUtils';
 
 const CodeBlockDiagnosticsContext = createContext<readonly CodeDiagnostic[]>(
   [],

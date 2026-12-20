@@ -5,7 +5,7 @@ import { useCodeBlockContext } from '@docusaurus/theme-common/internal';
 import clsx from 'clsx';
 import React, { useEffect, useRef, useState } from 'react';
 
-import type { CodeDiagnostic } from '../../../../plugins/generated-rule-docs/codeDiagnostics';
+import type { CodeDiagnostic } from '../../../../plugins/generated-rule-docs/codeBlockUtils';
 
 import styles from './styles.module.css';
 

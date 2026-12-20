@@ -9,7 +9,7 @@ import clsx from 'clsx';
 import { Highlight } from 'prism-react-renderer';
 import React from 'react';
 
-import type { CodeDiagnostic } from '../../../../plugins/generated-rule-docs/codeDiagnostics';
+import type { CodeDiagnostic } from '../../../../plugins/generated-rule-docs/codeBlockUtils';
 
 import { getLineDiagnosticRanges } from '../diagnosticRanges';
 import { useCodeBlockDiagnostics } from '../diagnostics';

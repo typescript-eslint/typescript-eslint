@@ -5,7 +5,7 @@ import type { RuleDocsPage } from './RuleDocsPage';
 
 import { nodeIsCode, nodeIsMdxJsxFlowElement } from '../utils/nodes';
 import { convertToPlaygroundHash } from '../utils/rules';
-import { getSerializedRuleOptionsFromMeta } from './ruleOptions';
+import { getSerializedRuleOptionsFromMeta } from './codeBlockUtils';
 
 function nodeIsJsxTabs(node: unist.Node): node is MdxJsxFlowElement {
   return nodeIsMdxJsxFlowElement(node) && node.name === 'Tabs';
