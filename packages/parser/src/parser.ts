@@ -82,6 +82,9 @@ function getLib(compilerOptions: ts.CompilerOptions): Lib[] {
       return ['es2024.full'];
     case ScriptTarget.ES2025:
       return ['es2025.full'];
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- TS 7.1's `ScriptTarget.ES2026`, which TS 6's enum doesn't have
+    case 13 as ScriptTarget: // ScriptTarget.ES2026
+      return ['es2026.full'];
     case ScriptTarget.ESNext:
       return ['esnext.full'];
     default:
