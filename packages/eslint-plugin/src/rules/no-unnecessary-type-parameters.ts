@@ -329,7 +329,7 @@ function countTypeParameterUsage(
   if (ts.isClassLike(node)) {
     collectClassTypeParameterUsageCounts(checker, node, counts);
   } else {
-    collectTypeParameterUsageCounts(checker, node, counts, 'root', false);
+    collectTypeParameterUsageCounts(checker, node, counts, 'root');
   }
 
   return counts;
@@ -345,9 +345,8 @@ function collectTypeParameterUsageCounts(
   node: ts.Node,
   foundIdentifierUsages: Map<ts.Identifier, number>,
   initialPolarity: Polarity,
-  initialAssumeMultipleUses: boolean,
 ): void {
-  const visitedSymbolLists = new Map<string, Set<ts.Symbol[]>>();
+  const visitedSymbolLists = new Map<Polarity, Set<ts.Symbol[]>>();
   const type = checker.getTypeAtLocation(node);
   const typeUsages = new Map<ts.Type, number>();
   const visitedConstraints = new Set<ts.TypeNode>();
@@ -360,7 +359,7 @@ function collectTypeParameterUsageCounts(
   }
 
   if (!functionLikeType) {
-    visitType(type, initialAssumeMultipleUses, initialPolarity);
+    visitType(type, false, initialPolarity);
   }
 
   function visitType(
@@ -470,7 +469,7 @@ function collectTypeParameterUsageCounts(
     // generic interface/class, e.g. `Map<K, V>`.
     else if (tsutils.isObjectType(type)) {
       const properties = type.getProperties();
-      visitObjectProperties(type, properties, assumeMultipleUses, polarity);
+      visitObjectProperties(type, properties, polarity);
 
       if (isMappedType(type)) {
         visitType(type.typeParameter, false, polarity);
@@ -481,16 +480,12 @@ function collectTypeParameterUsageCounts(
             checker.typeToTypeNode(type, undefined, undefined);
           }
 
-          const isMutableTemplate =
-            isOutputPolarity(polarity) && !isReadonlyMappedType(type);
-
           // TS treats mapped types like `{[k in "a"]: T}` like `{a: T}`.
           // They have properties, so we need to avoid double-counting.
-          visitType(
-            type.templateType,
-            assumeMultipleUses || isMutableTemplate,
-            polarity,
-          );
+          visitType(type.templateType, false, polarity);
+          if (isOutputPolarity(polarity) && !isReadonlyMappedType(type)) {
+            visitType(type.templateType, false, getParamPolarity(polarity));
+          }
 
           // `templateType` is a lazily populated checker cache. Once it is
           // populated on an instantiated mapped type, its constraint is
@@ -573,6 +568,10 @@ function collectTypeParameterUsageCounts(
 
     const paramPolarity = getParamPolarity(polarity);
 
+    for (const typeParameter of signature.getTypeParameters() ?? []) {
+      visitType(typeParameter, false, paramPolarity);
+    }
+
     if (signature.thisParameter) {
       visitType(
         checker.getTypeOfSymbol(signature.thisParameter),
@@ -583,10 +582,6 @@ function collectTypeParameterUsageCounts(
 
     for (const parameter of signature.parameters) {
       visitType(checker.getTypeOfSymbol(parameter), false, paramPolarity);
-    }
-
-    for (const typeParameter of signature.getTypeParameters() ?? []) {
-      visitType(typeParameter, false, 'input');
     }
 
     // Get the return type first, otherwise TS infers a type predicate from the
@@ -602,20 +597,18 @@ function collectTypeParameterUsageCounts(
   function visitObjectProperties(
     objectType: ts.ObjectType,
     symbols: ts.Symbol[],
-    assumeMultipleUses: boolean,
     polarity: Polarity,
   ): void {
-    const visitKey = `${polarity}:${assumeMultipleUses}`;
-    let visitedForKey = visitedSymbolLists.get(visitKey);
-    if (visitedForKey?.has(symbols)) {
+    let visitedForPolarity = visitedSymbolLists.get(polarity);
+    if (visitedForPolarity?.has(symbols)) {
       return;
     }
 
-    if (!visitedForKey) {
-      visitedForKey = new Set();
-      visitedSymbolLists.set(visitKey, visitedForKey);
+    if (!visitedForPolarity) {
+      visitedForPolarity = new Set();
+      visitedSymbolLists.set(polarity, visitedForPolarity);
     }
-    visitedForKey.add(symbols);
+    visitedForPolarity.add(symbols);
 
     const isOutput = isOutputPolarity(polarity);
     for (const symbol of symbols) {
@@ -628,22 +621,30 @@ function collectTypeParameterUsageCounts(
         ts.SymbolFlags.SetAccessor,
       );
       if (hasSet) {
-        const setterParam = symbol
-          .getDeclarations()
-          ?.find(ts.isSetAccessorDeclaration)?.parameters[0];
-        if (setterParam) {
+        if (!hasGet) {
           visitType(
-            checker.getTypeAtLocation(setterParam),
-            assumeMultipleUses,
+            checker.getTypeOfSymbol(symbol),
+            false,
             getParamPolarity(polarity),
           );
-        }
-        if (!hasGet) {
           continue;
         }
+        symbol.getDeclarations()?.forEach(declaration => {
+          if (ts.isSetAccessorDeclaration(declaration)) {
+            for (const parameter of declaration.parameters) {
+              visitType(
+                checker.getTypeAtLocation(parameter),
+                false,
+                getParamPolarity(polarity),
+              );
+            }
+          }
+        });
       }
 
-      const isMutableProperty =
+      const propertyType = checker.getTypeOfSymbol(symbol);
+      visitType(propertyType, false, polarity);
+      if (
         isOutput &&
         !hasSet &&
         !tsutils.isSymbolFlagSet(symbol, ts.SymbolFlags.Method) &&
@@ -651,12 +652,10 @@ function collectTypeParameterUsageCounts(
           objectType,
           symbol.getEscapedName(),
           checker,
-        );
-      visitType(
-        checker.getTypeOfSymbol(symbol),
-        assumeMultipleUses || isMutableProperty,
-        polarity,
-      );
+        )
+      ) {
+        visitType(propertyType, false, getParamPolarity(polarity));
+      }
     }
   }
 
@@ -729,24 +728,28 @@ function collectClassTypeParameterUsageCounts(
   },
   counts: Map<ts.Identifier, number>,
 ): void {
-  const visit = (
-    target: ts.Node,
-    polarity: Polarity,
-    assumeMultipleUses = false,
-  ): void => {
-    collectTypeParameterUsageCounts(
-      checker,
-      target,
-      counts,
-      polarity,
-      assumeMultipleUses,
-    );
+  const classSymbol = node.name && checker.getSymbolAtLocation(node.name);
+  if (
+    classSymbol &&
+    tsutils.isSymbolFlagSet(classSymbol, ts.SymbolFlags.Interface)
+  ) {
+    return;
+  }
+
+  const visit = (target: ts.Node, polarity: Polarity): void => {
+    collectTypeParameterUsageCounts(checker, target, counts, polarity);
   };
-  const isReadonly = (target: ts.HasModifiers): boolean =>
-    tsutils.includesModifier(
-      ts.getModifiers(target),
-      ts.SyntaxKind.ReadonlyKeyword,
-    );
+  const visitProperty = (target: ts.Node, member: ts.HasModifiers): void => {
+    visit(target, 'output-covariant');
+    if (
+      !tsutils.includesModifier(
+        ts.getModifiers(member),
+        ts.SyntaxKind.ReadonlyKeyword,
+      )
+    ) {
+      visit(target, 'output-contravariant');
+    }
+  };
   const isPrivateMember = (
     member: ts.HasModifiers & {
       readonly name: ts.BindingName | ts.PropertyName;
@@ -759,6 +762,12 @@ function collectClassTypeParameterUsageCounts(
 
   for (const typeParameter of node.typeParameters) {
     visit(typeParameter, 'input');
+  }
+
+  for (const clause of node.heritageClauses ?? []) {
+    for (const type of clause.types) {
+      visit(type, 'output-covariant');
+    }
   }
 
   const hasConstructorOverloads = node.members.some(
@@ -776,7 +785,7 @@ function collectClassTypeParameterUsageCounts(
           ts.isParameterPropertyDeclaration(parameter, member) &&
           !isPrivateMember(parameter)
         ) {
-          visit(parameter, 'output-covariant', !isReadonly(parameter));
+          visitProperty(parameter, parameter);
         }
       }
       continue;
@@ -786,7 +795,7 @@ function collectClassTypeParameterUsageCounts(
       for (const parameter of member.parameters) {
         visit(parameter, 'output-contravariant');
       }
-      visit(member.type, 'output-covariant', !isReadonly(member));
+      visitProperty(member.type, member);
       continue;
     }
 
@@ -821,17 +830,16 @@ function collectClassTypeParameterUsageCounts(
     }
 
     if (ts.isSetAccessorDeclaration(member)) {
-      const setterParam = member.parameters.at(0);
-      if (setterParam) {
+      for (const parameter of member.parameters) {
         visit(
-          setterParam,
+          parameter,
           isPrivateMember(member) ? 'input' : 'output-contravariant',
         );
       }
     } else if (isPrivateMember(member)) {
       visit(member, 'input');
     } else if (ts.isPropertyDeclaration(member)) {
-      visit(member, 'output-covariant', !isReadonly(member));
+      visitProperty(member, member);
     } else {
       visit(member, 'output-covariant');
     }

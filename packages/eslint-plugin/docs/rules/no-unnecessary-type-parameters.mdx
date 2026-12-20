@@ -107,7 +107,7 @@ declare function length(array: ReadonlyArray<unknown>): number;
 </TabItem>
 </Tabs>
 
-Similarly, a type parameter used in a contravariant position (such as a method or callback parameter) or in a non-`readonly`, non-`private` property of a class instance or function return type is allowed because it constrains how callers can pass values into the created instance or object:
+Similarly, a type parameter used in a contravariant position (such as a method or setter parameter) or in a non-`readonly`, non-`private` property of a class instance or function return type is allowed because it constrains how callers can pass values into the created instance or object:
 
 ```ts
 declare class Logger<T> {
