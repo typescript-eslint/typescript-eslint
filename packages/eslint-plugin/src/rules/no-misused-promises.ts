@@ -686,7 +686,11 @@ export default createRule<Options, MessageId>({
 
       for (const nodeMember of tsNode.members) {
         if (ts.isIndexSignatureDeclaration(nodeMember)) {
-          checkIndexSignatureAgainstHeritageTypes(nodeMember, heritageTypes);
+          checkIndexSignatureAgainstHeritageTypes(
+            tsNode,
+            nodeMember,
+            heritageTypes,
+          );
           continue;
         }
         const memberName = nodeMember.name?.getText();
@@ -715,35 +719,50 @@ export default createRule<Options, MessageId>({
     }
 
     /**
-     * Reports an index signature whose value returns a thenable when an index signature
-     * with a compatible key type in `heritageTypes` expects a void return.
+     * Reports an index signature whose value returns a thenable when the index signature
+     * that applies to the same keys in a heritage type expects a void return.
      */
     function checkIndexSignatureAgainstHeritageTypes(
+      tsNode:
+        ts.ClassDeclaration | ts.ClassExpression | ts.InterfaceDeclaration,
       nodeMember: ts.IndexSignatureDeclaration,
       heritageTypes: ts.Type[],
     ): void {
-      if (
-        nodeMember.modifiers?.some(
-          modifier => modifier.kind === ts.SyntaxKind.StaticKeyword,
-        )
-      ) {
-        return;
-      }
       const valueType = checker.getTypeAtLocation(nodeMember.type);
       if (!typeReturnsThenable(checker, nodeMember, valueType)) {
         return;
       }
-      const keyType = checker.getTypeAtLocation(nodeMember.parameters[0]);
+      const nodeIndexInfos = checker.getIndexInfosOfType(
+        getInstanceType(checker, tsNode),
+      );
+      const memberIndexInfos = nodeIndexInfos.filter(
+        indexInfo => indexInfo.declaration === nodeMember,
+      );
 
       for (const heritageType of heritageTypes) {
-        const hasVoidReturningIndexSignature = checker
-          .getIndexInfosOfType(heritageType)
-          .some(
-            indexInfo =>
-              indexKeysOverlap(checker, keyType, indexInfo.keyType) &&
-              isVoidReturningFunctionType(checker, nodeMember, indexInfo.type),
+        const heritageIndexInfos = checker.getIndexInfosOfType(heritageType);
+        const isVoidReturning = (indexInfo: ts.IndexInfo): boolean =>
+          isVoidReturningFunctionType(checker, nodeMember, indexInfo.type);
+
+        const overridesVoidReturn =
+          memberIndexInfos.some(memberIndexInfo =>
+            getApplicableIndexInfos(
+              checker,
+              heritageIndexInfos,
+              memberIndexInfo.keyType,
+            ).some(isVoidReturning),
+          ) ||
+          heritageIndexInfos.some(
+            heritageIndexInfo =>
+              isVoidReturning(heritageIndexInfo) &&
+              getApplicableIndexInfos(
+                checker,
+                nodeIndexInfos,
+                heritageIndexInfo.keyType,
+              ).some(indexInfo => indexInfo.declaration === nodeMember),
           );
-        if (hasVoidReturningIndexSignature) {
+
+        if (overridesVoidReturn) {
           context.report({
             node: services.tsNodeToESTreeNodeMap.get(nodeMember),
             messageId: 'voidReturnInheritedMethod',
@@ -1119,24 +1138,32 @@ function typeReturnsThenable(
 }
 
 /**
- * @returns Whether some keys are covered by index signatures keyed by both `a` and `b`.
+ * @returns The index signatures of `indexInfos` that apply to `keyType`. Like in TS, a
+ * `string` index signature applies only when no other index signature does.
  */
-function indexKeysOverlap(
+function getApplicableIndexInfos(
   checker: ts.TypeChecker,
-  a: ts.Type,
-  b: ts.Type,
-): boolean {
-  return tsutils
-    .unionConstituents(a)
-    .some(aPart =>
-      tsutils
-        .unionConstituents(b)
-        .some(
-          bPart =>
-            isApplicableIndexKey(checker, aPart, bPart) ||
-            isApplicableIndexKey(checker, bPart, aPart),
-        ),
-    );
+  indexInfos: readonly ts.IndexInfo[],
+  keyType: ts.Type,
+): ts.IndexInfo[] {
+  const applicable = indexInfos.filter(indexInfo =>
+    isApplicableIndexKey(checker, keyType, indexInfo.keyType),
+  );
+  const specific = applicable.filter(
+    indexInfo => !tsutils.isTypeFlagSet(indexInfo.keyType, ts.TypeFlags.String),
+  );
+  return specific.length ? specific : applicable;
+}
+
+function getInstanceType(
+  checker: ts.TypeChecker,
+  tsNode: ts.ClassDeclaration | ts.ClassExpression | ts.InterfaceDeclaration,
+): ts.Type {
+  const type = checker.getTypeAtLocation(tsNode);
+  if (ts.isClassExpression(tsNode)) {
+    return type.getConstructSignatures()[0]?.getReturnType() ?? type;
+  }
+  return type;
 }
 
 /**

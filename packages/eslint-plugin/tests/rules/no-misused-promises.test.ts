@@ -1363,10 +1363,29 @@ interface Derived extends Base {
     `,
     `
 class Base {
-  static [key: string]: () => void;
+  [key: string]: () => void;
 }
 class Derived extends Base {
   static [key: string]: () => Promise<void>;
+}
+    `,
+    `
+interface Base {
+  [key: string]: () => void;
+  [key: \`fetch\${string}\`]: () => Promise<void>;
+}
+interface Derived extends Base {
+  [key: \`fetch\${string}\`]: () => Promise<void>;
+}
+    `,
+    `
+interface Base {
+  [key: string]: () => Promise<void> | void;
+  [key: number]: () => void;
+}
+interface Derived extends Base {
+  [key: string]: () => Promise<void> | void;
+  [key: number]: () => void;
 }
     `,
     `
@@ -3820,6 +3839,46 @@ interface Derived extends Base {
           column: 3,
           data: { heritageTypeName: 'Base' },
           endColumn: 48,
+          endLine: 6,
+          line: 6,
+          messageId: 'voidReturnInheritedMethod',
+        },
+      ],
+    },
+    {
+      code: `
+class Base {
+  [key: string]: () => void;
+}
+const Derived = class extends Base {
+  [key: \`fetch\${string}\`]: () => Promise<void>;
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { heritageTypeName: 'Base' },
+          endColumn: 48,
+          endLine: 6,
+          line: 6,
+          messageId: 'voidReturnInheritedMethod',
+        },
+      ],
+    },
+    {
+      code: `
+interface EventHandlers {
+  [key: \`on\${string}\`]: () => void;
+}
+const AsyncHandlers = class implements EventHandlers {
+  [key: string]: () => Promise<void>;
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { heritageTypeName: 'EventHandlers' },
+          endColumn: 38,
           endLine: 6,
           line: 6,
           messageId: 'voidReturnInheritedMethod',
