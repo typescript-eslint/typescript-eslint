@@ -227,6 +227,13 @@ export function isRestParameterDeclaration(decl: ts.Declaration): boolean {
   return ts.isParameter(decl) && decl.dotDotDotToken != null;
 }
 
+export function isRestParameterSymbol(parameter: ts.Symbol): boolean {
+  return (
+    parameter.valueDeclaration != null &&
+    isRestParameterDeclaration(parameter.valueDeclaration)
+  );
+}
+
 export function isParenlessArrowFunction(
   node: TSESTree.ArrowFunctionExpression,
   sourceCode: TSESLint.SourceCode,

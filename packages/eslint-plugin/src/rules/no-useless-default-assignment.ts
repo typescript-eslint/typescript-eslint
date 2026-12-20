@@ -11,7 +11,7 @@ import {
   getParserServices,
   getStaticStringValue,
   isFunction,
-  isRestParameterDeclaration,
+  isRestParameterSymbol,
   isTypeAnyType,
   isTypeFlagSet,
   isTypeUnknownType,
@@ -186,10 +186,7 @@ export default createRule<Options, MessageId>({
               }
 
               const paramSymbol = params[paramIndex];
-              if (
-                paramSymbol.valueDeclaration &&
-                isRestParameterDeclaration(paramSymbol.valueDeclaration)
-              ) {
+              if (isRestParameterSymbol(paramSymbol)) {
                 return true;
               }
 

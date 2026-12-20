@@ -10,7 +10,7 @@ import {
   getParserServices,
   getStaticMemberAccessValue,
   isParenlessArrowFunction,
-  isRestParameterDeclaration,
+  isRestParameterSymbol,
   nullThrows,
   defineRuleListener,
 } from '../util';
@@ -91,8 +91,7 @@ export default createRule<[], MessageIds>({
 
           let firstParamType = checker.getTypeOfSymbol(firstParam);
 
-          const decl = firstParam.valueDeclaration;
-          if (decl != null && isRestParameterDeclaration(decl)) {
+          if (isRestParameterSymbol(firstParam)) {
             if (checker.isArrayType(firstParamType)) {
               firstParamType = checker.getTypeArguments(firstParamType)[0];
             } else if (checker.isTupleType(firstParamType)) {

@@ -9,7 +9,7 @@ import {
   defineRuleListener,
   getBaseTypesOfClassMember,
   getParserServices,
-  isRestParameterDeclaration,
+  isRestParameterSymbol,
   isTypeAnyType,
   isTypeUnknownType,
 } from '../util';
@@ -56,13 +56,6 @@ interface WalkState {
 
 const MAX_DEPTH = 4;
 const MAX_BUDGET = 100;
-
-function isRestParameter(parameter: ts.Symbol): boolean {
-  return (
-    parameter.valueDeclaration != null &&
-    isRestParameterDeclaration(parameter.valueDeclaration)
-  );
-}
 
 function* pairLists(
   values: TypeList,
@@ -227,7 +220,7 @@ export default createRule<[], MessageIds>({
         parameter => parameter && checker.getTypeOfSymbol(parameter),
       );
       const last = parameters.at(-1);
-      if (!last || !isRestParameter(last)) {
+      if (!last || !isRestParameterSymbol(last)) {
         return [...types, undefined];
       }
       return [
@@ -693,7 +686,7 @@ export default createRule<[], MessageIds>({
           targetList,
           position,
           declared,
-          isRestParameter(symbol),
+          isRestParameterSymbol(symbol),
           ownTypeParameters,
         );
         if (depth != null) {
