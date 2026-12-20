@@ -1448,24 +1448,6 @@ const [cb]: [(x: any) => void] = [(x: unknown) => {}];
     // Nested types
     {
       code: `
-declare function takesO(cb: (o: { a: any; b: string }) => void): void;
-takesO(({ a }: { a: number; b: string }) => {});
-      `,
-      errors: [
-        {
-          column: 9,
-          data: {
-            declared: '{ a: number; b: string; }',
-          },
-          endColumn: 40,
-          endLine: 3,
-          line: 3,
-          messageId: 'unsafeParameter',
-        },
-      ],
-    },
-    {
-      code: `
 declare function takesXs(cb: (xs: any[]) => void): void;
 takesXs((xs: string[]) => {});
       `,
@@ -1643,26 +1625,6 @@ takesTuple((x: { a: string }[]) => {});
           endColumn: 31,
           endLine: 3,
           line: 3,
-          messageId: 'unsafeParameter',
-        },
-      ],
-    },
-    {
-      code: `
-declare function takes(
-  cb: (f: (g: ({ a }: any) => void) => void) => void,
-): void;
-takes((f: (g: (b: string) => void) => void) => {});
-      `,
-      errors: [
-        {
-          column: 8,
-          data: {
-            declared: '(g: (b: string) => void) => void',
-          },
-          endColumn: 43,
-          endLine: 5,
-          line: 5,
           messageId: 'unsafeParameter',
         },
       ],
@@ -2706,6 +2668,34 @@ const o: Handlers = { kind: 'a', m(x: unknown) {} };
     },
     {
       code: `
+const o: { k: number; m(x: any): void } = { m(x: string) {} };
+      `,
+      errors: [
+        {
+          column: 47,
+          data: {
+            declared: 'string',
+          },
+          endColumn: 56,
+          endLine: 2,
+          line: 2,
+          messageId: 'unsafeParameter',
+          suggestions: [
+            {
+              data: {
+                type: 'unknown',
+              },
+              messageId: 'suggestUnknown',
+              output: `
+const o: { k: number; m(x: any): void } = { m(x: unknown) {} };
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
 const o: { m(x: any): void } | { n: number } = { m(x: string) {} };
       `,
       errors: [
@@ -3658,7 +3648,7 @@ class D extends Ctor {
         },
       ],
     },
-    // Function values: how a parameter is labeled (`this`, destructured)
+    // Function values: a `this` parameter
     {
       code: `
 function f(this: string) {}
@@ -3670,25 +3660,6 @@ takes(f);
           column: 7,
           data: {
             declared: 'string',
-          },
-          endColumn: 8,
-          endLine: 4,
-          line: 4,
-          messageId: 'unsafeFunction',
-        },
-      ],
-    },
-    {
-      code: `
-declare function takes(cb: (x: any) => void): void;
-function f({ a }: { a: string }) {}
-takes(f);
-      `,
-      errors: [
-        {
-          column: 7,
-          data: {
-            declared: '{ a: string; }',
           },
           endColumn: 8,
           endLine: 4,

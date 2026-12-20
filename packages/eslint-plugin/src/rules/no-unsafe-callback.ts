@@ -287,7 +287,8 @@ export default createRule<[], MessageIds>({
         const [valueSignature] = valueSignatures;
         const [bindingSignature] = bindingSignatures;
         // Whoever holds the binding calls it with the binding's parameter
-        // types, which flow into the value's parameters: polarity flips.
+        // types, which flow into the value's parameters: polarity flips, and
+        // so the binding's parameter types are the pairs' "values".
         yield* pairLists(
           getParameterList(bindingSignature),
           getParameterList(valueSignature),
@@ -566,6 +567,7 @@ export default createRule<[], MessageIds>({
           .filter(
             member => checker.getSignaturesOfType(member, kind).length > 0,
           );
+        // Unlike for object methods, a union with no assignable member keeps all.
         const assignable = narrowUnion(candidates, getSource);
         return (assignable.length ? assignable : candidates).flatMap(member =>
           checker.getSignaturesOfType(member, kind),
@@ -612,6 +614,8 @@ export default createRule<[], MessageIds>({
       signatures: readonly ts.Signature[],
       implicit: boolean,
     ): void {
+      // Also keeps the checker away from literals inside destructuring
+      // initializers (#13274): their contextual types are empty.
       if (!signatures.length) {
         return;
       }
@@ -636,11 +640,10 @@ export default createRule<[], MessageIds>({
           param.type === AST_NODE_TYPES.AssignmentPattern ? param.left : param;
         const annotation = declaration.typeAnnotation?.typeAnnotation;
         const position = index + firstPosition;
-        // Suggestions and implicit checks need a parameter that can take a type annotation.
-        const isFixable = position > 0 && isTypeScriptFile;
+        const canAnnotate = position > 0 && isTypeScriptFile;
         const isChecked =
           annotation != null ||
-          (implicit && isFixable && signatures.length === 1);
+          (implicit && canAnnotate && signatures.length === 1);
         if (reported.has(param) || !isChecked) {
           return;
         }
@@ -667,7 +670,7 @@ export default createRule<[], MessageIds>({
           data: declared && { declared: checker.typeToString(declared) },
           // Only a parameter that itself receives `any` is fixed by `unknown`;
           // an `any` nested in a type needs a different type.
-          suggest: isFixable && depth === 0 ? getSuggestions(param) : [],
+          suggest: canAnnotate && depth === 0 ? getSuggestions(param) : [],
         });
       });
     }
