@@ -37,15 +37,6 @@ export function getNativeModules(): NativeModules {
   return getSelected().modules;
 }
 
-/**
- * The selected native backend's modules. Throws if none was selected.
- *
- * @experimental This is not part of the public API. It may change or be
- * removed in any release, including a patch.
- */
-export const EXPERIMENTAL_getNativeModules: () => NativeModules =
-  getNativeModules;
-
 export function getNativeBackendName(): NativeBackendName {
   return getSelected().name;
 }

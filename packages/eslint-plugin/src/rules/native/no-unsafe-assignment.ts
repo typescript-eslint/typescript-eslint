@@ -4,9 +4,9 @@ import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
 import type { MessageIds } from '../no-unsafe-assignment';
 
-import { EXPERIMENTAL_getNativeParserServices } from '../../util';
 import { deferListenersByType } from './utils/deferListenersByType';
 import { mayContainAny } from './utils/mayContainAny';
+import { EXPERIMENTAL_getNativeParserServices } from './utils/nativeServices';
 
 type Create = ESLintUtils.RuleCreateAndOptions<[], MessageIds>['create'];
 

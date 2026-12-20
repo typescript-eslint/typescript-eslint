@@ -1,6 +1,6 @@
 import type { Type } from '@typescript/native/sync';
 
-import { EXPERIMENTAL_getNativeModules } from '@typescript-eslint/utils';
+import { EXPERIMENTAL_getNativeModules } from './nativeServices';
 
 const { TypeFlags } = EXPERIMENTAL_getNativeModules().sync;
 

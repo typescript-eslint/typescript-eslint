@@ -1,4 +1,5 @@
 import type { TSESTree } from '@typescript-eslint/types';
+import type { API, Checker, Type } from '@typescript/native/sync';
 import type * as ts from 'typescript';
 
 import path from 'node:path';
@@ -41,11 +42,19 @@ export interface NativeQueryContext<
   tsNode: (node: TSESTree.Node) => ts.Node;
 }
 
+interface NativeServices extends EXPERIMENTAL_ParserServicesWithNativeTypeInformation {
+  native: {
+    api: API;
+    checker: Checker;
+    getTypesAtLocations: (nodes: readonly TSESTree.Node[]) => Type[];
+  };
+}
+
 export function parseOnBackend(
   code: string,
   native: true,
   filePath?: string,
-): NativeQueryContext<EXPERIMENTAL_ParserServicesWithNativeTypeInformation>;
+): NativeQueryContext<NativeServices>;
 
 export function parseOnBackend(
   code: string,

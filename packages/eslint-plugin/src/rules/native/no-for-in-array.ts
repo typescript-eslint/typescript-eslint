@@ -1,14 +1,12 @@
 import type { TSESTree, ESLintUtils } from '@typescript-eslint/utils';
 
-import {
-  AST_NODE_TYPES,
-  EXPERIMENTAL_getNativeModules,
-} from '@typescript-eslint/utils';
+import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
 import type { MessageIds } from '../no-for-in-array';
 
 import { getUnionConstituents } from './utils/constituents';
 import { deferListenersByType } from './utils/deferListenersByType';
+import { EXPERIMENTAL_getNativeModules } from './utils/nativeServices';
 
 const { TypeFlags } = EXPERIMENTAL_getNativeModules().sync;
 

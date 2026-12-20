@@ -1,19 +1,17 @@
 import type { TSESTree, ESLintUtils } from '@typescript-eslint/utils';
 
-import {
-  AST_NODE_TYPES,
-  EXPERIMENTAL_getNativeModules,
-} from '@typescript-eslint/utils';
+import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
 import type { MessageId, Options } from '../no-floating-promises';
 
-import {
-  skipChainExpression,
-  EXPERIMENTAL_getNativeParserServices,
-} from '../../util';
+import { skipChainExpression } from '../../util';
 import { getUnionConstituents } from './utils/constituents';
 import { deferListenersByType } from './utils/deferListenersByType';
 import { mayBeThenable } from './utils/mayBeThenable';
+import {
+  EXPERIMENTAL_getNativeModules,
+  EXPERIMENTAL_getNativeParserServices,
+} from './utils/nativeServices';
 import { getApparentType } from './utils/typeGetters';
 
 const { all } = EXPERIMENTAL_getNativeModules().sync;

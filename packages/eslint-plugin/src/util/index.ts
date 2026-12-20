@@ -48,7 +48,6 @@ export * from '@typescript-eslint/type-utils';
 export const {
   applyDefault,
   deepMerge,
-  EXPERIMENTAL_getNativeParserServices,
   getParserServices,
   isObjectNotArray,
   nullThrows,

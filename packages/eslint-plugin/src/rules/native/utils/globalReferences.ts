@@ -5,8 +5,7 @@ import type {
   Type,
 } from '@typescript/native/sync';
 
-import { EXPERIMENTAL_getNativeModules } from '@typescript-eslint/utils';
-
+import { EXPERIMENTAL_getNativeModules } from './nativeServices';
 import { getSymbol } from './typeGetters';
 
 const { SymbolFlags } = EXPERIMENTAL_getNativeModules().sync;

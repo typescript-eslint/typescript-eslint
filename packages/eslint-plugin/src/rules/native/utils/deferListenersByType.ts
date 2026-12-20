@@ -1,8 +1,8 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 import type { APIRequestGenerator, Type } from '@typescript/native/sync';
 
-import { EXPERIMENTAL_getNativeParserServices } from '../../../util';
 import { deferListeners } from './deferListeners';
+import { EXPERIMENTAL_getNativeParserServices } from './nativeServices';
 
 /**
  * {@link deferListeners} for rules whose report depends on some value's type.

@@ -6,11 +6,6 @@ import type {
   ProjectServiceOptions,
   SourceType,
 } from '@typescript-eslint/types';
-import type {
-  API as NativeAPI,
-  Checker as NativeChecker,
-  Type as NativeType,
-} from '@typescript/native/sync';
 import type * as ts from 'typescript';
 
 import type { TSESTree, TSESTreeToTSNode, TSNode, TSToken } from './ts-estree';
@@ -287,16 +282,18 @@ export interface ParserServicesWithTypeInformation
 
 /**
  * Direct access to the native backend's own API, skipping the classic adapters.
+ * Typed loosely, since `@typescript/native` is an optional dependency.
  *
  * @experimental This is not part of the public API. It may change or be
  * removed in any release, including a patch.
  */
 export interface NativeParserServices {
-  /** For `api.batch()`, to run several checker requests in one IPC call. */
-  api: NativeAPI;
-  checker: NativeChecker;
-  /** The nodes' types in one IPC call, sharing `getTypeAtLocation`'s cache. */
-  getTypesAtLocations: (nodes: readonly TSESTree.Node[]) => NativeType[];
+  /** The native `API`, e.g. for `api.batch()` to run several checker requests in one IPC call. */
+  api: unknown;
+  /** The native `Checker`. */
+  checker: unknown;
+  /** The nodes' native types in one IPC call, sharing `getTypeAtLocation`'s cache. */
+  getTypesAtLocations: (nodes: readonly TSESTree.Node[]) => unknown[];
 }
 
 /**

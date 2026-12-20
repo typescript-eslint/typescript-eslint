@@ -4,12 +4,12 @@ import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
 import type { MessageIds } from '../no-unsafe-return';
 
-import { EXPERIMENTAL_getNativeParserServices } from '../../util';
 import { deferListenersByType } from './utils/deferListenersByType';
 import { getTypeArguments } from './utils/getTypeArguments';
 import { isGlobalPromise } from './utils/globalReferences';
 import { mayBeThenable } from './utils/mayBeThenable';
 import { mayContainAny } from './utils/mayContainAny';
+import { EXPERIMENTAL_getNativeParserServices } from './utils/nativeServices';
 
 type Create = ESLintUtils.RuleCreateAndOptions<[], MessageIds>['create'];
 

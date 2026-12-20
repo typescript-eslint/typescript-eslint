@@ -4,9 +4,9 @@ import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
 import type { MessageIds, Options } from '../no-duplicate-type-constituents';
 
-import { EXPERIMENTAL_getNativeParserServices } from '../../util';
 import { isSameAstNode } from '../no-duplicate-type-constituents';
 import { deferListeners } from './utils/deferListeners';
+import { EXPERIMENTAL_getNativeParserServices } from './utils/nativeServices';
 
 type Create = ESLintUtils.RuleCreateAndOptions<Options, MessageIds>['create'];
 

@@ -4,12 +4,13 @@ import type {
   TypeFlags as NativeTypeFlags,
 } from '@typescript/native/sync';
 
-import { EXPERIMENTAL_getNativeModules } from '@typescript-eslint/utils';
-
 import type { MessageIds, Options } from '../restrict-plus-operands';
 
-import { EXPERIMENTAL_getNativeParserServices } from '../../util';
 import { deferListeners } from './utils/deferListeners';
+import {
+  EXPERIMENTAL_getNativeModules,
+  EXPERIMENTAL_getNativeParserServices,
+} from './utils/nativeServices';
 
 const { TypeFlags } = EXPERIMENTAL_getNativeModules().sync;
 
