@@ -87,72 +87,39 @@ function toStaticValue(
 }
 
 /**
- * Returns the values that an expression of the given type can have when it is
- * nullish.
+ * Like {@link toStaticValue}, but also gives the only falsy value of `string`
+ * and `bigint`.
  */
-function getPossibleNullishValues(type: ts.Type): Set<unknown> {
-  const values = new Set<unknown>();
-  for (const part of tsutils.unionConstituents(type)) {
-    if (isTypeFlagSet(part, ts.TypeFlags.Null)) {
-      values.add(null);
-    } else if (
-      isTypeFlagSet(part, ts.TypeFlags.Undefined | ts.TypeFlags.Void)
-    ) {
-      values.add(undefined);
-    }
+function toFalsyStaticValue(type: ts.Type): ReturnType<typeof toStaticValue> {
+  if (type.flags === ts.TypeFlags.String) {
+    return { value: '' };
   }
-  return values;
+  if (type.flags === ts.TypeFlags.BigInt) {
+    return { value: BigInt(0) };
+  }
+  return toStaticValue(type);
 }
 
 /**
- * Returns the values that an expression of the given type can have when it is
- * falsy, or `undefined` if that can't be determined.
+ * Returns the values that an expression of the given type can have when
+ * `isPossibly` holds for it, or `undefined` if that can't be determined.
  */
-function getPossibleFalsyValues(type: ts.Type): Set<unknown> | undefined {
+function getPossibleValues(
+  type: ts.Type,
+  isPossibly: (type: ts.Type) => boolean,
+  toValue = toStaticValue,
+): Set<unknown> | undefined {
   const values = new Set<unknown>();
   for (const part of tsutils.unionConstituents(type)) {
-    if (!isPossiblyFalsy(part)) {
+    if (!isPossibly(part)) {
       continue;
     }
-    if (isTypeFlagSet(part, ts.TypeFlags.Null)) {
-      values.add(null);
-    } else if (
-      isTypeFlagSet(part, ts.TypeFlags.Undefined | ts.TypeFlags.Void)
-    ) {
-      values.add(undefined);
-    } else if (tsutils.isFalseLiteralType(part)) {
-      values.add(false);
-    } else if (isTypeLiteralType(part)) {
-      values.add(getValueOfLiteralType(part));
-    } else if (part.flags === ts.TypeFlags.String) {
-      values.add('');
-    } else if (part.flags === ts.TypeFlags.BigInt) {
-      values.add(BigInt(0));
-    } else {
-      // e.g. `number` can be `0`, `-0` or `NaN`; intersections, `any`, etc.
+    const staticValue = toValue(part);
+    // An expression of type `0` can still be `NaN`, e.g. `(count && 1)`.
+    if (staticValue == null || staticValue.value === 0) {
       return undefined;
     }
-  }
-  return values;
-}
-
-/**
- * Returns the values that an expression of the given type can have when it is
- * truthy, or `undefined` if that can't be determined.
- */
-function getPossibleTruthyValues(type: ts.Type): Set<unknown> | undefined {
-  const values = new Set<unknown>();
-  for (const part of tsutils.unionConstituents(type)) {
-    if (!isPossiblyTruthy(part)) {
-      continue;
-    }
-    if (tsutils.isTrueLiteralType(part)) {
-      values.add(true);
-    } else if (isTypeLiteralType(part)) {
-      values.add(getValueOfLiteralType(part));
-    } else {
-      return undefined;
-    }
+    values.add(staticValue.value);
   }
   return values;
 }
@@ -524,6 +491,11 @@ export default createRule<Options, MessageId>({
       return propertyTypes.some(isPossiblyNonNullish);
     }
 
+    // Logical expressions whose right-hand side `checkNode` has already checked.
+    // `checkNode` runs from listeners on their ancestors, so before their own.
+    const logicalExpressionsCheckedAsConditions =
+      new WeakSet<TSESTree.LogicalExpression>();
+
     /**
      * Checks if a conditional node is necessary:
      * if the type of the node is always true or always false, it's not necessary.
@@ -561,6 +533,7 @@ export default createRule<Options, MessageId>({
         expression.operator !== '??'
       ) {
         if (isOnlyUsedForTruthiness(expression)) {
+          logicalExpressionsCheckedAsConditions.add(expression);
           checkNode(expression.right);
         }
         return;
@@ -731,7 +704,7 @@ export default createRule<Options, MessageId>({
       // Only checks the left side, since the right side might not be "conditional" at all.
       // The right side will be checked if the LogicalExpression is used in a conditional context
       checkNode(node.left);
-      if (!isOnlyUsedForTruthiness(node)) {
+      if (!logicalExpressionsCheckedAsConditions.has(node)) {
         checkRedundantRightHandSide(node, node.operator);
       }
     }
@@ -742,8 +715,7 @@ export default createRule<Options, MessageId>({
       // Only literal-like values, e.g. `null`, `undefined`, `void 0`, `false`, `''`, `0n`.
       const isLiteralLike =
         node.type === AST_NODE_TYPES.Literal ||
-        (node.type === AST_NODE_TYPES.TemplateLiteral &&
-          node.expressions.length === 0) ||
+        node.type === AST_NODE_TYPES.TemplateLiteral ||
         (node.type === AST_NODE_TYPES.Identifier &&
           node.name === 'undefined') ||
         (node.type === AST_NODE_TYPES.UnaryExpression &&
@@ -778,51 +750,73 @@ export default createRule<Options, MessageId>({
     }
 
     /**
-     * Without `noUncheckedIndexedAccess`, the type of a value read through an
-     * index signature doesn't include `undefined`, so the values that the
-     * left-hand side can have aren't known.
+     * Whether the value of an expression can come from a read through an index
+     * signature. Without `noUncheckedIndexedAccess`, the type of such a read
+     * doesn't include `undefined`, although the value can be `undefined`.
      */
-    function hasUncheckedIndexAccess(node: TSESTree.Node): boolean {
-      if (isNoUncheckedIndexedAccess) {
-        return false;
-      }
+    function hasIndexSignatureRead(node: TSESTree.Node): boolean {
       switch (node.type) {
         case AST_NODE_TYPES.ChainExpression:
         case AST_NODE_TYPES.TSAsExpression:
         case AST_NODE_TYPES.TSNonNullExpression:
         case AST_NODE_TYPES.TSSatisfiesExpression:
         case AST_NODE_TYPES.TSTypeAssertion:
-          return hasUncheckedIndexAccess(node.expression);
+          return hasIndexSignatureRead(node.expression);
         case AST_NODE_TYPES.AssignmentExpression:
+          // Only `a &&= b` can evaluate to `a` when `a` is `undefined`.
           return (
-            hasUncheckedIndexAccess(node.right) ||
-            (node.operator !== '=' && hasUncheckedIndexAccess(node.left))
+            hasIndexSignatureRead(node.right) ||
+            (node.operator === '&&=' && hasIndexSignatureRead(node.left))
           );
         case AST_NODE_TYPES.AwaitExpression:
-          return hasUncheckedIndexAccess(node.argument);
+          return hasIndexSignatureRead(node.argument);
         case AST_NODE_TYPES.CallExpression:
-          return hasUncheckedIndexAccess(node.callee);
+          return optionalChainHasIndexSignatureRead(node);
         case AST_NODE_TYPES.ConditionalExpression:
           return (
-            hasUncheckedIndexAccess(node.consequent) ||
-            hasUncheckedIndexAccess(node.alternate)
+            hasIndexSignatureRead(node.consequent) ||
+            hasIndexSignatureRead(node.alternate)
           );
         case AST_NODE_TYPES.LogicalExpression:
+          // Only `a && b` can evaluate to `a` when `a` is `undefined`.
           return (
-            hasUncheckedIndexAccess(node.left) ||
-            hasUncheckedIndexAccess(node.right)
+            hasIndexSignatureRead(node.right) ||
+            (node.operator === '&&' && hasIndexSignatureRead(node.left))
           );
         case AST_NODE_TYPES.MemberExpression:
           return (
-            isIndexSignatureAccess(node) || hasUncheckedIndexAccess(node.object)
+            isIndexSignatureAccess(node) ||
+            optionalChainHasIndexSignatureRead(node)
           );
         case AST_NODE_TYPES.SequenceExpression:
-          return hasUncheckedIndexAccess(
+          return hasIndexSignatureRead(
             node.expressions[node.expressions.length - 1],
           );
         default:
           return false;
       }
+    }
+
+    /**
+     * In `a[i]?.b`, an `undefined` from `a[i]` goes through the `?.`. Without a
+     * `?.`, as in `a[i].b`, it would throw instead.
+     */
+    function optionalChainHasIndexSignatureRead(
+      node: TSESTree.CallExpression | TSESTree.MemberExpression,
+    ): boolean {
+      let inner =
+        node.type === AST_NODE_TYPES.CallExpression ? node.callee : node.object;
+      if (node.optional && hasIndexSignatureRead(inner)) {
+        return true;
+      }
+      while (inner.type === AST_NODE_TYPES.TSNonNullExpression) {
+        inner = inner.expression;
+      }
+      return (
+        (inner.type === AST_NODE_TYPES.CallExpression ||
+          inner.type === AST_NODE_TYPES.MemberExpression) &&
+        optionalChainHasIndexSignatureRead(inner)
+      );
     }
 
     /**
@@ -844,29 +838,49 @@ export default createRule<Options, MessageId>({
 
       const left = node.left;
       const leftType = getConstrainedTypeAtLocation(services, left);
+      let target: TSESTree.Node = left;
+      while (
+        target.type === AST_NODE_TYPES.TSAsExpression ||
+        target.type === AST_NODE_TYPES.TSNonNullExpression ||
+        target.type === AST_NODE_TYPES.TSSatisfiesExpression ||
+        target.type === AST_NODE_TYPES.TSTypeAssertion
+      ) {
+        target = target.expression;
+      }
       if (
         isConditionalAlwaysNecessary(leftType) ||
-        hasUncheckedIndexAccess(left) ||
         // As an assignment target, the type of an optional property (with
         // `exactOptionalPropertyTypes`) or of an index signature read (even with
         // `noUncheckedIndexedAccess`) doesn't include `undefined`.
         (node.type === AST_NODE_TYPES.AssignmentExpression &&
-          left.type === AST_NODE_TYPES.MemberExpression &&
-          (isNullableMemberExpression(left) || isIndexSignatureAccess(left)))
+          target.type === AST_NODE_TYPES.MemberExpression &&
+          (isNullableMemberExpression(target) ||
+            isIndexSignatureAccess(target)))
       ) {
         return;
       }
 
       let replacedValues: Set<unknown> | undefined;
       if (operator === '??') {
-        replacedValues = getPossibleNullishValues(leftType);
+        replacedValues = getPossibleValues(leftType, isPossiblyNullish);
       } else if (!isPossiblyTruthy(leftType) || !isPossiblyFalsy(leftType)) {
         // Already reported as an unnecessary conditional on the left-hand side.
         return;
       } else if (operator === '||') {
-        replacedValues = getPossibleFalsyValues(leftType);
+        replacedValues = getPossibleValues(
+          leftType,
+          isPossiblyFalsy,
+          toFalsyStaticValue,
+        );
       } else {
-        replacedValues = getPossibleTruthyValues(leftType);
+        replacedValues = getPossibleValues(leftType, isPossiblyTruthy);
+      }
+      if (
+        operator !== '&&' &&
+        replacedValues?.size &&
+        hasIndexSignatureRead(left)
+      ) {
+        replacedValues.add(undefined);
       }
 
       if (

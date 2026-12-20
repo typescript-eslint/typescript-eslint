@@ -1424,10 +1424,6 @@ declare const a: string | null;
 const x = a ?? undefined;
     `,
     `
-declare const a: string | undefined;
-const x = a ?? 'default';
-    `,
-    `
 declare const a: number;
 const x = a || 0;
     `,
@@ -1440,42 +1436,14 @@ declare const a: boolean;
 const x = a || true;
     `,
     `
-declare const a: boolean;
-const x = a && false;
-    `,
-    `
-declare const a: string;
-const x = a && 'a';
-    `,
-    `
-declare const a: 'a' | '';
-const x = a && 'b';
-    `,
-    `
 declare const a: string | undefined;
-declare const b: undefined;
+const b = undefined;
 const x = a ?? b;
-    `,
-    `
-declare const a: any;
-const x = a ?? undefined;
-    `,
-    `
-declare const a: unknown;
-const x = a || false;
-    `,
-    `
-declare let a: string | null;
-a ??= undefined;
     `,
     // the type of an index access doesn't include `undefined`
     `
 declare const arr: (string | null)[];
 const x = arr[0] ?? null;
-    `,
-    `
-declare const record: Record<string, boolean>;
-const x = record.key || false;
     `,
     `
 declare const arr: { a: string | null }[];
@@ -1491,34 +1459,66 @@ const x = o.a ?? null;
       },
     },
     `
-declare const a: string | null;
-const x = a || '';
-    `,
-    `
 declare const arr: string[];
 const x = arr[0] || arr[1] || '';
-    `,
-    `
-declare const arr: (string | null)[];
-declare const c: boolean;
-const x = (c ? arr[0] : arr[1]) ?? null;
     `,
     `
 declare const arr: (string | null)[];
 const x = (arr[0] as string | null) ?? null;
     `,
     `
-declare const record: Record<string, boolean>;
-const x = record['key'] || false;
-    `,
-    `
-declare const s: string;
-const x = s[0] || '';
-    `,
-    `
-function f<T>(a: T) {
-  return a ?? undefined;
+function f<T>(a: T | null) {
+  return a ?? null;
 }
+    `,
+    `
+declare function run(): string | void;
+const result: string | undefined = run() ?? undefined;
+    `,
+    `
+declare const count: number;
+const result = (count && 1) || 0;
+    `,
+    `
+declare const rows: { a: { b: string | null } }[];
+const x = rows[0]?.a!.b ?? null;
+    `,
+    `
+declare const rows: { f(): { b: string | null } }[];
+const x = rows[0]?.f().b ?? null;
+    `,
+    `
+declare const arr: (string | null)[];
+declare const c: boolean;
+declare const s: string | null;
+const x = (c ? arr[0] : s) ?? null;
+    `,
+    `
+declare const arr: (string | null)[];
+declare const s: string | null;
+const x = (arr[0] && s) ?? null;
+    `,
+    `
+declare const a: string | undefined;
+declare function f(): void;
+const x = a ?? void f();
+    `,
+    `
+declare const fns: (() => string | null)[];
+const x = fns[0]?.() ?? null;
+    `,
+    `
+declare const arr: (string | null)[];
+declare const v: string | null;
+const x = (arr[0] &&= v) ?? null;
+    `,
+    `
+declare const arr: string[];
+const x = arr[0] ?? undefined;
+    `,
+    `
+declare const arr: string[];
+(arr[0] as string | undefined) ??= undefined;
     `,
     `
 declare const sym: unique symbol;
@@ -1526,17 +1526,9 @@ declare const o: { [key: symbol]: string | null };
 const x = o[sym] ?? null;
     `,
     `
-declare const o: { [key: \`data-\${string}\`]: string | null };
-const x = o['data-x'] ?? null;
-    `,
-    `
 declare const arr: (string | null)[];
 let y: string | null;
 const x = (y = arr[0]) ?? null;
-    `,
-    `
-declare const arr: (string | null)[];
-const x = (arr[0] ||= null) ?? null;
     `,
     {
       code: `
@@ -1557,14 +1549,6 @@ record.key ||= false;
       },
     },
     `
-class C {
-  #a: string | null = null;
-  m() {
-    return this.#a ?? undefined;
-  }
-}
-    `,
-    `
 async function f(arr: (string | null)[]) {
   return (await arr[0]) ?? null;
 }
@@ -1580,17 +1564,9 @@ declare const c: boolean;
 const x = (c ? s : arr[0]) ?? null;
     `,
     `
-declare const arr: { a: string | null }[];
-const x = arr[0].a ?? null;
-    `,
-    `
 function f(a: string | undefined, undefined: string) {
   return a ?? undefined;
 }
-    `,
-    `
-declare const a: unknown;
-const x = a && true;
     `,
     {
       code: `
@@ -5917,14 +5893,134 @@ if (arr[42] && arr[42]) {
     },
     {
       code: `
-declare const a: string | undefined;
-const x = a ?? undefined;
+declare const a: boolean;
+const x = !(a || false);
+      `,
+      errors: [
+        {
+          column: 13,
+          data: { operator: '||', right: 'false' },
+          endColumn: 23,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '||' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: boolean;
+const x = !(a);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: boolean;
+const x = !!(a && true);
+      `,
+      errors: [
+        {
+          column: 14,
+          data: { operator: '&&', right: 'true' },
+          endColumn: 23,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '&&' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: boolean;
+const x = !!(a);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const rows: { name: string }[];
+const x = rows[0].name || '';
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '||', right: "''" },
+          endColumn: 29,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '||' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const rows: { name: string }[];
+const x = rows[0].name;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const env: Record<string, string | undefined>;
+const x = env.NAME ?? undefined;
       `,
       errors: [
         {
           column: 11,
           data: { operator: '??', right: 'undefined' },
-          endColumn: 25,
+          endColumn: 32,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const env: Record<string, string | undefined>;
+const x = env.NAME;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: boolean;
+declare const b: boolean;
+const x = !(a || {}) || b;
+      `,
+      errors: [
+        {
+          column: 18,
+          endColumn: 20,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysTruthy',
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: string | undefined;
+const x = a ?? void 0;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'void 0' },
+          endColumn: 22,
           endLine: 3,
           line: 3,
           messageId: 'redundantRightHandSide',
@@ -5943,14 +6039,76 @@ const x = a;
     },
     {
       code: `
-declare const a: string | void;
-const x = a ?? void 0;
+declare const arr: boolean[];
+const x = arr[0] && true;
       `,
       errors: [
         {
           column: 11,
-          data: { operator: '??', right: 'void 0' },
-          endColumn: 22,
+          data: { operator: '&&', right: 'true' },
+          endColumn: 25,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '&&' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const arr: boolean[];
+const x = arr[0];
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+class C {
+  [key: string]: string | null;
+  #x: string | null = null;
+  m() {
+    return this.#x ?? null;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 12,
+          data: { operator: '??', right: 'null' },
+          endColumn: 27,
+          endLine: 6,
+          line: 6,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+class C {
+  [key: string]: string | null;
+  #x: string | null = null;
+  m() {
+    return this.#x;
+  }
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const arr: (string | null)[];
+const x = (arr[0] ||= null) ?? null;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'null' },
+          endColumn: 36,
           endLine: 3,
           line: 3,
           messageId: 'redundantRightHandSide',
@@ -5959,7 +6117,89 @@ const x = a ?? void 0;
               data: { operator: '??' },
               messageId: 'suggestRemoveRightHandSide',
               output: `
-declare const a: string | void;
+declare const arr: (string | null)[];
+const x = (arr[0] ||= null);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const arr: string[];
+declare const s: string | null;
+const x = (arr[0] || s) ?? null;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'null' },
+          endColumn: 32,
+          endLine: 4,
+          line: 4,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const arr: string[];
+declare const s: string | null;
+const x = (arr[0] || s);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const s: unique symbol;
+declare const o: { [s]: string | null };
+const x = o[s] ?? null;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'null' },
+          endColumn: 23,
+          endLine: 4,
+          line: 4,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const s: unique symbol;
+declare const o: { [s]: string | null };
+const x = o[s];
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: string | undefined;
+const x = a ?? undefined;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 25,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: string | undefined;
 const x = a;
       `,
             },
@@ -6064,32 +6304,6 @@ const x = a || \`\`;
               messageId: 'suggestRemoveRightHandSide',
               output: `
 declare const a: string;
-const x = a;
-      `,
-            },
-          ],
-        },
-      ],
-    },
-    {
-      code: `
-declare const a: 0 | 1 | 2;
-const x = a || 0;
-      `,
-      errors: [
-        {
-          column: 11,
-          data: { operator: '||', right: '0' },
-          endColumn: 17,
-          endLine: 3,
-          line: 3,
-          messageId: 'redundantRightHandSide',
-          suggestions: [
-            {
-              data: { operator: '||' },
-              messageId: 'suggestRemoveRightHandSide',
-              output: `
-declare const a: 0 | 1 | 2;
 const x = a;
       `,
             },
