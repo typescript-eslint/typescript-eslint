@@ -44,6 +44,13 @@ takesMap((m: Map<string, number>) => {});
     `,
     // Unions, intersections, type parameters, constructors and overloads are not compared member by member
     `
+class A {
+  static a: any;
+}
+declare function takes(cb: (c: typeof A) => void): void;
+takes((c: { a: string }) => {});
+    `,
+    `
 declare function takes(f: (o: { get: () => any }) => void): void;
 takes((o: { get: (() => string) | (() => number) }) => {});
 takes((o: { get: (() => string) & { p?: 1 } }) => {});
@@ -184,6 +191,36 @@ const {
   ],
   invalid: [
     // A thenable of `void` only counts next to `void`
+    {
+      code: `
+declare function takes(cb: (x: any) => void): void;
+takes((x: PromiseLike<void>) => {});
+      `,
+      errors: [
+        {
+          column: 8,
+          data: {
+            declared: 'PromiseLike<void>',
+          },
+          endColumn: 28,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeParameter',
+          suggestions: [
+            {
+              data: {
+                type: 'unknown',
+              },
+              messageId: 'suggestUnknown',
+              output: `
+declare function takes(cb: (x: any) => void): void;
+takes((x: unknown) => {});
+      `,
+            },
+          ],
+        },
+      ],
+    },
     {
       code: `
 type MaybeString = string | void;
@@ -579,6 +616,39 @@ takes(f);
       ],
     },
     // Object literals checked against unions of object types
+    {
+      code: `
+interface Handler {
+  m(x: any): void;
+}
+declare function takes(handler: Handler | Partial<Handler>): void;
+takes({ m(x) {} });
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 12,
+          endLine: 6,
+          line: 6,
+          messageId: 'implicitAny',
+          suggestions: [
+            {
+              data: {
+                type: 'unknown',
+              },
+              messageId: 'suggestAddUnknown',
+              output: `
+interface Handler {
+  m(x: any): void;
+}
+declare function takes(handler: Handler | Partial<Handler>): void;
+takes({ m(x: unknown) {} });
+      `,
+            },
+          ],
+        },
+      ],
+    },
     {
       code: `
 const o: { k: number; m(x: any): void } = { m(x: string) {} };
