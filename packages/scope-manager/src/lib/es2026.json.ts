@@ -5,9 +5,12 @@
 
 import type { LibDefinition } from '../variable';
 
-import { TYPE_VALUE } from './base-config';
+import { TYPE } from './base-config';
 
 export const es2026_json: LibDefinition = {
   libs: [],
-  variables: [['RawJSONInstance', TYPE_VALUE]],
+  variables: [
+    ['RawJSON', TYPE],
+    ['JSON', TYPE],
+  ],
 };
