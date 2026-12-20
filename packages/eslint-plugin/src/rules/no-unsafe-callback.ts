@@ -9,9 +9,9 @@ import {
   defineRuleListener,
   getBaseTypesOfClassMember,
   getParserServices,
-  isParenlessArrowFunction,
   isRestParameterDeclaration,
   isTypeAnyType,
+  isTypeUnknownType,
 } from '../util';
 
 export type MessageIds =
@@ -21,28 +21,175 @@ export type MessageIds =
   | 'unsafeFunction'
   | 'unsafeParameter';
 
+/*
+ * Vocabulary: a walk compares a "value" (the type being stored, passed or
+ * returned) with a "binding" (the type that receives it). `incoming` means the
+ * `any` is in the value; walking a callback's parameters flips that.
+ * A "leak" is the "path" of segments to an `any` that lands in a spot typed to
+ * reject it; a message's "location" is that path as text. A "position" indexes
+ * a parameter list, where 0 is `this`. A "target" signature is what a function
+ * is called with, the "source" is the function being checked, and a "site" is
+ * the node the function flows into.
+ */
+
 type FunctionLiteral =
   TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression;
 
-/** Types by position, such as parameters or tuple elements. */
-interface TypeList {
-  /** The type of every position past the end of `types`. */
-  rest: ts.Type | undefined;
-  types: ts.Type[];
-}
+/**
+ * Types by position, such as parameters or tuple elements. The last entry is
+ * the type of every position past the end, and `undefined` if there is none.
+ */
+type TypeList = (ts.Type | undefined)[];
 
-type VisitedPairs = Map<ts.Type, Set<ts.Type>>;
+interface Pair {
+  /** The step of the path this pair adds, if any (such as a property). */
+  segment?: string | undefined;
+  value: ts.Type;
+  binding: ts.Type;
+  /** Whether the walk's polarity reverses for this pair's contents. */
+  flipped?: boolean;
+}
 
 interface WalkState {
   budget: { remaining: number };
   depth: number;
   ownTypeParameters: ReadonlySet<ts.Type>;
-  /** Walked value -> binding pairs, for `anyIsReceived` true and false. */
-  visited: [VisitedPairs, VisitedPairs];
+  /** Walked value -> binding pairs, for each polarity of the walk. */
+  visited: Record<'incoming' | 'outgoing', Map<ts.Type, Set<ts.Type>>>;
 }
 
 const MAX_DEPTH = 4;
 const MAX_BUDGET = 100;
+
+function isRestParameter(parameter: ts.Symbol): boolean {
+  return (
+    parameter.valueDeclaration != null &&
+    isRestParameterDeclaration(parameter.valueDeclaration)
+  );
+}
+
+function* pairLists(
+  values: TypeList,
+  bindings: TypeList,
+  getSegment?: (index: number) => string,
+  flipped = false,
+): Generator<Pair> {
+  const length = Math.max(values.length, bindings.length);
+  for (let index = 0; index < length; index++) {
+    const value = values[Math.min(index, values.length - 1)];
+    const binding = bindings[Math.min(index, bindings.length - 1)];
+    if (value && binding) {
+      yield { binding, flipped, segment: getSegment?.(index), value };
+    }
+  }
+}
+
+/** Labels a parameter position by the first signature that names it. */
+function getParameterLabel(
+  signatures: readonly ts.Signature[],
+  position: number,
+): string {
+  if (position === 0) {
+    return 'parameter `this`';
+  }
+  for (const signature of signatures) {
+    const parameters = signature.getParameters();
+    // Positions past the end belong to the rest parameter.
+    const declaration = parameters.at(
+      Math.min(position, parameters.length) - 1,
+    )?.valueDeclaration;
+    if (
+      declaration &&
+      ts.isParameter(declaration) &&
+      ts.isIdentifier(declaration.name)
+    ) {
+      return `parameter \`${declaration.name.text}\``;
+    }
+  }
+  return `parameter ${position}`;
+}
+
+const isCallOrNew = ASTUtils.isNodeOfTypes([
+  AST_NODE_TYPES.CallExpression,
+  AST_NODE_TYPES.NewExpression,
+] as const);
+
+const isPattern = ASTUtils.isNodeOfTypes([
+  AST_NODE_TYPES.ArrayPattern,
+  AST_NODE_TYPES.ObjectPattern,
+] as const);
+
+// Parent kinds that end the climb: like call arguments, these have types of
+// their own or start a new scope.
+const GUARD_STOPS = new Set([
+  AST_NODE_TYPES.TaggedTemplateExpression,
+  AST_NODE_TYPES.BlockStatement,
+  AST_NODE_TYPES.ClassBody,
+]);
+
+/**
+ * Asking for the contextual type of an initializer inside a destructuring
+ * pattern that has no type annotation can poison TypeScript's caches, so
+ * other rules would see `any` (#13274). Such nodes are never checked.
+ */
+function isInUnannotatedDestructuringInitializer(node: TSESTree.Node): boolean {
+  for (
+    let child = node, parent = node.parent;
+    parent;
+    child = parent, parent = parent.parent
+  ) {
+    // Arguments get their types from the call's signature. Only a callee (as
+    // in an immediately invoked function) can pass an initializer on.
+    if (isCallOrNew(parent)) {
+      if (child !== parent.callee) {
+        return false;
+      }
+    } else if (GUARD_STOPS.has(parent.type)) {
+      return false;
+    }
+    if (parent.type === AST_NODE_TYPES.AssignmentPattern) {
+      if (
+        child === parent.right &&
+        !(
+          parent.left.type === AST_NODE_TYPES.Identifier &&
+          ASTUtils.isFunction(parent.parent)
+        )
+      ) {
+        return true;
+      }
+    } else if (
+      parent.type === AST_NODE_TYPES.AssignmentExpression ||
+      parent.type === AST_NODE_TYPES.VariableDeclarator
+    ) {
+      const [left, right] =
+        parent.type === AST_NODE_TYPES.VariableDeclarator
+          ? [parent.id, parent.init]
+          : [parent.left, parent.right];
+      if (child === right && isPattern(left) && !left.typeAnnotation) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+// Where a function value can be stored, passed or returned (`> *.f` selects field `f`)
+const VALUE_SITE_SELECTOR = [
+  // Stored where the type comes from elsewhere (unannotated ones infer it)
+  'ArrayExpression > *.elements',
+  'AssignmentExpression > *.right',
+  ':function > AssignmentPattern[left.type="Identifier"][left.typeAnnotation] > *.right',
+  ':matches(ObjectExpression > Property, PropertyDefinition, AccessorProperty) > *.value',
+  'VariableDeclarator[id.typeAnnotation] > *.init',
+  // Passed
+  'JSXAttribute > JSXExpressionContainer > *.expression',
+  ':matches(CallExpression, NewExpression) > *.arguments',
+  'TaggedTemplateExpression > TemplateLiteral > *.expressions',
+  'TSSatisfiesExpression > *.expression',
+  // Returned
+  'ArrowFunctionExpression > *.body:not(BlockStatement)',
+  ':matches(ReturnStatement, YieldExpression) > *.argument',
+].join(', ');
 
 export default createRule<[], MessageIds>({
   name: 'no-unsafe-callback',
@@ -73,26 +220,158 @@ export default createRule<[], MessageIds>({
     const services = getParserServices(context);
     const checker = services.program.getTypeChecker();
     const isTypeScriptFile = /\.[cm]?tsx?$/.test(context.filename);
+    // Parameters and function values: each is reported once, even when two
+    // listeners reach it (a class property arrow) or a chained assignment does.
     const reported = new Set<TSESTree.Node>();
 
-    function isTopType(type: ts.Type): boolean {
-      return tsutils.isTypeFlagSet(
-        type,
-        ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Void,
-      );
+    function getElementList(type: ts.Type): TypeList | undefined {
+      if (checker.isArrayType(type)) {
+        return [checker.getTypeArguments(type)[0]];
+      }
+      if (!checker.isTupleType(type)) {
+        return undefined;
+      }
+      const { elementFlags, fixedLength } = type.target;
+      const types = checker.getTypeArguments(type);
+      const isRest = elementFlags[fixedLength] & ts.ElementFlags.Rest;
+      return [
+        ...types.slice(0, fixedLength),
+        isRest ? types[fixedLength] : undefined,
+      ];
     }
 
-    function isUnconstrainedOwnTypeParameter(
-      type: ts.Type,
-      state: WalkState,
-    ): boolean {
-      if (!state.ownTypeParameters.has(type)) {
-        return false;
+    function getRestList(type: ts.Type): TypeList {
+      if (isTypeAnyType(type)) {
+        return [type];
       }
-      const constraint = checker.getBaseConstraintOfType(type);
-      return (
-        constraint == null ||
-        tsutils.isTypeFlagSet(constraint, ts.TypeFlags.Unknown)
+      return getElementList(type) ?? [type.getNumberIndexType()];
+    }
+
+    /**
+     * Gets a signature's parameter types, with its rest parameter spread.
+     * The first position is for `this`, which is `undefined` if there isn't one.
+     */
+    function getParameterList(signature: ts.Signature): TypeList {
+      const parameters = signature.getParameters();
+      const types = [signature.thisParameter, ...parameters].map(
+        parameter => parameter && checker.getTypeOfSymbol(parameter),
+      );
+      const last = parameters.at(-1);
+      if (!last || !isRestParameter(last)) {
+        return [...types, undefined];
+      }
+      return [
+        ...types.slice(0, -1),
+        ...getRestList(checker.getTypeOfSymbol(last)),
+      ];
+    }
+
+    // Walking a value type against a binding type, pair by pair
+    /** Pairs up the properties and index signatures of two object types. */
+    function* getMemberPairs(
+      value: ts.Type,
+      binding: ts.Type,
+    ): Generator<Pair> {
+      for (const bindingProperty of binding.getProperties()) {
+        // Methods are skipped, so method-based types such as `Promise` and
+        // `Map` go unchecked: a known gap.
+        if (tsutils.isSymbolFlagSet(bindingProperty, ts.SymbolFlags.Method)) {
+          continue;
+        }
+        const valueProperty = value.getProperty(bindingProperty.name);
+        if (valueProperty) {
+          yield {
+            binding: checker.getTypeOfSymbol(bindingProperty),
+            segment: `property \`${bindingProperty.name}\``,
+            value: checker.getTypeOfSymbol(valueProperty),
+          };
+        }
+      }
+      const valueIndexInfos = checker.getIndexInfosOfType(value);
+      for (const bindingInfo of checker.getIndexInfosOfType(binding)) {
+        const valueInfo = valueIndexInfos.find(
+          info => info.keyType === bindingInfo.keyType,
+        );
+        if (valueInfo) {
+          yield {
+            binding: bindingInfo.type,
+            segment: 'index signature',
+            value: valueInfo.type,
+          };
+        }
+      }
+    }
+
+    function* getPairs(value: ts.Type, binding: ts.Type): Generator<Pair> {
+      const valueElements = getElementList(value);
+      const bindingElements = getElementList(binding);
+      if (valueElements && bindingElements) {
+        yield* pairLists(valueElements, bindingElements, () => 'element');
+        return;
+      }
+      // Types with signatures are not compared member by member: only a single
+      // call signature on each side is paired.
+      const valueSignatures = value.getCallSignatures();
+      const bindingSignatures = binding.getCallSignatures();
+      if (valueSignatures.length === 1 && bindingSignatures.length === 1) {
+        const [valueSignature] = valueSignatures;
+        const [bindingSignature] = bindingSignatures;
+        // Whoever holds the binding calls it with the binding's parameter
+        // types, which flow into the value's parameters: polarity flips.
+        yield* pairLists(
+          getParameterList(bindingSignature),
+          getParameterList(valueSignature),
+          position =>
+            getParameterLabel([bindingSignature, valueSignature], position),
+          true,
+        );
+        yield {
+          binding: bindingSignature.getReturnType(),
+          segment: 'return value',
+          value: valueSignature.getReturnType(),
+        };
+      } else if (
+        !valueSignatures.length &&
+        !bindingSignatures.length &&
+        [value, binding].every(
+          type =>
+            tsutils.isObjectType(type) && !type.getConstructSignatures().length,
+        )
+      ) {
+        yield* getMemberPairs(value, binding);
+      }
+    }
+
+    /** Whether a symbol has call signatures, and they all pass the test. */
+    function everyCallSignature(
+      symbol: ts.Symbol | undefined,
+      test: (signature: ts.Signature) => boolean,
+    ): boolean {
+      const signatures = symbol
+        ? checker
+            .getNonNullableType(checker.getTypeOfSymbol(symbol))
+            .getCallSignatures()
+        : [];
+      return signatures.length > 0 && signatures.every(test);
+    }
+
+    /**
+     * Whether a type's `then` method only fulfills with `void`, such as
+     * `PromiseLike<void>`. (This doesn't use `checker.getAwaitedType`, which
+     * can overflow the stack on recursively-expanding thenables.)
+     */
+    function isThenableOfVoid(type: ts.Type): boolean {
+      return everyCallSignature(type.getProperty('then'), then =>
+        everyCallSignature(then.getParameters().at(0), callback => {
+          const fulfilled = callback.getParameters().at(0);
+          return (
+            fulfilled != null &&
+            tsutils.isTypeFlagSet(
+              checker.getTypeOfSymbol(fulfilled),
+              ts.TypeFlags.Void,
+            )
+          );
+        }),
       );
     }
 
@@ -115,158 +394,54 @@ export default createRule<[], MessageIds>({
       const hasVoid = constituents.some(constituent =>
         tsutils.isTypeFlagSet(constituent, ts.TypeFlags.Void),
       );
+      const isUnconstrained = (type: ts.Type) => {
+        const constraint = type.getConstraint();
+        return constraint == null || isTypeUnknownType(constraint);
+      };
       return (
         constituents.length > 0 &&
-        constituents.every(constituent => {
-          if (
-            isTopType(constituent) ||
-            isUnconstrainedOwnTypeParameter(constituent, state)
-          ) {
-            return true;
-          }
-          return hasVoid && isThenableOfVoid(constituent);
-        })
+        constituents.every(
+          constituent =>
+            // Includes `void`: a binding typed to ignore its value accepts `any` safely.
+            tsutils.isTypeFlagSet(
+              constituent,
+              ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Void,
+            ) ||
+            (state.ownTypeParameters.has(constituent) &&
+              isUnconstrained(constituent)) ||
+            (hasVoid && isThenableOfVoid(constituent)),
+        )
       );
     }
 
-    /**
-     * Whether a type's `then` method only fulfills with `void`, such as
-     * `PromiseLike<void>`. (This doesn't use `checker.getAwaitedType`, which
-     * can overflow the stack on recursively-expanding thenables.)
-     */
-    function isThenableOfVoid(type: ts.Type): boolean {
-      const then = checker.getPropertyOfType(type, 'then');
-      const thenSignatures =
-        then && checker.getTypeOfSymbol(then).getCallSignatures();
-      return (
-        !!thenSignatures?.length &&
-        thenSignatures.every(signature => {
-          const onFulfilled = signature.getParameters().at(0);
-          const onFulfilledSignatures =
-            onFulfilled &&
-            checker
-              .getNonNullableType(checker.getTypeOfSymbol(onFulfilled))
-              .getCallSignatures();
-          return (
-            !!onFulfilledSignatures?.length &&
-            onFulfilledSignatures.every(onFulfilledSignature => {
-              const value = onFulfilledSignature.getParameters().at(0);
-              return (
-                value != null &&
-                tsutils.isTypeFlagSet(
-                  checker.getTypeOfSymbol(value),
-                  ts.TypeFlags.Void,
-                )
-              );
-            })
-          );
-        })
-      );
-    }
-
-    function createWalkState(
-      ownTypeParameters: ReadonlySet<ts.Type>,
-    ): WalkState {
-      return {
-        budget: { remaining: MAX_BUDGET },
-        depth: 0,
-        ownTypeParameters,
-        visited: [new Map() as VisitedPairs, new Map() as VisitedPairs],
-      };
-    }
-
-    /** @returns Whether the pair was not visited yet. */
-    function markVisited(
-      value: ts.Type,
-      binding: ts.Type,
-      anyIsReceived: boolean,
+    function findPairsFlow(
+      pairs: Iterable<Pair>,
+      incoming: boolean,
       state: WalkState,
-    ): boolean {
-      const visited = state.visited[anyIsReceived ? 0 : 1];
-      const bindings = visited.get(value) ?? new Set();
-      if (bindings.has(binding)) {
-        return false;
-      }
-      visited.set(value, bindings.add(binding));
-      return true;
-    }
-
-    function typeAt(list: TypeList, index: number): ts.Type | undefined {
-      return index < list.types.length ? list.types[index] : list.rest;
-    }
-
-    function sliceList(list: TypeList, start: number): TypeList {
-      return { rest: list.rest, types: list.types.slice(start) };
-    }
-
-    /** Gets the element types of an array or tuple type. */
-    function getElementList(type: ts.Type): TypeList | undefined {
-      if (checker.isArrayType(type)) {
-        return { rest: checker.getTypeArguments(type)[0], types: [] };
-      }
-      if (!checker.isTupleType(type)) {
-        return undefined;
-      }
-      const { elementFlags } = type.target;
-      const types: ts.Type[] = [];
-      for (const [i, element] of checker.getTypeArguments(type).entries()) {
-        if (elementFlags[i] & ts.ElementFlags.Variable) {
-          return {
-            rest: elementFlags[i] & ts.ElementFlags.Rest ? element : undefined,
-            types,
-          };
-        }
-        types.push(element);
-      }
-      return { rest: undefined, types };
-    }
-
-    /** Gets the element types of a rest parameter's type. */
-    function getRestList(type: ts.Type): TypeList {
-      if (isTypeAnyType(type)) {
-        return { rest: type, types: [] };
-      }
-      return (
-        getElementList(type) ?? {
-          rest: checker.getIndexTypeOfType(type, ts.IndexKind.Number),
-          types: [],
-        }
-      );
-    }
-
-    /** Gets a signature's parameter types, with its rest parameter spread. */
-    function getParameterList(signature: ts.Signature): TypeList {
-      const parameters = signature.getParameters();
-      const types = parameters.map(parameter =>
-        checker.getTypeOfSymbol(parameter),
-      );
-      const last = parameters.at(-1)?.valueDeclaration;
-      if (!last || !isRestParameterDeclaration(last)) {
-        return { rest: undefined, types };
-      }
-      const rest = getRestList(types[types.length - 1]);
-      return { rest: rest.rest, types: [...types.slice(0, -1), ...rest.types] };
-    }
-
-    function prefixed(
-      segment: string,
-      path: string[] | undefined,
     ): string[] | undefined {
-      return path && [segment, ...path];
+      for (const { binding, flipped = false, segment, value } of pairs) {
+        const path = findAnyFlow(value, binding, incoming !== flipped, state);
+        if (path) {
+          return segment ? [segment, ...path] : path;
+        }
+      }
+      return undefined;
     }
 
     /**
      * Finds where an `any` that comes from the provided side would be stored
      * in a narrower spot when a value of type `value` is stored in a binding
-     * of type `binding`.
-     * @returns The path to the first such spot, if any.
+     * of type `binding`. Unresolved (error) types are skipped, not read as `any`.
+     * @returns The path to the first such spot, if any (empty when `value`
+     * itself is the `any`).
      */
     function findAnyFlow(
       value: ts.Type,
       binding: ts.Type,
-      anyIsReceived: boolean,
+      incoming: boolean,
       state: WalkState,
     ): string[] | undefined {
+      // Identical types are skipped without spending budget or being marked visited.
       if (
         value === binding ||
         state.depth > MAX_DEPTH ||
@@ -278,666 +453,255 @@ export default createRule<[], MessageIds>({
       }
 
       if (isTypeAnyType(value)) {
-        return anyIsReceived && !acceptsAnything(binding, state)
-          ? []
-          : undefined;
+        return incoming && !acceptsAnything(binding, state) ? [] : undefined;
       }
 
-      if (
-        isTopType(binding) ||
-        !markVisited(value, binding, anyIsReceived, state)
-      ) {
+      const visited = state.visited[incoming ? 'incoming' : 'outgoing'];
+      const visitedBindings = visited.get(value) ?? new Set();
+      if (visitedBindings.has(binding)) {
         return undefined;
       }
+      visited.set(value, visitedBindings.add(binding));
 
       // Matching up union and intersection members could pair them wrongly
       // and report safe code, so they're left unchecked.
       value = checker.getNonNullableType(value);
       binding = checker.getNonNullableType(binding);
-      if (
-        value.isUnionOrIntersection() ||
-        binding.isUnionOrIntersection() ||
-        value === binding
-      ) {
+      if (value.isUnionOrIntersection() || binding.isUnionOrIntersection()) {
         return undefined;
       }
 
-      const next: WalkState = { ...state, depth: state.depth + 1 };
-
-      const valueElements = getElementList(value);
-      const bindingElements = getElementList(binding);
-      if (valueElements && bindingElements) {
-        return prefixed(
-          'element',
-          findListFlow(valueElements, bindingElements, anyIsReceived, next)
-            ?.path,
-        );
-      }
-
-      const valueSignatures = value.getCallSignatures();
-      const bindingSignatures = binding.getCallSignatures();
-      if (valueSignatures.length === 1 && bindingSignatures.length === 1) {
-        return findSignatureFlow(
-          valueSignatures[0],
-          bindingSignatures[0],
-          anyIsReceived,
-          next,
-        );
-      }
-
-      if (
-        valueSignatures.length ||
-        bindingSignatures.length ||
-        value.getConstructSignatures().length ||
-        binding.getConstructSignatures().length ||
-        !tsutils.isObjectType(value) ||
-        !tsutils.isObjectType(binding)
-      ) {
-        return undefined;
-      }
-
-      for (const bindingProperty of binding.getProperties()) {
-        if (state.budget.remaining <= 0) {
-          return undefined;
-        }
-        if (tsutils.isSymbolFlagSet(bindingProperty, ts.SymbolFlags.Method)) {
-          continue;
-        }
-        const valueProperty = checker.getPropertyOfType(
-          value,
-          bindingProperty.name,
-        );
-        const path =
-          valueProperty &&
-          findAnyFlow(
-            checker.getTypeOfSymbol(valueProperty),
-            checker.getTypeOfSymbol(bindingProperty),
-            anyIsReceived,
-            next,
-          );
-        if (path) {
-          return [`property \`${bindingProperty.name}\``, ...path];
-        }
-      }
-
-      const valueIndexInfos = checker.getIndexInfosOfType(value);
-      for (const bindingInfo of checker.getIndexInfosOfType(binding)) {
-        const valueInfo = valueIndexInfos.find(
-          info => info.keyType === bindingInfo.keyType,
-        );
-        const path =
-          valueInfo &&
-          findAnyFlow(valueInfo.type, bindingInfo.type, anyIsReceived, next);
-        if (path) {
-          return ['index signature', ...path];
-        }
-      }
-
-      return undefined;
-    }
-
-    /** Finds an `any` flow between the types at each position of two lists. */
-    function findListFlow(
-      values: TypeList,
-      bindings: TypeList,
-      anyIsReceived: boolean,
-      state: WalkState,
-    ): { index: number; path: string[] } | undefined {
-      // The last index pairs the two lists' rest types.
-      const length = Math.max(values.types.length, bindings.types.length);
-      for (let index = 0; index <= length; index++) {
-        const value = typeAt(values, index);
-        const binding = typeAt(bindings, index);
-        const path =
-          value && binding && findAnyFlow(value, binding, anyIsReceived, state);
-        if (path) {
-          return { index, path };
-        }
-      }
-      return undefined;
-    }
-
-    /**
-     * Whoever holds the binding calls it with the binding's parameter types,
-     * which flow into the value's parameters: polarity flips for parameters.
-     */
-    function findSignatureFlow(
-      valueSignature: ts.Signature,
-      bindingSignature: ts.Signature,
-      anyIsReceived: boolean,
-      state: WalkState,
-    ): string[] | undefined {
-      const inner: WalkState = {
+      // Type parameters of signatures that aren't paired (not exactly one on
+      // each side) are added too, but no pair is yielded then, so they're unread.
+      const next: WalkState = {
         ...state,
+        depth: state.depth + 1,
         ownTypeParameters: new Set([
           ...state.ownTypeParameters,
-          ...(valueSignature.getTypeParameters() ?? []),
-          ...(bindingSignature.getTypeParameters() ?? []),
+          ...[
+            ...value.getCallSignatures(),
+            ...binding.getCallSignatures(),
+          ].flatMap(signature => signature.getTypeParameters() ?? []),
         ]),
       };
-
-      if (valueSignature.thisParameter && bindingSignature.thisParameter) {
-        const path = findAnyFlow(
-          checker.getTypeOfSymbol(bindingSignature.thisParameter),
-          checker.getTypeOfSymbol(valueSignature.thisParameter),
-          !anyIsReceived,
-          inner,
-        );
-        if (path) {
-          return ['parameter `this`', ...path];
-        }
-      }
-
-      const parameterFlow = findListFlow(
-        getParameterList(bindingSignature),
-        getParameterList(valueSignature),
-        !anyIsReceived,
-        inner,
-      );
-      if (parameterFlow) {
-        return [
-          getParameterLabel(
-            [bindingSignature, valueSignature],
-            parameterFlow.index,
-          ),
-          ...parameterFlow.path,
-        ];
-      }
-
-      return prefixed(
-        'return value',
-        findAnyFlow(
-          valueSignature.getReturnType(),
-          bindingSignature.getReturnType(),
-          anyIsReceived,
-          inner,
-        ),
-      );
-    }
-
-    /** Labels a parameter position by the first signature that names it. */
-    function getParameterLabel(
-      signatures: readonly ts.Signature[],
-      index: number,
-    ): string {
-      for (const signature of signatures) {
-        const parameters = signature.getParameters();
-        const declaration = parameters.at(
-          Math.min(index, parameters.length - 1),
-        )?.valueDeclaration;
-        if (
-          declaration &&
-          ts.isParameter(declaration) &&
-          ts.isIdentifier(declaration.name)
-        ) {
-          return `parameter \`${declaration.name.text}\``;
-        }
-      }
-      return `parameter ${index + 1}`;
+      return findPairsFlow(getPairs(value, binding), incoming, next);
     }
 
     /**
-     * Checks one declared parameter (at `index`) against what a target
-     * signature provides for it.
+     * Checks one parameter against what a target signature provides for it.
+     * Position 0 is for `this`, and 1 for the first parameter. With no
+     * `declared` type (an unannotated parameter), it leaks if it receives `any`.
      */
     function findParameterLeak(
-      provided: TypeList,
-      index: number,
-      declared: ts.Type,
+      targetSignature: ts.Signature,
+      position: number,
+      declared: ts.Type | undefined,
       isRest: boolean,
       ownTypeParameters: ReadonlySet<ts.Type>,
     ): string[] | undefined {
-      const state = createWalkState(ownTypeParameters);
-      if (isRest) {
-        return findListFlow(
-          sliceList(provided, index),
-          getRestList(declared),
-          true,
-          state,
-        )?.path;
+      const list = getParameterList(targetSignature);
+      const provided = list.slice(Math.min(position, list.length - 1));
+      if (!declared) {
+        const reaching = isRest ? provided : [provided[0]];
+        return reaching.some(type => type != null && isTypeAnyType(type))
+          ? []
+          : undefined;
       }
-      const providedType = typeAt(provided, index);
-      return providedType && findAnyFlow(providedType, declared, true, state);
-    }
-
-    function findThisLeak(
-      target: ts.Signature,
-      declared: ts.Type,
-      ownTypeParameters: ReadonlySet<ts.Type>,
-    ): string[] | undefined {
-      return (
-        target.thisParameter &&
-        findAnyFlow(
-          checker.getTypeOfSymbol(target.thisParameter),
-          declared,
-          true,
-          createWalkState(ownTypeParameters),
-        )
+      return findPairsFlow(
+        pairLists(
+          provided,
+          isRest ? getRestList(declared) : [declared, undefined],
+        ),
+        true,
+        {
+          budget: { remaining: MAX_BUDGET },
+          depth: 0,
+          ownTypeParameters,
+          visited: { incoming: new Map(), outgoing: new Map() },
+        },
       );
     }
 
-    function receivesImplicitAny(
-      provided: TypeList,
-      index: number,
-      isRest: boolean,
-    ): boolean {
-      const received = isRest
-        ? [...provided.types.slice(index), provided.rest]
-        : [typeAt(provided, index)];
-      return received.some(type => type != null && isTypeAnyType(type));
-    }
-
-    function isPattern(node: TSESTree.Node): boolean {
-      return (
-        node.type === AST_NODE_TYPES.ArrayPattern ||
-        node.type === AST_NODE_TYPES.ObjectPattern
-      );
-    }
-
+    // Finding the types and signatures that a function flows into
     /**
-     * Asking for the contextual type of an initializer inside a destructuring
-     * pattern that has no type annotation can poison TypeScript's caches, so
-     * other rules would see `any` (#13274). Such nodes are never checked.
+     * Gets the types that a function literal or value at `node` flows into.
+     * For an object literal's method, those are the matching members of the
+     * object's contextual type (of the union members it's assignable to).
      */
-    function isInUnannotatedDestructuringInitializer(
-      node: TSESTree.Node,
-    ): boolean {
-      for (
-        let child = node, parent = node.parent;
-        parent;
-        child = parent, parent = parent.parent
-      ) {
-        switch (parent.type) {
-          // Arguments get their types from the call's signature.
-          case AST_NODE_TYPES.CallExpression:
-          case AST_NODE_TYPES.NewExpression:
-            if (child !== parent.callee) {
-              return false;
-            }
-            break;
-          case AST_NODE_TYPES.TaggedTemplateExpression:
-            return false;
-          case AST_NODE_TYPES.AssignmentPattern:
-            if (
-              child === parent.right &&
-              !(
-                parent.left.type === AST_NODE_TYPES.Identifier &&
-                ASTUtils.isFunction(parent.parent)
-              )
-            ) {
-              return true;
-            }
-            break;
-          case AST_NODE_TYPES.AssignmentExpression:
-            if (child === parent.right && isPattern(parent.left)) {
-              return true;
-            }
-            break;
-          case AST_NODE_TYPES.VariableDeclarator:
-            if (
-              child === parent.init &&
-              isPattern(parent.id) &&
-              !parent.id.typeAnnotation
-            ) {
-              return true;
-            }
-            break;
-          case AST_NODE_TYPES.BlockStatement:
-          case AST_NODE_TYPES.ClassBody:
-            return false;
-        }
-      }
-      return false;
-    }
-
-    function isUsableTargetType(type: ts.Type | undefined): type is ts.Type {
-      return type != null && !isTypeAnyType(type);
-    }
-
-    /**
-     * Gets the type that a function literal or value at `node` flows into.
-     */
-    function getTargetType(node: TSESTree.Expression): ts.Type | undefined {
-      if (isInUnannotatedDestructuringInitializer(node)) {
-        return undefined;
-      }
-
+    function getContextualTypes(node: TSESTree.Expression): ts.Type[] {
       const { parent } = node;
-
       if (
-        parent.type === AST_NODE_TYPES.CallExpression ||
-        parent.type === AST_NODE_TYPES.NewExpression
-      ) {
-        const index = getArgumentIndex(parent, node);
-        return index == null
-          ? undefined
-          : getResolvedParameterType(parent, index);
-      }
-
-      if (
-        parent.type === AST_NODE_TYPES.TemplateLiteral &&
-        parent.parent.type === AST_NODE_TYPES.TaggedTemplateExpression
-      ) {
-        return getResolvedParameterType(
-          parent.parent,
-          parent.expressions.indexOf(node) + 1,
-        );
-      }
-
-      return services.getContextualType(node);
-    }
-
-    const argumentIndexes = new WeakMap<
-      TSESTree.CallExpression | TSESTree.NewExpression,
-      Map<TSESTree.Node, number>
-    >();
-
-    /**
-     * Gets the index of an argument that comes before any spread arguments.
-     */
-    function getArgumentIndex(
-      call: TSESTree.CallExpression | TSESTree.NewExpression,
-      argument: TSESTree.Node,
-    ): number | undefined {
-      let indexes = argumentIndexes.get(call);
-      if (!indexes) {
-        indexes = new Map();
-        for (const [index, each] of call.arguments.entries()) {
-          if (each.type === AST_NODE_TYPES.SpreadElement) {
-            break;
-          }
-          indexes.set(each, index);
-        }
-        argumentIndexes.set(call, indexes);
-      }
-      return indexes.get(argument);
-    }
-
-    function getResolvedParameterType(
-      node:
-        | TSESTree.CallExpression
-        | TSESTree.NewExpression
-        | TSESTree.TaggedTemplateExpression,
-      index: number,
-    ): ts.Type | undefined {
-      const signature = checker.getResolvedSignature(
-        services.esTreeNodeToTSNodeMap.get(node),
-      );
-      return signature && typeAt(getParameterList(signature), index);
-    }
-
-    const objectContextMembers = new WeakMap<
-      TSESTree.ObjectExpression,
-      ts.Type[]
-    >();
-
-    /**
-     * Gets the members of an object literal's contextual type that the object
-     * is assignable to.
-     */
-    function getObjectContextMembers(
-      object: TSESTree.ObjectExpression,
-    ): ts.Type[] {
-      let members = objectContextMembers.get(object);
-      if (!members) {
-        const contextualType = services.getContextualType(object);
-        members = isUsableTargetType(contextualType)
-          ? tsutils.unionConstituents(
-              checker.getNonNullableType(contextualType),
-            )
-          : [];
-        if (members.length > 1) {
-          const objectType = services.getTypeAtLocation(object);
-          members = members.filter(member =>
-            checker.isTypeAssignableTo(objectType, member),
-          );
-        }
-        objectContextMembers.set(object, members);
-      }
-      return members;
-    }
-
-    function getObjectMethodTargetTypes(
-      node: FunctionLiteral,
-      property: TSESTree.Property,
-    ): ts.Type[] {
-      if (
-        property.computed ||
-        property.parent.type !== AST_NODE_TYPES.ObjectExpression ||
-        isInUnannotatedDestructuringInitializer(node)
+        isInUnannotatedDestructuringInitializer(node) ||
+        // Spreads shift the arguments that follow them.
+        (isCallOrNew(parent) &&
+          parent.arguments
+            .slice(0, parent.arguments.indexOf(node))
+            .some(argument => argument.type === AST_NODE_TYPES.SpreadElement))
       ) {
         return [];
       }
-      const name =
-        property.key.type === AST_NODE_TYPES.Identifier
-          ? property.key.name
-          : String(property.key.value);
-      const objectTsNode = services.esTreeNodeToTSNodeMap.get(property.parent);
-      return getObjectContextMembers(property.parent).flatMap(member => {
+      // Method shorthands have no contextual type; the object's members supply it.
+      if (parent.type !== AST_NODE_TYPES.Property || !parent.method) {
+        const type = services.getContextualType(node);
+        return type ? [type] : [];
+      }
+
+      const object = parent.parent;
+      const name = ASTUtils.getPropertyName(parent);
+      if (parent.computed || name == null) {
+        return [];
+      }
+      const contextualType = services.getContextualType(object);
+      let members = contextualType
+        ? tsutils.unionConstituents(checker.getNonNullableType(contextualType))
+        : [];
+      if (members.length > 1) {
+        const objectType = services.getTypeAtLocation(object);
+        members = members.filter(member =>
+          checker.isTypeAssignableTo(objectType, member),
+        );
+      }
+      return members.flatMap(member => {
         const symbol = checker.getPropertyOfType(member, name);
         const type = symbol
-          ? checker.getTypeOfSymbolAtLocation(symbol, objectTsNode)
+          ? checker.getTypeOfSymbol(symbol)
           : checker.getIndexTypeOfType(member, ts.IndexKind.String);
-        return isUsableTargetType(type) ? [type] : [];
+        return type ? [type] : [];
       });
     }
 
     /**
-     * Gets the signatures a function at a location may be called with.
+     * Gets the signatures of target types, such as a contextual type or a base
+     * class member's type.
      * @param getSource Lazily gets the function's own type, used to pick union members.
      */
     function getTargetSignatures(
-      targetType: ts.Type,
+      targetTypes: readonly ts.Type[],
       getSource: () => ts.Type,
-      kind: ts.SignatureKind,
+      kind = ts.SignatureKind.Call,
     ): ts.Signature[] {
-      const candidates = tsutils
-        .unionConstituents(checker.getNonNullableType(targetType))
-        .filter(member => checker.getSignaturesOfType(member, kind).length > 0);
-      let chosen = candidates;
-      if (candidates.length > 1) {
-        const source = getSource();
-        const assignable = candidates.filter(member =>
-          checker.isTypeAssignableTo(source, member),
+      const signatures = targetTypes.flatMap(targetType => {
+        const candidates = tsutils
+          .unionConstituents(targetType)
+          .filter(
+            member => checker.getSignaturesOfType(member, kind).length > 0,
+          );
+        const source = candidates.length > 1 ? getSource() : undefined;
+        const assignable = source
+          ? candidates.filter(member =>
+              checker.isTypeAssignableTo(source, member),
+            )
+          : [];
+        return (assignable.length ? assignable : candidates).flatMap(member =>
+          checker.getSignaturesOfType(member, kind),
         );
-        if (assignable.length) {
-          chosen = assignable;
-        }
+      });
+      return [...new Set(signatures)];
+    }
+
+    // Reporting parameters and function values
+    /** Suggests `unknown` for a plain identifier parameter. */
+    function getSuggestions(
+      param: Exclude<TSESTree.Parameter, TSESTree.TSParameterProperty>,
+    ): TSESLint.ReportSuggestionArray<MessageIds> {
+      const isRest = param.type === AST_NODE_TYPES.RestElement;
+      const annotation = param.typeAnnotation?.typeAnnotation;
+      const type = isRest ? 'unknown[]' : 'unknown';
+      if (
+        (isRest ? param.argument : param).type !== AST_NODE_TYPES.Identifier
+      ) {
+        return [];
       }
-      return chosen.flatMap(member =>
-        checker.getSignaturesOfType(member, kind),
-      );
+      return [
+        {
+          messageId: annotation ? 'suggestUnknown' : 'suggestAddUnknown',
+          data: { type },
+          fix: fixer => {
+            if (annotation) {
+              return fixer.replaceText(annotation, type);
+            }
+            const annotated = `${context.sourceCode.getText(param)}: ${type}`;
+            return fixer.replaceText(
+              param,
+              context.sourceCode.getTokenAfter(param)?.value === '=>'
+                ? `(${annotated})`
+                : annotated,
+            );
+          },
+        },
+      ];
     }
 
-    function getOwnTypeParameters(node: FunctionLiteral): ReadonlySet<ts.Type> {
-      return new Set(
-        node.typeParameters?.params.map(typeParameter =>
-          checker.getTypeAtLocation(
-            services.esTreeNodeToTSNodeMap.get(typeParameter.name),
-          ),
-        ),
-      );
-    }
-
-    function formatLocation(path: string[]): string {
-      return path.length ? ` in ${path.join(' → ')}` : '';
-    }
-
-    function getDeclaredParameterTarget(param: TSESTree.Parameter):
-      | {
-          annotation: TSESTree.TypeNode | undefined;
-          isRest: boolean;
-          target: TSESTree.Node;
-        }
-      | undefined {
-      switch (param.type) {
-        case AST_NODE_TYPES.TSParameterProperty:
-          return undefined;
-        case AST_NODE_TYPES.AssignmentPattern:
-          return {
-            annotation: param.left.typeAnnotation?.typeAnnotation,
-            isRest: false,
-            target: param.left,
-          };
-        case AST_NODE_TYPES.RestElement:
-          return {
-            annotation: param.typeAnnotation?.typeAnnotation,
-            isRest: true,
-            target: param.argument,
-          };
-        default:
-          return {
-            annotation: param.typeAnnotation?.typeAnnotation,
-            isRest: false,
-            target: param,
-          };
-      }
-    }
-
-    function findFirst<T, R>(
-      items: readonly T[],
-      find: (item: T) => R | undefined,
-    ): R | undefined {
-      for (const item of items) {
-        const result = find(item);
-        if (result != null) {
-          return result;
-        }
-      }
-      return undefined;
+    /** The message data for a leak, with a location such as ` in parameter `x` → return value`. */
+    function describeLeak(declared: ts.Type, path: string[]) {
+      return {
+        declared: checker.typeToString(declared),
+        location: path.length ? ` in ${path.join(' → ')}` : '',
+      };
     }
 
     function checkDeclaredParameters(
       node: FunctionLiteral,
       signatures: readonly ts.Signature[],
-      options: { implicit: boolean; ownTypeParameters: ReadonlySet<ts.Type> },
+      implicit: boolean,
     ): void {
-      let params = node.params;
-      const [first] = params as (TSESTree.Parameter | undefined)[];
-      if (first?.type === AST_NODE_TYPES.Identifier && first.name === 'this') {
-        params = params.slice(1);
-        const annotation = first.typeAnnotation?.typeAnnotation;
-        if (annotation && !reported.has(first)) {
-          const declared = services.getTypeFromTypeNode(annotation);
-          const path = findFirst(signatures, signature =>
-            findThisLeak(signature, declared, options.ownTypeParameters),
-          );
-          if (path) {
-            reported.add(first);
-            context.report({
-              node: first,
-              messageId: 'unsafeParameter',
-              data: {
-                declared: checker.typeToString(declared),
-                location: formatLocation(path),
-              },
-            });
-          }
-        }
-      }
-
-      const providedBySignature = signatures.map(getParameterList);
-
-      params.forEach((param, index) => {
-        const declaration = getDeclaredParameterTarget(param);
-        if (!declaration || reported.has(param)) {
-          return;
-        }
-        const { annotation, isRest, target } = declaration;
-        const type = isRest ? 'unknown[]' : 'unknown';
-        const canSuggest =
-          target.type === AST_NODE_TYPES.Identifier &&
-          param.type !== AST_NODE_TYPES.AssignmentPattern;
-
-        if (annotation) {
-          const declared = services.getTypeFromTypeNode(annotation);
-          const path = findFirst(providedBySignature, provided =>
-            findParameterLeak(
-              provided,
-              index,
-              declared,
-              isRest,
-              options.ownTypeParameters,
-            ),
-          );
-          if (!path) {
-            return;
-          }
-          reported.add(param);
-          context.report({
-            node: param,
-            messageId: 'unsafeParameter',
-            data: {
-              declared: checker.typeToString(declared),
-              location: formatLocation(path),
-            },
-            suggest:
-              canSuggest && isTypeScriptFile && path.length === 0
-                ? [
-                    {
-                      messageId: 'suggestUnknown',
-                      data: { type },
-                      fix: (fixer): TSESLint.RuleFix =>
-                        fixer.replaceText(annotation, type),
-                    },
-                  ]
-                : [],
-          });
-          return;
-        }
-
-        if (
-          options.implicit &&
-          isTypeScriptFile &&
-          providedBySignature.length === 1 &&
-          receivesImplicitAny(providedBySignature[0], index, isRest)
-        ) {
-          reported.add(param);
-          context.report({
-            node: param,
-            messageId: 'implicitAny',
-            suggest: canSuggest
-              ? [
-                  {
-                    messageId: 'suggestAddUnknown',
-                    data: { type },
-                    fix: (fixer): TSESLint.RuleFix[] =>
-                      node.type === AST_NODE_TYPES.ArrowFunctionExpression &&
-                      isParenlessArrowFunction(node, context.sourceCode)
-                        ? [
-                            fixer.insertTextBefore(param, '('),
-                            fixer.insertTextAfter(param, `: ${type})`),
-                          ]
-                        : [fixer.insertTextAfter(param, `: ${type}`)],
-                  },
-                ]
-              : [],
-          });
-        }
-      });
-    }
-
-    function checkFunctionLiteral(node: FunctionLiteral): void {
-      if (!node.params.length) {
+      if (!signatures.length) {
         return;
       }
-
-      const { parent } = node;
-      const targetTypes =
-        parent.type === AST_NODE_TYPES.Property && parent.method
-          ? getObjectMethodTargetTypes(node, parent)
-          : [getTargetType(node)].filter(isUsableTargetType);
-      const getSource = (): ts.Type =>
-        checker.getTypeAtLocation(services.esTreeNodeToTSNodeMap.get(node));
-      const signatures = new Set(
-        targetTypes.flatMap(targetType =>
-          getTargetSignatures(targetType, getSource, ts.SignatureKind.Call),
+      const ownTypeParameters = new Set(
+        node.typeParameters?.params.map(typeParameter =>
+          services.getTypeAtLocation(typeParameter.name),
         ),
       );
+      // Parameter properties only exist in constructors, which aren't checked.
+      const params = node.params as Exclude<
+        TSESTree.Parameter,
+        TSESTree.TSParameterProperty
+      >[];
+      const firstPosition =
+        params[0].type === AST_NODE_TYPES.Identifier &&
+        params[0].name === 'this'
+          ? 0
+          : 1;
 
-      checkDeclaredParameters(node, [...signatures], {
-        implicit: true,
-        ownTypeParameters: getOwnTypeParameters(node),
+      params.forEach((param, index) => {
+        const declaration =
+          param.type === AST_NODE_TYPES.AssignmentPattern ? param.left : param;
+        const annotation = declaration.typeAnnotation?.typeAnnotation;
+        const position = index + firstPosition;
+        // Suggestions and implicit checks need a parameter that can take a type annotation.
+        const isFixable = position > 0 && isTypeScriptFile;
+        const isChecked =
+          annotation != null ||
+          (implicit && isFixable && signatures.length === 1);
+        if (reported.has(param) || !isChecked) {
+          return;
+        }
+        const isRest = declaration.type === AST_NODE_TYPES.RestElement;
+        const declared = annotation && services.getTypeFromTypeNode(annotation);
+        const path = signatures
+          .map(signature =>
+            findParameterLeak(
+              signature,
+              position,
+              declared,
+              isRest,
+              ownTypeParameters,
+            ),
+          )
+          .find(leak => leak != null);
+        if (!path) {
+          return;
+        }
+        reported.add(param);
+        context.report({
+          node: param,
+          messageId: declared ? 'unsafeParameter' : 'implicitAny',
+          data: declared && describeLeak(declared, path),
+          // An empty path means the parameter itself receives `any`, which
+          // `unknown` fixes; an `any` nested in a type needs a different type.
+          suggest: isFixable && !path.length ? getSuggestions(param) : [],
+        });
       });
     }
 
@@ -946,39 +710,35 @@ export default createRule<[], MessageIds>({
      * `any` value from a target signature.
      */
     function findFunctionValueLeak(
-      target: ts.Signature,
-      source: ts.Signature,
-    ): { declared: ts.Type; parameter: string; path: string[] } | undefined {
-      const ownTypeParameters = new Set(source.getTypeParameters());
+      targetSignature: ts.Signature,
+      sourceSignature: ts.Signature,
+    ) {
+      const ownTypeParameters = new Set(sourceSignature.getTypeParameters());
+      const slots = [
+        sourceSignature.thisParameter,
+        ...sourceSignature.getParameters(),
+      ];
 
-      if (source.thisParameter) {
-        const declared = checker.getTypeOfSymbol(source.thisParameter);
-        const path = findThisLeak(target, declared, ownTypeParameters);
-        if (path) {
-          return { declared, parameter: '`this` parameter', path };
+      for (const [position, symbol] of slots.entries()) {
+        if (!symbol) {
+          continue;
         }
-      }
-
-      const provided = getParameterList(target);
-      const parameters = source.getParameters();
-      for (const [index, parameter] of parameters.entries()) {
-        const declared = checker.getTypeOfSymbol(parameter);
-        const isRest =
-          index === parameters.length - 1 &&
-          parameter.valueDeclaration != null &&
-          isRestParameterDeclaration(parameter.valueDeclaration);
+        const declared = checker.getTypeOfSymbol(symbol);
         const path = findParameterLeak(
-          provided,
-          index,
+          targetSignature,
+          position,
           declared,
-          isRest,
+          isRestParameter(symbol),
           ownTypeParameters,
         );
         if (path) {
           return {
-            declared,
-            parameter: getParameterLabel([source], index),
-            path,
+            ...describeLeak(declared, path),
+            // Reads as "This function's `this` parameter", not "parameter `this`".
+            parameter:
+              position === 0
+                ? '`this` parameter'
+                : getParameterLabel([sourceSignature], position),
           };
         }
       }
@@ -986,56 +746,37 @@ export default createRule<[], MessageIds>({
       return undefined;
     }
 
-    function checkFunctionValue(
-      node: TSESTree.Expression,
-      target: TSESTree.Expression,
-    ): void {
+    function checkFunctionValue(node: TSESTree.Expression, site = node): void {
       if (reported.has(node)) {
         return;
       }
 
       const sourceType = checker.getNonNullableType(
-        checker.getTypeAtLocation(services.esTreeNodeToTSNodeMap.get(node)),
+        services.getTypeAtLocation(node),
       );
-      let kind = ts.SignatureKind.Call;
-      let sourceSignatures = sourceType.getCallSignatures();
+      const kind = sourceType.getCallSignatures().length
+        ? ts.SignatureKind.Call
+        : ts.SignatureKind.Construct;
+      const sourceSignatures = checker.getSignaturesOfType(sourceType, kind);
       if (!sourceSignatures.length) {
-        kind = ts.SignatureKind.Construct;
-        sourceSignatures = sourceType.getConstructSignatures();
-      }
-      if (!sourceSignatures.length) {
-        return;
-      }
-
-      const targetType = getTargetType(target);
-      if (!isUsableTargetType(targetType)) {
         return;
       }
 
       for (const targetSignature of getTargetSignatures(
-        targetType,
+        getContextualTypes(site),
         () => sourceType,
         kind,
       )) {
-        let leak: ReturnType<typeof findFunctionValueLeak>;
-        for (const source of sourceSignatures) {
-          const sourceLeak = findFunctionValueLeak(targetSignature, source);
-          if (!sourceLeak) {
-            leak = undefined;
-            break;
-          }
-          leak ??= sourceLeak;
-        }
-        if (leak) {
+        // Every overload of the value has to leak.
+        const results = sourceSignatures.map(sourceSignature =>
+          findFunctionValueLeak(targetSignature, sourceSignature),
+        );
+        if (results.every(result => result != null)) {
           reported.add(node);
           context.report({
             node,
             messageId: 'unsafeFunction',
-            data: {
-              declared: checker.typeToString(leak.declared),
-              location: formatLocation(leak.path),
-              parameter: leak.parameter,
-            },
+            data: results[0],
           });
           return;
         }
@@ -1044,182 +785,82 @@ export default createRule<[], MessageIds>({
 
     /**
      * Checks the function values that an expression can evaluate to.
-     * @param target The node whose location the values flow into, if not the
+     * @param site The node whose location the values flow into, if not the
      * value itself (an assignment's right-hand side flows to the assignment's
      * location too, not just to its left-hand side).
      */
     function checkValueSite(
-      node: TSESTree.Node | null | undefined,
-      target?: TSESTree.Expression,
+      node: TSESTree.Expression | TSESTree.SpreadElement,
+      site?: TSESTree.Expression,
     ): void {
-      if (!node) {
-        return;
-      }
       switch (node.type) {
         case AST_NODE_TYPES.ConditionalExpression:
-          checkValueSite(node.consequent, target);
-          checkValueSite(node.alternate, target);
+          checkValueSite(node.consequent, site);
+          checkValueSite(node.alternate, site);
           return;
         case AST_NODE_TYPES.LogicalExpression:
-          checkValueSite(node.left, target);
-          checkValueSite(node.right, target);
+          checkValueSite(node.left, site);
+          checkValueSite(node.right, site);
           return;
         case AST_NODE_TYPES.SequenceExpression:
-          checkValueSite(node.expressions.at(-1), target);
+          checkValueSite(node.expressions[node.expressions.length - 1], site);
           return;
         case AST_NODE_TYPES.AssignmentExpression:
-          if (isValueAssignment(node)) {
-            checkValueSite(node.right, target ?? node);
+          // Only assignments that store (and evaluate to) their right side.
+          if (
+            ['&&=', '=', '??=', '||='].includes(node.operator) &&
+            !isPattern(node.left)
+          ) {
+            checkValueSite(node.right, site ?? node);
           }
           return;
+        // Function literals have their own listener; array and object members
+        // reach this function through their own selectors; a cast is the
+        // author's assertion about the type.
         case AST_NODE_TYPES.ArrayExpression:
         case AST_NODE_TYPES.ArrowFunctionExpression:
         case AST_NODE_TYPES.FunctionExpression:
-        case AST_NODE_TYPES.JSXEmptyExpression:
-        case AST_NODE_TYPES.Literal:
         case AST_NODE_TYPES.ObjectExpression:
         case AST_NODE_TYPES.SpreadElement:
-        case AST_NODE_TYPES.TemplateLiteral:
         case AST_NODE_TYPES.TSAsExpression:
         case AST_NODE_TYPES.TSTypeAssertion:
           return;
         default:
-          if (isExpression(node)) {
-            checkFunctionValue(node, target ?? node);
-          }
-      }
-    }
-
-    /**
-     * Whether an assignment stores (and evaluates to) its right-hand side.
-     */
-    function isValueAssignment(node: TSESTree.AssignmentExpression): boolean {
-      return (
-        ['&&=', '=', '??=', '||='].includes(node.operator) &&
-        !isPattern(node.left)
-      );
-    }
-
-    function isExpression(node: TSESTree.Node): node is TSESTree.Expression {
-      return ts.isExpression(services.esTreeNodeToTSNodeMap.get(node));
-    }
-
-    function checkClassMember(
-      node: TSESTree.MethodDefinition | TSESTree.PropertyDefinition,
-      value: FunctionLiteral,
-    ): void {
-      if (!value.params.length) {
-        return;
-      }
-      for (const { baseMemberType } of getBaseTypesOfClassMember(
-        services,
-        node,
-      )) {
-        checkDeclaredParameters(
-          value,
-          getTargetSignatures(
-            baseMemberType,
-            () => baseMemberType,
-            ts.SignatureKind.Call,
-          ),
-          { implicit: false, ownTypeParameters: getOwnTypeParameters(value) },
-        );
+          checkFunctionValue(node, site);
       }
     }
 
     return defineRuleListener({
-      'ArrowFunctionExpression, FunctionExpression'(
+      // Function literals other than class methods (see below) and accessors
+      ':matches(ArrowFunctionExpression, FunctionExpression)[params.length>0]:not(MethodDefinition > *, Property[kind!="init"] > *)'(
         node: FunctionLiteral,
       ): void {
-        const { parent } = node;
-        if (
-          parent.type === AST_NODE_TYPES.MethodDefinition ||
-          (parent.type === AST_NODE_TYPES.Property && parent.kind !== 'init')
-        ) {
-          return;
-        }
-        checkFunctionLiteral(node);
+        checkDeclaredParameters(
+          node,
+          getTargetSignatures(getContextualTypes(node), () =>
+            services.getTypeAtLocation(node),
+          ),
+          true,
+        );
       },
 
-      // Function values
-      'ArrayExpression > *.elements'(node: TSESTree.Node): void {
-        checkValueSite(node);
-      },
-      'ArrowFunctionExpression > *.body'(node: TSESTree.Node): void {
-        checkValueSite(node);
-      },
-      AssignmentExpression(node): void {
-        checkValueSite(node.right);
-      },
-      AssignmentPattern(node): void {
-        if (
-          node.left.type === AST_NODE_TYPES.Identifier &&
-          node.left.typeAnnotation &&
-          ASTUtils.isFunction(node.parent)
-        ) {
-          checkValueSite(node.right);
-        }
-      },
-      'CallExpression, NewExpression'(
-        node: TSESTree.CallExpression | TSESTree.NewExpression,
+      // Instance methods and properties, which override base class members
+      ':matches(MethodDefinition[kind="method"], PropertyDefinition)[static=false][declare!=true] > :function.value[params.length>0]'(
+        node: FunctionLiteral & {
+          parent: TSESTree.MethodDefinition | TSESTree.PropertyDefinition;
+        },
       ): void {
-        for (const argument of node.arguments) {
-          checkValueSite(argument);
-        }
-      },
-      'JSXAttribute > JSXExpressionContainer'(
-        node: TSESTree.JSXExpressionContainer,
-      ): void {
-        checkValueSite(node.expression);
-      },
-      'ObjectExpression > Property'(node: TSESTree.Property): void {
-        checkValueSite(node.value);
-      },
-      'PropertyDefinition, AccessorProperty'(
-        node: TSESTree.AccessorProperty | TSESTree.PropertyDefinition,
-      ): void {
-        checkValueSite(node.value);
-      },
-      ReturnStatement(node): void {
-        checkValueSite(node.argument);
-      },
-      TaggedTemplateExpression(node): void {
-        for (const expression of node.quasi.expressions) {
-          checkValueSite(expression);
-        }
-      },
-      TSSatisfiesExpression(node): void {
-        checkValueSite(node.expression);
-      },
-      VariableDeclarator(node): void {
-        if (node.id.typeAnnotation) {
-          checkValueSite(node.init);
-        }
-      },
-      YieldExpression(node): void {
-        checkValueSite(node.argument);
+        checkDeclaredParameters(
+          node,
+          [...getBaseTypesOfClassMember(services, node.parent)].flatMap(
+            ({ baseMemberType }) =>
+              getTargetSignatures([baseMemberType], () => baseMemberType),
+          ),
+          false,
+        );
       },
 
-      // Class members
-      MethodDefinition(node): void {
-        if (
-          node.kind === 'method' &&
-          !node.static &&
-          node.value.type === AST_NODE_TYPES.FunctionExpression
-        ) {
-          checkClassMember(node, node.value);
-        }
-      },
-      PropertyDefinition(node): void {
-        if (
-          !node.static &&
-          !node.declare &&
-          (node.value?.type === AST_NODE_TYPES.ArrowFunctionExpression ||
-            node.value?.type === AST_NODE_TYPES.FunctionExpression)
-        ) {
-          checkClassMember(node, node.value);
-        }
-      },
+      [VALUE_SITE_SELECTOR]: checkValueSite,
     });
   },
 });

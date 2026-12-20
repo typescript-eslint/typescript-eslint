@@ -1,3 +1,5 @@
+import { noFormat } from '@typescript-eslint/rule-tester';
+
 import rule from '../../src/rules/no-unsafe-callback';
 import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
 
@@ -519,6 +521,234 @@ const {
 type Handlers = { kind: 'a'; m(x: any): void } | { kind: 'b'; m(x: any): void };
 declare const kind: 'a' | 'b';
 const o: Handlers = { kind, m(x: string) {} };
+    `,
+    // Pinned: initializers of destructuring assignments are never asked for types
+    `
+declare let a: (x: any) => void;
+({ a } = { a: (x: string) => {} });
+    `,
+    `
+declare let a: (x: any) => void;
+[a] = [(x: string) => {}];
+    `,
+    // Pinned: functions in unannotated destructuring initializers are skipped
+    `
+declare function make(cb: (x: any) => void): { a: number };
+const [a] = [make, (x: string) => {}];
+    `,
+    // Pinned: accessors are never checked against a contextual function type
+    `
+declare function takesAccessor(o: { x: (a: any) => void }): void;
+takesAccessor({
+  set x(v: string) {},
+});
+    `,
+    // Pinned: index signatures only pair up when their key types match
+    `
+declare function takesIndexed(cb: (x: { [key: string]: any }) => void): void;
+takesIndexed((x: { [key: number]: string }) => {});
+    `,
+    // Pinned: a callback parameter's own callback parameter flips the polarity back
+    `
+declare function takesNested(cb: (f: (x: string) => void) => void): void;
+takesNested((f: (x: any) => void) => {});
+    `,
+    // Pinned: unresolved types nested in a parameter are not reported
+    `
+declare function takesMissing(cb: (x: { p: Missing }) => void): void;
+takesMissing((x: { p: string }) => {});
+    `,
+    // Pinned: generic functions nested in a signature accept anything
+    `
+declare function takesNested(
+  cb: (f: (g: (x: any) => void) => void) => void,
+): void;
+takesNested((f: (g: <T>(x: T) => void) => void) => {});
+    `,
+    // Pinned: unions and intersections of functions are not matched up
+    `
+declare function takes(f: (o: { get: () => any }) => void): void;
+takes((o: { get: (() => string) | (() => number) }) => {});
+    `,
+    `
+declare function takes(f: (o: { get: () => any }) => void): void;
+takes((o: { get: (() => string) & { p?: 1 } }) => {});
+    `,
+    // Pinned: a base member's union is narrowed by assignability to itself
+    `
+class Base {
+  m: ((x: any) => void) | ((x: string, y: number) => void) = () => {};
+}
+class D extends Base {
+  m = (x: string) => {};
+}
+    `,
+    // Pinned: constructor types are not compared member by member
+    `
+class A {
+  static a: any;
+}
+declare function takes(cb: (c: typeof A) => void): void;
+takes((c: { a: string }) => {});
+    `,
+    // Pinned: type parameters are not compared member by member
+    `
+function f<T extends { a: any }>() {
+  const cb: (y: T) => void = (y: { a: string }) => {};
+}
+    `,
+    // Pinned: variadic tuple elements of a rest parameter are not compared
+    `
+declare function takes(cb: (...args: [any, any]) => void): void;
+function wrap<T extends any[]>() {
+  takes((...args: [any, ...T]) => {});
+}
+    `,
+    // Pinned: a union member without the method or an index signature is skipped
+    `
+type Handlers = { m(x: any): void } | {};
+const o: Handlers = { m(x: any) {} };
+    `,
+    // Pinned: a type parameter constrained to unknown accepts anything
+    `
+declare function takes(cb: (x: any) => void): void;
+takes(<T extends unknown>(x: T) => {});
+    `,
+    // Pinned: a pattern assignment does not evaluate to its right side as a value site
+    `
+declare function takes(cb: (x: any) => void): void;
+declare function f(x: string): void;
+declare let a: unknown;
+takes(([a] = f));
+    `,
+    // Pinned: a value without signatures is not compared with a constructor type
+    `
+declare function takes(cb: new (x: any) => void): void;
+declare const o: { a: number };
+takes(o);
+    `,
+    // Pinned: destructuring defaults are skipped even when the contextual type is a function
+    `
+function f({}: (x: any) => void = (x: string) => {}) {}
+const { a = (y: any) => {} } = { a: (x: string) => {} };
+    `,
+    // Pinned: values and bindings of different shapes are not matched up
+    `
+declare function takesShapes(
+  cb: (x: { a: string; b: string[]; f: string; g: () => void }) => void,
+): void;
+takesShapes((x: { a: [string]; b: number; f: () => void; g: string }) => {});
+
+interface WithCall {
+  (): void;
+  a: any;
+}
+interface WithStrictCall {
+  (): void;
+  a: string;
+}
+declare function takesCalls(cb: (x: WithCall, y: { a: any }) => void): void;
+takesCalls((x: { a: string }, y: WithStrictCall) => {});
+
+declare function takesUnion(
+  cb: (o: { get: (() => any) | (() => number) }) => void,
+): void;
+takesUnion((o: { get: () => string }) => {});
+
+declare function takesTuple(cb: (x: [number, any]) => void): void;
+takesTuple((x: [string, void]) => {});
+
+declare function takesFactory(cb: (f: () => () => any) => void): void;
+takesFactory((f: () => <T>() => T) => {});
+
+declare function takesObject(cb: (o: { a: any }) => void): void;
+takesObject(<T,>(o: { a: T }) => {});
+    `,
+    // Pinned: values with no checkable target are skipped
+    `
+declare class Foo {
+  constructor(...cbs: ((x: any) => void)[]);
+}
+declare const rest: ((x: any) => void)[];
+new Foo(...rest, (x: string) => {});
+
+class Base {
+  x!: (a: any) => void;
+  y!: (a: any) => void;
+}
+class Derived extends Base {
+  set x(v: string) {}
+  declare y: (a: string) => void = (a: string) => {};
+}
+
+declare const anything: unknown;
+declare function takes(cb: (x: any) => void): void;
+takes(anything as (x: string) => void);
+takes(<(x: string) => void>anything);
+
+declare function takesDefault(cb: (cb?: (x: any) => void) => void): void;
+declare const fn: (x: string) => void;
+takesDefault((cb = fn) => {});
+    `,
+    // Pinned: the walk budget is exactly 100 calls and its depth is exactly 4
+    `
+type NineProvided = [
+  { n: number },
+  { n: number },
+  { n: number },
+  { n: number },
+  { n: number },
+  { n: number },
+  { n: number },
+  { n: number },
+  { n: number },
+];
+type NineDeclared = [
+  { n: number },
+  { n: number },
+  { n: number },
+  { n: number },
+  { n: number },
+  { n: number },
+  { n: number },
+  { n: number },
+  { n: number },
+];
+type Provided = [
+  ...NineProvided,
+  ...NineProvided,
+  ...NineProvided,
+  ...NineProvided,
+  ...NineProvided,
+  ...NineProvided,
+  ...NineProvided,
+  ...NineProvided,
+  ...NineProvided,
+  ...NineProvided,
+  ...NineProvided,
+  any,
+];
+type Declared = [
+  ...NineDeclared,
+  ...NineDeclared,
+  ...NineDeclared,
+  ...NineDeclared,
+  ...NineDeclared,
+  ...NineDeclared,
+  ...NineDeclared,
+  ...NineDeclared,
+  ...NineDeclared,
+  ...NineDeclared,
+  ...NineDeclared,
+  string,
+];
+declare function takesExact(cb: (x: Provided) => void): void;
+takesExact((x: Declared) => {});
+
+type ProvidedDeep = { a: { a: { a: { a: { a: any } } } } };
+type DeclaredDeep = { a: { a: { a: { a: { a: string } } } } };
+declare function takesDeep(cb: (x: ProvidedDeep) => void): void;
+takesDeep((x: DeclaredDeep) => {});
     `,
   ],
   invalid: [
@@ -1916,6 +2146,33 @@ anyArray.forEach(x => {});
               output: `
 declare const anyArray: any[];
 anyArray.forEach((x: unknown) => {});
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: noFormat`
+declare const anyArray: any[];
+anyArray.forEach((x,) => {});
+      `,
+      errors: [
+        {
+          column: 19,
+          endColumn: 20,
+          endLine: 3,
+          line: 3,
+          messageId: 'implicitAny',
+          suggestions: [
+            {
+              data: {
+                type: 'unknown',
+              },
+              messageId: 'suggestAddUnknown',
+              output: `
+declare const anyArray: any[];
+anyArray.forEach((x: unknown,) => {});
       `,
             },
           ],
@@ -3469,6 +3726,758 @@ takes(a => {});
               output: `
 declare function takes(cb: (a: Missing) => void): void;
 takes((a: unknown) => {});
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    // Pinned: call and tagged template arguments inside unannotated destructuring are checked
+    {
+      code: `
+declare function make(cb: (x: any) => void): { a: number };
+const { a } = make((x: string) => {});
+      `,
+      errors: [
+        {
+          column: 21,
+          data: { declared: 'string', location: '' },
+          endColumn: 30,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeParameter',
+          suggestions: [
+            {
+              data: { type: 'unknown' },
+              messageId: 'suggestUnknown',
+              output: `
+declare function make(cb: (x: any) => void): { a: number };
+const { a } = make((x: unknown) => {});
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare function make(cb: (x: any) => void): { a: number };
+let a: number;
+({ a } = make((x: string) => {}));
+      `,
+      errors: [
+        {
+          column: 16,
+          data: { declared: 'string', location: '' },
+          endColumn: 25,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeParameter',
+          suggestions: [
+            {
+              data: { type: 'unknown' },
+              messageId: 'suggestUnknown',
+              output: `
+declare function make(cb: (x: any) => void): { a: number };
+let a: number;
+({ a } = make((x: unknown) => {}));
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare function tag(s: any, cb: (x: any) => void): { a: number };
+const { a } = tag\`\${(x: string) => {}}\`;
+      `,
+      errors: [
+        {
+          column: 22,
+          data: { declared: 'string', location: '' },
+          endColumn: 31,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeParameter',
+          suggestions: [
+            {
+              data: { type: 'unknown' },
+              messageId: 'suggestUnknown',
+              output: `
+declare function tag(s: any, cb: (x: any) => void): { a: number };
+const { a } = tag\`\${(x: unknown) => {}}\`;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare function make(cb: (x: any) => void): { a: number };
+function f({ a } = make((x: string) => {})) {}
+      `,
+      errors: [
+        {
+          column: 26,
+          data: { declared: 'string', location: '' },
+          endColumn: 35,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeParameter',
+          suggestions: [
+            {
+              data: { type: 'unknown' },
+              messageId: 'suggestUnknown',
+              output: `
+declare function make(cb: (x: any) => void): { a: number };
+function f({ a } = make((x: unknown) => {})) {}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    // Pinned: a block ends the destructuring initializer
+    {
+      code: `
+const { a } = (() => {
+  const f: (x: any) => void = (x: string) => {};
+  return { a: 1 };
+})();
+      `,
+      errors: [
+        {
+          column: 32,
+          data: { declared: 'string', location: '' },
+          endColumn: 41,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeParameter',
+          suggestions: [
+            {
+              data: { type: 'unknown' },
+              messageId: 'suggestUnknown',
+              output: `
+const { a } = (() => {
+  const f: (x: any) => void = (x: unknown) => {};
+  return { a: 1 };
+})();
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    // Pinned: optional members are compared without their `undefined`
+    {
+      code: `
+declare function takesOptional(cb: (x: { p?: { q: any } }) => void): void;
+takesOptional((x: { p?: { q: string } }) => {});
+      `,
+      errors: [
+        {
+          column: 16,
+          data: {
+            declared: '{ p?: { q: string; } | undefined; }',
+            location: ' in property `p` → property `q`',
+          },
+          endColumn: 40,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeParameter',
+        },
+      ],
+    },
+    // Pinned: return values of callbacks are compared too
+    {
+      code: `
+declare function takesReturner(cb: (f: () => any) => void): void;
+declare const g: (f: () => string) => void;
+takesReturner(g);
+      `,
+      errors: [
+        {
+          column: 15,
+          data: {
+            declared: '() => string',
+            location: ' in return value',
+            parameter: 'parameter `f`',
+          },
+          endColumn: 16,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeFunction',
+        },
+      ],
+    },
+    // Pinned: rest parameters typed as an intersection use their number index
+    {
+      code: `
+declare function takesRest(cb: (...args: any[]) => void): void;
+takesRest((...args: string[] & { tag: 1 }) => {});
+      `,
+      errors: [
+        {
+          column: 12,
+          data: { declared: 'string[] & { tag: 1; }', location: '' },
+          endColumn: 42,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeParameter',
+          suggestions: [
+            {
+              data: { type: 'unknown[]' },
+              messageId: 'suggestUnknown',
+              output: `
+declare function takesRest(cb: (...args: any[]) => void): void;
+takesRest((...args: unknown[]) => {});
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    // Pinned: a tuple is matched up with an array element by element
+    {
+      code: `
+declare function takesTuple(cb: (x: [string, { a: any }]) => void): void;
+takesTuple((x: { a: string }[]) => {});
+      `,
+      errors: [
+        {
+          column: 13,
+          data: {
+            declared: '{ a: string; }[]',
+            location: ' in element → property `a`',
+          },
+          endColumn: 31,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeParameter',
+        },
+      ],
+    },
+    // Pinned: an unannotated rest parameter reports any anywhere in its tuple
+    {
+      code: `
+declare function takesRest(cb: (...args: [string, any]) => void): void;
+takesRest((...args) => {});
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 19,
+          endLine: 3,
+          line: 3,
+          messageId: 'implicitAny',
+          suggestions: [
+            {
+              data: { type: 'unknown[]' },
+              messageId: 'suggestAddUnknown',
+              output: `
+declare function takesRest(cb: (...args: [string, any]) => void): void;
+takesRest((...args: unknown[]) => {});
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    // Pinned: a destructured parameter is labeled by its position
+    {
+      code: `
+declare function takes(cb: (x: any) => void): void;
+function f({ a }: { a: string }) {}
+takes(f);
+      `,
+      errors: [
+        {
+          column: 7,
+          data: {
+            declared: '{ a: string; }',
+            location: '',
+            parameter: 'parameter 1',
+          },
+          endColumn: 8,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeFunction',
+        },
+      ],
+    },
+    // Pinned: compound assignments evaluate to their right side
+    {
+      code: `
+declare function takes(cb: (x: any) => void): void;
+declare function f(x: string): void;
+declare let g: ((x: string) => void) | undefined;
+takes((g ||= f));
+      `,
+      errors: [
+        {
+          column: 14,
+          data: {
+            declared: 'string',
+            location: '',
+            parameter: 'parameter `x`',
+          },
+          endColumn: 15,
+          endLine: 5,
+          line: 5,
+          messageId: 'unsafeFunction',
+        },
+      ],
+    },
+    // Pinned: constructor arguments inside unannotated destructuring are checked
+    {
+      code: `
+declare class Foo {
+  constructor(cb: (x: any) => void);
+}
+const { a } = new Foo((x: string) => {});
+      `,
+      errors: [
+        {
+          column: 24,
+          data: { declared: 'string', location: '' },
+          endColumn: 33,
+          endLine: 5,
+          line: 5,
+          messageId: 'unsafeParameter',
+          suggestions: [
+            {
+              data: { type: 'unknown' },
+              messageId: 'suggestUnknown',
+              output: `
+declare class Foo {
+  constructor(cb: (x: any) => void);
+}
+const { a } = new Foo((x: unknown) => {});
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    // Pinned: the guard does not cover the pattern side of a default
+    {
+      code: `
+declare let k: (x: any) => void;
+function f({ [(k = (x: string) => {})]: a }: any = {}) {}
+      `,
+      errors: [
+        {
+          column: 21,
+          data: { declared: 'string', location: '' },
+          endColumn: 30,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeParameter',
+          suggestions: [
+            {
+              data: { type: 'unknown' },
+              messageId: 'suggestUnknown',
+              output: `
+declare let k: (x: any) => void;
+function f({ [(k = (x: unknown) => {})]: a }: any = {}) {}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    // Pinned: an annotated destructuring pattern is not guarded
+    {
+      code: `
+const [cb]: [(x: any) => void] = [(x: string) => {}];
+      `,
+      errors: [
+        {
+          column: 36,
+          data: { declared: 'string', location: '' },
+          endColumn: 45,
+          endLine: 2,
+          line: 2,
+          messageId: 'unsafeParameter',
+          suggestions: [
+            {
+              data: { type: 'unknown' },
+              messageId: 'suggestUnknown',
+              output: `
+const [cb]: [(x: any) => void] = [(x: unknown) => {}];
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    // Pinned: the guard does not cover the pattern side of a declaration
+    {
+      code: `
+declare let k: (x: any) => void;
+declare const o: any;
+const { [(k = (x: string) => {})]: b } = o;
+      `,
+      errors: [
+        {
+          column: 16,
+          data: { declared: 'string', location: '' },
+          endColumn: 25,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeParameter',
+          suggestions: [
+            {
+              data: { type: 'unknown' },
+              messageId: 'suggestUnknown',
+              output: `
+declare let k: (x: any) => void;
+declare const o: any;
+const { [(k = (x: unknown) => {})]: b } = o;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    // Pinned: a class body ends the destructuring initializer
+    {
+      code: `
+const { p } = class {
+  cb: (x: any) => void = (x: string) => {};
+};
+      `,
+      errors: [
+        {
+          column: 27,
+          data: { declared: 'string', location: '' },
+          endColumn: 36,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeParameter',
+          suggestions: [
+            {
+              data: { type: 'unknown' },
+              messageId: 'suggestUnknown',
+              output: `
+const { p } = class {
+  cb: (x: any) => void = (x: unknown) => {};
+};
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    // Pinned: a pair is walked again when the polarity differs
+    {
+      code: `
+type Loose = { a: any };
+type Strict = { a: string };
+type Declared = { f1: (x: Loose) => void; f2: Strict };
+declare function takes(
+  cb: (p: { f1: (x: Strict) => void; f2: Loose }) => void,
+): void;
+takes((p: Declared) => {});
+      `,
+      errors: [
+        {
+          column: 8,
+          data: {
+            declared: 'Declared',
+            location: ' in property `f2` → property `a`',
+          },
+          endColumn: 19,
+          endLine: 8,
+          line: 8,
+          messageId: 'unsafeParameter',
+          suggestions: [],
+        },
+      ],
+    },
+    // Pinned: identical types cost nothing and the walk's 100th call is still made
+    {
+      code: `
+interface Same {
+  a: number;
+}
+type SevenProvided = [
+  { n: number },
+  { n: number },
+  { n: number },
+  { n: number },
+  { n: number },
+  { n: number },
+  { n: number },
+];
+type SevenDeclared = [
+  { n: number },
+  { n: number },
+  { n: number },
+  { n: number },
+  { n: number },
+  { n: number },
+  { n: number },
+];
+type SixProvided = [
+  { n: number },
+  { n: number },
+  { n: number },
+  { n: number },
+  { n: number },
+  { n: number },
+];
+type SixDeclared = [
+  { n: number },
+  { n: number },
+  { n: number },
+  { n: number },
+  { n: number },
+  { n: number },
+];
+type Provided = {
+  t: [
+    ...SevenProvided,
+    ...SevenProvided,
+    ...SevenProvided,
+    ...SevenProvided,
+    ...SevenProvided,
+    ...SevenProvided,
+    ...SevenProvided,
+    ...SevenProvided,
+    ...SevenProvided,
+    ...SevenProvided,
+    ...SevenProvided,
+    ...SevenProvided,
+    ...SevenProvided,
+    ...SixProvided,
+    Same,
+    any,
+  ];
+};
+type Declared = {
+  t: [
+    ...SevenDeclared,
+    ...SevenDeclared,
+    ...SevenDeclared,
+    ...SevenDeclared,
+    ...SevenDeclared,
+    ...SevenDeclared,
+    ...SevenDeclared,
+    ...SevenDeclared,
+    ...SevenDeclared,
+    ...SevenDeclared,
+    ...SevenDeclared,
+    ...SevenDeclared,
+    ...SevenDeclared,
+    ...SixDeclared,
+    Same,
+    string,
+  ];
+};
+
+declare function takes(cb: (x: Provided) => void): void;
+takes((x: Declared) => {});
+      `,
+      errors: [
+        {
+          column: 8,
+          data: {
+            declared: 'Declared',
+            location: ' in property `t` → element',
+          },
+          endColumn: 19,
+          endLine: 81,
+          line: 81,
+          messageId: 'unsafeParameter',
+          suggestions: [],
+        },
+      ],
+    },
+    // Pinned: a parameter is reported once however many listeners reach it
+    {
+      code: `
+class Base {
+  m: (x: any) => void = () => {};
+}
+class Derived extends Base {
+  m: (x: any) => void = (x: string) => {};
+}
+      `,
+      errors: [
+        {
+          column: 26,
+          data: { declared: 'string', location: '' },
+          endColumn: 35,
+          endLine: 6,
+          line: 6,
+          messageId: 'unsafeParameter',
+          suggestions: [
+            {
+              data: { type: 'unknown' },
+              messageId: 'suggestUnknown',
+              output: `
+class Base {
+  m: (x: any) => void = () => {};
+}
+class Derived extends Base {
+  m: (x: any) => void = (x: unknown) => {};
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    // Pinned: a callback parameter's callback parameter flips the polarity twice
+    {
+      code: `
+declare function takes(cb: (f: (g: (x: any) => void) => void) => void): void;
+takes((f: (h: (y: string) => void) => void) => {});
+      `,
+      errors: [
+        {
+          column: 8,
+          data: {
+            declared: '(h: (y: string) => void) => void',
+            location: ' in parameter `h` → parameter `x`',
+          },
+          endColumn: 43,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeParameter',
+          suggestions: [],
+        },
+      ],
+    },
+    // Pinned: a rest parameter names the positions past its own
+    {
+      code: `
+declare function takes(
+  cb: (f: (g: (...a: [unknown, any]) => void) => void) => void,
+): void;
+takes((f: (h: (...b: [unknown, string]) => void) => void) => {});
+      `,
+      errors: [
+        {
+          column: 8,
+          data: {
+            declared: '(h: (b_0: unknown, b_1: string) => void) => void',
+            location: ' in parameter `h` → parameter `a`',
+          },
+          endColumn: 57,
+          endLine: 5,
+          line: 5,
+          messageId: 'unsafeParameter',
+          suggestions: [],
+        },
+      ],
+    },
+    // Pinned: a spread after a function literal does not hide it
+    {
+      code: `
+declare function takes(...cbs: ((x: any) => void)[]): void;
+declare const rest: ((x: any) => void)[];
+takes((x: string) => {}, ...rest);
+      `,
+      errors: [
+        {
+          column: 8,
+          data: { declared: 'string', location: '' },
+          endColumn: 17,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeParameter',
+          suggestions: [
+            {
+              data: { type: 'unknown' },
+              messageId: 'suggestUnknown',
+              output: `
+declare function takes(...cbs: ((x: any) => void)[]): void;
+declare const rest: ((x: any) => void)[];
+takes((x: unknown) => {}, ...rest);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    // Pinned: a chained assignment is checked against the outermost target
+    {
+      code: `
+declare function f(x: string): void;
+declare let a: (x: any) => void;
+declare let b: any;
+declare let c: any;
+a = b = c = f;
+      `,
+      errors: [
+        {
+          column: 13,
+          data: {
+            declared: 'string',
+            location: '',
+            parameter: 'parameter `x`',
+          },
+          endColumn: 14,
+          endLine: 6,
+          line: 6,
+          messageId: 'unsafeFunction',
+        },
+      ],
+    },
+    // Pinned: class accessor fields are value sites
+    {
+      code: `
+declare function f(x: string): void;
+class A {
+  accessor cb: (x: any) => void = f;
+}
+      `,
+      dependencyConstraints: { typescript: '4.9' },
+      errors: [
+        {
+          column: 35,
+          data: {
+            declared: 'string',
+            location: '',
+            parameter: 'parameter `x`',
+          },
+          endColumn: 36,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeFunction',
+        },
+      ],
+    },
+    // Pinned: a computed property key still gets its contextual type
+    {
+      code: `
+declare const key: string;
+const o: { [k: string]: (x: any) => void } = { [key]: (x: string) => {} };
+      `,
+      errors: [
+        {
+          column: 56,
+          data: {
+            declared: 'string',
+            location: '',
+          },
+          endColumn: 65,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeParameter',
+          suggestions: [
+            {
+              data: {
+                type: 'unknown',
+              },
+              messageId: 'suggestUnknown',
+              output: `
+declare const key: string;
+const o: { [k: string]: (x: any) => void } = { [key]: (x: unknown) => {} };
       `,
             },
           ],
