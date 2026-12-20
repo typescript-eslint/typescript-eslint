@@ -43,7 +43,8 @@ export function getNativeModules(): NativeModules {
  * @experimental This is not part of the public API. It may change or be
  * removed in any release, including a patch.
  */
-export const EXPERIMENTAL_getNativeModules = getNativeModules;
+export const EXPERIMENTAL_getNativeModules: () => NativeModules =
+  getNativeModules;
 
 export function getNativeBackendName(): NativeBackendName {
   return getSelected().name;
