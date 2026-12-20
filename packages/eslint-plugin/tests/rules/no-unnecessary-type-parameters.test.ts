@@ -668,6 +668,72 @@ const Box = class<T> {
   value!: T;
 };
     `,
+    `
+class Store<S> {
+  constructor(public state: S) {}
+}
+class ReadonlyStateStore<T> extends Store<{ readonly a: T }> {}
+    `,
+    `
+class Store<S> {
+  constructor(public state: S) {}
+}
+const AnonSub = class<T> extends Store<{ readonly a: T }> {};
+    `,
+    `
+declare function makeMixin(): new <S>(initial: S) => { readonly value: S };
+class MixinSub<T> extends makeMixin()<readonly T[]> {}
+    `,
+    `
+function make<V>() {
+  let v!: V;
+  return {
+    get value(): V {
+      return v;
+    },
+    set value(next: V) {
+      v = next;
+    },
+  };
+}
+function f<T>() {
+  return make<T>();
+}
+    `,
+    `
+declare function make<T>(): {
+  fn: <K extends (x: T) => void>(a: K, b: K) => void;
+};
+    `,
+    `
+declare class MultiDefault<A, B> {
+  m<X = A, Y = B>(x: X, y: Y): [X, Y];
+}
+    `,
+    'declare function makeShallowRo<T>(): Readonly<{ a: { b: T } }>;',
+    `
+function f<T>() {
+  const leaf = {
+    get x(): T {
+      throw new Error();
+    },
+  };
+  const t3 = [leaf, leaf, leaf] as const;
+  return {
+    wrapper: {
+      get a() {
+        return t3;
+      },
+      get b() {
+        return t3;
+      },
+      get c() {
+        return t3;
+      },
+    },
+  };
+}
+    `,
   ],
 
   invalid: [
@@ -3341,6 +3407,122 @@ class Base<S> {
 class UnusedHeritage extends Base<string> {
   constructor(value: unknown) {
     super('');
+  }
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: 'declare function roObj<T>(): Readonly<{ a: T }>;',
+      errors: [
+        {
+          column: 24,
+          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 25,
+          endLine: 1,
+          line: 1,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: 'declare function roObj(): Readonly<{ a: unknown }>;',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: 'declare function roFn<T>(): Readonly<{ a: () => T }>;',
+      errors: [
+        {
+          column: 23,
+          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 24,
+          endLine: 1,
+          line: 1,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output:
+                'declare function roFn(): Readonly<{ a: () => unknown }>;',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: 'declare function roMapped<K extends string, V>(k: K): Readonly<{ [P in K]: V }>;',
+      errors: [
+        {
+          column: 45,
+          data: { descriptor: 'function', name: 'V', uses: 'used only once' },
+          endColumn: 46,
+          endLine: 1,
+          line: 1,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output:
+                'declare function roMapped<K extends string>(k: K): Readonly<{ [P in K]: unknown }>;',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: 'declare function roPromise<T>(): Promise<Readonly<{ a: T }>>;',
+      errors: [
+        {
+          column: 28,
+          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 29,
+          endLine: 1,
+          line: 1,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output:
+                'declare function roPromise(): Promise<Readonly<{ a: unknown }>>;',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+namespace Ns {
+  export class Base {}
+}
+class CustomSub<T> extends Ns.Base {
+  constructor(value: T) {
+    super();
+  }
+}
+      `,
+      errors: [
+        {
+          column: 17,
+          data: { descriptor: 'class', name: 'T', uses: 'used only once' },
+          endColumn: 18,
+          endLine: 5,
+          line: 5,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+namespace Ns {
+  export class Base {}
+}
+class CustomSub extends Ns.Base {
+  constructor(value: unknown) {
+    super();
   }
 }
       `,
