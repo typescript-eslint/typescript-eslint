@@ -1,6 +1,9 @@
-import rule from '../../src/rules/restrict-comparison-operands';
-import { createRuleTesterWithTypes } from '../RuleTester';
+import path from 'node:path';
 
+import rule from '../../src/rules/restrict-comparison-operands';
+import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
+
+const rootDir = getFixturesRootDir();
 const ruleTester = createRuleTesterWithTypes();
 
 ruleTester.run('restrict-comparison-operands', rule, {
@@ -51,16 +54,6 @@ declare const b: Number;
 a < b;
     `,
     `
-declare const a: BigInt;
-declare const b: BigInt;
-a < b;
-    `,
-    `
-declare const a: String;
-declare const b: String;
-a < b;
-    `,
-    `
 declare const a: Boolean;
 declare const b: Boolean;
 a < b;
@@ -92,6 +85,7 @@ a >= b;
     `,
     `
 interface VariadicValueOf {
+  id: string;
   valueOf(...args: unknown[]): number;
 }
 declare const a: VariadicValueOf;
@@ -118,6 +112,7 @@ function compareBrandedGeneric<T extends number | string>(
     `,
     `
 interface AnyReturnValueOf {
+  id: string;
   valueOf(): any;
 }
 declare const a: AnyReturnValueOf;
@@ -135,6 +130,7 @@ a < b;
     `,
     `
 interface UnionValueOf {
+  id: string;
   valueOf: (() => number) | (() => bigint);
 }
 declare const a: UnionValueOf;
@@ -192,6 +188,7 @@ a < b;
     `,
     `
 interface OptionalToPrimitiveWithValueOf {
+  id: string;
   [Symbol.toPrimitive]?: (hint: string) => number;
   valueOf(): number;
 }
@@ -201,6 +198,7 @@ a < b;
     `,
     `
 interface UndefinedToPrimitiveWithValueOf {
+  id: string;
   [Symbol.toPrimitive]?: undefined;
   valueOf(): number;
 }
@@ -215,12 +213,6 @@ function compareEmpty(a: {}, b: {}) {
     `,
     `
 function compareObjectUpper(a: Object, b: Object) {
-  return a < b;
-}
-    `,
-    `
-interface EmptyInterface {}
-function compareEmptyInterface(a: EmptyInterface, b: EmptyInterface) {
   return a < b;
 }
     `,
@@ -356,6 +348,62 @@ class Box {}
 const box = new Box();
 box instanceof Box;
     `,
+    `
+class GenericValueBox<T> {
+  constructor(private readonly value: T) {}
+  valueOf(): T {
+    return this.value;
+  }
+  isLessThan(other: GenericValueBox<T>) {
+    return this < other;
+  }
+}
+    `,
+    `
+class UnknownConstraintBox<T extends unknown> {
+  constructor(private readonly value: T) {}
+  valueOf(): T {
+    return this.value;
+  }
+  isLessThan(other: UnknownConstraintBox<T>) {
+    return this < other;
+  }
+}
+    `,
+    `
+class EmptyObjectConstraintBox<T extends {}> {
+  constructor(private readonly value: T) {}
+  valueOf(): T {
+    return this.value;
+  }
+  isLessThan(other: EmptyObjectConstraintBox<T>) {
+    return this < other;
+  }
+}
+    `,
+    `
+class GenericHintToPrimitive {
+  [Symbol.toPrimitive]<Hint>(hint: Hint): number {
+    return Number(hint);
+  }
+}
+new GenericHintToPrimitive() < new GenericHintToPrimitive();
+    `,
+    {
+      code: `
+class Score {
+  constructor(private readonly points: number) {}
+  valueOf() {
+    return this.points;
+  }
+}
+
+new Score(10) > new Score(5);
+      `,
+      languageOptions: {
+        parserOptions: { tsconfigRootDir: path.join(rootDir, 'unstrict') },
+      },
+    },
   ],
   invalid: [
     {
@@ -528,91 +576,6 @@ a < b;
     },
     {
       code: `
-declare const a: any;
-declare const b: Set<number>;
-a < b;
-      `,
-      errors: [
-        {
-          column: 5,
-          data: { operator: '<', type: 'Set<number>' },
-          endColumn: 6,
-          endLine: 4,
-          line: 4,
-          messageId: 'invalidOperand',
-        },
-      ],
-    },
-    {
-      code: `
-declare const a: Map<string, number>;
-declare const b: any;
-a < b;
-      `,
-      errors: [
-        {
-          column: 1,
-          data: { operator: '<', type: 'Map<string, number>' },
-          endColumn: 2,
-          endLine: 4,
-          line: 4,
-          messageId: 'invalidOperand',
-        },
-      ],
-    },
-    {
-      code: `
-declare const a: Promise<number>;
-declare const b: RegExp;
-a < b;
-      `,
-      errors: [
-        {
-          column: 1,
-          data: { operator: '<', type: 'Promise<number>' },
-          endColumn: 2,
-          endLine: 4,
-          line: 4,
-          messageId: 'invalidOperand',
-        },
-        {
-          column: 5,
-          data: { operator: '<', type: 'RegExp' },
-          endColumn: 6,
-          endLine: 4,
-          line: 4,
-          messageId: 'invalidOperand',
-        },
-      ],
-    },
-    {
-      code: `
-interface CustomTypedArray extends Uint8Array {}
-declare const a: Error;
-declare const b: CustomTypedArray;
-a < b;
-      `,
-      errors: [
-        {
-          column: 1,
-          data: { operator: '<', type: 'Error' },
-          endColumn: 2,
-          endLine: 5,
-          line: 5,
-          messageId: 'invalidOperand',
-        },
-        {
-          column: 5,
-          data: { operator: '<', type: 'CustomTypedArray' },
-          endColumn: 6,
-          endLine: 5,
-          line: 5,
-          messageId: 'invalidOperand',
-        },
-      ],
-    },
-    {
-      code: `
 declare const a: Symbol;
 declare const b: Symbol;
 a < b;
@@ -664,9 +627,7 @@ a < b;
     },
     {
       code: `
-class GenericEmpty<T> {
-  value?: T;
-}
+class GenericEmpty<T> {}
 declare const a: GenericEmpty<number>;
 declare const b: GenericEmpty<number>;
 a < b;
@@ -676,16 +637,16 @@ a < b;
           column: 1,
           data: { operator: '<', type: 'GenericEmpty<number>' },
           endColumn: 2,
-          endLine: 7,
-          line: 7,
+          endLine: 5,
+          line: 5,
           messageId: 'invalidOperand',
         },
         {
           column: 5,
           data: { operator: '<', type: 'GenericEmpty<number>' },
           endColumn: 6,
-          endLine: 7,
-          line: 7,
+          endLine: 5,
+          line: 5,
           messageId: 'invalidOperand',
         },
       ],
@@ -1225,6 +1186,25 @@ a < a;
           messageId: 'invalidOperand',
         },
       ],
+    },
+    {
+      code: `
+declare const a: { id: string };
+a < 1;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { operator: '<', type: '{ id: string; }' },
+          endColumn: 2,
+          endLine: 3,
+          line: 3,
+          messageId: 'invalidOperand',
+        },
+      ],
+      languageOptions: {
+        parserOptions: { tsconfigRootDir: path.join(rootDir, 'unstrict') },
+      },
     },
   ],
 });

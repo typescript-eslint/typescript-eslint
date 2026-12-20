@@ -60,7 +60,7 @@ export default createRule<Options, MessageIds>({
     },
     messages: {
       invalidOperand:
-        "Invalid operand for a '{{operator}}' operation. Operands must each be a primitive or an object that coerces to a primitive. Got `{{type}}`.",
+        "Invalid operand for a '{{operator}}' operation. Operands must each be a primitive or an object with a `valueOf()` or `[Symbol.toPrimitive]()` method returning a number, string, bigint, or boolean. Got `{{type}}`.",
     },
     schema: [],
   },
@@ -87,14 +87,16 @@ export default createRule<Options, MessageIds>({
     }
 
     function isSupertypeOfNumber(type: ts.Type): boolean {
-      const isObjectLiteral =
-        tsutils.isObjectType(type) &&
-        tsutils.isObjectFlagSet(type, ts.ObjectFlags.ObjectLiteral);
-
       return (
-        !isObjectLiteral &&
         !isClassOrSubclass(type) &&
         checker.isTypeAssignableTo(checker.getNumberType(), type)
+      );
+    }
+
+    function isTopLikeConstraint(constraint: ts.Type): boolean {
+      return (
+        tsutils.isTypeFlagSet(constraint, ts.TypeFlags.Unknown) ||
+        (tsutils.isObjectType(constraint) && isSupertypeOfNumber(constraint))
       );
     }
 
@@ -109,6 +111,12 @@ export default createRule<Options, MessageIds>({
         }
 
         const constraint = checker.getBaseConstraintOfType(part);
+        if (
+          tsutils.isTypeFlagSet(part, ts.TypeFlags.TypeParameter) &&
+          (constraint == null || isTopLikeConstraint(constraint))
+        ) {
+          return true;
+        }
         if (constraint != null && constraint !== part) {
           return isComparablePrimitiveReturn(constraint);
         }
@@ -156,6 +164,12 @@ export default createRule<Options, MessageIds>({
         }
 
         const constraint = checker.getBaseConstraintOfType(part);
+        if (
+          tsutils.isTypeFlagSet(part, ts.TypeFlags.TypeParameter) &&
+          (constraint == null || isTopLikeConstraint(constraint))
+        ) {
+          return true;
+        }
         return (
           constraint != null &&
           constraint !== part &&
@@ -235,7 +249,10 @@ export default createRule<Options, MessageIds>({
       const definedToPrimitive = checker.getNonNullableType(toPrimitiveType);
 
       if (
-        !tsutils.isTypeFlagSet(definedToPrimitive, ts.TypeFlags.Never) &&
+        !tsutils.isTypeFlagSet(
+          definedToPrimitive,
+          ts.TypeFlags.Never | ts.TypeFlags.Null | ts.TypeFlags.Undefined,
+        ) &&
         !isCallableReturningPrimitive(definedToPrimitive, signatures =>
           signatures.find(sig => {
             if (sig.parameters.length === 0) {
