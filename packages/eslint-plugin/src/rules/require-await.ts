@@ -14,6 +14,7 @@ import {
   needsPrecedingSemicolon,
   nullThrows,
   upperCaseFirst,
+  defineRuleListener,
 } from '../util';
 
 interface ScopeInfo {
@@ -269,7 +270,7 @@ export default createRule({
       }
     }
 
-    return {
+    return defineRuleListener({
       ArrowFunctionExpression: enterFunction,
       'ArrowFunctionExpression:exit': exitFunction,
       AwaitExpression: markAsHasAwait,
@@ -285,10 +286,7 @@ export default createRule({
       // check body-less async arrow function.
       // ignore `async () => await foo` because it's obviously correct
       'ArrowFunctionExpression[async = true] > :not(BlockStatement, AwaitExpression)'(
-        node: Exclude<
-          TSESTree.Node,
-          TSESTree.AwaitExpression | TSESTree.BlockStatement
-        >,
+        node,
       ): void {
         const expression = services.esTreeNodeToTSNodeMap.get(node);
         if (isThenableType(expression)) {
@@ -306,7 +304,7 @@ export default createRule({
           markAsHasAwait();
         }
       },
-    };
+    });
   },
 });
 

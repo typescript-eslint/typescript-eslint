@@ -8,6 +8,7 @@ import {
   createRule,
   getConstrainedTypeAtLocation,
   getConstraintInfo,
+  getLiteralPropertyNames,
   getParserServices,
   getTypeName,
   getTypeOfPropertyOfName,
@@ -23,6 +24,7 @@ import {
   isTypeUnknownType,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 import {
   findTruthinessAssertedArgument,
@@ -397,17 +399,19 @@ export default createRule<Options, MessageId>({
         services,
         node.property,
       );
+      const propertyNames = getLiteralPropertyNames(propertyType);
+
+      if (!propertyNames) {
+        return undefined;
+      }
+
       const propertyTypes: ts.Type[] = [];
 
-      for (const keyType of tsutils.unionConstituents(propertyType)) {
-        if (!keyType.isStringLiteral() && !keyType.isNumberLiteral()) {
-          return undefined;
-        }
-
+      for (const propertyName of propertyNames) {
         const selectedType = getTypeOfPropertyOfName(
           checker,
           objectType,
-          String(keyType.value),
+          propertyName,
         );
 
         if (!selectedType) {
@@ -1027,7 +1031,7 @@ export default createRule<Options, MessageId>({
       }
     }
 
-    return {
+    return defineRuleListener({
       AssignmentExpression: checkAssignmentExpression,
       BinaryExpression(node): void {
         const { operator } = node;
@@ -1060,7 +1064,7 @@ export default createRule<Options, MessageId>({
         }
       },
       WhileStatement: checkIfLoopIsNecessaryConditional,
-    };
+    });
   },
 });
 
