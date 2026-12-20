@@ -3043,6 +3043,72 @@ type VoidHolder = Holder<void>;
         },
       ],
     },
+    {
+      code: `
+declare function wrap<X>(value: X): { inner: X };
+class Holder<T> {
+  sink!: (value: T, label: string) => void;
+  make() {
+    return wrap(wrap(wrap(wrap(wrap(this.sink)))));
+  }
+}
+type VoidHolder = Holder<void>;
+      `,
+      errors: [
+        {
+          column: 26,
+          endColumn: 30,
+          endLine: 9,
+          line: 9,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    // The same types, whichever order they are reached in
+    {
+      code: `
+declare function wrap<X>(value: X): { inner: X };
+class Holder<T> {
+  sink!: (value: T, label: string) => void;
+  make() {
+    const one = wrap(this.sink);
+    return { p: wrap(wrap(one)), q: one };
+  }
+}
+type VoidHolder = Holder<void>;
+      `,
+      errors: [
+        {
+          column: 26,
+          endColumn: 30,
+          endLine: 10,
+          line: 10,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+declare function wrap<X>(value: X): { inner: X };
+class Holder<T> {
+  sink!: (value: T, label: string) => void;
+  make() {
+    const one = wrap(this.sink);
+    return { q: one, p: wrap(wrap(one)) };
+  }
+}
+type VoidHolder = Holder<void>;
+      `,
+      errors: [
+        {
+          column: 26,
+          endColumn: 30,
+          endLine: 10,
+          line: 10,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
   ],
 });
 
