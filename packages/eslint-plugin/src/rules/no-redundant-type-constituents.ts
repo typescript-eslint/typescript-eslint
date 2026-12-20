@@ -7,6 +7,7 @@ import {
   createRule,
   getParserServices,
   isFunctionOrFunctionType,
+  isPropertyReadonlyInType,
   isTypeAnyType,
   isTypeBigIntLiteralType,
   isTypeLiteralType,
@@ -227,17 +228,45 @@ function isObjectLikeType(type: ts.Type): boolean {
   );
 }
 
-function isIgnoredByAssignability(
+function isMixedObjectIntersection(type: ts.Type): boolean {
+  return (
+    type.isIntersection() &&
+    !isObjectLikeType(type) &&
+    type.types.some(tsutils.isObjectType)
+  );
+}
+
+const maximumDepth = 10;
+const maximumShapeSteps = 200;
+const maximumObjectComparisons = 2_000;
+
+const checkFlags = (
+  ts as unknown as Record<
+    'CheckFlags',
+    Record<'Mapped' | 'Readonly' | 'Synthetic', number>
+  >
+).CheckFlags;
+
+interface ShapeBudget {
+  limit: number;
+  steps: number;
+}
+
+function consumeShapeStep(state: ShapeBudget, cost = 1): boolean {
+  state.steps += cost;
+  return state.steps <= state.limit;
+}
+
+function getAssignabilityWeight(
   type: ts.Type,
   checker: ts.TypeChecker,
   seen = new Set<ts.Type>(),
-): boolean {
-  if (seen.has(type)) {
-    return false;
-  }
-  seen.add(type);
-
+  depth = 0,
+  state: ShapeBudget = { limit: maximumShapeSteps, steps: 0 },
+): number {
   if (
+    depth > maximumDepth ||
+    state.steps > state.limit ||
     tsutils.isTypeFlagSet(
       type,
       ts.TypeFlags.Any |
@@ -247,69 +276,367 @@ function isIgnoredByAssignability(
         ts.TypeFlags.Instantiable,
     )
   ) {
-    return true;
+    return -Math.min(maximumShapeSteps, Math.max(1, state.steps));
   }
 
-  if (type.isUnionOrIntersection()) {
-    return type.types.some(part =>
-      isIgnoredByAssignability(part, checker, seen),
-    );
+  if (!type.isUnionOrIntersection() && !tsutils.isObjectType(type)) {
+    return state.steps;
+  }
+
+  if (seen.has(type)) {
+    return state.steps;
+  }
+  if (!consumeShapeStep(state)) {
+    return -maximumShapeSteps;
+  }
+  seen.add(type);
+
+  if (type.isUnion()) {
+    state.steps += type.types.length;
+    return type.types.some(
+      part => getAssignabilityWeight(part, checker, seen, depth + 1, state) < 0,
+    )
+      ? -Math.min(maximumShapeSteps, state.steps)
+      : state.steps;
+  }
+
+  if (type.isIntersection()) {
+    state.steps += type.types.length;
+    if (
+      type.types.some(
+        part =>
+          getAssignabilityWeight(part, checker, seen, depth + 1, state) < 0,
+      )
+    ) {
+      return -Math.min(maximumShapeSteps, state.steps);
+    }
+    if (!type.types.every(tsutils.isObjectType)) {
+      return state.steps;
+    }
   }
 
   if (checker.isArrayType(type) || checker.isTupleType(type)) {
-    return checker
-      .getTypeArguments(type)
-      .some(element => isIgnoredByAssignability(element, checker, seen));
+    const typeArguments = checker.getTypeArguments(type);
+    state.steps += Math.ceil(typeArguments.length / 32);
+    return typeArguments.some(
+      element =>
+        getAssignabilityWeight(element, checker, seen, depth + 1, state) < 0,
+    )
+      ? -Math.min(maximumShapeSteps, state.steps)
+      : state.steps;
   }
 
-  if (tsutils.isObjectType(type)) {
-    if (
-      checker.getSignaturesOfType(type, ts.SignatureKind.Call).length > 0 ||
-      checker.getSignaturesOfType(type, ts.SignatureKind.Construct).length > 0
-    ) {
-      return true;
-    }
-
-    const props = type.getProperties();
-    const indexInfos = checker.getIndexInfosOfType(type);
-    return (
-      (props.length === 0 && indexInfos.length === 0) ||
-      props.some(prop =>
-        isIgnoredByAssignability(checker.getTypeOfSymbol(prop), checker, seen),
-      ) ||
-      indexInfos.some(info =>
-        isIgnoredByAssignability(info.type, checker, seen),
-      )
-    );
+  if (
+    checker.getSignaturesOfType(type, ts.SignatureKind.Call).length > 0 ||
+    checker.getSignaturesOfType(type, ts.SignatureKind.Construct).length > 0
+  ) {
+    state.steps += Math.ceil(type.getProperties().length / 32);
+    return -Math.min(maximumShapeSteps, state.steps);
   }
 
-  return false;
+  const props = type.getProperties();
+  const indexInfos = checker.getIndexInfosOfType(type);
+  state.steps += Math.ceil(props.length / 32);
+  return (props.length === 0 && indexInfos.length === 0) ||
+    props.some(
+      prop =>
+        tsutils.isSymbolFlagSet(prop, ts.SymbolFlags.SetAccessor) ||
+        (prop
+          .getDeclarations()
+          ?.some(declaration =>
+            tsutils.isModifierFlagSet(
+              declaration,
+              ts.ModifierFlags.NonPublicAccessibilityModifier,
+            ),
+          ) ??
+          false) ||
+        getAssignabilityWeight(
+          checker.getTypeOfSymbol(prop),
+          checker,
+          seen,
+          depth + 1,
+          state,
+        ) < 0,
+    ) ||
+    indexInfos.some(
+      info =>
+        getAssignabilityWeight(info.type, checker, seen, depth + 1, state) < 0,
+    )
+    ? -Math.min(maximumShapeSteps, state.steps)
+    : state.steps;
 }
 
 function haveSamePropertyTypeShape(
   a: ts.Type,
   b: ts.Type,
   checker: ts.TypeChecker,
+  container: 'intersection' | 'union',
   seen: Map<ts.Type, Set<ts.Type>>,
+  depth: number,
+  state: ShapeBudget,
 ): boolean {
-  const aObjects = tsutils.unionConstituents(a).filter(isObjectLikeType);
-  const bObjects = tsutils.unionConstituents(b).filter(isObjectLikeType);
+  if (a === b) {
+    return true;
+  }
+  if (
+    !a.isUnion() &&
+    !b.isUnion() &&
+    !isObjectLikeType(a) &&
+    !isObjectLikeType(b) &&
+    !isMixedObjectIntersection(a) &&
+    !isMixedObjectIntersection(b)
+  ) {
+    return true;
+  }
+  const aParts = tsutils.unionConstituents(a);
+  const bParts = tsutils.unionConstituents(b);
+  if (
+    (a.isUnion() || b.isUnion()) &&
+    !consumeShapeStep(state, Math.ceil((aParts.length + bParts.length) / 32))
+  ) {
+    return false;
+  }
+  if (
+    aParts.some(isMixedObjectIntersection) ||
+    bParts.some(isMixedObjectIntersection)
+  ) {
+    return false;
+  }
+  const aObjects = aParts.filter(isObjectLikeType);
+  const bObjects = bParts.filter(isObjectLikeType);
   if (aObjects.length === 0 && bObjects.length === 0) {
     return true;
   }
   if (aObjects.length !== bObjects.length) {
     return false;
   }
-  return aObjects.every(aObj =>
-    bObjects.some(bObj => haveSameObjectShape(aObj, bObj, checker, seen)),
+  if (
+    container === 'intersection' &&
+    (aObjects.length > 1 ||
+      aParts.some(
+        part =>
+          !isObjectLikeType(part) &&
+          !tsutils.isTypeFlagSet(
+            part,
+            ts.TypeFlags.Null | ts.TypeFlags.Undefined,
+          ),
+      ) ||
+      bParts.some(
+        part =>
+          !isObjectLikeType(part) &&
+          !tsutils.isTypeFlagSet(
+            part,
+            ts.TypeFlags.Null | ts.TypeFlags.Undefined,
+          ),
+      ))
+  ) {
+    return false;
+  }
+  const [narrowerParts, widerParts] =
+    container === 'union' ? [aParts, bParts] : [bParts, aParts];
+  const widerNonObjects = widerParts.filter(part => !isObjectLikeType(part));
+  const widerNonObjectSet = new Set(widerNonObjects);
+  for (const part of narrowerParts) {
+    if (isObjectLikeType(part) || widerNonObjectSet.has(part)) {
+      continue;
+    }
+    if (
+      !widerNonObjects.some(
+        wider =>
+          consumeShapeStep(state) && checker.isTypeAssignableTo(part, wider),
+      )
+    ) {
+      return false;
+    }
+  }
+  if (aObjects.length === 1) {
+    return haveSameObjectShape(
+      aObjects[0],
+      bObjects[0],
+      checker,
+      container,
+      seen,
+      depth,
+      state,
+    );
+  }
+  const matchedB = new Set<number>();
+  const bObjectIndex = new Map<ts.Type, number>();
+  bObjects.forEach((bObj, index) => {
+    bObjectIndex.set(bObj, index);
+  });
+  return (
+    aObjects.every(aObj => {
+      const exactIndex = bObjectIndex.get(aObj);
+      if (exactIndex != null) {
+        matchedB.add(exactIndex);
+        return true;
+      }
+      let matched = false;
+      for (let j = 0; j < bObjects.length && consumeShapeStep(state); j++) {
+        const bObj = bObjects[j];
+        if (
+          checker.isTypeAssignableTo(aObj, bObj) &&
+          haveSameObjectShape(
+            aObj,
+            bObj,
+            checker,
+            container,
+            seen,
+            depth,
+            state,
+          )
+        ) {
+          matched = true;
+          matchedB.add(j);
+        }
+      }
+      return matched;
+    }) && matchedB.size === bObjects.length
   );
+}
+
+function isPropertyReadonly(
+  type: ts.Type,
+  prop: ts.Symbol,
+  checker: ts.TypeChecker,
+): boolean {
+  const symbol = prop as {
+    checkFlags?: number;
+    links?: { checkFlags?: number };
+  };
+  const propCheckFlags = symbol.links?.checkFlags ?? symbol.checkFlags;
+  if (propCheckFlags != null) {
+    if ((propCheckFlags & checkFlags.Mapped) !== 0) {
+      return (propCheckFlags & checkFlags.Readonly) !== 0;
+    }
+    if ((propCheckFlags & checkFlags.Synthetic) !== 0) {
+      return (
+        (propCheckFlags & checkFlags.Readonly) !== 0 ||
+        (prop.valueDeclaration != null &&
+          tsutils.isModifierFlagSet(
+            prop.valueDeclaration,
+            ts.ModifierFlags.Readonly,
+          ))
+      );
+    }
+  }
+  if (type.isIntersection()) {
+    return type.types.every(part => {
+      const partProp = part.getProperty(prop.name);
+      return partProp == null || isPropertyReadonly(part, partProp, checker);
+    });
+  }
+  return isPropertyReadonlyInType(type, prop, checker);
+}
+
+function hasSameReadonlyForPropertyTypes(
+  a: ts.Type,
+  b: ts.Type,
+  checker: ts.TypeChecker,
+  seen: Map<ts.Type, Set<ts.Type>>,
+  depth: number,
+  state: ShapeBudget,
+): boolean {
+  const aObjects = tsutils.unionConstituents(a).filter(isObjectLikeType);
+  if (aObjects.length === 0) {
+    return true;
+  }
+  const bObjects = tsutils
+    .unionConstituents(b)
+    .flatMap(branch => tsutils.intersectionConstituents(branch))
+    .filter(isObjectLikeType);
+  return aObjects.every(aObj =>
+    bObjects.every(bObj =>
+      hasSameReadonlyForProps(aObj, bObj, checker, seen, depth, state),
+    ),
+  );
+}
+
+function hasSameReadonlyForProps(
+  type: ts.Type,
+  target: ts.Type,
+  checker: ts.TypeChecker,
+  seen: Map<ts.Type, Set<ts.Type>>,
+  depth: number,
+  state: ShapeBudget,
+): boolean {
+  if (type === target) {
+    return true;
+  }
+  let seenForType = seen.get(type);
+  if (seenForType?.has(target)) {
+    return true;
+  }
+  const props = type.getProperties();
+  if (
+    depth > maximumDepth ||
+    !consumeShapeStep(
+      state,
+      1 + Math.ceil(Math.max(props.length, target.getProperties().length) / 32),
+    )
+  ) {
+    return false;
+  }
+  if (!seenForType) {
+    seenForType = new Set();
+    seen.set(type, seenForType);
+  }
+  seenForType.add(target);
+  try {
+    const indexInfos = checker.getIndexInfosOfType(type);
+    const targetIndexInfos = checker.getIndexInfosOfType(target);
+    return (
+      indexInfos.every(info =>
+        targetIndexInfos.every(
+          targetInfo =>
+            tsutils.isTypeFlagSet(info.keyType, ts.TypeFlags.ESSymbolLike) !==
+              tsutils.isTypeFlagSet(
+                targetInfo.keyType,
+                ts.TypeFlags.ESSymbolLike,
+              ) ||
+            hasSameReadonlyForPropertyTypes(
+              info.type,
+              targetInfo.type,
+              checker,
+              seen,
+              depth + 1,
+              state,
+            ),
+        ),
+      ) &&
+      props.every(prop => {
+        const targetProp = target.getProperty(prop.name);
+        if (targetProp == null) {
+          return true;
+        }
+        return (
+          isPropertyReadonly(type, prop, checker) ===
+            isPropertyReadonly(target, targetProp, checker) &&
+          hasSameReadonlyForPropertyTypes(
+            checker.getTypeOfSymbol(prop),
+            checker.getTypeOfSymbol(targetProp),
+            checker,
+            seen,
+            depth + 1,
+            state,
+          )
+        );
+      })
+    );
+  } finally {
+    seenForType.delete(target);
+  }
 }
 
 function haveSameObjectShape(
   a: ts.Type,
   b: ts.Type,
   checker: ts.TypeChecker,
-  seen = new Map<ts.Type, Set<ts.Type>>(),
+  container: 'intersection' | 'union',
+  seen: Map<ts.Type, Set<ts.Type>>,
+  depth: number,
+  state: ShapeBudget,
 ): boolean {
   if (a === b) {
     return true;
@@ -318,69 +645,135 @@ function haveSameObjectShape(
   if (seenForA?.has(b)) {
     return true;
   }
+  if (depth > maximumDepth || !consumeShapeStep(state)) {
+    return false;
+  }
   if (!seenForA) {
     seenForA = new Set();
     seen.set(a, seenForA);
   }
   seenForA.add(b);
+  try {
+    const aIsArray = checker.isArrayType(a);
+    const bIsArray = checker.isArrayType(b);
+    if (aIsArray || bIsArray) {
+      if (
+        container === 'intersection' ||
+        !aIsArray ||
+        !bIsArray ||
+        a.target !== b.target
+      ) {
+        return false;
+      }
+      const [aElement] = checker.getTypeArguments(a);
+      const [bElement] = checker.getTypeArguments(b);
+      return haveSamePropertyTypeShape(
+        aElement,
+        bElement,
+        checker,
+        container,
+        seen,
+        depth + 1,
+        state,
+      );
+    }
 
-  const aIsArray = checker.isArrayType(a);
-  const bIsArray = checker.isArrayType(b);
-  if (aIsArray || bIsArray) {
-    if (!aIsArray || !bIsArray) {
+    const aIsTuple = checker.isTupleType(a);
+    const bIsTuple = checker.isTupleType(b);
+    if (aIsTuple || bIsTuple) {
+      if (
+        container === 'intersection' ||
+        !aIsTuple ||
+        !bIsTuple ||
+        a.target.readonly !== b.target.readonly ||
+        a.target.elementFlags.length !== b.target.elementFlags.length ||
+        a.target.elementFlags.some(
+          (flag, index) => flag !== b.target.elementFlags[index],
+        )
+      ) {
+        return false;
+      }
+      const aElements = checker.getTypeArguments(a);
+      const bElements = checker.getTypeArguments(b);
+      state.steps += Math.floor(aElements.length / 32);
+      return aElements.every((aElement, index) =>
+        haveSamePropertyTypeShape(
+          aElement,
+          bElements[index],
+          checker,
+          container,
+          seen,
+          depth + 1,
+          state,
+        ),
+      );
+    }
+
+    const aProps = a.getProperties();
+    if (
+      aProps.length !== b.getProperties().length ||
+      !consumeShapeStep(state, Math.ceil(aProps.length / 32))
+    ) {
       return false;
     }
-    const [aElement] = checker.getTypeArguments(a);
-    const [bElement] = checker.getTypeArguments(b);
-    return haveSamePropertyTypeShape(aElement, bElement, checker, seen);
-  }
-
-  const aIsTuple = checker.isTupleType(a);
-  const bIsTuple = checker.isTupleType(b);
-  if (aIsTuple || bIsTuple) {
-    if (!aIsTuple || !bIsTuple) {
-      return false;
-    }
-    const aElements = checker.getTypeArguments(a);
-    const bElements = checker.getTypeArguments(b);
-    return (
-      aElements.length === bElements.length &&
-      aElements.every((aElement, index) =>
-        haveSamePropertyTypeShape(aElement, bElements[index], checker, seen),
-      )
-    );
-  }
-
-  const aProps = a.getProperties();
-  const aIndexInfos = checker.getIndexInfosOfType(a);
-  const bIndexInfos = checker.getIndexInfosOfType(b);
-  return (
-    aProps.length === b.getProperties().length &&
-    aIndexInfos.length === bIndexInfos.length &&
-    aIndexInfos.every(aInfo =>
-      bIndexInfos.some(
-        bInfo =>
-          aInfo.keyType === bInfo.keyType &&
-          aInfo.isReadonly === bInfo.isReadonly &&
-          haveSamePropertyTypeShape(aInfo.type, bInfo.type, checker, seen),
-      ),
-    ) &&
-    aProps.every(aProp => {
+    const propPairs: [ts.Symbol, ts.Symbol][] = [];
+    for (const aProp of aProps) {
       const bProp = b.getProperty(aProp.name);
-      return (
-        bProp != null &&
-        tsutils.isSymbolFlagSet(aProp, ts.SymbolFlags.Optional) ===
-          tsutils.isSymbolFlagSet(bProp, ts.SymbolFlags.Optional) &&
-        tsutils.isPropertyReadonlyInType(a, aProp.escapedName, checker) ===
-          tsutils.isPropertyReadonlyInType(b, bProp.escapedName, checker) &&
+      if (
+        bProp == null ||
+        tsutils.isSymbolFlagSet(aProp, ts.SymbolFlags.Optional) !==
+          tsutils.isSymbolFlagSet(bProp, ts.SymbolFlags.Optional) ||
+        isPropertyReadonly(a, aProp, checker) !==
+          isPropertyReadonly(b, bProp, checker)
+      ) {
+        return false;
+      }
+      propPairs.push([aProp, bProp]);
+    }
+    const aIndexInfos = checker.getIndexInfosOfType(a);
+    const bIndexInfos = checker.getIndexInfosOfType(b);
+    return (
+      aIndexInfos.length === bIndexInfos.length &&
+      aIndexInfos.every(aInfo =>
+        bIndexInfos.some(
+          bInfo =>
+            aInfo.keyType === bInfo.keyType &&
+            aInfo.isReadonly === bInfo.isReadonly &&
+            haveSamePropertyTypeShape(
+              aInfo.type,
+              bInfo.type,
+              checker,
+              container,
+              seen,
+              depth + 1,
+              state,
+            ),
+        ),
+      ) &&
+      propPairs.every(([aProp, bProp]) =>
         haveSamePropertyTypeShape(
           checker.getTypeOfSymbol(aProp),
           checker.getTypeOfSymbol(bProp),
           checker,
+          container,
           seen,
-        )
-      );
-    })
+          depth + 1,
+          state,
+        ),
+      )
+    );
+  } finally {
+    seenForA.delete(b);
+  }
+}
+
+function hasAnonymousTypeNode(
+  node: TSESTree.TSIntersectionType | TSESTree.TSUnionType,
+): boolean {
+  return node.types.some(typeNode =>
+    typeNode.type === node.type
+      ? hasAnonymousTypeNode(typeNode)
+      : anonymousTypeNodes.has(typeNode.type),
   );
 }
 
@@ -413,6 +806,11 @@ export default createRule({
       'strictNullChecks',
     );
     const typesCache = new Map<TSESTree.TypeNode, TypeFlagsWithName[]>();
+    const assignabilityWeightCache = new Map<ts.Type, number>();
+    const reportedArrayOrTupleTypes = new Map<
+      TSESTree.TSUnionType,
+      Set<ts.Type>
+    >();
 
     function getTypeNodeTypePartFlags(
       typeNode: TSESTree.TypeNode,
@@ -475,55 +873,267 @@ export default createRule({
     ): void {
       if (
         !isStrictNullChecks ||
-        !node.types.some(typeNode => anonymousTypeNodes.has(typeNode.type))
+        node.parent.type === node.type ||
+        !hasAnonymousTypeNode(node)
       ) {
         return;
       }
 
-      const types = node.types.map(typeNode =>
+      const typeNodes: TSESTree.TypeNode[] = [];
+      const reportedTypes = new Set<ts.Type>();
+      const collect = (
+        current: TSESTree.TSIntersectionType | TSESTree.TSUnionType,
+      ): void => {
+        if (current.type === AST_NODE_TYPES.TSUnionType) {
+          const reported = reportedArrayOrTupleTypes.get(current);
+          if (reported) {
+            for (const type of reported) {
+              reportedTypes.add(type);
+            }
+          }
+        }
+        for (const typeNode of current.types) {
+          if (typeNode.type === current.type) {
+            collect(typeNode);
+          } else {
+            typeNodes.push(typeNode);
+          }
+        }
+      };
+      collect(node);
+
+      const anonymousCount = typeNodes.filter(typeNode =>
+        anonymousTypeNodes.has(typeNode.type),
+      ).length;
+      if (anonymousCount * (typeNodes.length - 1) > maximumObjectComparisons) {
+        return;
+      }
+
+      const types = typeNodes.map(typeNode =>
         services.getTypeAtLocation(typeNode),
       );
-      const isIgnored = types.map(type =>
-        isIgnoredByAssignability(type, checker),
+      const expandedConstituentCount = types.reduce(
+        (count, type) =>
+          count +
+          (container === 'union'
+            ? tsutils.unionConstituents(type).length
+            : tsutils
+                .unionConstituents(type)
+                .reduce(
+                  (sum, branch) =>
+                    sum + tsutils.intersectionConstituents(branch).length,
+                  0,
+                )),
+        0,
       );
+      if (
+        anonymousCount * (expandedConstituentCount - 1) >
+        maximumObjectComparisons
+      ) {
+        return;
+      }
 
-      node.types.forEach((typeNode, i) => {
+      let totalShapeSteps = 0;
+      const chargedWeights = new Set<ts.Type>();
+      const chargedShallow = new Set<ts.Type>();
+      const getPropsWithBudget = (type: ts.Type): ts.Symbol[] => {
+        const props = type.getProperties();
+        if (!chargedShallow.has(type)) {
+          chargedShallow.add(type);
+          totalShapeSteps += Math.max(
+            0,
+            Math.min(maximumShapeSteps, Math.ceil(props.length / 32)) - 2,
+          );
+        }
+        return props;
+      };
+      const hasMatchingTopLevelProps = (a: ts.Type, b: ts.Type): boolean => {
+        if (
+          checker.isArrayType(a) ||
+          checker.isArrayType(b) ||
+          checker.isTupleType(a) ||
+          checker.isTupleType(b)
+        ) {
+          return true;
+        }
+        const aProps = getPropsWithBudget(a);
+        const bProps = getPropsWithBudget(b);
+        if (aProps.length !== bProps.length) {
+          return false;
+        }
+        let checked = 0;
+        const matched = aProps.every(aProp => {
+          checked++;
+          const bProp = b.getProperty(aProp.name);
+          return (
+            bProp != null &&
+            tsutils.isSymbolFlagSet(aProp, ts.SymbolFlags.Optional) ===
+              tsutils.isSymbolFlagSet(bProp, ts.SymbolFlags.Optional)
+          );
+        });
+        totalShapeSteps += Math.floor(checked / 32);
+        return matched;
+      };
+      const getWeight = (type: ts.Type): number => {
+        let weight = assignabilityWeightCache.get(type);
+        if (weight == null) {
+          weight = getAssignabilityWeight(type, checker);
+          assignabilityWeightCache.set(type, weight);
+        }
+        if (!chargedWeights.has(type)) {
+          chargedWeights.add(type);
+          totalShapeSteps += Math.max(0, Math.abs(weight) - 2);
+        }
+        return weight;
+      };
+      const createShapeBudget = (): ShapeBudget => ({
+        limit: Math.min(
+          maximumShapeSteps,
+          maximumObjectComparisons - totalShapeSteps,
+        ),
+        steps: 0,
+      });
+      const isOverriddenByPart = (
+        type: ts.Type,
+        part: ts.Type,
+        shapeContainer: 'intersection' | 'union',
+      ): boolean => {
+        if (
+          totalShapeSteps >= maximumObjectComparisons ||
+          !isObjectLikeType(part) ||
+          !hasMatchingTopLevelProps(type, part) ||
+          totalShapeSteps >= maximumObjectComparisons
+        ) {
+          return false;
+        }
+        const typeWeight = getWeight(type);
+        if (typeWeight < 0 || totalShapeSteps >= maximumObjectComparisons) {
+          return false;
+        }
+        const partWeight = getWeight(part);
+        if (partWeight < 0) {
+          return false;
+        }
+        totalShapeSteps += Math.max(0, Math.max(typeWeight, partWeight) - 2);
+        const [narrower, wider] =
+          shapeContainer === 'union' ? [type, part] : [part, type];
+        if (
+          !checker.isTypeAssignableTo(narrower, wider) ||
+          checker.isTypeAssignableTo(wider, narrower)
+        ) {
+          return false;
+        }
+        const state = createShapeBudget();
+        const result = haveSameObjectShape(
+          type,
+          part,
+          checker,
+          shapeContainer,
+          new Map(),
+          0,
+          state,
+        );
+        totalShapeSteps += state.steps;
+        return result;
+      };
+      let cachedNodeType: ts.Type | undefined;
+      const checkIntersectionReadonly = (
+        type: ts.Type,
+        selfIndex: number,
+      ): boolean => {
+        const typeCost = 1 + Math.ceil(type.getProperties().length / 32);
+        const initialLimit = createShapeBudget().limit;
+        let unionBranchProduct = 1;
+        const siblingCandidates: ts.Type[] = [];
+        const allParts: ts.Type[] = [];
+        for (let j = 0; j < types.length; j++) {
+          const branches = tsutils.unionConstituents(types[j]);
+          unionBranchProduct *= branches.length;
+          for (const branch of branches) {
+            const parts = tsutils.intersectionConstituents(branch);
+            if (j !== selfIndex) {
+              if (parts.length > 1) {
+                siblingCandidates.push(branch);
+              }
+              siblingCandidates.push(...parts);
+            }
+            allParts.push(...parts);
+          }
+          if (
+            (unionBranchProduct + siblingCandidates.length) * typeCost >
+            initialLimit
+          ) {
+            return false;
+          }
+        }
+        let intersectionWeight = 0;
+        for (const part of allParts) {
+          const weight = getWeight(part);
+          intersectionWeight += Math.max(0, Math.abs(weight) - 2);
+          if (
+            Math.max(totalShapeSteps, intersectionWeight) >=
+            maximumObjectComparisons
+          ) {
+            return false;
+          }
+        }
+        const state = createShapeBudget();
+        if (
+          (unionBranchProduct + siblingCandidates.length) * typeCost >
+          state.limit
+        ) {
+          return false;
+        }
+        const seen = new Map<ts.Type, Set<ts.Type>>();
+        const siblingsConsistent = siblingCandidates.every(candidate =>
+          hasSameReadonlyForProps(type, candidate, checker, seen, 0, state),
+        );
+        if (!siblingsConsistent) {
+          totalShapeSteps += state.steps;
+          return false;
+        }
+        cachedNodeType ??= services.getTypeAtLocation(node);
+        const result = tsutils
+          .unionConstituents(cachedNodeType)
+          .every(candidate =>
+            hasSameReadonlyForProps(type, candidate, checker, seen, 0, state),
+          );
+        totalShapeSteps += state.steps;
+        return result;
+      };
+
+      typeNodes.forEach((typeNode, i) => {
         const type = types[i];
         if (
           !anonymousTypeNodes.has(typeNode.type) ||
-          !isObjectLikeType(type) ||
-          isIgnored[i]
+          reportedTypes.has(type) ||
+          !isObjectLikeType(type)
         ) {
           return;
         }
 
         const isOverridden = types.some((other, j) => {
-          if (i === j || isIgnored[j]) {
+          if (i === j) {
             return false;
           }
-          const otherParts = other.isUnion() ? other.types : [other];
           if (container === 'union') {
-            return otherParts.some(
-              part =>
-                isObjectLikeType(part) &&
-                haveSameObjectShape(type, part, checker) &&
-                checker.isTypeAssignableTo(type, part) &&
-                !checker.isTypeAssignableTo(part, type),
-            );
+            return tsutils
+              .unionConstituents(other)
+              .some(part => isOverriddenByPart(type, part, 'union'));
           }
-          return (
-            otherParts.some(isObjectLikeType) &&
-            otherParts.every(
-              part =>
-                !isObjectLikeType(part) ||
-                haveSameObjectShape(type, part, checker),
-            ) &&
-            checker.isTypeAssignableTo(other, type) &&
-            !checker.isTypeAssignableTo(type, other)
-          );
+          return tsutils
+            .unionConstituents(other)
+            .every(branch =>
+              tsutils
+                .intersectionConstituents(branch)
+                .some(part => isOverriddenByPart(type, part, 'intersection')),
+            );
         });
 
-        if (isOverridden) {
+        if (
+          isOverridden &&
+          (container === 'union' || checkIntersectionReadonly(type, i))
+        ) {
           context.report({
             node: typeNode,
             messageId: 'overridden',
@@ -540,7 +1150,7 @@ export default createRule({
      */
     function checkArrayAndTupleTypes(
       node: TSESTree.TSIntersectionType | TSESTree.TSUnionType,
-    ): void {
+    ): Set<ts.Type> {
       const isUnion = node.type === AST_NODE_TYPES.TSUnionType;
       const arrays: TypeNodeWithType[] = [];
       const tuples: TypeNodeWithType[] = [];
@@ -561,6 +1171,7 @@ export default createRule({
       }
 
       const overridden = new Map<TSESTree.TypeNode, Set<string>>();
+      const reportedTypes = new Set<ts.Type>();
 
       for (const tuple of tuples) {
         for (const array of arrays) {
@@ -574,6 +1185,7 @@ export default createRule({
               .every(element => element === arrayElement)
           ) {
             const { type, typeNode } = isUnion ? tuple : array;
+            reportedTypes.add(type);
             const typeNames = overridden.get(typeNode) ?? new Set();
             typeNames.add(checker.typeToString(type));
             overridden.set(typeNode, typeNames);
@@ -591,6 +1203,8 @@ export default createRule({
           },
         });
       }
+
+      return reportedTypes;
     }
 
     return defineRuleListener({
@@ -733,9 +1347,12 @@ export default createRule({
         }
       },
       'TSUnionType:exit'(node): void {
-        checkObjectTypeAssignability(node, 'union');
         if (!isInTypeParameterConstraint(node)) {
-          checkArrayAndTupleTypes(node);
+          const reportedTypes = checkArrayAndTupleTypes(node);
+          if (reportedTypes.size > 0) {
+            reportedArrayOrTupleTypes.set(node, reportedTypes);
+          }
+          checkObjectTypeAssignability(node, 'union');
         }
         const seenLiteralTypes = new Map<
           PrimitiveTypeFlag,

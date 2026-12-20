@@ -333,6 +333,483 @@ interface B {
 }
 type T = B[] | [A];
     `,
+    `
+interface Box<T> {
+  value: T;
+  next: Box<T[]>;
+}
+type T = { a: Box<1> } | string;
+type U = { a: Box<1> } | { a: Box<number> };
+    `,
+    `
+interface X {
+  p: 1;
+  q: 1;
+}
+interface X2 {
+  p: 1;
+}
+interface Y {
+  p: 1;
+}
+interface Y2 {
+  p: number;
+  q: number;
+}
+type T = { a: X | Y; b: X } | { a: X2 | Y2; b: X2 };
+    `,
+    "declare function f<T extends { a: 'x' } | { a: string }>(v: T): T;",
+    'type T = string[] & (string | number)[];',
+    "type T = string[] & 'a'[];",
+    "type T = { a: string[] } & { a: 'a'[] };",
+    'type T = [1, 2] & [number, number];',
+    'type T = { a: [1, 2] } & { a: [number, number] };',
+    'type T = { a: 1; b: 1 } & ({ a: number } & { b: number });',
+    'type T = { p: { x: 1 } | { x: 2 } } | { p: { x: number } | { y: number } };',
+    'type T = [string, string] | [string, ...string[]];',
+    'type T = [string] | [string?];',
+    'type T = string[] | readonly string[];',
+    'type T = [string] | readonly [string];',
+    'type T = { a: string[] } | { a: readonly string[] };',
+    'type T = { get a(): 1; set a(v: string | number) } & { a: number };',
+    'type T = { get a(): 1; set a(v: any) } | { a: number };',
+    'type T = { x: string & { a: 1; b: 1 } } | { x: string & { a: 1 } };',
+    `
+type UserId = string & { __brand: 'u' };
+type T = { id: UserId } | { id: string };
+    `,
+    'type T = ({ a: any } & { b: 1 }) | { a: string; b: number };',
+    'type T = ({ a: number } & { a: string }) | { a: boolean };',
+    'type T = ({ a: { b: number } } & { a: { b: string } }) | { a: { b: boolean } };',
+    `
+type T = { x: { readonly a: number } & { a: number } } & {
+  x: { readonly a: 1 };
+};
+    `,
+    `
+type T =
+  { x: { readonly a: 1 } } | { x: { readonly a: number } & { a: number } };
+    `,
+    'type T = { a: { b: 1 } } | { a: { b: number } | { c: number } };',
+    `
+type T =
+  | { x: { readonly a: 1 } | { a: 's' } }
+  | { x: { a: number } | { readonly a: string } };
+    `,
+    `
+type T = { x: { readonly a: 1 } | { a: 's' } } & {
+  x: { a: number } | { readonly a: string };
+};
+    `,
+    'type T = { x: { length: 3 } | string } | { x: { length: number } };',
+    'type T = { x: { length: 3 } | string } & { x: { length: number } };',
+    'type T = { x: { length: 3 } | string } | { x: { length: number } | number };',
+    "type T = Pick<{ readonly a: number } & { a: number }, 'a'> | { readonly a: 1 };",
+    'type T = Readonly<{ a: number }> | { a: 1 };',
+    `
+type Src = { readonly a: 1; b: 1 };
+type M = { [K in keyof Src as K extends 'a' ? 'b' : never]: Src[K] };
+type T = { b: number } & M;
+    `,
+    `
+type Src = { readonly a: number; b: number };
+type M = { [K in keyof Src as K extends 'b' ? 'a' : never]: Src[K] };
+type T = { readonly a: 1 } | M;
+    `,
+    `
+type Src = { readonly [k: string]: 1 } | { a: 1; [k: string]: 1 };
+type T = { a: number } & Pick<Src, 'a'>;
+    `,
+    `
+type Base = { readonly a: number } & { a: number };
+interface Sub extends Base {}
+type T = { readonly a: 1 } | Sub;
+    `,
+    `
+type Base = { readonly a: 1 } & Record<'a', 1>;
+interface Sub extends Base {}
+type T = { a: number } & Sub;
+    `,
+    `
+type Base = { a: number } & Pick<{ readonly a: number }, 'a'>;
+interface Sub extends Base {}
+type T = { readonly a: 1 } | Sub;
+    `,
+    `
+type Base = { readonly a: 1 } & Record<'a', 1>;
+type T = { a: number } & Base;
+type U = { readonly a: number } & Base;
+    `,
+    `
+type Base = Readonly<{ a: 1 }> & Record<'a', 1>;
+type T = { readonly a: number } & Base;
+    `,
+    `
+type Base = { readonly a: 1 } & Record<'a', 1>;
+type T = { x: { readonly a: number } } & { x: Base };
+    `,
+    `
+type S = { readonly a: number };
+type T = { x: S; y: S } & { x: { readonly a: 1 }; y: { readonly a: 1 } } & {
+  x: { readonly a: 1 };
+  y: Record<'a', 1>;
+};
+    `,
+    `
+type T = { x: { a: number } } & { x: Record<'a', 1> } & {
+  x: { readonly a: 1 } | { b: 2 };
+};
+    `,
+    `
+type T = { [k: string]: { readonly a: number } } & {
+  [k: string]: { readonly a: 1 };
+} & { [k: string]: Record<'a', 1> };
+    `,
+    `
+type T = { [k: \`a\${string}\`]: { readonly a: number } } & {
+  [k: \`a\${string}\`]: { readonly a: 1 };
+} & { [k: \`ab\${string}\`]: Record<'a', 1> };
+    `,
+    'type T = { p: { x: number } | { y: number } } & { p: { x: 1 } | { y: 1 } };',
+    'type T = { a: { x: number } | string } & { a: { x: 1 } };',
+    `
+class Base {
+  protected x = 1;
+}
+class Sub extends Base {
+  public x = 1;
+}
+type T = { a: Sub } | { a: Base };
+    `,
+    `
+type D = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+type Wide = \`\${D}\${D}\`;
+type T =
+  | { a: Wide; k: 0 }
+  | { a: Wide; k: 1 }
+  | { a: Wide; k: 2 }
+  | { a: Wide; k: 3 }
+  | { a: Wide; k: 4 }
+  | { a: Wide; k: 5 }
+  | { a: Wide; k: 6 }
+  | { a: Wide; k: 7 }
+  | { a: Wide; k: 8 }
+  | { a: Wide; k: 9 }
+  | { a: Wide; k: 10 }
+  | { a: Wide; k: 11 };
+    `,
+    `
+type D = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+type Huge = \`\${D}\${D}\${D}\`;
+interface S0 {
+  x0: Huge;
+}
+interface S1 {
+  x1: Huge;
+}
+interface S2 {
+  x2: Huge;
+}
+interface S3 {
+  x3: Huge;
+}
+interface S4 {
+  x4: Huge;
+}
+interface S5 {
+  x5: Huge;
+}
+interface S6 {
+  x6: Huge;
+}
+interface S7 {
+  x7: Huge;
+}
+interface S8 {
+  x8: Huge;
+}
+interface S9 {
+  x9: Huge;
+}
+interface S10 {
+  x10: Huge;
+}
+type T = { a: number } & { a: 1 } & S0 &
+  S1 &
+  S2 &
+  S3 &
+  S4 &
+  S5 &
+  S6 &
+  S7 &
+  S8 &
+  S9 &
+  S10;
+type U = { a: number } & { a: 1 } & S0 &
+  S1 &
+  S2 &
+  S3 &
+  S4 &
+  S5 &
+  S6 &
+  S7 &
+  S8 &
+  S9 &
+  S10;
+type V = { a: number } & { a: 1 } & S0 &
+  S1 &
+  S2 &
+  S3 &
+  S4 &
+  S5 &
+  S6 &
+  S7 &
+  S8 &
+  S9;
+    `,
+    `
+type D = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+type BigKeys = \`\${D}\${D}\${D}\`;
+interface CW0 {
+  (): void;
+  a: Record<BigKeys, number>;
+}
+interface CW1 {
+  (): void;
+  a: Record<BigKeys, number>;
+}
+interface CW2 {
+  (): void;
+  a: Record<BigKeys, number>;
+}
+interface CW3 {
+  (): void;
+  a: Record<BigKeys, number>;
+}
+interface CW4 {
+  (): void;
+  a: Record<BigKeys, number>;
+}
+interface CW5 {
+  (): void;
+  a: Record<BigKeys, number>;
+}
+interface CW6 {
+  (): void;
+  a: Record<BigKeys, number>;
+}
+type T = { a: { y: string | number } } & { a: { y: string } } & CW0 &
+  CW1 &
+  CW2 &
+  CW3 &
+  CW4 &
+  CW5 &
+  CW6;
+    `,
+    `
+type T = { a: number } & { a: 1 } & ({ b0: 0 } | { b0: 1 }) &
+  ({ b1: 0 } | { b1: 1 }) &
+  ({ b2: 0 } | { b2: 1 }) &
+  ({ b3: 0 } | { b3: 1 }) &
+  ({ b4: 0 } | { b4: 1 }) &
+  ({ b5: 0 } | { b5: 1 }) &
+  ({ b6: 0 } | { b6: 1 });
+    `,
+    `
+type T = { a: number } & { a: 1 } & ({ b0: 0 } | { b0: 1 }) &
+  ({ b1: 0 } | { b1: 1 }) &
+  ({ b2: 0 } | { b2: 1 }) &
+  ({ b3: 0 } | { b3: 1 }) &
+  ({ b4: 0 } | { b4: 1 }) &
+  ({ b5: 0 } | { b5: 1 }) &
+  ({ b6: 0 } | { b6: 1 }) &
+  ({ b7: 0 } | { b7: 1 });
+    `,
+    `
+type Digit = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+type Expanded = \`\${Digit}\${Digit}\${Digit}\`;
+type T = Expanded | { a: 1 } | { a: 2 } | { a: number };
+    `,
+    `
+type T =
+  | { a: 0 }
+  | { a: 1 }
+  | { a: 2 }
+  | { a: 3 }
+  | { a: 4 }
+  | { a: 5 }
+  | { a: 6 }
+  | { a: 7 }
+  | { a: 8 }
+  | { a: 9 }
+  | { a: 10 }
+  | { a: 11 }
+  | { a: 12 }
+  | { a: 13 }
+  | { a: 14 }
+  | { a: 15 }
+  | { a: 16 }
+  | { a: 17 }
+  | { a: 18 }
+  | { a: 19 }
+  | { a: 20 }
+  | { a: 21 }
+  | { a: 22 }
+  | { a: 23 }
+  | { a: 24 }
+  | { a: 25 }
+  | { a: 26 }
+  | { a: 27 }
+  | { a: 28 }
+  | { a: 29 }
+  | { a: 30 }
+  | { a: 31 }
+  | { a: 32 }
+  | { a: 33 }
+  | { a: 34 }
+  | { a: 35 }
+  | { a: 36 }
+  | { a: 37 }
+  | { a: 38 }
+  | { a: 39 }
+  | { a: 40 }
+  | { a: 41 }
+  | { a: 42 }
+  | { a: 43 }
+  | { a: 44 }
+  | { a: 45 }
+  | { a: number };
+    `,
+    `
+interface E4<T> {
+  x: T;
+}
+interface E3<T> {
+  a: E4<[T, 0]>;
+  b: E4<[T, 1]>;
+  c: E4<[T, 2]>;
+  d: E4<[T, 3]>;
+}
+interface E2<T> {
+  a: E3<[T, 0]>;
+  b: E3<[T, 1]>;
+  c: E3<[T, 2]>;
+  d: E3<[T, 3]>;
+}
+interface E1<T> {
+  a: E2<[T, 0]>;
+  b: E2<[T, 1]>;
+  c: E2<[T, 2]>;
+  d: E2<[T, 3]>;
+}
+interface E0<T> {
+  a: E1<[T, 0]>;
+  b: E1<[T, 1]>;
+  c: E1<[T, 2]>;
+  d: E1<[T, 3]>;
+}
+type T = { p: E0<1> } | { p: E0<number> };
+    `,
+    `
+interface A0 {
+  next: A1;
+  v: 1;
+}
+interface A1 {
+  next: A2;
+  v: 1;
+}
+interface A2 {
+  next: A3;
+  v: 1;
+}
+interface A3 {
+  next: A0;
+  v: 1;
+}
+interface B0 {
+  next: B1;
+  v: number;
+}
+interface B1 {
+  next: B2;
+  v: number;
+}
+interface B2 {
+  next: B3;
+  v: number;
+}
+interface B3 {
+  next: B4;
+  v: number;
+}
+interface B4 {
+  next: B0;
+  v: number;
+}
+type T = { p: A0 } | { p: B0 };
+    `,
+    `
+interface D0 {
+  u: 1 | 2;
+  v: 1 | 2;
+}
+interface D1 {
+  a: D0;
+  b: D0;
+  c: D0;
+}
+interface D2 {
+  a: D1;
+  b: D1;
+  c: D1;
+}
+interface D3 {
+  a: D2;
+  b: D2;
+  c: D2;
+}
+interface D4 {
+  a: D3;
+  b: D3;
+  c: D3;
+}
+interface D5 {
+  a: D4;
+  b: D4;
+  c: D4;
+}
+interface E0 {
+  u: number | string;
+  v: number | string;
+}
+interface E1 {
+  a: E0;
+  b: E0;
+  c: E0;
+}
+interface E2 {
+  a: E1;
+  b: E1;
+  c: E1;
+}
+interface E3 {
+  a: E2;
+  b: E2;
+  c: E2;
+}
+interface E4 {
+  a: E3;
+  b: E3;
+  c: E3;
+}
+interface E5 {
+  a: E4;
+  b: E4;
+  c: E4;
+}
+type T = { p: D5 } | { p: E5 };
+    `,
   ],
 
   invalid: [
@@ -1496,19 +1973,6 @@ type T = Narrow & { a: number };
       ],
     },
     {
-      code: 'type T = string[] & (string | number)[];',
-      errors: [
-        {
-          column: 21,
-          data: { container: 'intersection', typeName: '(string | number)[]' },
-          endColumn: 40,
-          endLine: 1,
-          line: 1,
-          messageId: 'overridden',
-        },
-      ],
-    },
-    {
       code: 'type T = [1, 2] | [number, number];',
       errors: [
         {
@@ -1522,12 +1986,12 @@ type T = Narrow & { a: number };
       ],
     },
     {
-      code: 'type T = [1, 2] & [number, number];',
+      code: 'type T = string[] | [string] | [string | number];',
       errors: [
         {
-          column: 19,
-          data: { container: 'intersection', typeName: '[number, number]' },
-          endColumn: 35,
+          column: 21,
+          data: { container: 'union', typeName: '[string]' },
+          endColumn: 29,
           endLine: 1,
           line: 1,
           messageId: 'overridden',
@@ -1548,22 +2012,6 @@ type T = Narrow & { a: number };
       ],
     },
     {
-      code: 'type T = { a: 1; b: 1 } & ({ a: number } & { b: number });',
-      errors: [
-        {
-          column: 28,
-          data: {
-            container: 'intersection',
-            typeName: '{ a: number; } & { b: number; }',
-          },
-          endColumn: 57,
-          endLine: 1,
-          line: 1,
-          messageId: 'overridden',
-        },
-      ],
-    },
-    {
       code: 'type Nested = { a: 1 } | ({ a: number } | { b: 1 });',
       errors: [
         {
@@ -1577,12 +2025,12 @@ type T = Narrow & { a: number };
       ],
     },
     {
-      code: "type T = ({ a: string; b: number } | { a: string }) | { a: 'foo' };",
+      code: 'type T = { a: 1 } | ({ a: number } | (() => void));',
       errors: [
         {
-          column: 55,
-          data: { container: 'union', typeName: '{ a: "foo"; }' },
-          endColumn: 67,
+          column: 10,
+          data: { container: 'union', typeName: '{ a: 1; }' },
+          endColumn: 18,
           endLine: 1,
           line: 1,
           messageId: 'overridden',
@@ -1590,12 +2038,70 @@ type T = Narrow & { a: number };
       ],
     },
     {
-      code: 'type NestedSameShape = { a: { b: 1 } } | { a: { b: number } };',
+      code: `
+type Alias = { a: number } | (() => void);
+type T = { a: 1 } | Alias;
+      `,
       errors: [
         {
-          column: 24,
-          data: { container: 'union', typeName: '{ a: { b: 1; }; }' },
-          endColumn: 39,
+          column: 10,
+          data: { container: 'union', typeName: '{ a: 1; }' },
+          endColumn: 18,
+          endLine: 3,
+          line: 3,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type T = { a: number } & ({ a: 1 } & { b: 1 });',
+      errors: [
+        {
+          column: 10,
+          data: { container: 'intersection', typeName: '{ a: number; }' },
+          endColumn: 23,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type T = ({ a: number } & { b: 1 }) & { a: 1 };',
+      errors: [
+        {
+          column: 11,
+          data: { container: 'intersection', typeName: '{ a: number; }' },
+          endColumn: 24,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: `
+type Alias = { a: 1 } & { b: 1 };
+type T = { a: number } & Alias;
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { container: 'intersection', typeName: '{ a: number; }' },
+          endColumn: 23,
+          endLine: 3,
+          line: 3,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: "type T = ({ a: string; b: number } | { a: string }) | { a: 'foo' };",
+      errors: [
+        {
+          column: 55,
+          data: { container: 'union', typeName: '{ a: "foo"; }' },
+          endColumn: 67,
           endLine: 1,
           line: 1,
           messageId: 'overridden',
@@ -1621,6 +2127,213 @@ type T = { node: RecursiveA } | { node: RecursiveB };
           endColumn: 30,
           endLine: 10,
           line: 10,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type T = (string[] | [string]) | [string | number];',
+      errors: [
+        {
+          column: 22,
+          data: { container: 'union', typeName: '[string]' },
+          endColumn: 30,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type T = { p: { x: 1 } | { y: 1 } } | { p: { x: number } | { y: number } };',
+      errors: [
+        {
+          column: 10,
+          data: {
+            container: 'union',
+            typeName: '{ p: { x: 1; } | { y: 1; }; }',
+          },
+          endColumn: 36,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: `
+type UserId = string & { __brand: 'u' };
+type T = { id: UserId; a: 1 } | { id: UserId; a: number };
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { container: 'union', typeName: '{ id: UserId; a: 1; }' },
+          endColumn: 30,
+          endLine: 3,
+          line: 3,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: `
+interface Shared {
+  x: number;
+}
+type T = { a: Shared } | { a: Shared | undefined };
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { container: 'union', typeName: '{ a: Shared; }' },
+          endColumn: 23,
+          endLine: 5,
+          line: 5,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: "type T = { a: 1 } | Record<'a', number>;",
+      errors: [
+        {
+          column: 10,
+          data: { container: 'union', typeName: '{ a: 1; }' },
+          endColumn: 18,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: "type T = { x: { a: 1 } | 'a' } | { x: { a: number } | string };",
+      errors: [
+        {
+          column: 10,
+          data: { container: 'union', typeName: '{ x: "a" | { a: 1; }; }' },
+          endColumn: 31,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: `
+interface Shared {
+  x: number;
+}
+type T = { p: Shared | { y: 1 } } | { p: Shared | { y: number } };
+      `,
+      errors: [
+        {
+          column: 10,
+          data: {
+            container: 'union',
+            typeName: '{ p: Shared | { y: 1; }; }',
+          },
+          endColumn: 34,
+          endLine: 5,
+          line: 5,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: `
+interface Box<T> {
+  a: T;
+}
+type T = { p: Box<1> } | { p: Box<number> };
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { container: 'union', typeName: '{ p: Box<1>; }' },
+          endColumn: 23,
+          endLine: 5,
+          line: 5,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: `
+type Rec = { [K in keyof Rec]: 1 } & { a: 1 };
+type T = { a: number } & Rec;
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { container: 'intersection', typeName: '{ a: number; }' },
+          endColumn: 23,
+          endLine: 3,
+          line: 3,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: `
+interface RecursiveA {
+  next?: RecursiveA;
+  value: 1;
+}
+interface RecursiveB {
+  next?: RecursiveB;
+  value: number;
+}
+type T = { node: RecursiveA } & { node: RecursiveB };
+      `,
+      errors: [
+        {
+          column: 33,
+          data: {
+            container: 'intersection',
+            typeName: '{ node: RecursiveB; }',
+          },
+          endColumn: 53,
+          endLine: 10,
+          line: 10,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type T = { [k: string]: number } & { [k: string]: 1 } & { [k: symbol]: string };',
+      errors: [
+        {
+          column: 10,
+          data: {
+            container: 'intersection',
+            typeName: '{ [k: string]: number; }',
+          },
+          endColumn: 33,
+          endLine: 1,
+          line: 1,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: `
+interface Shared {
+  x: number;
+}
+type T = { a: Shared; b: number } & { a: Shared; b: 1 };
+      `,
+      errors: [
+        {
+          column: 10,
+          data: {
+            container: 'intersection',
+            typeName: '{ a: Shared; b: number; }',
+          },
+          endColumn: 34,
+          endLine: 5,
+          line: 5,
           messageId: 'overridden',
         },
       ],
