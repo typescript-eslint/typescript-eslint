@@ -26,10 +26,8 @@ export type MessageIds =
  * returned) with a "binding" (the type that receives it). `incoming` means the
  * `any` is in the value; walking a callback's parameters flips that.
  * A "leak" is an `any` that lands in a spot typed to reject it, found at some
- * "depth" of the walk (0 when the parameter itself receives it). A "position"
- * indexes a parameter list, where 0 is `this`. A "target" signature is what a
- * function is called with, the "source" is the function being checked, and a
- * "site" is the node the function flows into.
+ * "depth" of the walk (0 when the parameter itself receives it). A "target"
+ * list is the parameter list that a function is called with.
  */
 
 type FunctionLiteral =
@@ -382,13 +380,13 @@ export default createRule<[], MessageIds>({
       );
     }
 
-    function findPairsFlow(
+    function findPairsLeak(
       pairs: Iterable<Pair>,
       incoming: boolean,
       state: WalkState,
     ): number | undefined {
       for (const { binding, flipped = false, value } of pairs) {
-        const depth = findAnyFlow(value, binding, incoming !== flipped, state);
+        const depth = findLeak(value, binding, incoming !== flipped, state);
         if (depth != null) {
           return depth;
         }
@@ -397,13 +395,14 @@ export default createRule<[], MessageIds>({
     }
 
     /**
-     * Finds where an `any` that comes from the provided side would be stored
-     * in a narrower spot when a value of type `value` is stored in a binding
-     * of type `binding`. Unresolved (error) types are skipped, not read as `any`.
+     * Finds a leak: where an `any` that comes from the provided side would be
+     * stored in a narrower spot when a value of type `value` is stored in a
+     * binding of type `binding`. Unresolved (error) types are skipped, not
+     * read as `any`.
      * @returns The depth of the first such spot, if any (0 when `value`
      * itself is the `any`).
      */
-    function findAnyFlow(
+    function findLeak(
       value: ts.Type,
       binding: ts.Type,
       incoming: boolean,
@@ -454,7 +453,7 @@ export default createRule<[], MessageIds>({
           ].flatMap(signature => signature.getTypeParameters() ?? []),
         ]),
       };
-      return findPairsFlow(getPairs(value, binding), incoming, next);
+      return findPairsLeak(getPairs(value, binding), incoming, next);
     }
 
     /**
@@ -477,7 +476,7 @@ export default createRule<[], MessageIds>({
           ? 0
           : undefined;
       }
-      return findPairsFlow(
+      return findPairsLeak(
         pairLists(reaching, isRest ? getRestList(declared) : [declared]),
         true,
         {
@@ -553,11 +552,11 @@ export default createRule<[], MessageIds>({
     /**
      * Gets the parameter lists of target types' signatures, such as a contextual
      * type's or a base class member's.
-     * @param getSource Lazily gets the function's own type, used to pick union members.
+     * @param getFunctionType Lazily gets the function's own type, used to pick union members.
      */
     function getTargetLists(
       targetTypes: readonly ts.Type[],
-      getSource: () => ts.Type,
+      getFunctionType: () => ts.Type,
       kind = ts.SignatureKind.Call,
     ): TypeList[] {
       const signatures = targetTypes.flatMap(targetType => {
@@ -567,7 +566,7 @@ export default createRule<[], MessageIds>({
             member => checker.getSignaturesOfType(member, kind).length > 0,
           );
         // Unlike for object methods, a union with no assignable member keeps all.
-        const assignable = narrowUnion(candidates, getSource);
+        const assignable = narrowUnion(candidates, getFunctionType);
         return (assignable.length ? assignable : candidates).flatMap(member =>
           checker.getSignaturesOfType(member, kind),
         );
@@ -679,13 +678,10 @@ export default createRule<[], MessageIds>({
      */
     function findFunctionValueLeak(
       targetList: TypeList,
-      sourceSignature: ts.Signature,
+      signature: ts.Signature,
     ) {
-      const ownTypeParameters = new Set(sourceSignature.getTypeParameters());
-      const slots = [
-        sourceSignature.thisParameter,
-        ...sourceSignature.getParameters(),
-      ];
+      const ownTypeParameters = new Set(signature.getTypeParameters());
+      const slots = [signature.thisParameter, ...signature.getParameters()];
 
       for (const [position, symbol] of slots.entries()) {
         if (!symbol) {
@@ -712,25 +708,25 @@ export default createRule<[], MessageIds>({
         return;
       }
 
-      const sourceType = checker.getNonNullableType(
+      const functionType = checker.getNonNullableType(
         services.getTypeAtLocation(node),
       );
-      const kind = sourceType.getCallSignatures().length
+      const kind = functionType.getCallSignatures().length
         ? ts.SignatureKind.Call
         : ts.SignatureKind.Construct;
-      const sourceSignatures = checker.getSignaturesOfType(sourceType, kind);
-      if (!sourceSignatures.length) {
+      const signatures = checker.getSignaturesOfType(functionType, kind);
+      if (!signatures.length) {
         return;
       }
 
       for (const targetList of getTargetLists(
         getContextualTypes(site),
-        () => sourceType,
+        () => functionType,
         kind,
       )) {
         // Every overload of the value has to leak.
-        const results = sourceSignatures.map(sourceSignature =>
-          findFunctionValueLeak(targetList, sourceSignature),
+        const results = signatures.map(signature =>
+          findFunctionValueLeak(targetList, signature),
         );
         if (results.every(result => result != null)) {
           reported.add(node);
