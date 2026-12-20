@@ -42,8 +42,6 @@ type FunctionLiteral =
 type TypeList = (ts.Type | undefined)[];
 
 interface Pair {
-  /** The step of the path this pair adds, if any (such as a property). */
-  segment?: string | undefined;
   value: ts.Type;
   binding: ts.Type;
   /** Whether the walk's polarity reverses for this pair's contents. */
@@ -71,7 +69,6 @@ function isRestParameter(parameter: ts.Symbol): boolean {
 function* pairLists(
   values: TypeList,
   bindings: TypeList,
-  getSegment?: (index: number) => string,
   flipped = false,
 ): Generator<Pair> {
   const length = Math.max(values.length, bindings.length);
@@ -79,34 +76,9 @@ function* pairLists(
     const value = values[Math.min(index, values.length - 1)];
     const binding = bindings[Math.min(index, bindings.length - 1)];
     if (value && binding) {
-      yield { binding, flipped, segment: getSegment?.(index), value };
+      yield { binding, flipped, value };
     }
   }
-}
-
-/** Labels a parameter position by the first signature that names it. */
-function getParameterLabel(
-  signatures: readonly ts.Signature[],
-  position: number,
-): string {
-  if (position === 0) {
-    return 'parameter `this`';
-  }
-  for (const signature of signatures) {
-    const parameters = signature.getParameters();
-    // Positions past the end belong to the rest parameter.
-    const declaration = parameters.at(
-      Math.min(position, parameters.length) - 1,
-    )?.valueDeclaration;
-    if (
-      declaration &&
-      ts.isParameter(declaration) &&
-      ts.isIdentifier(declaration.name)
-    ) {
-      return `parameter \`${declaration.name.text}\``;
-    }
-  }
-  return `parameter ${position}`;
 }
 
 const isCallOrNew = ASTUtils.isNodeOfTypes([
@@ -208,9 +180,9 @@ export default createRule<[], MessageIds>({
       suggestAddUnknown: 'Add an explicit `{{type}}` type annotation.',
       suggestUnknown: 'Change the type annotation to `{{type}}`.',
       unsafeFunction:
-        "This function's {{parameter}} is typed as `{{declared}}`, but it can receive an `any` value{{location}}.",
+        'This function has a parameter typed as `{{declared}}`, but it can receive an `any` value.',
       unsafeParameter:
-        'This parameter is typed as `{{declared}}`, but it can receive an `any` value{{location}}.',
+        'This parameter is typed as `{{declared}}`, but it can receive an `any` value.',
     },
     schema: [],
   },
@@ -282,7 +254,6 @@ export default createRule<[], MessageIds>({
         if (valueProperty) {
           yield {
             binding: checker.getTypeOfSymbol(bindingProperty),
-            segment: `property \`${bindingProperty.name}\``,
             value: checker.getTypeOfSymbol(valueProperty),
           };
         }
@@ -295,7 +266,6 @@ export default createRule<[], MessageIds>({
         if (valueInfo) {
           yield {
             binding: bindingInfo.type,
-            segment: 'index signature',
             value: valueInfo.type,
           };
         }
@@ -306,7 +276,7 @@ export default createRule<[], MessageIds>({
       const valueElements = getElementList(value);
       const bindingElements = getElementList(binding);
       if (valueElements && bindingElements) {
-        yield* pairLists(valueElements, bindingElements, () => 'element');
+        yield* pairLists(valueElements, bindingElements);
         return;
       }
       // Types with signatures are not compared member by member: only a single
@@ -321,13 +291,10 @@ export default createRule<[], MessageIds>({
         yield* pairLists(
           getParameterList(bindingSignature),
           getParameterList(valueSignature),
-          position =>
-            getParameterLabel([bindingSignature, valueSignature], position),
           true,
         );
         yield {
           binding: bindingSignature.getReturnType(),
-          segment: 'return value',
           value: valueSignature.getReturnType(),
         };
       } else if (
@@ -418,11 +385,11 @@ export default createRule<[], MessageIds>({
       pairs: Iterable<Pair>,
       incoming: boolean,
       state: WalkState,
-    ): string[] | undefined {
-      for (const { binding, flipped = false, segment, value } of pairs) {
-        const path = findAnyFlow(value, binding, incoming !== flipped, state);
-        if (path) {
-          return segment ? [segment, ...path] : path;
+    ): number | undefined {
+      for (const { binding, flipped = false, value } of pairs) {
+        const depth = findAnyFlow(value, binding, incoming !== flipped, state);
+        if (depth != null) {
+          return depth;
         }
       }
       return undefined;
@@ -440,7 +407,7 @@ export default createRule<[], MessageIds>({
       binding: ts.Type,
       incoming: boolean,
       state: WalkState,
-    ): string[] | undefined {
+    ): number | undefined {
       // Identical types are skipped without spending budget or being marked visited.
       if (
         value === binding ||
@@ -453,7 +420,9 @@ export default createRule<[], MessageIds>({
       }
 
       if (isTypeAnyType(value)) {
-        return incoming && !acceptsAnything(binding, state) ? [] : undefined;
+        return incoming && !acceptsAnything(binding, state)
+          ? state.depth
+          : undefined;
       }
 
       const visited = state.visited[incoming ? 'incoming' : 'outgoing'];
@@ -498,13 +467,13 @@ export default createRule<[], MessageIds>({
       declared: ts.Type | undefined,
       isRest: boolean,
       ownTypeParameters: ReadonlySet<ts.Type>,
-    ): string[] | undefined {
+    ): number | undefined {
       const list = getParameterList(targetSignature);
       const provided = list.slice(Math.min(position, list.length - 1));
       if (!declared) {
         const reaching = isRest ? provided : [provided[0]];
         return reaching.some(type => type != null && isTypeAnyType(type))
-          ? []
+          ? 0
           : undefined;
       }
       return findPairsFlow(
@@ -632,14 +601,6 @@ export default createRule<[], MessageIds>({
       ];
     }
 
-    /** The message data for a leak, with a location such as ` in parameter `x` → return value`. */
-    function describeLeak(declared: ts.Type, path: string[]) {
-      return {
-        declared: checker.typeToString(declared),
-        location: path.length ? ` in ${path.join(' → ')}` : '',
-      };
-    }
-
     function checkDeclaredParameters(
       node: FunctionLiteral,
       signatures: readonly ts.Signature[],
@@ -679,7 +640,7 @@ export default createRule<[], MessageIds>({
         }
         const isRest = declaration.type === AST_NODE_TYPES.RestElement;
         const declared = annotation && services.getTypeFromTypeNode(annotation);
-        const path = signatures
+        const depth = signatures
           .map(signature =>
             findParameterLeak(
               signature,
@@ -690,17 +651,17 @@ export default createRule<[], MessageIds>({
             ),
           )
           .find(leak => leak != null);
-        if (!path) {
+        if (depth == null) {
           return;
         }
         reported.add(param);
         context.report({
           node: param,
           messageId: declared ? 'unsafeParameter' : 'implicitAny',
-          data: declared && describeLeak(declared, path),
-          // An empty path means the parameter itself receives `any`, which
-          // `unknown` fixes; an `any` nested in a type needs a different type.
-          suggest: isFixable && !path.length ? getSuggestions(param) : [],
+          data: declared && { declared: checker.typeToString(declared) },
+          // Only a parameter that itself receives `any` is fixed by `unknown`;
+          // an `any` nested in a type needs a different type.
+          suggest: isFixable && depth === 0 ? getSuggestions(param) : [],
         });
       });
     }
@@ -724,22 +685,15 @@ export default createRule<[], MessageIds>({
           continue;
         }
         const declared = checker.getTypeOfSymbol(symbol);
-        const path = findParameterLeak(
+        const depth = findParameterLeak(
           targetSignature,
           position,
           declared,
           isRestParameter(symbol),
           ownTypeParameters,
         );
-        if (path) {
-          return {
-            ...describeLeak(declared, path),
-            // Reads as "This function's `this` parameter", not "parameter `this`".
-            parameter:
-              position === 0
-                ? '`this` parameter'
-                : getParameterLabel([sourceSignature], position),
-          };
+        if (depth != null) {
+          return { declared: checker.typeToString(declared) };
         }
       }
 

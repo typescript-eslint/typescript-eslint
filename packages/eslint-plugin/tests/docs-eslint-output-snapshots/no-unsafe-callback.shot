@@ -9,7 +9,7 @@ onMessage((data: string) => {
 
 declare function logMessage(data: string): void;
 onMessage(logMessage);
-          ~~~~~~~~~~ This function's parameter `data` is typed as `string`, but it can receive an `any` value.
+          ~~~~~~~~~~ This function has a parameter typed as `string`, but it can receive an `any` value.
 
 Promise.reject(new Error('Oops')).catch((error: Error) => {
                                          ~~~~~~~~~~~~ This parameter is typed as `Error`, but it can receive an `any` value.
@@ -24,7 +24,7 @@ Promise.reject(new Error('Oops')).catch(error => {
 declare function onEvent(callback: (event: { payload: any }) => void): void;
 
 onEvent((event: { payload: number }) => {
-         ~~~~~~~~~~~~~~~~~~~~~~~~~~ This parameter is typed as `{ payload: number; }`, but it can receive an `any` value in property `payload`.
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~ This parameter is typed as `{ payload: number; }`, but it can receive an `any` value.
   console.log(event.payload.toFixed());
 });
 

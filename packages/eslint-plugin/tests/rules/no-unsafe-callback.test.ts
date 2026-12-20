@@ -702,8 +702,6 @@ takes(g);
           column: 7,
           data: {
             declared: 'void | Rec<number>',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 8,
           endLine: 7,
@@ -724,7 +722,6 @@ takes((x: MaybeString) => {});
           column: 8,
           data: {
             declared: 'MaybeString',
-            location: '',
           },
           endColumn: 22,
           endLine: 4,
@@ -756,7 +753,6 @@ takes((x: PromiseLike<void>) => {});
           column: 8,
           data: {
             declared: 'PromiseLike<void>',
-            location: '',
           },
           endColumn: 28,
           endLine: 3,
@@ -787,7 +783,6 @@ takes((x: void | PromiseLike<any>) => {});
           column: 8,
           data: {
             declared: 'void | PromiseLike<any>',
-            location: '',
           },
           endColumn: 34,
           endLine: 3,
@@ -822,7 +817,6 @@ takes((x: void | Mixed) => {});
           column: 8,
           data: {
             declared: 'void | Mixed',
-            location: '',
           },
           endColumn: 23,
           endLine: 7,
@@ -858,7 +852,6 @@ takes((x: never) => {});
           column: 8,
           data: {
             declared: 'never',
-            location: '',
           },
           endColumn: 16,
           endLine: 3,
@@ -889,7 +882,6 @@ takes((a: null, b: undefined) => {});
           column: 8,
           data: {
             declared: 'null',
-            location: '',
           },
           endColumn: 15,
           endLine: 3,
@@ -912,7 +904,6 @@ takes((a: unknown, b: undefined) => {});
           column: 17,
           data: {
             declared: 'undefined',
-            location: '',
           },
           endColumn: 29,
           endLine: 3,
@@ -946,8 +937,6 @@ takes((a = f));
           column: 12,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 13,
           endLine: 5,
@@ -968,8 +957,6 @@ takes((g ||= f));
           column: 14,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 15,
           endLine: 5,
@@ -990,8 +977,6 @@ takes((g &&= f));
           column: 14,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 15,
           endLine: 5,
@@ -1012,8 +997,6 @@ takes((g ??= f));
           column: 14,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 15,
           endLine: 5,
@@ -1034,8 +1017,6 @@ const a: Cb | undefined = o.f;
           column: 27,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 30,
           endLine: 4,
@@ -1055,8 +1036,6 @@ takes(o?.f);
           column: 7,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 11,
           endLine: 4,
@@ -1078,8 +1057,6 @@ a = b = f;
           column: 9,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 10,
           endLine: 5,
@@ -1101,8 +1078,6 @@ a = b = c = f;
           column: 13,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 14,
           endLine: 6,
@@ -1123,7 +1098,6 @@ invokesCallback1((x: string) => {});
           column: 19,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 28,
           endLine: 4,
@@ -1157,8 +1131,6 @@ invokesCallback1(myCallback1);
           column: 18,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 29,
           endLine: 5,
@@ -1179,8 +1151,6 @@ invokesCallback2(myCallback2);
           column: 18,
           data: {
             declared: '{ prop: string; }',
-            location: ' in property `prop`',
-            parameter: 'parameter `x`',
           },
           endColumn: 29,
           endLine: 5,
@@ -1199,7 +1169,6 @@ Promise.resolve().catch((value: string) => {});
           column: 26,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 39,
           endLine: 2,
@@ -1228,7 +1197,6 @@ Promise.resolve().then(undefined, (e: Error) => {});
           column: 36,
           data: {
             declared: 'Error',
-            location: '',
           },
           endColumn: 44,
           endLine: 2,
@@ -1258,7 +1226,6 @@ JSON.parse(s, (key: string, value: number) => value);
           column: 29,
           data: {
             declared: 'number',
-            location: '',
           },
           endColumn: 42,
           endLine: 3,
@@ -1289,8 +1256,6 @@ Promise.resolve().catch(onError);
           column: 25,
           data: {
             declared: 'Error',
-            location: '',
-            parameter: 'parameter `e`',
           },
           endColumn: 32,
           endLine: 3,
@@ -1309,7 +1274,6 @@ const cb: (x: any) => void = (x: string) => {};
           column: 31,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 40,
           endLine: 2,
@@ -1338,7 +1302,6 @@ const handlers: { onData: (d: any) => void } = { onData: (d: string) => {} };
           column: 59,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 68,
           endLine: 2,
@@ -1374,7 +1337,6 @@ new Proxy(
           column: 20,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 36,
           endLine: 5,
@@ -1410,7 +1372,6 @@ const o: Record<string, (x: any) => void> = { foo(x: string) {} };
           column: 51,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 60,
           endLine: 2,
@@ -1440,7 +1401,6 @@ const o: { [k: string]: (x: any) => void } = { [key]: (x: string) => {} };
           column: 56,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 65,
           endLine: 3,
@@ -1468,7 +1428,7 @@ const [cb]: [(x: any) => void] = [(x: string) => {}];
       errors: [
         {
           column: 36,
-          data: { declared: 'string', location: '' },
+          data: { declared: 'string' },
           endColumn: 45,
           endLine: 2,
           line: 2,
@@ -1496,7 +1456,6 @@ takesO(({ a }: { a: number; b: string }) => {});
           column: 9,
           data: {
             declared: '{ a: number; b: string; }',
-            location: ' in property `a`',
           },
           endColumn: 40,
           endLine: 3,
@@ -1515,7 +1474,6 @@ takesXs((xs: string[]) => {});
           column: 10,
           data: {
             declared: 'string[]',
-            location: ' in element',
           },
           endColumn: 22,
           endLine: 3,
@@ -1536,7 +1494,6 @@ nest((cb: (inner: (x: string) => void) => void) => {});
           column: 7,
           data: {
             declared: '(inner: (x: string) => void) => void',
-            location: ' in parameter `inner` → parameter `x`',
           },
           endColumn: 47,
           endLine: 5,
@@ -1555,7 +1512,6 @@ takes((t: [string, number]) => {});
           column: 8,
           data: {
             declared: '[string, number]',
-            location: ' in element',
           },
           endColumn: 27,
           endLine: 3,
@@ -1574,7 +1530,6 @@ takes({ cb(t: [string]) {} });
           column: 12,
           data: {
             declared: '[string]',
-            location: ' in element',
           },
           endColumn: 23,
           endLine: 3,
@@ -1593,7 +1548,6 @@ takes((o: Record<string, string>) => {});
           column: 8,
           data: {
             declared: 'Record<string, string>',
-            location: ' in index signature',
           },
           endColumn: 33,
           endLine: 3,
@@ -1612,7 +1566,6 @@ takes((f: (g: (this: string) => void) => void) => {});
           column: 8,
           data: {
             declared: '(g: (this: string) => void) => void',
-            location: ' in parameter `g` → parameter `this`',
           },
           endColumn: 46,
           endLine: 3,
@@ -1631,7 +1584,6 @@ takes((t: [string, ...string[]]) => {});
           column: 8,
           data: {
             declared: '[string, ...string[]]',
-            location: ' in element',
           },
           endColumn: 32,
           endLine: 3,
@@ -1650,7 +1602,6 @@ takesOptional((x: { p?: { q: string } }) => {});
           column: 16,
           data: {
             declared: '{ p?: { q: string; } | undefined; }',
-            location: ' in property `p` → property `q`',
           },
           endColumn: 40,
           endLine: 3,
@@ -1670,8 +1621,6 @@ takesReturner(g);
           column: 15,
           data: {
             declared: '() => string',
-            location: ' in return value',
-            parameter: 'parameter `f`',
           },
           endColumn: 16,
           endLine: 4,
@@ -1690,7 +1639,6 @@ takesTuple((x: { a: string }[]) => {});
           column: 13,
           data: {
             declared: '{ a: string; }[]',
-            location: ' in element → property `a`',
           },
           endColumn: 31,
           endLine: 3,
@@ -1711,7 +1659,6 @@ takes((f: (g: (b: string) => void) => void) => {});
           column: 8,
           data: {
             declared: '(g: (b: string) => void) => void',
-            location: ' in parameter `g` → parameter `b`',
           },
           endColumn: 43,
           endLine: 5,
@@ -1736,7 +1683,6 @@ takes((p: Declared) => {});
           column: 8,
           data: {
             declared: 'Declared',
-            location: ' in property `f2` → property `a`',
           },
           endColumn: 19,
           endLine: 8,
@@ -1834,7 +1780,6 @@ takes((x: Declared) => {});
           column: 8,
           data: {
             declared: 'Declared',
-            location: ' in property `t` → element',
           },
           endColumn: 19,
           endLine: 81,
@@ -1854,8 +1799,6 @@ takes((o: { a: { b: { c: { d: string } } } }) => {});
           column: 8,
           data: {
             declared: '{ a: { b: { c: { d: string; }; }; }; }',
-            location:
-              ' in property `a` → property `b` → property `c` → property `d`',
           },
           endColumn: 45,
           endLine: 3,
@@ -1884,7 +1827,6 @@ takesTree((tree: Tree) => {});
           column: 12,
           data: {
             declared: 'Tree',
-            location: ' in property `value`',
           },
           endColumn: 22,
           endLine: 11,
@@ -1904,7 +1846,6 @@ takesRest((a: string, b: number) => {});
           column: 12,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 21,
           endLine: 3,
@@ -1927,7 +1868,6 @@ takesRest((a: unknown, b: number) => {});
           column: 23,
           data: {
             declared: 'number',
-            location: '',
           },
           endColumn: 32,
           endLine: 3,
@@ -1958,7 +1898,6 @@ takesTuple((a: string, b: number) => {});
           column: 13,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 22,
           endLine: 3,
@@ -1989,7 +1928,6 @@ takesRest((...args: string[]) => {});
           column: 12,
           data: {
             declared: 'string[]',
-            location: '',
           },
           endColumn: 29,
           endLine: 3,
@@ -2020,7 +1958,6 @@ takes((x: string) => {});
           column: 8,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 17,
           endLine: 3,
@@ -2051,7 +1988,6 @@ takes((a: string, b: string) => {});
           column: 8,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 17,
           endLine: 3,
@@ -2082,7 +2018,6 @@ takes((...args: [string, ...number[]]) => {});
           column: 8,
           data: {
             declared: '[string, ...number[]]',
-            location: '',
           },
           endColumn: 38,
           endLine: 3,
@@ -2111,7 +2046,7 @@ takesRest((...args: string[] & { tag: 1 }) => {});
       errors: [
         {
           column: 12,
-          data: { declared: 'string[] & { tag: 1; }', location: '' },
+          data: { declared: 'string[] & { tag: 1; }' },
           endColumn: 42,
           endLine: 3,
           line: 3,
@@ -2141,7 +2076,6 @@ takes((f: (h: (...b: [unknown, string]) => void) => void) => {});
           column: 8,
           data: {
             declared: '(h: (b_0: unknown, b_1: string) => void) => void',
-            location: ' in parameter `h` → parameter `a`',
           },
           endColumn: 57,
           endLine: 5,
@@ -2161,7 +2095,6 @@ takes((...args: [number, unknown, string]) => {});
           column: 8,
           data: {
             declared: '[number, unknown, string]',
-            location: '',
           },
           endColumn: 42,
           endLine: 3,
@@ -2193,7 +2126,6 @@ takesThis(function (this: Date, k: string) {});
           column: 21,
           data: {
             declared: 'Date',
-            location: '',
           },
           endColumn: 31,
           endLine: 3,
@@ -2212,7 +2144,6 @@ takesOptional((x: string) => {});
           column: 16,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 25,
           endLine: 3,
@@ -2243,7 +2174,6 @@ takes((x: string = '') => {});
           column: 8,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 22,
           endLine: 3,
@@ -2263,7 +2193,6 @@ declare function C(props: { onChange: (v: any) => void }): JSX.Element;
           column: 15,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 24,
           endLine: 3,
@@ -2297,7 +2226,6 @@ class P {
           column: 27,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 36,
           endLine: 3,
@@ -2328,7 +2256,6 @@ function dp(cb: (x: any) => void = (x: string) => {}) {}
           column: 37,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 46,
           endLine: 2,
@@ -2360,7 +2287,6 @@ takes(cond ? (x: string) => {} : (x: number) => {});
           column: 15,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 24,
           endLine: 4,
@@ -2384,7 +2310,6 @@ takes(cond ? (x: unknown) => {} : (x: number) => {});
           column: 35,
           data: {
             declared: 'number',
-            location: '',
           },
           endColumn: 44,
           endLine: 4,
@@ -2417,7 +2342,6 @@ tag\`\${(x: string) => {}}\`;
           column: 8,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 17,
           endLine: 3,
@@ -2454,7 +2378,6 @@ class D extends Base {
           column: 12,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 21,
           endLine: 7,
@@ -2493,7 +2416,6 @@ new Ctor((x: string) => {});
           column: 11,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 20,
           endLine: 5,
@@ -2526,7 +2448,6 @@ obj?.takes((x: string) => {});
           column: 13,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 22,
           endLine: 3,
@@ -2556,7 +2477,7 @@ takes((x: string) => {}, ...rest);
       errors: [
         {
           column: 8,
-          data: { declared: 'string', location: '' },
+          data: { declared: 'string' },
           endColumn: 17,
           endLine: 4,
           line: 4,
@@ -2588,7 +2509,6 @@ takesUnion((x: string) => {});
           column: 13,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 22,
           endLine: 5,
@@ -2624,7 +2544,6 @@ const b2: Two2 = (x: number) => {};
           column: 19,
           data: {
             declared: 'number',
-            location: '',
           },
           endColumn: 28,
           endLine: 6,
@@ -2660,7 +2579,6 @@ takesBoth((x: number) => {});
           column: 12,
           data: {
             declared: 'number',
-            location: '',
           },
           endColumn: 21,
           endLine: 5,
@@ -2694,7 +2612,6 @@ h((x: string) => {}, 'a');
           column: 4,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 13,
           endLine: 4,
@@ -2728,8 +2645,6 @@ h(f, 'a');
           column: 3,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 4,
           endLine: 5,
@@ -2751,8 +2666,6 @@ takes(f);
           column: 7,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 8,
           endLine: 6,
@@ -2800,7 +2713,6 @@ const o: { m(x: any): void } | { n: number } = { m(x: string) {} };
           column: 52,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 61,
           endLine: 2,
@@ -2829,7 +2741,6 @@ const o: { m(x: any): void } | {} = { m(x: string) {} };
           column: 41,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 50,
           endLine: 2,
@@ -2862,7 +2773,6 @@ takes({ m(x: string) {} });
           column: 11,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 20,
           endLine: 6,
@@ -2931,7 +2841,6 @@ function f<T>() {
           column: 33,
           data: {
             declared: 'T',
-            location: '',
           },
           endColumn: 37,
           endLine: 3,
@@ -2964,8 +2873,6 @@ takes(constrained);
           column: 7,
           data: {
             declared: 'T',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 18,
           endLine: 4,
@@ -3295,8 +3202,6 @@ const cb1: Callback1 = myCallback1;
           column: 24,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 35,
           endLine: 4,
@@ -3317,8 +3222,6 @@ cb = myCallback1;
           column: 6,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 17,
           endLine: 5,
@@ -3339,8 +3242,6 @@ x ??= myCallback1;
           column: 7,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 18,
           endLine: 5,
@@ -3362,8 +3263,6 @@ function r(): Callback1 {
           column: 10,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 21,
           endLine: 5,
@@ -3383,8 +3282,6 @@ const concise = (): Callback1 => myCallback1;
           column: 34,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 45,
           endLine: 4,
@@ -3404,8 +3301,6 @@ const cbs: Callback1[] = [myCallback1];
           column: 27,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 38,
           endLine: 4,
@@ -3425,8 +3320,6 @@ const o: { cb: Callback1 } = { cb: myCallback1 };
           column: 36,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 47,
           endLine: 4,
@@ -3446,8 +3339,6 @@ const short: { myCallback1: Callback1 } = { myCallback1 };
           column: 45,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 56,
           endLine: 4,
@@ -3469,8 +3360,6 @@ class K {
           column: 19,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 30,
           endLine: 5,
@@ -3492,8 +3381,6 @@ class A {
           column: 35,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 36,
           endLine: 4,
@@ -3513,8 +3400,6 @@ function dp(cb: Callback1 = myCallback1) {}
           column: 29,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 40,
           endLine: 4,
@@ -3536,8 +3421,6 @@ function* g(): Generator<Callback1> {
           column: 9,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 20,
           endLine: 5,
@@ -3560,8 +3443,6 @@ myCallback1 satisfies Callback1;
           column: 1,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 12,
           endLine: 4,
@@ -3584,8 +3465,6 @@ takes(c ? f1 : f2);
           column: 11,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 13,
           endLine: 6,
@@ -3596,8 +3475,6 @@ takes(c ? f1 : f2);
           column: 16,
           data: {
             declared: 'number',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 18,
           endLine: 6,
@@ -3618,8 +3495,6 @@ takes(f1 || f2);
           column: 7,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 9,
           endLine: 5,
@@ -3630,8 +3505,6 @@ takes(f1 || f2);
           column: 13,
           data: {
             declared: 'number',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 15,
           endLine: 5,
@@ -3651,8 +3524,6 @@ takes((0, f));
           column: 11,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 12,
           endLine: 4,
@@ -3673,8 +3544,6 @@ declare function C(props: { onChange: (v: any) => void }): JSX.Element;
           column: 14,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `v`',
           },
           endColumn: 21,
           endLine: 4,
@@ -3697,8 +3566,6 @@ mk(Q);
           column: 4,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 5,
           endLine: 6,
@@ -3718,8 +3585,6 @@ tag\`\${f}\`;
           column: 7,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 8,
           endLine: 4,
@@ -3741,8 +3606,6 @@ new Ctor(f);
           column: 10,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 11,
           endLine: 6,
@@ -3762,8 +3625,6 @@ obj?.takes(f);
           column: 12,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 13,
           endLine: 4,
@@ -3789,8 +3650,6 @@ class D extends Ctor {
           column: 11,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 12,
           endLine: 8,
@@ -3811,8 +3670,6 @@ takes(f);
           column: 7,
           data: {
             declared: 'string',
-            location: '',
-            parameter: '`this` parameter',
           },
           endColumn: 8,
           endLine: 4,
@@ -3832,8 +3689,6 @@ takes(f);
           column: 7,
           data: {
             declared: '{ a: string; }',
-            location: '',
-            parameter: 'parameter 1',
           },
           endColumn: 8,
           endLine: 4,
@@ -3857,7 +3712,6 @@ class H implements Handler {
           column: 10,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 19,
           endLine: 6,
@@ -3896,7 +3750,6 @@ class H2 implements HasCb {
           column: 9,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 18,
           endLine: 6,
@@ -3938,7 +3791,6 @@ class C implements A, B {
           column: 5,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 14,
           endLine: 9,
@@ -3980,7 +3832,6 @@ class C implements B {
           column: 8,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 17,
           endLine: 6,
@@ -4020,7 +3871,6 @@ class C extends B {
           column: 5,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 14,
           endLine: 7,
@@ -4058,7 +3908,7 @@ class Derived extends Base {
       errors: [
         {
           column: 26,
-          data: { declared: 'string', location: '' },
+          data: { declared: 'string' },
           endColumn: 35,
           endLine: 6,
           line: 6,
@@ -4091,7 +3941,6 @@ const { v } = box((x: string) => {});
           column: 20,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 29,
           endLine: 3,
@@ -4122,7 +3971,6 @@ const [a, b] = pair((x: string) => {});
           column: 22,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 31,
           endLine: 3,
@@ -4154,7 +4002,6 @@ let a: number, b: number;
           column: 16,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 25,
           endLine: 4,
@@ -4245,8 +4092,6 @@ const { v } = box(h);
           column: 19,
           data: {
             declared: 'string',
-            location: '',
-            parameter: 'parameter `x`',
           },
           endColumn: 20,
           endLine: 4,
@@ -4268,7 +4113,6 @@ const { v } = tag\`\${(x: string) => {}}\`;
           column: 22,
           data: {
             declared: 'string',
-            location: '',
           },
           endColumn: 31,
           endLine: 6,
@@ -4301,7 +4145,7 @@ let a: number;
       errors: [
         {
           column: 16,
-          data: { declared: 'string', location: '' },
+          data: { declared: 'string' },
           endColumn: 25,
           endLine: 4,
           line: 4,
@@ -4328,7 +4172,7 @@ function f({ a } = make((x: string) => {})) {}
       errors: [
         {
           column: 26,
-          data: { declared: 'string', location: '' },
+          data: { declared: 'string' },
           endColumn: 35,
           endLine: 3,
           line: 3,
@@ -4356,7 +4200,7 @@ const { a } = new Foo((x: string) => {});
       errors: [
         {
           column: 24,
-          data: { declared: 'string', location: '' },
+          data: { declared: 'string' },
           endColumn: 33,
           endLine: 5,
           line: 5,
@@ -4387,7 +4231,7 @@ const { a } = (() => {
       errors: [
         {
           column: 32,
-          data: { declared: 'string', location: '' },
+          data: { declared: 'string' },
           endColumn: 41,
           endLine: 3,
           line: 3,
@@ -4416,7 +4260,7 @@ const { p } = class {
       errors: [
         {
           column: 27,
-          data: { declared: 'string', location: '' },
+          data: { declared: 'string' },
           endColumn: 36,
           endLine: 3,
           line: 3,
@@ -4444,7 +4288,7 @@ function f({ [(k = (x: string) => {})]: a }: any = {}) {}
       errors: [
         {
           column: 21,
-          data: { declared: 'string', location: '' },
+          data: { declared: 'string' },
           endColumn: 30,
           endLine: 3,
           line: 3,
@@ -4471,7 +4315,7 @@ const { [(k = (x: string) => {})]: b } = o;
       errors: [
         {
           column: 16,
-          data: { declared: 'string', location: '' },
+          data: { declared: 'string' },
           endColumn: 25,
           endLine: 4,
           line: 4,
