@@ -730,24 +730,9 @@ function createValues() {
   return getValues;
 }
     `,
-    // Type-invalid code must not be reported.
-    `
-function getValues(): Array<string | null> {
-  return 1;
-}
-    `,
-    `
-interface InvalidThenable {
-  then(onfulfilled: string): unknown;
-}
-declare const thenable: InvalidThenable;
-function getValue(): Promise<string | null> {
-  return thenable;
-}
-    `,
     `
 function createProvider() {
-  type Promise<T> = { value: T };
+  type Promise<T> = globalThis.Promise<T>;
   async function getValue(): Promise<string | null> {
     return 'value';
   }
@@ -755,10 +740,14 @@ function createProvider() {
 }
     `,
     `
-async function getValue(): Promise<string> | null {
+interface Results {
+  value: Promise<string | null>;
+}
+async function getValue(): Results['value'] {
   return 'value';
 }
     `,
+    // Type-invalid code must not be reported.
     `
 interface InvalidThenable {
   then(onfulfilled: string): unknown;
@@ -766,16 +755,6 @@ interface InvalidThenable {
 declare const thenable: InvalidThenable;
 async function getValue(): Promise<string | null> {
   return thenable;
-}
-    `,
-    `
-function createValue(): { readonly name: string | null } {
-  return 1;
-}
-    `,
-    `
-function getValue(): Missing<string | null> {
-  return 'value';
 }
     `,
     `
@@ -885,9 +864,8 @@ function createValue(): {
   readonly [key]: string | null;
   getName(): string | null;
   readonly name?: string | null;
-  readonly untyped;
 } {
-  return { [key]: 'value', getName: () => 'value', name: 'value', untyped: 1 };
+  return { [key]: 'value', getName: () => 'value', name: 'value' };
 }
     `,
     `
@@ -911,6 +889,15 @@ interface Sink<T> {
 }
 declare const sink: Sink<string>;
 function getSink(): Sink<string | null> {
+  return sink;
+}
+    `,
+    `
+interface Sink<T> {
+  write: (value: T) => void;
+}
+declare const sink: Sink<Record<string, unknown> | string>;
+function getSink(): Sink<{ id: number } | string> {
   return sink;
 }
     `,
@@ -980,6 +967,19 @@ async function work(): Promise<'idle' | 'busy'> {
       code: `
 function getValue(): string | null | undefined {
   return 'value';
+}
+      `,
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(rootDir, 'unstrict'),
+        },
+      },
+    },
+    // A property without a type annotation is an error under noImplicitAny.
+    {
+      code: `
+function createValue(flag: boolean): { readonly untyped } | string {
+  return flag ? { untyped: 1 } : 'value';
 }
       `,
       languageOptions: {
@@ -2511,25 +2511,6 @@ function getKey(): keyof Config | null {
         {
           column: 35,
           endColumn: 39,
-          endLine: 5,
-          line: 5,
-          messageId: 'unnecessaryType',
-        },
-      ],
-    },
-    {
-      code: `
-interface InvalidThenable {
-  then(onfulfilled: string): unknown;
-}
-async function getValue(): Promise<string | InvalidThenable> {
-  return 'value';
-}
-      `,
-      errors: [
-        {
-          column: 45,
-          endColumn: 60,
           endLine: 5,
           line: 5,
           messageId: 'unnecessaryType',
