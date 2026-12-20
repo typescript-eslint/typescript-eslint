@@ -734,6 +734,38 @@ function f<T>() {
   };
 }
     `,
+    `
+class Store<S> {
+  constructor(public state: S) {}
+}
+export default class<T> extends Store<{ readonly a: T }> {}
+    `,
+    `
+function f<K extends string, V>(k: K, v: V) {
+  return { [k]: v } as Readonly<Record<K, V>>;
+}
+    `,
+    `
+type RoHandlers<T> = { readonly [K in keyof T]: (x: T[K]) => void };
+declare function f<K extends string, V>(k: K): RoHandlers<{ [P in K]: V }>;
+    `,
+    `
+type Handlers<T> = { [K in keyof T]: (x: T[K]) => void };
+declare function f<K extends string, V>(
+  k: K,
+): Readonly<Handlers<{ [P in K]: V }>>;
+    `,
+    `
+export {};
+type Readonly<T> = { readonly [K in keyof T]: (x: T[K]) => void };
+declare function f<K extends string, V>(k: K): Readonly<{ [P in K]: V }>;
+    `,
+    `
+interface Box<T> {
+  readonly value: T;
+}
+declare function f<T>(): Readonly<Box<T>>;
+    `,
   ],
 
   invalid: [
@@ -3526,6 +3558,25 @@ class CustomSub extends Ns.Base {
   }
 }
       `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: 'declare function roCallable<T>(): Readonly<() => T>;',
+      errors: [
+        {
+          column: 29,
+          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 30,
+          endLine: 1,
+          line: 1,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: 'declare function roCallable(): Readonly<() => unknown>;',
             },
           ],
         },

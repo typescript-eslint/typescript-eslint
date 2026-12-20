@@ -437,16 +437,7 @@ function collectTypeParameterUsageCounts(
     }
 
     // Catch-all: generic type references like `Exclude<T, null>`
-    else if (
-      type.aliasTypeArguments &&
-      !(
-        isMappedType(type) &&
-        isReadonlyMappedType(type) &&
-        type.aliasTypeArguments.length === 1 &&
-        tsutils.isObjectType(type.aliasTypeArguments[0]) &&
-        !tsutils.isTypeReference(type.aliasTypeArguments[0])
-      )
-    ) {
+    else if (type.aliasTypeArguments && !isUnwrappableReadonlyAlias(type)) {
       // We don't descend into the definition of the type alias, so we don't
       // know whether it's used multiple times. It's safest to assume it is.
       visitTypesList(type.aliasTypeArguments, true, polarity);
@@ -541,8 +532,7 @@ function collectTypeParameterUsageCounts(
 
     if (propertiesLength === 0) {
       if (
-        readonly &&
-        mappedType.aliasTypeArguments?.length === 1 &&
+        isReadonlyUtilityAlias(mappedType) &&
         isMappedType(mappedType.aliasTypeArguments[0])
       ) {
         const inner = mappedType.aliasTypeArguments[0];
@@ -795,6 +785,38 @@ function collectTypeParameterUsageCounts(
       readonlyToken != null && readonlyToken.kind !== ts.SyntaxKind.MinusToken
     );
   }
+
+  function isReadonlyUtilityAlias(type: ts.Type): type is MappedType & {
+    aliasTypeArguments: readonly [ts.Type];
+  } {
+    if (
+      !isMappedType(type) ||
+      type.aliasTypeArguments?.length !== 1 ||
+      !isReadonlyMappedType(type) ||
+      type.aliasSymbol?.getName() !== 'Readonly'
+    ) {
+      return false;
+    }
+    const mappedType = type
+      .getSymbol()
+      ?.getDeclarations()
+      ?.find(ts.isMappedTypeNode)?.type;
+    return mappedType != null && ts.isIndexedAccessTypeNode(mappedType);
+  }
+
+  function isUnwrappableReadonlyAlias(type: ts.Type): boolean {
+    let current = type;
+    while (isReadonlyUtilityAlias(current)) {
+      current = current.aliasTypeArguments[0];
+    }
+    return (
+      current !== type &&
+      !current.aliasTypeArguments &&
+      tsutils.isObjectType(current) &&
+      !tsutils.isTypeReference(current) &&
+      (isMappedType(current) || current.getProperties().length > 0)
+    );
+  }
 }
 
 interface MappedType extends ts.ObjectType {
@@ -886,10 +908,13 @@ function collectClassTypeParameterUsageCounts(
 
   const hasOwnConstructor = node.members.some(ts.isConstructorDeclaration);
   if (hasGenericExtends && !hasOwnConstructor) {
-    const classType = classSymbol
-      ? checker.getTypeOfSymbol(classSymbol)
-      : checker.getTypeAtLocation(node);
-    for (const signature of classType.getConstructSignatures()) {
+    const resolvedClassSymbol = nullThrows(
+      classSymbol ?? checker.getTypeAtLocation(node).getSymbol(),
+      NullThrowsReasons.MissingToken('symbol', 'class'),
+    );
+    for (const signature of checker
+      .getTypeOfSymbol(resolvedClassSymbol)
+      .getConstructSignatures()) {
       for (const parameter of signature.parameters) {
         collectTypeParameterUsageCounts(
           checker,
