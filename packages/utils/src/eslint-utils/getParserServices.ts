@@ -113,7 +113,10 @@ export function EXPERIMENTAL_getNativeParserServices<
 ): EXPERIMENTAL_ParserServicesWithNativeTypeInformation {
   const services = getParserServices(context);
 
-  if (services.EXPERIMENTAL_backend === 'classic') {
+  if (
+    !services.EXPERIMENTAL_backend ||
+    services.EXPERIMENTAL_backend === 'classic'
+  ) {
     throw new Error(
       'Expected parser services from a native backend, but this file was parsed by the classic backend.',
     );

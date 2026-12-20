@@ -255,7 +255,7 @@ export interface ParserServicesBase {
    * @experimental This is not part of the public API. It may change or be
    * removed in any release, including a patch.
    */
-  EXPERIMENTAL_backend: 'classic' | NativeBackend;
+  EXPERIMENTAL_backend?: 'classic' | NativeBackend;
   emitDecoratorMetadata: boolean | undefined;
   experimentalDecorators: boolean | undefined;
   isolatedDeclarations: boolean | undefined;

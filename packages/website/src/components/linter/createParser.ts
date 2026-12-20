@@ -90,7 +90,6 @@ export function createParser(
         services: {
           emitDecoratorMetadata: compilerOptions.emitDecoratorMetadata ?? false,
           esTreeNodeToTSNodeMap: converted.astMaps.esTreeNodeToTSNodeMap,
-          EXPERIMENTAL_backend: 'classic',
           experimentalDecorators:
             compilerOptions.experimentalDecorators ?? false,
           getContextualType: node =>

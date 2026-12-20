@@ -193,3 +193,38 @@ describe(ESLintUtils.getParserServices, () => {
     );
   });
 });
+
+describe(ESLintUtils.EXPERIMENTAL_getNativeParserServices, () => {
+  it.for([undefined, 'classic'] as const)(
+    'throws when the backend is %s',
+    EXPERIMENTAL_backend => {
+      const context = createMockRuleContext({
+        sourceCode: {
+          ...defaults.sourceCode,
+          parserServices: createMockParserServices({ EXPERIMENTAL_backend }),
+        },
+      });
+
+      expect(() =>
+        ESLintUtils.EXPERIMENTAL_getNativeParserServices(context),
+      ).toThrow(
+        'Expected parser services from a native backend, but this file was parsed by the classic backend.',
+      );
+    },
+  );
+
+  it('returns when the backend is native', () => {
+    const context = createMockRuleContext({
+      sourceCode: {
+        ...defaults.sourceCode,
+        parserServices: createMockParserServices({
+          EXPERIMENTAL_backend: 'tsgo',
+        }),
+      },
+    });
+
+    expect(ESLintUtils.EXPERIMENTAL_getNativeParserServices(context)).toBe(
+      context.sourceCode.parserServices,
+    );
+  });
+});
