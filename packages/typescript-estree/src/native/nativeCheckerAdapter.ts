@@ -666,7 +666,12 @@ export function createNativeChecker({
   for (const [name, method] of Object.entries(nativeChecker)) {
     const root = new MemoEntry();
     memoRoots[name] = root;
-    memoized[name] = memoize(method as CheckerMethod, root);
+
+    // `getTypeAtLocation` caches through `fetchTypes`, which also counts the prefetched types rules use.
+    memoized[name] =
+      name === 'getTypeAtLocation'
+        ? method
+        : memoize(method as CheckerMethod, root);
   }
 
   return {

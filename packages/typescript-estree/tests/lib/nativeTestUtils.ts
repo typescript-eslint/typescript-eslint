@@ -3,7 +3,10 @@ import type * as ts from 'typescript';
 
 import path from 'node:path';
 
-import type { ParserServicesWithTypeInformation } from '../../src/index.js';
+import type {
+  EXPERIMENTAL_ParserServicesWithNativeTypeInformation,
+  ParserServicesWithTypeInformation,
+} from '../../src/index.js';
 
 import { clearCaches, parseAndGenerateServices } from '../../src/index.js';
 import { toCompilerPath } from '../../src/native/createNativeProjectService.js';
@@ -26,14 +29,29 @@ export function isolateNativeBackend(): void {
   afterEach(clearCaches);
 }
 
-export interface NativeQueryContext {
+export interface NativeQueryContext<
+  Services extends ParserServicesWithTypeInformation =
+    ParserServicesWithTypeInformation,
+> {
   ast: TSESTree.Program;
   checker: ts.TypeChecker;
   program: ts.Program;
-  services: ParserServicesWithTypeInformation;
+  services: Services;
   sourceFile: ts.SourceFile;
   tsNode: (node: TSESTree.Node) => ts.Node;
 }
+
+export function parseOnBackend(
+  code: string,
+  native: true,
+  filePath?: string,
+): NativeQueryContext<EXPERIMENTAL_ParserServicesWithNativeTypeInformation>;
+
+export function parseOnBackend(
+  code: string,
+  native: boolean,
+  filePath?: string,
+): NativeQueryContext;
 
 export function parseOnBackend(
   code: string,

@@ -1,5 +1,6 @@
 import type { TSESTree } from '@typescript-eslint/types';
 
+import fs from 'node:fs';
 import v8 from 'node:v8';
 import vm from 'node:vm';
 import * as ts from 'typescript';
@@ -321,6 +322,44 @@ describe('native parser services', () => {
     const tsNode = services.esTreeNodeToTSNodeMap.get(estreeNode);
 
     expect(services.tsNodeToESTreeNodeMap.get(tsNode)).toBe(estreeNode);
+  });
+
+  it('counts prefetched types used through getTypeAtLocation', () => {
+    // Both files are in the same program, so how many prefetched types were
+    // used in the first file affects when the second one prefetches.
+    function countTypeIPCCalls(fileName: string) {
+      const filePath = nativePath(nativeFixtures, 'prefetch', fileName);
+
+      const { ast, services } = parseOnBackend(
+        fs.readFileSync(filePath, 'utf8'),
+        true,
+        filePath,
+      );
+
+      const { checker } = services.native;
+
+      // `getTypeAtLocation` is a lazy getter, reading it so it'll be available for `vi.spyOn`.
+      const { getTypeAtLocation: _ } = checker;
+
+      const getTypeAtLocation = vi.spyOn(checker, 'getTypeAtLocation');
+
+      for (const statement of ast.body as TSESTree.ExportNamedDeclaration[]) {
+        const declaration =
+          statement.declaration as TSESTree.VariableDeclaration;
+
+        services.getTypeAtLocation(declaration.declarations[0].id);
+      }
+
+      const calls = getTypeAtLocation.mock.calls.length;
+
+      getTypeAtLocation.mockRestore();
+
+      return calls;
+    }
+
+    // Each file prefetches the rest once rules asked for 10% of its types.
+    expect(countTypeIPCCalls('fiftyTypes.ts')).toBe(5);
+    expect(countTypeIPCCalls('hundredTypes.ts')).toBe(10);
   });
 
   it('locates diagnostics in the source file they came from', () => {
