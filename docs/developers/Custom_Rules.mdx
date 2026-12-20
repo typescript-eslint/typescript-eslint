@@ -350,11 +350,11 @@ This can be necessary for TypeScript APIs not wrapped by the parser services.
 
 ### Experimental Native Implementations
 
-On the [tsgo backend](../packages/Parser.mdx#experimental-tsgo-backend), the parser services above go through compatibility adapters over tsgo's own API, and each checker call goes over IPC.
-A rule created with `RuleCreator` can provide a native implementation for tsgo in `EXPERIMENTAL_createNative`.
+On the [native backends](../packages/Parser.mdx#experimental-native-backends) (tsgo and tsrs), the parser services above go through compatibility adapters over the native API, and each checker call goes over IPC.
+A rule created with `RuleCreator` can provide a native implementation for them in `EXPERIMENTAL_createNative`.
 `create` stays a regular ESLint `create` function and runs on every other backend.
 
-`EXPERIMENTAL_createNative` is only called when a file is parsed by tsgo, so the native implementation, and `@typescript/native` with it, is only loaded for users who use tsgo.
+`EXPERIMENTAL_createNative` is only called when a file is parsed by a native backend, so the native implementation is only loaded for users who use one.
 It receives the rule's `create`, so the native implementation can reuse its listeners:
 
 ```ts title="rules/no-any-member-access.ts"
@@ -388,22 +388,28 @@ export default createRule({
 
 Inside it, `ESLintUtils.EXPERIMENTAL_getNativeParserServices(context).native` provides:
 
-- `api`: tsgo's API connection, whose `api.batch()` runs several checker requests in one IPC call.
-- `checker`: tsgo's type checker.
+- `api`: the native API connection, whose `api.batch()` runs several checker requests in one IPC call.
+- `checker`: the native type checker.
 - `getTypesAtLocations(nodes)`: the types of several ESTree nodes in one IPC call, sharing a cache with the classic `getTypeAtLocation`.
 
-These are tsgo's own objects, not the classic `ts.*` ones, and tsgo's flag enums have different values, so import flags from `@typescript/native/sync`.
+These are native objects, not the classic `ts.*` ones, and their flag enums have different values.
+Read the enums from `EXPERIMENTAL_getNativeModules().sync`, which works on either backend, or import them from the native package you have installed, such as `@typescript/native/sync`.
+Plugins should use `EXPERIMENTAL_getNativeModules()`, since their users may have only one of the backends installed.
 
-On tsgo, the classic `no-any-member-access` above makes an IPC call for every member access.
+On a native backend, the classic `no-any-member-access` above makes an IPC call for every member access.
 To save those IPC calls, a native implementation can instead get all the objects' types in one IPC call at the end of the file, and run the classic listener only for the `any` ones:
 
 ```ts title="rules/native/no-any-member-access.ts"
 import type { TSESTree } from '@typescript-eslint/utils';
 
-import { ESLintUtils } from '@typescript-eslint/utils';
-import { TypeFlags } from '@typescript/native/sync';
+import {
+  ESLintUtils,
+  EXPERIMENTAL_getNativeModules,
+} from '@typescript-eslint/utils';
 
 import type { MessageIds, Options } from '../no-any-member-access';
+
+const { TypeFlags } = EXPERIMENTAL_getNativeModules().sync;
 
 type Create = ESLintUtils.RuleCreateAndOptions<Options, MessageIds>['create'];
 
