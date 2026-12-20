@@ -7,6 +7,7 @@ import * as ts from 'typescript';
 import type { NativeQueryContext } from './nativeTestUtils';
 
 import { parseAndGenerateServices } from '../../src/index.js';
+import { nativeBackendName } from '../test-utils/nativeBackend.js';
 import {
   isolateNativeBackend,
   nativeFilePath as filePath,
@@ -156,6 +157,39 @@ describe('native parser services', () => {
 
       expect(native).toEqual(classic);
     });
+
+    it('answers the JSDoc tags of a node', () => {
+      const { classic, native } = onBothBackends(
+        `
+          /**
+           * @see g
+           * @deprecated
+           * @param value
+           * @returns
+           * @throws {Error}
+           * @custom
+           */
+          export function f(value: string) {}
+        `,
+        ({ ast, tsNode }) => {
+          const declaration = ast.body[0] as TSESTree.ExportNamedDeclaration;
+
+          return ts
+            .getJSDocTags(tsNode(declaration.declaration!))
+            .map(tag => tag.kind);
+        },
+      );
+
+      expect(native).toEqual([
+        ts.SyntaxKind.JSDocSeeTag,
+        ts.SyntaxKind.JSDocDeprecatedTag,
+        ts.SyntaxKind.JSDocParameterTag,
+        ts.SyntaxKind.JSDocReturnTag,
+        ts.SyntaxKind.JSDocThrowsTag,
+        ts.SyntaxKind.JSDocTag,
+      ]);
+      expect(native).toEqual(classic);
+    });
   });
 
   it('releases checkers that wrapped symbols of unchanged files', async () => {
@@ -191,7 +225,7 @@ describe('native parser services', () => {
       {
         comment: true,
         filePath,
-        projectService: { EXPERIMENTAL_backend: 'tsgo' },
+        projectService: { EXPERIMENTAL_backend: nativeBackendName },
         tokens: true,
       },
     );
@@ -313,7 +347,7 @@ describe('native parser services', () => {
       parseAndGenerateServices(code, {
         errorOnTypeScriptSyntacticAndSemanticIssues: true,
         filePath,
-        projectService: { EXPERIMENTAL_backend: 'tsgo' },
+        projectService: { EXPERIMENTAL_backend: nativeBackendName },
       }),
     ).toThrow(message);
   });
@@ -345,7 +379,7 @@ describe('native parser services', () => {
         : program) as unknown as Record<string, unknown>;
 
       expect(() => api[member]).toThrow(
-        `${name} is not available on the tsgo API.`,
+        `${name} is not available on the ${nativeBackendName} API.`,
       );
     },
   );

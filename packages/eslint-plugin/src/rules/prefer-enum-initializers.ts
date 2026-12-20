@@ -1,6 +1,6 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
-import { createRule } from '../util';
+import { createRule, defineRuleListener } from '../util';
 
 export type MessageIds = 'defineInitializer' | 'defineInitializerSuggestion';
 
@@ -64,8 +64,8 @@ export default createRule<[], MessageIds>({
       });
     }
 
-    return {
+    return defineRuleListener({
       TSEnumDeclaration,
-    };
+    });
   },
 });

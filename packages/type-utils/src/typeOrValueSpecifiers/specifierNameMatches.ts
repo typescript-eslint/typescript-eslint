@@ -1,21 +1,19 @@
 import type * as ts from 'typescript';
 
+import type { Pattern } from './patternMatches';
+
+import { patternMatches } from './patternMatches';
+
 export function specifierNameMatches(
   type: ts.Type,
-  names: string | string[],
+  names: Pattern | Pattern[],
 ): boolean {
-  if (typeof names === 'string') {
-    names = [names];
-  }
-
   const symbol = type.aliasSymbol ?? type.getSymbol();
   const candidateNames = symbol
     ? [symbol.escapedName as string, type.intrinsicName]
     : [type.intrinsicName];
 
-  if (names.some(item => candidateNames.includes(item))) {
-    return true;
-  }
-
-  return false;
+  return candidateNames.some(
+    name => name != null && patternMatches(names, name),
+  );
 }

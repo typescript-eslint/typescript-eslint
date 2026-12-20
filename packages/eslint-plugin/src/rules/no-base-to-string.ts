@@ -12,6 +12,7 @@ import {
   isSymbolFromDefaultLibrary,
   matchesTypeOrBaseType,
   nullThrows,
+  defineRuleListener,
 } from '../util';
 
 enum Usefulness {
@@ -316,7 +317,10 @@ export default createRule<Options, MessageIds>({
 
     function isSymbolToPrimitiveMethod(node: ts.Declaration) {
       return (
-        ts.isMethodSignature(node) &&
+        (ts.isMethodSignature(node) ||
+          ts.isMethodDeclaration(node) ||
+          ts.isPropertySignature(node) ||
+          ts.isPropertyDeclaration(node)) &&
         ts.isComputedPropertyName(node.name) &&
         ts.isPropertyAccessExpression(node.name.expression) &&
         ts.isIdentifier(node.name.expression.expression) &&
@@ -383,9 +387,9 @@ export default createRule<Options, MessageIds>({
       return foundFallbackOnObject ? true : undefined;
     }
 
-    return {
+    return defineRuleListener({
       'AssignmentExpression[operator = "+="], BinaryExpression[operator = "+"]'(
-        node: TSESTree.AssignmentExpression | TSESTree.BinaryExpression,
+        node,
       ): void {
         const leftType = services.getTypeAtLocation(node.left);
         const rightType = services.getTypeAtLocation(node.right);
@@ -399,7 +403,7 @@ export default createRule<Options, MessageIds>({
           checkExpression(node.left, leftType);
         }
       },
-      CallExpression(node: TSESTree.CallExpression): void {
+      CallExpression(node): void {
         if (
           isBuiltInStringCall(node) &&
           node.arguments[0].type !== AST_NODE_TYPES.SpreadElement
@@ -408,20 +412,20 @@ export default createRule<Options, MessageIds>({
         }
       },
       'CallExpression > MemberExpression.callee > Identifier[name = "join"].property'(
-        node: TSESTree.Expression,
+        node,
       ): void {
         const memberExpr = node.parent as TSESTree.MemberExpression;
         const type = getConstrainedTypeAtLocation(services, memberExpr.object);
         checkExpressionForArrayJoin(memberExpr.object, type);
       },
       'CallExpression > MemberExpression.callee > Identifier[name = /^(toLocaleString|toString)$/].property'(
-        node: TSESTree.Expression,
+        node,
       ): void {
         const memberExpr = node.parent as TSESTree.MemberExpression;
         checkExpression(memberExpr.object);
       },
 
-      TemplateLiteral(node: TSESTree.TemplateLiteral): void {
+      TemplateLiteral(node): void {
         if (node.parent.type === AST_NODE_TYPES.TaggedTemplateExpression) {
           return;
         }
@@ -429,6 +433,6 @@ export default createRule<Options, MessageIds>({
           checkExpression(expression);
         }
       },
-    };
+    });
   },
 });

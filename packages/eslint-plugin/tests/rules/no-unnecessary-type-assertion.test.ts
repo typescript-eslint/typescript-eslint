@@ -54,16 +54,6 @@ declare const value: object;
 value as unknown as RecursiveMethod & { extra: true };
     `,
     `
-type RecursiveMethod<Options = {}> = (<NewOptions = {}>(
-  options: NewOptions,
-) => RecursiveMethod<Options & NewOptions>) &
-  ((command: string) => Promise<void>);
-
-declare const recursiveMethod: RecursiveMethod;
-
-recursiveMethod as RecursiveMethod & {};
-    `,
-    `
 function castToSubtype<T extends string>(value: string): T {
   return value as T;
 }
@@ -204,6 +194,16 @@ export const foo = <TData extends Data<any>>(data: TData) => {
     `
 function bar<T extends any>(value: T | undefined): T {
   return value!;
+}
+    `,
+    `
+function nonNullish<T>(value: T): NonNullable<T> {
+  return value!;
+}
+    `,
+    `
+function get<T, K extends keyof T>(obj: T, key: K): NonNullable<T[K]> {
+  return obj[key]!;
 }
     `,
     `
@@ -842,6 +842,134 @@ const a = mapDefined(() =>
 [a].concat(arrayA);
     `,
     `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare function fn<T>(x: T): T;
+declare const b: B;
+mapDefined(() => fn(b as A));
+    `,
+    `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare const b: B;
+mapDefined(() => {
+  return b as A;
+});
+    `,
+    `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare const b: B;
+mapDefined(() => {
+  return b as unknown as A;
+});
+    `,
+    `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare const b: B;
+declare const condition: boolean;
+mapDefined(() => {
+  return condition ? (b as A) : null;
+});
+    `,
+    `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare const b: B;
+mapDefined(() => () => b as A);
+    `,
+    `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare const b: B;
+mapDefined(() => {
+  return () => {
+    return b as A;
+  };
+});
+    `,
+    `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare const b: B;
+mapDefined(() => {
+  const f = () => {
+    return b as A;
+  };
+  return f();
+});
+    `,
+    `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare const b: B;
+mapDefined(() => (() => b as A)());
+    `,
+    `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare const o: { fn<T>(x: T): T };
+declare const b: B;
+o.fn(b as A);
+    `,
+    `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare function fn<T>(fn: () => T): T;
+declare const b: B;
+mapDefined(() => fn(() => b as A));
+    `,
+    `
 interface Params {
   a?: string;
   b?: string;
@@ -1101,49 +1229,490 @@ declare const value: Color | 5;
 const other = value as number;
     `,
     `
-const obj: {} = {};
-const values = Object.values(obj) as string[];
+declare const overloaded: {
+  (a: string, b: number): void;
+  (a: string, b: number, c: number): void;
+};
+declare const rest: number[];
+(overloaded as (a: string, ...rest: number[]) => void)('', ...rest);
     `,
     `
-const obj: {} = {};
-const values = <string[]>Object.values(obj);
+declare const fn: (a: string, b: number) => void;
+(
+  fn as {
+    (a: string, b: number): void;
+    (a: string, b: number, c: number): void;
+  }
+)('', 0, 0);
     `,
     `
-const values = Object.values({}) as string[];
+declare const fn: {
+  (a: string): void;
+  (a: number): void;
+};
+fn as {
+  (a: number): void;
+  (a: string): void;
+};
     `,
     `
-const obj: {} = {};
-const values: string[] | number[] = Object.values(obj) as string[];
+declare const Overloaded: {
+  new (a: string, b: number): object;
+  new (a: string, b: number, c: number): object;
+};
+declare const rest: number[];
+new (Overloaded as new (a: string, ...rest: number[]) => object)('', ...rest);
     `,
     `
-declare function values<T>(obj: { [key: string]: T }): T[];
-declare function values(obj: number): number[];
-declare const anyVal: any;
-declare const neverVal: never;
-const fromAny = values(anyVal) as string[];
-const fromNever = values(neverVal) as string[];
+declare const fn: (a: string) => void;
+(fn as (a: string, b?: number) => void)('', 0);
     `,
     `
-interface Api {
-  values<T>(obj: { [key: string]: T }): T[];
-  values(obj: number): number[];
+declare const required: (a: string | undefined) => void;
+(required as (a?: string) => void)();
+    `,
+    `
+declare const fn: ((x?: string) => void) | ((x?: number) => void);
+fn as ((x: string | undefined) => void) | ((x: number | undefined) => void);
+    `,
+    `
+declare const fn: <T>(x: unknown) => void;
+const plain = fn as (x: unknown) => void;
+    `,
+    `
+declare const fn: (x: unknown) => void;
+fn as <T>(x: unknown) => void;
+    `,
+    `
+declare const fn: (callback: (a: string, b: number) => void) => void;
+const rest = fn as (callback: (a: string, ...rest: number[]) => void) => void;
+    `,
+    `
+declare const fn: () => (a: string, b: number) => void;
+const rest = fn as () => (a: string, ...rest: number[]) => void;
+    `,
+    `
+function fn<T, U>(value: T & U) {
+  return value as U & T;
 }
-declare const api: Api | undefined;
-declare const emptyObj: {};
-const result = api?.values(emptyObj) as string[];
     `,
     `
-declare function parse<T>(raw: string): T;
-declare function parse(raw: number): number;
-const result = parse('data') as string[];
+function fn<T>(value: T & { m<A, B>(a: A, b: B): A }) {
+  return value as T & { m<B, A>(a: A, b: B): A };
+}
     `,
     `
-declare const emptyTuple: [{}];
-const values = Object.values(...emptyTuple) as string[];
+type R<T> = (x: R<[T]>) => void;
+type S<T> = (x: S<[T]>) => void;
+declare const r: R<string>;
+r as S<string>;
     `,
   ],
 
   invalid: [
+    {
+      code: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare function fn(x: A): A;
+declare const b: B;
+mapDefined(() => fn(b as A));
+      `,
+      errors: [
+        {
+          column: 21,
+          endColumn: 27,
+          endLine: 11,
+          line: 11,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare function fn(x: A): A;
+declare const b: B;
+mapDefined(() => fn(b));
+      `,
+    },
+    {
+      code: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare function fn<T>(x: T): T;
+declare const b: B;
+mapDefined(() => fn<A>(b as A));
+      `,
+      errors: [
+        {
+          column: 24,
+          endColumn: 30,
+          endLine: 11,
+          line: 11,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare function fn<T>(x: T): T;
+declare const b: B;
+mapDefined(() => fn<A>(b));
+      `,
+    },
+    {
+      code: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function run(fn: () => A): void;
+declare const b: B;
+run(() => {
+  return b as A;
+});
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 16,
+          endLine: 11,
+          line: 11,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function run(fn: () => A): void;
+declare const b: B;
+run(() => {
+  return b;
+});
+      `,
+    },
+    {
+      code: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function run(fn: () => A): void;
+declare const b: B;
+run(() => {
+  return b as unknown as A;
+});
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 27,
+          endLine: 11,
+          line: 11,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function run(fn: () => A): void;
+declare const b: B;
+run(() => {
+  return b;
+});
+      `,
+    },
+    {
+      code: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function run(fn: () => A | null): void;
+declare const b: B;
+declare const condition: boolean;
+run(() => {
+  return condition ? (b as A) : null;
+});
+      `,
+      errors: [
+        {
+          column: 23,
+          endColumn: 29,
+          endLine: 12,
+          line: 12,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function run(fn: () => A | null): void;
+declare const b: B;
+declare const condition: boolean;
+run(() => {
+  return condition ? (b) : null;
+});
+      `,
+    },
+    {
+      code: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function run(fn: () => () => A): void;
+declare const b: B;
+run(() => () => b as A);
+      `,
+      errors: [
+        {
+          column: 17,
+          endColumn: 23,
+          endLine: 10,
+          line: 10,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function run(fn: () => () => A): void;
+declare const b: B;
+run(() => () => b);
+      `,
+    },
+    {
+      code: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function run(fn: () => () => A): void;
+declare const b: B;
+run(() => {
+  return () => {
+    return b as A;
+  };
+});
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 18,
+          endLine: 12,
+          line: 12,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function run(fn: () => () => A): void;
+declare const b: B;
+run(() => {
+  return () => {
+    return b;
+  };
+});
+      `,
+    },
+    {
+      code: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare const b: B;
+mapDefined(() => {
+  const f = (): A => {
+    return b as A;
+  };
+  return f();
+});
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 18,
+          endLine: 12,
+          line: 12,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare const b: B;
+mapDefined(() => {
+  const f = (): A => {
+    return b;
+  };
+  return f();
+});
+      `,
+    },
+    {
+      code: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function run(fn: () => A): void;
+declare const b: B;
+run(() => (() => b as A)());
+      `,
+      errors: [
+        {
+          column: 18,
+          endColumn: 24,
+          endLine: 10,
+          line: 10,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function run(fn: () => A): void;
+declare const b: B;
+run(() => (() => b)());
+      `,
+    },
+    {
+      code: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare const o: { fn(x: A): A };
+declare const b: B;
+mapDefined(() => o.fn(b as A));
+      `,
+      errors: [
+        {
+          column: 23,
+          endColumn: 29,
+          endLine: 11,
+          line: 11,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare const o: { fn(x: A): A };
+declare const b: B;
+mapDefined(() => o.fn(b));
+      `,
+    },
+    {
+      code: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare function run(fn: () => A): void;
+declare const b: B;
+mapDefined(() => run(() => b as A));
+      `,
+      errors: [
+        {
+          column: 28,
+          endColumn: 34,
+          endLine: 11,
+          line: 11,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare function run(fn: () => A): void;
+declare const b: B;
+mapDefined(() => run(() => b));
+      `,
+    },
     {
       code: 'const foo = <3>3;',
       errors: [
@@ -1410,6 +1979,54 @@ function foo<T extends string>(bar: T) {
       output: `
 function foo<T extends string>(bar: T) {
   return bar;
+}
+      `,
+    },
+    {
+      code: `
+function foo<T extends {}>(bar: T) {
+  return bar!;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 14,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+function foo<T extends {}>(bar: T) {
+  return bar;
+}
+      `,
+    },
+    {
+      code: `
+function nonNullish<T>(value: T): NonNullable<T> {
+  if (value == null) {
+    throw new TypeError();
+  }
+  return value!;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 16,
+          endLine: 6,
+          line: 6,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+function nonNullish<T>(value: T): NonNullable<T> {
+  if (value == null) {
+    throw new TypeError();
+  }
+  return value;
 }
       `,
     },
@@ -3766,6 +4383,62 @@ const results = db.list()! as Promise<Map<string, Uint8Array>>;
     },
     {
       code: `
+interface Storage {
+  list<T>(): T[];
+}
+declare const db: Storage | undefined;
+const results = db?.list() as string[] | undefined;
+      `,
+      errors: [
+        {
+          column: 17,
+          endColumn: 51,
+          endLine: 6,
+          line: 6,
+          messageId: 'contextuallyInferredTypeArguments',
+        },
+      ],
+      output: null,
+    },
+    {
+      code: `
+interface Api {
+  values<T>(o: { [s: string]: T } | ArrayLike<T>): T[];
+  values(o: {}): any[];
+}
+declare const api: Api | undefined;
+const emptyObj = {};
+const results = api?.values(emptyObj) as string[] | undefined;
+      `,
+      errors: [
+        {
+          column: 17,
+          endColumn: 62,
+          endLine: 8,
+          line: 8,
+          messageId: 'contextuallyInferredTypeArguments',
+        },
+      ],
+      output: null,
+    },
+    {
+      code: `
+declare const get: (<T>() => T) | undefined;
+const value = get?.() as string | undefined;
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 44,
+          endLine: 3,
+          line: 3,
+          messageId: 'contextuallyInferredTypeArguments',
+        },
+      ],
+      output: null,
+    },
+    {
+      code: `
 declare function get<T>(): T;
 const value = get<string>() as string;
       `,
@@ -3785,90 +4458,160 @@ const value = get<string>();
     },
     {
       code: `
-const obj: {} = {};
-const values = Object.values<string>(obj) as string[];
+declare const fn: {
+  (a: string): void;
+  (a: number): void;
+};
+fn as {
+  (a: string): void;
+  (a: number): void;
+};
       `,
       errors: [
         {
-          column: 16,
-          endColumn: 54,
-          endLine: 3,
-          line: 3,
+          column: 1,
+          endColumn: 2,
+          endLine: 9,
+          line: 6,
           messageId: 'unnecessaryAssertion',
         },
       ],
       output: `
-const obj: {} = {};
-const values = Object.values<string>(obj);
+declare const fn: {
+  (a: string): void;
+  (a: number): void;
+};
+fn;
       `,
     },
     {
       code: `
-const values = Object.values({ key: 'value' }) as string[];
+declare const fn: (a?: number) => void;
+function withDefault(a: number | undefined = 1): void {}
+fn as typeof withDefault;
       `,
       errors: [
         {
-          column: 16,
-          endColumn: 59,
-          endLine: 2,
-          line: 2,
-          messageId: 'contextuallyInferredTypeArguments',
-        },
-      ],
-      output: null,
-    },
-    {
-      code: `
-declare const emptyObj: {};
-declare function naked<T>(arg: T): T[];
-declare function naked(arg: symbol): symbol[];
-const result = naked(emptyObj) as {}[];
-      `,
-      errors: [
-        {
-          column: 16,
-          endColumn: 39,
-          endLine: 5,
-          line: 5,
-          messageId: 'contextuallyInferredTypeArguments',
-        },
-      ],
-      output: null,
-    },
-    {
-      code: `
-declare function consume<T>(value: { [key: string]: T }): string;
-declare function consume(value: number): number;
-declare const emptyObj: {};
-const result = consume(emptyObj) as string;
-      `,
-      errors: [
-        {
-          column: 16,
-          endColumn: 43,
-          endLine: 5,
-          line: 5,
-          messageId: 'contextuallyInferredTypeArguments',
-        },
-      ],
-      output: null,
-    },
-    {
-      code: `
-declare function single<T>(obj: { [key: string]: T }): T[];
-const obj: {} = {};
-const values = single(obj) as string[];
-      `,
-      errors: [
-        {
-          column: 16,
-          endColumn: 39,
+          column: 1,
+          endColumn: 25,
           endLine: 4,
           line: 4,
-          messageId: 'contextuallyInferredTypeArguments',
+          messageId: 'unnecessaryAssertion',
         },
       ],
-      output: null,
+      output: `
+declare const fn: (a?: number) => void;
+function withDefault(a: number | undefined = 1): void {}
+fn;
+      `,
+    },
+    {
+      code: `
+type F = (f: F, a: number) => void;
+type G = (g: G, b: number) => void;
+declare const f: F;
+const g = f as G;
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 17,
+          endLine: 5,
+          line: 5,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+type F = (f: F, a: number) => void;
+type G = (g: G, b: number) => void;
+declare const f: F;
+const g = f;
+      `,
+    },
+    {
+      code: `
+type Both<T, U> = T & U;
+function fn<T, U>(value: T & U) {
+  return value as Both<T, U>;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 29,
+          endLine: 4,
+          line: 4,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+type Both<T, U> = T & U;
+function fn<T, U>(value: T & U) {
+  return value;
+}
+      `,
+    },
+    {
+      code: `
+interface A {
+  a: 1;
+}
+interface B {
+  b: 1;
+}
+declare const x: A & B;
+x as B & A;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 11,
+          endLine: 9,
+          line: 9,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+interface A {
+  a: 1;
+}
+interface B {
+  b: 1;
+}
+declare const x: A & B;
+x;
+      `,
+    },
+    {
+      code: `
+type RecursiveMethod<Options = {}> = (<NewOptions = {}>(
+  options: NewOptions,
+) => RecursiveMethod<Options & NewOptions>) &
+  ((command: string) => Promise<void>);
+
+declare const recursiveMethod: RecursiveMethod;
+
+recursiveMethod as RecursiveMethod & {};
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 40,
+          endLine: 9,
+          line: 9,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+type RecursiveMethod<Options = {}> = (<NewOptions = {}>(
+  options: NewOptions,
+) => RecursiveMethod<Options & NewOptions>) &
+  ((command: string) => Promise<void>);
+
+declare const recursiveMethod: RecursiveMethod;
+
+recursiveMethod;
+      `,
     },
   ],
 });

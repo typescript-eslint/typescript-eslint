@@ -12,6 +12,7 @@ import {
   isNumberLike,
   isStringLike,
   nullThrows,
+  defineRuleListener,
 } from '../util';
 import { getParentFunctionNode } from '../util/getParentFunctionNode';
 import { getEnumTypes, getEnumValueType } from './enum-utils/shared';
@@ -375,7 +376,7 @@ export default createRule<[], MessageIds>({
       );
     }
 
-    return {
+    return defineRuleListener({
       'AccessorProperty[value != null], PropertyDefinition[value != null]':
         checkClassMember,
       ArrayExpression(node) {
@@ -416,22 +417,16 @@ export default createRule<[], MessageIds>({
           node,
         );
       },
-      'CallExpression, NewExpression'(
-        node: TSESTree.CallExpression | TSESTree.NewExpression,
-      ) {
+      'CallExpression, NewExpression'(node) {
         checkArguments(node, node.arguments);
       },
-      'JSXAttribute > JSXExpressionContainer > :not(JSXEmptyExpression)'(
-        node: TSESTree.Expression,
-      ) {
+      'JSXAttribute > JSXExpressionContainer > :not(JSXEmptyExpression)'(node) {
         const receiverType = getContextualType(node);
         if (receiverType) {
           checkAssignment(receiverType, node, node);
         }
       },
-      'MemberExpression[computed = true]'(
-        node: TSESTree.MemberExpressionComputedName,
-      ) {
+      'MemberExpression[computed = true]'(node) {
         const receiverTypes =
           checker
             .getSymbolAtLocation(
@@ -440,7 +435,11 @@ export default createRule<[], MessageIds>({
             ?.declarations?.flatMap(declaration =>
               getMappedKeyConstraintTypes(checker, declaration),
             ) ?? [];
-        if (receiverTypes.length === 0) {
+        if (
+          !receiverTypes.some(
+            receiverType => getEnumTypes(checker, receiverType).length > 0,
+          )
+        ) {
           return;
         }
 
@@ -493,7 +492,7 @@ export default createRule<[], MessageIds>({
       ) {
         checkAssignment(services.getTypeAtLocation(node.id), node.init, node);
       },
-    };
+    });
   },
 });
 

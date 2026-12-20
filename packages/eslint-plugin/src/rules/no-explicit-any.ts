@@ -2,7 +2,7 @@ import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule } from '../util';
+import { createRule, defineRuleListener } from '../util';
 
 export type Options = [
   {
@@ -211,7 +211,7 @@ export default createRule<Options, MessageIds>({
       };
     }
 
-    return {
+    return defineRuleListener({
       TSAnyKeyword(node): void {
         const isKeyofAny = isNodeWithinKeyofAny(node);
 
@@ -255,6 +255,6 @@ export default createRule<Options, MessageIds>({
           ...fixOrSuggest,
         });
       },
-    };
+    });
   },
 });

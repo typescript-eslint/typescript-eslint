@@ -42,17 +42,38 @@ export type SourceType = 'commonjs' | SourceTypeClassic;
 export type JSDocParsingMode = 'all' | 'none' | 'type-info';
 
 /**
+ * An experimental TypeScript 7.1 native backend: tsgo (`@typescript/native`)
+ * or tsrs (`tsrs`).
+ *
+ * @experimental This is not part of the public API. It may change or be
+ * removed in any release, including a patch.
+ */
+export type NativeBackend = 'tsgo' | 'tsrs';
+
+/**
  * Granular options to configure the project service.
  */
 export interface ProjectServiceOptions {
   /**
-   * Set to `'tsgo'` to power type information with the experimental
-   * TypeScript 7.1 (tsgo) backend instead of the classic TypeScript API.
+   * Set to `'tsgo'` or `'tsrs'`, or `{ type: 'tsgo' }` or `{ type: 'tsrs' }`
+   * with options, to power type information with an experimental TypeScript
+   * 7.1 native backend instead of the classic TypeScript API: tsgo
+   * (`@typescript/native`) or tsrs (`tsrs`).
    *
    * @experimental This is not part of the public API. It may change or be
    * removed in any release, including a patch.
    */
-  EXPERIMENTAL_backend?: 'tsgo';
+  EXPERIMENTAL_backend?:
+    | NativeBackend
+    | {
+        /**
+         * Whether the backend may run external code configured in the TSConfig,
+         * such as `contentMappers`.
+         * @default false
+         */
+        runExternalCode?: boolean;
+        type: NativeBackend;
+      };
 
   /**
    * Globs of files to allow running with the default project compiler options
