@@ -3,7 +3,7 @@ import * as path from 'node:path';
 
 const repositoryRoot = path.join(import.meta.dirname, '..', '..');
 
-it('documents the pinned @typescript/native preview as the minimum', () => {
+it('documents the minimum supported @typescript/native version', () => {
   const backend = fs.readFileSync(
     path.join(
       repositoryRoot,
