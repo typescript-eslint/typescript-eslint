@@ -2788,6 +2788,68 @@ type Pong<X, Y> = { ping: Ping<X, Y>; get(): X };
 type VoidFirst = Ping<void, string>;
 type VoidSecond = Ping<string, void>;
     `,
+    // Types that expand without end, and deep but finite ones
+    `
+declare function nest<X>(value: X): {
+  [K in 'inner']: ReturnType<typeof nest<[X]>>;
+};
+class Holder<T> {
+  value!: T;
+  make() {
+    return nest(this.value);
+  }
+}
+type VoidHolder = Holder<void>;
+    `,
+    `
+declare function nest<X>(value: X): { inner: ReturnType<typeof nest<[X]>> };
+class Holder<T> {
+  value!: T;
+  make() {
+    return nest(this.value);
+  }
+}
+type VoidHolder = Holder<void>;
+    `,
+    `
+declare function wrap<X>(value: X): { inner: X };
+class Holder<T> {
+  value!: T;
+  make() {
+    return wrap(wrap(wrap(wrap(wrap(this.value)))));
+  }
+}
+type VoidHolder = Holder<void>;
+    `,
+    `
+class Holder<T> {
+  value!: T;
+  make() {
+    return { a: { b: { c: { d: { e: { get: (): T => this.value } } } } } };
+  }
+}
+type VoidHolder = Holder<void>;
+    `,
+    `
+class Node<T> {
+  value!: T;
+  next?: Node<T>;
+  last() {
+    return this.next;
+  }
+}
+type VoidNode = Node<void>;
+    `,
+    `
+type List<T> = { value: T; next: List<T> | null };
+class Queue<T> {
+  list!: List<T>;
+  head() {
+    return this.list;
+  }
+}
+type VoidQueue = Queue<void>;
+    `,
   ],
   invalid: [
     {
@@ -2953,6 +3015,30 @@ type VoidJson = Json<void>;
           endColumn: 26,
           endLine: 3,
           line: 3,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    // Types that expand without end, and deep but finite ones
+    {
+      code: `
+class Holder<T> {
+  make() {
+    return {
+      a: {
+        b: { c: { d: { e: { set: (value: T, label: string): void => {} } } } },
+      },
+    };
+  }
+}
+type VoidHolder = Holder<void>;
+      `,
+      errors: [
+        {
+          column: 26,
+          endColumn: 30,
+          endLine: 11,
+          line: 11,
           messageId: 'invalidVoidForTypeParameter',
         },
       ],

@@ -46,6 +46,12 @@ interface PassedOn {
 }
 
 /**
+ * How many types from one declaration may enclose each other before the
+ * innermost counts as deeply nested: three, as in TypeScript's checker.
+ */
+const deeplyNested = 3;
+
+/**
  * Once `void` is meaningful for a type parameter, nothing else about how it
  * is used matters, so all such type parameters share one result.
  */
@@ -72,6 +78,8 @@ export function getTypeParameterUses(
   // it waits until the syntax of every declaration turns out not to be enough.
   const inferredReturnTypes: ts.SignatureDeclaration[] = [];
   const passedOnPositions = new Map<ts.Symbol | undefined, PassedOn>();
+  // How many types from each declaration `visitType` is expanding.
+  const expanding = new Map<ts.Symbol | ts.Type, number>();
 
   /** Records a use, and returns whether to stop looking. */
   function use(position: Position): boolean {
@@ -421,34 +429,52 @@ export function getTypeParameterUses(
       );
     }
 
-    for (const signature of [
-      ...type.getCallSignatures(),
-      ...type.getConstructSignatures(),
-    ]) {
-      const parameters = signature.getParameters();
-      const lastRequired = findLastIndex(
-        parameters,
-        parameter => !isOptionalParameterSymbol(parameter),
-      );
-      if (
-        visitType(signature.getReturnType(), 'return', visited) ||
-        parameters.some((parameter, index) =>
-          visitType(
-            checker.getTypeOfSymbol(parameter),
-            index === lastRequired ? 'parameter' : 'other',
-            visited,
-          ),
-        )
-      ) {
-        return true;
-      }
+    // Instantiating a generic type can make new types without end, which
+    // `visited` can't tell apart: the property types of
+    // `{ inner: ReturnType<typeof nest<[X]>> }` for `nest<X>`, for one. As
+    // TypeScript's checker does, a type that two from its declaration
+    // enclose counts as deeply nested; rather than expand it, and report
+    // what wasn't checked, this assumes `void` is meaningful.
+    const declaration = type.getSymbol() ?? type;
+    const depth = (expanding.get(declaration) ?? 0) + 1;
+    if (depth >= deeplyNested) {
+      meaningful = true;
+      return true;
     }
 
-    return type
-      .getProperties()
-      .some(property =>
-        visitType(checker.getTypeOfSymbol(property), nested, visited),
-      );
+    expanding.set(declaration, depth);
+    try {
+      for (const signature of [
+        ...type.getCallSignatures(),
+        ...type.getConstructSignatures(),
+      ]) {
+        const parameters = signature.getParameters();
+        const lastRequired = findLastIndex(
+          parameters,
+          parameter => !isOptionalParameterSymbol(parameter),
+        );
+        if (
+          visitType(signature.getReturnType(), 'return', visited) ||
+          parameters.some((parameter, index) =>
+            visitType(
+              checker.getTypeOfSymbol(parameter),
+              index === lastRequired ? 'parameter' : 'other',
+              visited,
+            ),
+          )
+        ) {
+          return true;
+        }
+      }
+
+      return type
+        .getProperties()
+        .some(property =>
+          visitType(checker.getTypeOfSymbol(property), nested, visited),
+        );
+    } finally {
+      expanding.set(declaration, depth - 1);
+    }
   }
 
   /**
