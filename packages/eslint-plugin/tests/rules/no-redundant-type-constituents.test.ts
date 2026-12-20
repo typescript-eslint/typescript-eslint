@@ -2208,14 +2208,18 @@ type T = { a: Shared } | { a: Shared | undefined };
       ],
     },
     {
-      code: "type T = { x: { a: 1 } | 'a' } | { x: { a: number } | string };",
+      code: `
+type U1 = { a: 1 } | 'a';
+type U2 = { a: number } | string;
+type T = { x: U1 } | { x: U2 };
+      `,
       errors: [
         {
           column: 10,
-          data: { container: 'union', typeName: '{ x: "a" | { a: 1; }; }' },
-          endColumn: 31,
-          endLine: 1,
-          line: 1,
+          data: { container: 'union', typeName: '{ x: U1; }' },
+          endColumn: 19,
+          endLine: 4,
+          line: 4,
           messageId: 'overridden',
         },
       ],
