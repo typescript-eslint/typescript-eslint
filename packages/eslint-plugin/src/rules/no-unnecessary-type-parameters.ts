@@ -12,6 +12,7 @@ import {
   getParserServices,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 
 type NodeWithTypeParameters = MakeRequired<
@@ -214,7 +215,7 @@ export default createRule({
       }
     }
 
-    return {
+    return defineRuleListener({
       [[
         'ArrowFunctionExpression[typeParameters]',
         'FunctionDeclaration[typeParameters]',
@@ -234,7 +235,7 @@ export default createRule({
       ].join(', ')](node: TSESTree.FunctionLike): void {
         checkNode(node, 'class');
       },
-    };
+    });
   },
 });
 
@@ -588,9 +589,11 @@ function collectTypeParameterUsageCounts(
       visitType(typeParameter, false, 'input');
     }
 
+    // Get the return type first, otherwise TS infers a type predicate from the
+    // body, which turns a recursive function's return type into `any`.
+    const returnType = signature.getReturnType();
     visitType(
-      checker.getTypePredicateOfSignature(signature)?.type ??
-        signature.getReturnType(),
+      checker.getTypePredicateOfSignature(signature)?.type ?? returnType,
       false,
       getReturnPolarity(polarity),
     );

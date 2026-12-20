@@ -68,23 +68,23 @@ from using them.
 export const plugin: CompatiblePlugin =
   pluginBase satisfies FlatConfig.Plugins['string'];
 
-export const configs = createConfigsGetters({
+const configValues = {
   /**
    * Enables each the rules provided as a part of typescript-eslint. Note that many rules are not applicable in all codebases, or are meant to be configured.
-   * @see {@link https://typescript-eslint.io/users/configs#all}
+   * @see {@link https://typescript-eslint.io/users/configs/#all}
    */
   all: rawPlugin.flatConfigs['flat/all'] as CompatibleConfigArray,
 
   /**
    * A minimal ruleset that sets only the required parser and plugin options needed to run typescript-eslint.
    * We don't recommend using this directly; instead, extend from an earlier recommended rule.
-   * @see {@link https://typescript-eslint.io/users/configs#base}
+   * @see {@link https://typescript-eslint.io/users/configs/#base}
    */
   base: rawPlugin.flatConfigs['flat/base'] as CompatibleConfig,
 
   /**
    * A utility ruleset that will disable type-aware linting and all type-aware rules available in our project.
-   * @see {@link https://typescript-eslint.io/users/configs#disable-type-checked}
+   * @see {@link https://typescript-eslint.io/users/configs/#disable-type-checked}
    */
   disableTypeChecked: rawPlugin.flatConfigs[
     'flat/disable-type-checked'
@@ -102,7 +102,7 @@ export const configs = createConfigsGetters({
 
   /**
    * Recommended rules for code correctness that you can drop in without additional configuration.
-   * @see {@link https://typescript-eslint.io/users/configs#recommended}
+   * @see {@link https://typescript-eslint.io/users/configs/#recommended}
    */
   recommended: rawPlugin.flatConfigs[
     'flat/recommended'
@@ -110,7 +110,7 @@ export const configs = createConfigsGetters({
 
   /**
    * Contains all of `recommended` along with additional recommended rules that require type information.
-   * @see {@link https://typescript-eslint.io/users/configs#recommended-type-checked}
+   * @see {@link https://typescript-eslint.io/users/configs/#recommended-type-checked}
    */
   recommendedTypeChecked: rawPlugin.flatConfigs[
     'flat/recommended-type-checked'
@@ -118,7 +118,7 @@ export const configs = createConfigsGetters({
 
   /**
    * A version of `recommended` that only contains type-checked rules and disables of any corresponding core ESLint rules.
-   * @see {@link https://typescript-eslint.io/users/configs#recommended-type-checked-only}
+   * @see {@link https://typescript-eslint.io/users/configs/#recommended-type-checked-only}
    */
   recommendedTypeCheckedOnly: rawPlugin.flatConfigs[
     'flat/recommended-type-checked-only'
@@ -126,13 +126,13 @@ export const configs = createConfigsGetters({
 
   /**
    * Contains all of `recommended`, as well as additional strict rules that can also catch bugs.
-   * @see {@link https://typescript-eslint.io/users/configs#strict}
+   * @see {@link https://typescript-eslint.io/users/configs/#strict}
    */
   strict: rawPlugin.flatConfigs['flat/strict'] as CompatibleConfigArray,
 
   /**
    * Contains all of `recommended`, `recommended-type-checked`, and `strict`, along with additional strict rules that require type information.
-   * @see {@link https://typescript-eslint.io/users/configs#strict-type-checked}
+   * @see {@link https://typescript-eslint.io/users/configs/#strict-type-checked}
    */
   strictTypeChecked: rawPlugin.flatConfigs[
     'flat/strict-type-checked'
@@ -140,7 +140,7 @@ export const configs = createConfigsGetters({
 
   /**
    * A version of `strict` that only contains type-checked rules and disables of any corresponding core ESLint rules.
-   * @see {@link https://typescript-eslint.io/users/configs#strict-type-checked-only}
+   * @see {@link https://typescript-eslint.io/users/configs/#strict-type-checked-only}
    */
   strictTypeCheckedOnly: rawPlugin.flatConfigs[
     'flat/strict-type-checked-only'
@@ -148,13 +148,13 @@ export const configs = createConfigsGetters({
 
   /**
    * Rules considered to be best practice for modern TypeScript codebases, but that do not impact program logic.
-   * @see {@link https://typescript-eslint.io/users/configs#stylistic}
+   * @see {@link https://typescript-eslint.io/users/configs/#stylistic}
    */
   stylistic: rawPlugin.flatConfigs['flat/stylistic'] as CompatibleConfigArray,
 
   /**
    * Contains all of `stylistic`, along with additional stylistic rules that require type information.
-   * @see {@link https://typescript-eslint.io/users/configs#stylistic-type-checked}
+   * @see {@link https://typescript-eslint.io/users/configs/#stylistic-type-checked}
    */
   stylisticTypeChecked: rawPlugin.flatConfigs[
     'flat/stylistic-type-checked'
@@ -162,12 +162,19 @@ export const configs = createConfigsGetters({
 
   /**
    * A version of `stylistic` that only contains type-checked rules and disables of any corresponding core ESLint rules.
-   * @see {@link https://typescript-eslint.io/users/configs#stylistic-type-checked-only}
+   * @see {@link https://typescript-eslint.io/users/configs/#stylistic-type-checked-only}
    */
   stylisticTypeCheckedOnly: rawPlugin.flatConfigs[
     'flat/stylistic-type-checked-only'
   ] as CompatibleConfigArray,
-}) satisfies Record<string, FlatConfig.Config | FlatConfig.ConfigArray>;
+};
+
+export const configs: typeof configValues = createConfigsGetters(
+  configValues satisfies Record<
+    string,
+    FlatConfig.Config | FlatConfig.ConfigArray
+  >,
+);
 
 function createConfigsGetters<T extends object>(values: T): T {
   const configs = {};
@@ -196,6 +203,16 @@ function createConfigsGetters<T extends object>(values: T): T {
 }
 
 export type Config = TSESLint.FlatConfig.ConfigFile;
+
+interface TypeScriptESLint {
+  // eslint-disable-next-line @typescript-eslint/no-deprecated
+  config: typeof config;
+  configs: typeof configs;
+  extensions: typeof extensions;
+  globs: typeof globs;
+  parser: typeof parser;
+  plugin: typeof plugin;
+}
 
 /*
 we do both a default and named exports to allow people to use this package from
@@ -238,7 +255,7 @@ module.exports = config(
 );
 ```
 */
-export default {
+const tseslint: TypeScriptESLint = {
   // eslint-disable-next-line @typescript-eslint/no-deprecated
   config,
   configs,
@@ -247,6 +264,7 @@ export default {
   parser,
   plugin,
 };
+export default tseslint;
 
 export {
   // eslint-disable-next-line @typescript-eslint/no-deprecated

@@ -1,6 +1,6 @@
 // THIS CODE WAS AUTOMATICALLY GENERATED
 // DO NOT EDIT THIS CODE BY HAND
-// SEE https://typescript-eslint.io/users/configs
+// SEE https://typescript-eslint.io/users/configs/
 //
 // For developers working in the typescript-eslint monorepo:
 // You can regenerate it using `pnpm run generate-configs`
@@ -12,7 +12,7 @@ import eslintRecommendedConfig from './eslint-recommended';
 
 /**
  * A version of `strict` that only contains type-checked rules and disables of any corresponding core ESLint rules.
- * @see {@link https://typescript-eslint.io/users/configs#strict-type-checked-only}
+ * @see {@link https://typescript-eslint.io/users/configs/#strict-type-checked-only}
  */
 export default (
   plugin: FlatConfig.Plugin,
@@ -55,6 +55,7 @@ export default (
       '@typescript-eslint/no-unsafe-member-access': 'error',
       '@typescript-eslint/no-unsafe-return': 'error',
       '@typescript-eslint/no-unsafe-unary-minus': 'error',
+      '@typescript-eslint/no-unused-destructure-type-properties': 'error',
       '@typescript-eslint/no-useless-default-assignment': 'error',
       'no-throw-literal': 'off',
       '@typescript-eslint/only-throw-error': 'error',

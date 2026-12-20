@@ -7,6 +7,7 @@ import type { TSESTree, TSESTreeOptions } from '../../src/index.js';
 
 import { createProgramFromConfigFile as createProgram } from '../../src/create-program/useProvidedPrograms.js';
 import { clearCaches, parseAndGenerateServices } from '../../src/index.js';
+import { isNativeBackendRun } from '../test-utils/nativeBackend.js';
 import {
   deeplyCopy,
   formatSnapshotName,
@@ -121,8 +122,8 @@ describe('semanticInfo', async () => {
     );
   });
 
-  // tsgo ignores `project` and has no getResolvedProjectReferences.
-  it.skipIf(process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsgo')(
+  // Native backends ignore `project` and have no getResolvedProjectReferences.
+  it.skipIf(isNativeBackendRun)(
     `should resolve absolute and relative tsconfig paths the same`,
     async () => {
       const filename = testFiles[0];
@@ -357,6 +358,52 @@ describe('semanticInfo', async () => {
       parseResult.services.tsNodeToESTreeNodeMap.get(tsArrayBoundName),
     ).toBe(arrayBoundName);
   });
+
+  async function parseImportUntyped(project: string): Promise<{
+    resolvedJs: boolean;
+    type: string;
+  }> {
+    const fileName = path.resolve(FIXTURES_DIR, 'import-untyped.ts');
+    const parseResult = parseCodeAndGenerateServices(
+      await fs.readFile(fileName, { encoding: 'utf-8' }),
+      { ...createOptions(fileName), project },
+    );
+
+    assert.isParserServices(parseResult.services);
+
+    const checker = parseResult.services.program.getTypeChecker();
+    const memberExpression = (
+      parseResult.ast.body[1] as TSESTree.ExpressionStatement
+    ).expression;
+    const type = checker.getTypeAtLocation(
+      parseResult.services.esTreeNodeToTSNodeMap.get(memberExpression),
+    );
+
+    return {
+      resolvedJs:
+        parseResult.services.program.getSourceFile(
+          path.resolve(FIXTURES_DIR, 'untyped.js'),
+        ) != null,
+      type: checker.typeToString(type),
+    };
+  }
+
+  it('does not resolve JS files when allowJs is not enabled in tsconfig', async () => {
+    expect(await parseImportUntyped('./tsconfig.json')).toStrictEqual({
+      resolvedJs: false,
+      type: 'any',
+    });
+  });
+
+  // The project service ignores `project` and uses the nearest tsconfig.json
+  it.skipIf(process.env.TYPESCRIPT_ESLINT_PROJECT_SERVICE === 'true')(
+    'resolves JS files when allowJs is enabled in tsconfig',
+    async () => {
+      expect(await parseImportUntyped('./tsconfig.allowJs.json')).toStrictEqual(
+        { resolvedJs: true, type: '"hello"' },
+      );
+    },
+  );
 
   it('non-existent file tests', () => {
     const parseResult = parseCodeAndGenerateServices(

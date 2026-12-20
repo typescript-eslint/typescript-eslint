@@ -16,6 +16,43 @@ ruleTester.run('no-deprecated', rule, {
     requireData: true,
   },
   valid: [
+    `
+type Brand = string & { __brand: 'x' };
+declare function f(sel: { anchor: number } | Brand): void;
+f({ anchor: 1 });
+    `,
+    `
+declare function f(sel: { anchor: number } | string): void;
+f({ anchor: 1 });
+    `,
+    `
+declare function f(sel: { anchor: number } | \`a\${string}\`): void;
+f({ anchor: 1 });
+    `,
+    `
+enum E {
+  A = 'a',
+}
+declare function f(sel: { anchor: number } | E): void;
+f({ anchor: 1 });
+    `,
+    `
+function g<T extends string>() {
+  const x: { anchor: number } | T = { anchor: 1 };
+}
+    `,
+    `
+const x: { anchor: number } | string | number = { anchor: 1 };
+    `,
+    `
+interface Props {
+  anchor: number;
+}
+function A(props: Props | string) {
+  return <div />;
+}
+const a = <A anchor={1} />;
+    `,
     '/** @deprecated */ var a;',
     '/** @deprecated */ var a = 1;',
     '/** @deprecated */ let a;',
@@ -807,8 +844,185 @@ class Foo implements Foo {
 }
 new Foo().value;
     `,
+    `
+declare function f(a: number): void;
+/** @deprecated */
+declare function f(): void;
+declare namespace f {
+  function g(): number;
+}
+
+f.g();
+    `,
+    `
+declare function f(a: number): void;
+/** @deprecated */
+declare function f(): void;
+
+const g = f;
+    `,
+    `
+interface Api {
+  send(options: string): void;
+  /** @deprecated */
+  send(options: string, flag: true): void;
+}
+declare const api: Api;
+
+const send = api.send;
+    `,
+    `
+declare class Api {
+  send(options: string): void;
+  /** @deprecated */
+  send(options: string, flag: true): void;
+}
+declare const api: Api;
+
+const send = api.send;
+    `,
+    `
+declare function f(): void;
+/** @deprecated */
+declare namespace f {
+  const g: string;
+}
+
+f.g;
+    `,
+    `
+/** @deprecated */
+declare namespace f {
+  const g: string;
+}
+declare function f(): void;
+
+f.g;
+    `,
   ],
   invalid: [
+    {
+      code: `
+/** @deprecated */
+declare function f(a: number): void;
+/** @deprecated */
+declare function f(): void;
+
+const g = f;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { name: 'f' },
+          endColumn: 12,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+/** @deprecated */
+declare function f(): void;
+declare namespace f {
+  const g: number;
+}
+
+f.g;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { name: 'f' },
+          endColumn: 2,
+          endLine: 8,
+          line: 8,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+interface Brand {
+  /** @deprecated */
+  legacy: number;
+}
+declare function f(value: (string & Brand) | { legacy: number }): void;
+f({ legacy: 1 });
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { name: 'legacy' },
+          endColumn: 11,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+interface Options {
+  /** @deprecated */
+  anchor?: number;
+}
+declare function f(sel: Options | string): void;
+f({ anchor: 1 });
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { name: 'anchor' },
+          endColumn: 11,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+interface Options {
+  /** @deprecated */
+  anchor?: number;
+}
+declare function f(x: NoInfer<Options>): void;
+f({ anchor: 1 });
+      `,
+      // NoInfer requires TS 5.4
+      dependencyConstraints: { typescript: '5.4' },
+      errors: [
+        {
+          column: 5,
+          data: { name: 'anchor' },
+          endColumn: 11,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+declare const s: { anchor: number } | string;
+s['anchor'];
+      `,
+      errors: [
+        {
+          column: 3,
+          data: {
+            name: 'anchor',
+            reason: 'A legacy feature for browser compatibility',
+          },
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+    },
     {
       code: `
 interface AProps {
@@ -4279,6 +4493,201 @@ const x: A = { [\`\${'deprecated'}Field\`]: 'string' };
           endLine: 7,
           line: 7,
           messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+interface Options {
+  /** @deprecated Use \`b\` instead. */
+  a?: string;
+  b?: string;
+}
+declare function optional(options?: Options): void;
+optional({ a: 'x' });
+      `,
+      errors: [
+        {
+          column: 12,
+          data: { name: 'a', reason: 'Use `b` instead.' },
+          endColumn: 13,
+          endLine: 8,
+          line: 8,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+    },
+    {
+      code: `
+interface Options {
+  /** @deprecated Use \`b\` instead. */
+  a?: string;
+  b?: string;
+}
+const x: Options | undefined = { a: 'x' };
+      `,
+      errors: [
+        {
+          column: 34,
+          data: { name: 'a', reason: 'Use `b` instead.' },
+          endColumn: 35,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+    },
+    {
+      code: `
+interface Options {
+  /** @deprecated Use \`b\` instead. */
+  a?: string;
+  b?: string;
+}
+const x: Options | { c: string } = { a: 'x' };
+      `,
+      errors: [
+        {
+          column: 38,
+          data: { name: 'a', reason: 'Use `b` instead.' },
+          endColumn: 39,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  a?: string;
+}
+interface B {
+  /** @deprecated Use \`b\` instead. */
+  a?: string;
+}
+const x: A | B = { a: 'x' };
+      `,
+      errors: [
+        {
+          column: 20,
+          data: { name: 'a', reason: 'Use `b` instead.' },
+          endColumn: 21,
+          endLine: 9,
+          line: 9,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated Use \`b\` instead. */
+  a?: string;
+}
+interface B {
+  /** @deprecated Use \`c\` instead. */
+  a?: string;
+}
+const x: A | B = { a: 'x' };
+      `,
+      errors: [
+        {
+          column: 20,
+          data: { name: 'a', reason: 'Use `b` instead.' },
+          endColumn: 21,
+          endLine: 10,
+          line: 10,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  a?: string;
+}
+interface B {
+  /** @deprecated Use \`b\` instead. */
+  a?: string;
+}
+const x: A & B = { a: 'x' };
+      `,
+      errors: [
+        {
+          column: 20,
+          data: { name: 'a', reason: 'Use `b` instead.' },
+          endColumn: 21,
+          endLine: 9,
+          line: 9,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated Use \`b\` instead. */
+  a?: string;
+}
+interface B {
+  /** @deprecated Use \`c\` instead. */
+  a?: string;
+}
+const x: A & B = { a: 'x' };
+      `,
+      errors: [
+        {
+          column: 20,
+          data: { name: 'a', reason: 'Use `b` instead.' },
+          endColumn: 21,
+          endLine: 10,
+          line: 10,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+    },
+    {
+      code: `
+interface Options {
+  /** @deprecated */
+  a?: string;
+}
+declare const o: Options | undefined;
+o?.['a'];
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { name: 'a' },
+          endColumn: 8,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+interface AProps {
+  /** @deprecated Use \`c\` instead. */
+  b?: string;
+}
+
+function A(props: AProps | { c: string }) {
+  return <div />;
+}
+
+const a = <A b="" />;
+      `,
+      errors: [
+        {
+          column: 14,
+          data: { name: 'b', reason: 'Use `c` instead.' },
+          endColumn: 15,
+          endLine: 11,
+          line: 11,
+          messageId: 'deprecatedWithReason',
         },
       ],
     },
