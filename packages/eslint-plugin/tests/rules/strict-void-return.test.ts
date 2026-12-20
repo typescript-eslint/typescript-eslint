@@ -4203,12 +4203,14 @@ onClick(async () =>
     async function () {
       await save();
     },
-    { m() {} },
+    {
+      async m() {
+        await save();
+      },
+    },
     class {
-      static {}
-      constructor() {}
-      get x() {
-        return 1;
+      async m() {
+        await save();
       }
     },
   ),
@@ -4235,12 +4237,14 @@ onClick( () =>
     async function () {
       await save();
     },
-    { m() {} },
+    {
+      async m() {
+        await save();
+      },
+    },
     class {
-      static {}
-      constructor() {}
-      get x() {
-        return 1;
+      async m() {
+        await save();
       }
     },
   ),

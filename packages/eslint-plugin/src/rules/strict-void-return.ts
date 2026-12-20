@@ -5,6 +5,7 @@ import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
 import * as util from '../util';
+import { getParentFunctionNode } from '../util/getParentFunctionNode';
 
 type Options = [
   {
@@ -400,11 +401,9 @@ export default util.createRule<Options, MessageId>({
 
         if (
           funcNode.body.type !== AST_NODE_TYPES.BlockStatement &&
-          !hasAwaitInScope(
-            parserServices.esTreeNodeToTSNodeMap.get(funcNode.body),
-          )
+          !hasAwaitInScope(funcNode)
         ) {
-          // This async function is an arrow function shorthand without braces.
+          // This async function is an arrow function shorthand without its own `await`.
 
           return context.report({
             loc: util.getFunctionHeadLoc(funcNode, sourceCode),
@@ -426,7 +425,7 @@ export default util.createRule<Options, MessageId>({
           });
         }
 
-        // This async function has a block body.
+        // This async function has a block body or an arrow shorthand with its own `await`.
         // Suggest wrapping its body in an async IIFE.
         return context.report({
           loc: util.getFunctionHeadLoc(funcNode, sourceCode),
@@ -514,28 +513,17 @@ export default util.createRule<Options, MessageId>({
       // No invalid returns found. The function is allowed.
     }
 
-    function hasAwaitInScope(node: ts.Node): boolean {
-      if (ts.isAwaitExpression(node)) {
-        return true;
-      }
-      if (
-        ts.isArrowFunction(node) ||
-        ts.isFunctionExpression(node) ||
-        ts.isClassStaticBlockDeclaration(node)
-      ) {
-        return false;
-      }
-      if (
-        ts.isMethodDeclaration(node) ||
-        ts.isAccessor(node) ||
-        ts.isConstructorDeclaration(node)
-      ) {
-        return Boolean(
-          node.modifiers?.some(hasAwaitInScope) ||
-          (node.name && hasAwaitInScope(node.name)),
-        );
-      }
-      return Boolean(ts.forEachChild(node, hasAwaitInScope));
+    function hasAwaitInScope(
+      funcNode: TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression,
+    ): boolean {
+      return Boolean(
+        util.forEachChildESTree(
+          funcNode.body,
+          child =>
+            child.type === AST_NODE_TYPES.AwaitExpression &&
+            getParentFunctionNode(child) === funcNode,
+        ),
+      );
     }
 
     /**
