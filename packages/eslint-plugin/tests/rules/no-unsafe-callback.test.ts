@@ -615,6 +615,40 @@ takes(f);
         },
       ],
     },
+    {
+      code: `
+declare function takes(
+  cb: ((x: any, y: number) => void) | ((x: any, y: string) => void),
+): void;
+takes((x: string, y: boolean) => {});
+      `,
+      errors: [
+        {
+          column: 8,
+          data: {
+            declared: 'string',
+          },
+          endColumn: 17,
+          endLine: 5,
+          line: 5,
+          messageId: 'unsafeParameter',
+          suggestions: [
+            {
+              data: {
+                type: 'unknown',
+              },
+              messageId: 'suggestUnknown',
+              output: `
+declare function takes(
+  cb: ((x: any, y: number) => void) | ((x: any, y: string) => void),
+): void;
+takes((x: unknown, y: boolean) => {});
+      `,
+            },
+          ],
+        },
+      ],
+    },
     // Object literals checked against unions of object types
     {
       code: `
