@@ -64,7 +64,6 @@
   background-repeat: repeat-x;
   background-size: 6px 3px;
   padding-bottom: 3px;
-  -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
 
