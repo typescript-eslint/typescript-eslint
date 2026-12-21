@@ -1126,8 +1126,14 @@ export default createRule<Options, MessageIds>({
               node.parent.type === AST_NODE_TYPES.NewExpression) &&
             node.parent.arguments.includes(node);
 
+          // Evolving arrays (`const arr = []`) use TypeScript's internal `autoType`
+          // (`!== checker.getAnyType()`) for `push`/`unshift`, so assertions that
+          // change the widened element type are required for array type inference.
           const anyInvolvedInContextualCheck = contextualTypeIsAny
-            ? isCallArgument && !containsAny(castType)
+            ? isCallArgument &&
+              !containsAny(castType) &&
+              (contextualType === checker.getAnyType() ||
+                checker.getBaseTypeOfLiteralType(uncastType) === castType)
             : !containsAny(contextualType);
 
           const isNullishLiteralToUnion =

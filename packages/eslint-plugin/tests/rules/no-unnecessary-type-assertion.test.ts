@@ -16,6 +16,10 @@ const optionsWithExactOptionalPropertyTypes = {
   tsconfigRootDir: path.join(rootDir, 'exactOptionalPropertyTypes'),
 };
 
+const optionsWithUnstrict = {
+  tsconfigRootDir: path.join(rootDir, 'unstrict'),
+};
+
 ruleTester.run('no-unnecessary-type-assertion', rule, {
   assertionOptions: {
     requireData: true,
@@ -1307,6 +1311,67 @@ type S<T> = (x: S<[T]>) => void;
 declare const r: R<string>;
 r as S<string>;
     `,
+    // https://github.com/typescript-eslint/typescript-eslint/issues/12268
+    `
+function foo() {
+  const arr = [];
+  arr.push({ x: 1 } as { x: number; y: number });
+  return arr;
+}
+    `,
+    `
+function foo() {
+  const arr = [];
+  arr.unshift({ x: 1 } as { x: number; y: number });
+  return arr;
+}
+    `,
+    `
+function foo() {
+  const arr = [];
+  arr.push(1, { x: 1 } as { x: number; y: number });
+  return arr;
+}
+    `,
+    `
+function foo() {
+  const arr = [];
+  arr.push(1 as number | string);
+  return arr;
+}
+    `,
+    `
+function foo() {
+  const arr = [];
+  arr[0] = { x: 1 } as { x: number; y: number };
+  return arr;
+}
+    `,
+    `
+function foo() {
+  const arr = [];
+  arr.push({ x: 1 });
+  arr.push({ x: 1 } as { x: number; y: number });
+  return arr;
+}
+    `,
+    `
+function foo() {
+  const arr = [];
+  arr.push(<{ x: number; y: number }>{ x: 1 });
+  return arr;
+}
+    `,
+    {
+      code: `
+function foo() {
+  const arr = [];
+  arr.push({ x: 1 } as { x: number; y?: number });
+  return arr;
+}
+      `,
+      languageOptions: { parserOptions: optionsWithExactOptionalPropertyTypes },
+    },
   ],
 
   invalid: [
@@ -4555,6 +4620,203 @@ type RecursiveMethod<Options = {}> = (<NewOptions = {}>(
 declare const recursiveMethod: RecursiveMethod;
 
 recursiveMethod;
+      `,
+    },
+    {
+      code: `
+function foo() {
+  const arr = [];
+  arr.push(1 as number);
+  return arr;
+}
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 23,
+          endLine: 4,
+          line: 4,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+function foo() {
+  const arr = [];
+  arr.push(1);
+  return arr;
+}
+      `,
+    },
+    {
+      code: `
+function foo() {
+  const arr = [];
+  arr.push(1);
+  arr.includes(1 as number);
+  return arr;
+}
+      `,
+      errors: [
+        {
+          column: 16,
+          endColumn: 27,
+          endLine: 5,
+          line: 5,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+function foo() {
+  const arr = [];
+  arr.push(1);
+  arr.includes(1);
+  return arr;
+}
+      `,
+    },
+    {
+      code: `
+function foo() {
+  const arr = [];
+  arr.includes({ x: 1 } as { x: number; y: number });
+  return arr;
+}
+      `,
+      errors: [
+        {
+          column: 16,
+          endColumn: 52,
+          endLine: 4,
+          line: 4,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+function foo() {
+  const arr = [];
+  arr.includes({ x: 1 });
+  return arr;
+}
+      `,
+    },
+    {
+      code: `
+function foo() {
+  const arr: any[] = [];
+  arr.push({ x: 1 } as { x: number; y: number });
+  return arr;
+}
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 48,
+          endLine: 4,
+          line: 4,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+function foo() {
+  const arr: any[] = [];
+  arr.push({ x: 1 });
+  return arr;
+}
+      `,
+    },
+    {
+      code: `
+declare function fn(x: any): void;
+fn({ x: 1 } as { x: number; y: number });
+      `,
+      errors: [
+        {
+          column: 4,
+          endColumn: 40,
+          endLine: 3,
+          line: 3,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+declare function fn(x: any): void;
+fn({ x: 1 });
+      `,
+    },
+    {
+      code: `
+function foo() {
+  const arr: { x: number; y: number }[] = [];
+  arr.push({ x: 1, y: 2 } as { x: number; y: number });
+  return arr;
+}
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 54,
+          endLine: 4,
+          line: 4,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+function foo() {
+  const arr: { x: number; y: number }[] = [];
+  arr.push({ x: 1, y: 2 });
+  return arr;
+}
+      `,
+    },
+    {
+      code: `
+function foo() {
+  const arr = [];
+  arr[0] = { x: 1 } as { x: number };
+  return arr;
+}
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 37,
+          endLine: 4,
+          line: 4,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+function foo() {
+  const arr = [];
+  arr[0] = { x: 1 };
+  return arr;
+}
+      `,
+    },
+    {
+      code: `
+function foo() {
+  const arr = [];
+  arr.push({ x: 1 } as { x: number; y: number });
+  return arr;
+}
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 48,
+          endLine: 4,
+          line: 4,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      languageOptions: { parserOptions: optionsWithUnstrict },
+      output: `
+function foo() {
+  const arr = [];
+  arr.push({ x: 1 });
+  return arr;
+}
       `,
     },
   ],
