@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "lib": ["ES2022", "ESNext.Error"],
+    "noEmit": true,
+    "strict": true
+  },
+  "include": ["file.ts"]
+}

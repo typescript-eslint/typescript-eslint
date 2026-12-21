@@ -49,7 +49,6 @@ const UNSUPPORTED_CHECKER_MEMBERS = new Set([
   'getNumberLiteralType',
   'getPrivateIdentifierPropertyOfType',
   'getPropertySymbolOfDestructuringAssignment',
-  'getRootSymbols',
   'getStringLiteralType',
   'getSymbolOfExpando',
   'getSymbolsOfParameterPropertyDeclaration',
@@ -69,6 +68,11 @@ const UNSUPPORTED_CHECKER_MEMBERS = new Set([
   'typeParameterToDeclaration',
   'typePredicateToString',
 ] satisfies readonly (keyof ts.TypeChecker)[]);
+
+/** getRootSymbols arrived in TypeScript 7.1's API after the oldest build supported. */
+interface RootSymbolsChecker {
+  getRootSymbols(symbol: NativeSymbol): readonly NativeSymbol[];
+}
 
 const CONSTRAINED_FLAGS: ts.TypeFlags =
   ts.TypeFlags.InstantiableNonPrimitive |
@@ -402,6 +406,17 @@ export function createNativeChecker({
     getNonPrimitiveType: () => wrapType(checker.getNonPrimitiveType()),
     getNullType: () => wrapType(checker.getNullType()),
     getNumberType: () => wrapType(checker.getNumberType()),
+    // Internal on classic checkers, though plugins call it (eslint-plugin-unicorn's
+    // promise checks), and absent from TypeScript 7's API. A type a promise-like
+    // resolves to is the one it awaits to, though classic unwraps one level of
+    // a nested promise and this unwraps all of them.
+    getPromisedTypeOfPromise: (type: ts.Type): ts.Type | undefined => {
+      const native = unwrapType(type);
+      const awaited = checker.getAwaitedType(native);
+      return awaited && awaited.id !== native.id
+        ? wrapType(awaited)
+        : undefined;
+    },
     getPropertiesOfType: type =>
       checker.getPropertiesOfType(unwrapType(type)).map(toSymbol),
     getPropertyOfType: (type, name) =>
@@ -430,6 +445,10 @@ export function createNativeChecker({
     },
     getReturnTypeOfSignature: signature =>
       wrapType(checker.getReturnTypeOfSignature(unwrapSignature(signature))),
+    getRootSymbols: symbol =>
+      (checker as NativeChecker & RootSymbolsChecker)
+        .getRootSymbols(unwrapSymbol(symbol))
+        .map(toSymbol),
     getShorthandAssignmentValueSymbol: node =>
       wrapSymbol(
         node && checker.getShorthandAssignmentValueSymbol(unwrapNode(node)),
@@ -588,7 +607,9 @@ export function createNativeChecker({
   return {
     checker: throwOnUnsupportedMembers(
       'TypeChecker',
-      UNSUPPORTED_CHECKER_MEMBERS,
+      'getRootSymbols' in checker
+        ? UNSUPPORTED_CHECKER_MEMBERS
+        : new Set([...UNSUPPORTED_CHECKER_MEMBERS, 'getRootSymbols']),
       memoized,
     ) as unknown as ts.TypeChecker,
     prefetch({ calls, contextual, typed }) {

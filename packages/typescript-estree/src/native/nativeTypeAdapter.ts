@@ -626,7 +626,11 @@ export function createNativeTypeAdapter({
     NativeType,
     ts.Type
   >(classicTypeProperties, typeMethods, {
+    // Classic types have these only where they apply, which plugins test with
+    // `in`: a unique symbol's name, a type reference's target.
     type: type => type.isIndexType() || type.isStringMappingType(),
+    escapedName: type => (type.flags & TypeFlags.UniqueESSymbol) !== 0,
+    target: type => type.isTypeReference(),
     typeParameter: type => type.isMappedType(),
     value: type => type.isLiteralType(),
   });

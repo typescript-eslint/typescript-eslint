@@ -265,6 +265,40 @@ describe('native adapter parity', () => {
     expect(native).toEqual(classic);
   });
 
+  it('answers lib file names as classic names them', () => {
+    const { classic, native } = onBothBackends(
+      'export {};',
+      ({ program }) =>
+        program.getCompilerOptions().lib?.map(lib => path.basename(lib)),
+      nativePath(nativeFixtures, 'lib/file.ts'),
+    );
+
+    expect(classic).toContain('lib.esnext.error.d.ts');
+    expect(native).toEqual(classic);
+  });
+
+  it('answers which types have a target and an escaped name', () => {
+    const { classic, native } = onBothBackends(
+      [
+        'declare const array: string[];',
+        'declare const object: { a: string };',
+        'declare const symbol: unique symbol;',
+      ].join('\n'),
+      ({ ast, checker, tsNode }) =>
+        ast.body.map((_, index) => {
+          const type = checker.getTypeAtLocation(
+            tsNode(declarationOf(ast, index).id),
+          );
+          return {
+            escapedName: 'escapedName' in type,
+            target: 'target' in type,
+          };
+        }),
+    );
+
+    expect(native).toEqual(classic);
+  });
+
   it('answers diagnostic message chains and related information', () => {
     const { classic, native } = onBothBackends(
       [

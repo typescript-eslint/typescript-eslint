@@ -6,7 +6,9 @@ import type {
   Diagnostic as NativeDiagnostic,
   Project as NativeProject,
 } from '@typescript/native/sync';
-import type * as ts from 'typescript';
+
+import path from 'node:path';
+import * as ts from 'typescript';
 
 import type { NativeNodeAdapter } from './nativeNodeAdapter';
 
@@ -17,6 +19,35 @@ interface NativeProgramAdapterContext {
   checker: ts.TypeChecker;
   nodeAdapter: NativeNodeAdapter;
   project: NativeProject;
+}
+
+const classicLibFileNames = new Map<string, string>();
+
+/**
+ * TypeScript 7 names a lib by the year it was standardized in
+ * (`lib.es2026.error.d.ts`) where classic TypeScript, whose names consumers
+ * such as scope-manager's lib table follow, still calls it `esnext`
+ * (`lib.esnext.error.d.ts`).
+ */
+function toClassicLibFileName(fileName: string): string {
+  const match = /^(.*[\\/])?lib\.es20\d{2}\.(.+\.d\.[cm]?ts)$/.exec(fileName);
+  if (!match) {
+    return fileName;
+  }
+  let classic = classicLibFileNames.get(fileName);
+  if (classic == null) {
+    const [, directory = '', rest] = match;
+    const libDirectory = path.dirname(ts.getDefaultLibFilePath({}));
+    const classicHas = (name: string): boolean =>
+      ts.sys.fileExists(path.join(libDirectory, name));
+    classic =
+      !classicHas(fileName.slice(directory.length)) &&
+      classicHas(`lib.esnext.${rest}`)
+        ? `${directory}lib.esnext.${rest}`
+        : fileName;
+    classicLibFileNames.set(fileName, classic);
+  }
+  return classic;
 }
 
 const UNSUPPORTED_PROGRAM_MEMBERS = new Set([
@@ -61,8 +92,13 @@ export function createNativeProgram({
   }
 
   const nativeProgram = {
-    getCompilerOptions: () =>
-      program.getCompilerOptions() as unknown as ts.CompilerOptions,
+    getCompilerOptions: () => {
+      const options =
+        program.getCompilerOptions() as unknown as ts.CompilerOptions;
+      return options.lib
+        ? { ...options, lib: options.lib.map(toClassicLibFileName) }
+        : options;
+    },
     getConfigFileParsingDiagnostics: () =>
       program.getConfigFileParsingDiagnostics().map(wrapDiagnostic),
     getCurrentDirectory: () => program.getCurrentDirectory(),

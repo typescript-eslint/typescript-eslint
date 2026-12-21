@@ -4,9 +4,38 @@ import * as ts from 'typescript';
 
 import type { NativeQueryContext } from './nativeTestUtils';
 
-import { isolateNativeBackend, onBothBackends } from './nativeTestUtils';
+import {
+  isolateNativeBackend,
+  onBothBackends,
+  parseOnBackend,
+} from './nativeTestUtils';
 
 isolateNativeBackend();
+
+// getRootSymbols arrived in TypeScript 7.1's API after the oldest build
+// supported.
+const nativeHasRootSymbols = hasMember(
+  parseOnBackend('export {};', true).checker,
+  'getRootSymbols',
+);
+
+/** Classic's internal getPromisedTypeOfPromise, which plugins call. */
+function promisedTypeOf(checker: ts.TypeChecker, type: ts.Type) {
+  return (
+    checker as ts.TypeChecker & {
+      getPromisedTypeOfPromise(type: ts.Type): ts.Type | undefined;
+    }
+  ).getPromisedTypeOfPromise(type);
+}
+
+/** Whether the checker serves a member, where an unsupported one throws on access. */
+function hasMember(checker: ts.TypeChecker, name: keyof ts.TypeChecker) {
+  try {
+    return typeof checker[name] === 'function';
+  } catch {
+    return false;
+  }
+}
 
 function typeOfLastDeclaration({ ast, checker, tsNode }: NativeQueryContext) {
   const declaration = ast.body.at(-1) as TSESTree.VariableDeclaration;
@@ -65,6 +94,18 @@ describe('native preview API parity', () => {
       (checker: ts.TypeChecker, type: ts.Type) =>
         checker.typeToString(checker.getAwaitedType(type)!),
     ],
+    [
+      'the type a promise resolves to',
+      'declare const p: Promise<number>;',
+      (checker: ts.TypeChecker, type: ts.Type) =>
+        checker.typeToString(promisedTypeOf(checker, type)!),
+    ],
+    [
+      'the promised type of a type that is no promise',
+      'declare const v: { catch(): void };',
+      (checker: ts.TypeChecker, type: ts.Type) =>
+        promisedTypeOf(checker, type) == null,
+    ],
   ])('answers the same as classic for %s', (_name, code, query) => {
     const { classic, native } = onBothBackends(code, context =>
       query(context.checker, typeOfLastDeclaration(context)),
@@ -73,6 +114,29 @@ describe('native preview API parity', () => {
     expect(native).toBe(classic);
     expect(native).toBeDefined();
   });
+
+  it.runIf(nativeHasRootSymbols)(
+    'answers the root symbols of a union’s property where TypeScript 7 has them',
+    () => {
+      const { classic, native } = onBothBackends(
+        'declare const v: { a: string } | { a: number };',
+        context => {
+          const { checker } = context;
+          return checker
+            .getRootSymbols(
+              checker.getPropertyOfType(typeOfLastDeclaration(context), 'a')!,
+            )
+            .map(symbol =>
+              checker.typeToString(checker.getTypeOfSymbol(symbol)),
+            )
+            .sort();
+        },
+      );
+
+      expect(native).toEqual(classic);
+      expect(classic).toHaveLength(2);
+    },
+  );
 
   describe('getTypeOfSymbolAtLocation', () => {
     const code = [
