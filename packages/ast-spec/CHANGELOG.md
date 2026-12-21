@@ -1,3 +1,18 @@
+## 8.77.0 (2026-12-21)
+
+### 🚀 Features
+
+- **typescript-estree:** error on instantiation expressions as assignment targets ([#13235](https://github.com/typescript-eslint/typescript-eslint/pull/13235))
+
+### ❤️ Thank You
+
+- Josh Goldberg
+- sanjai balajee (e/acc) @sanjaibalajee
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.77.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning/) and [releases](https://typescript-eslint.io/users/releases/) on our website.
+
 ## 8.76.0 (2026-12-14)
 
 This was a version bump only for ast-spec to align it with other projects, there were no code changes.
