@@ -159,7 +159,7 @@ describe('native parser services', () => {
       expect(native).toEqual(classic);
     });
 
-    it('looks up a base type once for all of its inherited tags', () => {
+    it('looks up a base type once for all inherited tags', () => {
       const code = `
         interface Base {
           /** @deprecated */
