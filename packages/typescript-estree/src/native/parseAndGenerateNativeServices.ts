@@ -23,7 +23,6 @@ import { createNativeChecker } from './nativeCheckerAdapter';
 import { getNativeModules } from './nativeModules';
 import { createNativeNodeAdapter } from './nativeNodeAdapter';
 import { createNativeProgram } from './nativeProgramAdapter';
-import { createNativeTypeAdapter } from './nativeTypeAdapter';
 
 const { SyntaxKind: NativeSyntaxKind } = getNativeModules().ast;
 type NativeSyntaxKind = NativeSyntaxKindEnum;
@@ -124,11 +123,7 @@ function createAdapters({ api, project }: NativeProjectContext) {
     api,
     checker: project.checker,
     nodeAdapter,
-    typeAdapter: createNativeTypeAdapter({
-      checker: project.checker,
-      nodeAdapter,
-      project,
-    }),
+    project,
   });
   return {
     getSyntacticDiagnostics(fileName: string) {
