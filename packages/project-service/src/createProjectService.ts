@@ -7,7 +7,7 @@ import { getParsedConfigFileFromTSServer } from './getParsedConfigFileFromTSServ
 import { reuseDeclarationFiles } from './reuseDeclarationFiles.js';
 import { throttleOpenedFileCleanup } from './throttleOpenedFileCleanup.js';
 
-const DEFAULT_PROJECT_MATCHED_FILES_THRESHOLD = 8;
+export const DEFAULT_PROJECT_MATCHED_FILES_THRESHOLD = 8;
 
 const log = debug('typescript-eslint:project-service:createProjectService');
 const logTsserverErr = debug('typescript-eslint:project-service:tsserver:err');
@@ -91,6 +91,68 @@ export interface CreateProjectServiceSettings {
    * @default `ts.sys` with stub watchers
    */
   host?: Partial<ts.server.ServerHost>;
+}
+
+function applyDefaultProjectCompilerOptions(
+  service: TypeScriptProjectService,
+  tsserver: typeof ts,
+  defaultProjectRaw: string | undefined,
+  tsconfigRootDir: string | undefined,
+  resetIfMissing: boolean,
+): void {
+  const defaultProject = defaultProjectRaw ?? 'tsconfig.json';
+
+  log('Enabling default project: %s', defaultProject);
+
+  const configFile = getParsedConfigFileFromTSServer(
+    tsserver,
+    defaultProject,
+    !!defaultProjectRaw,
+    tsconfigRootDir,
+  );
+
+  if (configFile) {
+    service.setCompilerOptionsForInferredProjects(
+      // NOTE: The inferred projects API is not intended for source files when a tsconfig
+      // exists. There is no API that generates an InferredProjectCompilerOptions suggesting
+      // it is meant for hard coded options passed in. Hard asserting as a work around.
+      // See https://github.com/microsoft/TypeScript/blob/27bcd4cb5a98bce46c9cdd749752703ead021a4b/src/server/protocol.ts#L1904
+      configFile.options as ts.server.protocol.InferredProjectCompilerOptions,
+    );
+  } else if (resetIfMissing) {
+    service.setCompilerOptionsForInferredProjects({});
+  }
+}
+
+/**
+ * Updates the compiler options used for inferred (default project) files on an
+ * existing Project Service instance.
+ * @param service An existing TypeScript Project Service instance.
+ * @param defaultProject Path to a TSConfig to use for the default project, or undefined for `'tsconfig.json'`.
+ * @param tsconfigRootDir Root directory for the TSConfig file, if not the current directory.
+ */
+export function setProjectServiceDefaultProject(
+  service: TypeScriptProjectService,
+  defaultProject: string | undefined,
+  tsconfigRootDir: string | undefined,
+): void {
+  if (
+    typeof (service as Partial<TypeScriptProjectService> | undefined)
+      ?.setCompilerOptionsForInferredProjects !== 'function'
+  ) {
+    return;
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const tsserver = require('typescript/lib/tsserverlibrary') as typeof ts;
+
+  applyDefaultProjectCompilerOptions(
+    service,
+    tsserver,
+    defaultProject,
+    tsconfigRootDir,
+    true,
+  );
 }
 
 /**
@@ -211,24 +273,13 @@ export function createProjectService({
     },
   });
 
-  log('Enabling default project: %s', options.defaultProject);
-
-  const configFile = getParsedConfigFileFromTSServer(
+  applyDefaultProjectCompilerOptions(
+    service,
     tsserver,
-    options.defaultProject,
-    !!optionsRaw.defaultProject,
+    optionsRaw.defaultProject,
     tsconfigRootDir,
+    false,
   );
-
-  if (configFile) {
-    service.setCompilerOptionsForInferredProjects(
-      // NOTE: The inferred projects API is not intended for source files when a tsconfig
-      // exists. There is no API that generates an InferredProjectCompilerOptions suggesting
-      // it is meant for hard coded options passed in. Hard asserting as a work around.
-      // See https://github.com/microsoft/TypeScript/blob/27bcd4cb5a98bce46c9cdd749752703ead021a4b/src/server/protocol.ts#L1904
-      configFile.options as ts.server.protocol.InferredProjectCompilerOptions,
-    );
-  }
 
   return {
     allowDefaultProject: options.allowDefaultProject,

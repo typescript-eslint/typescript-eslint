@@ -1,7 +1,12 @@
 import debug from 'debug';
 import * as ts from 'typescript';
 
-import { createProjectService } from '../src/createProjectService.js';
+import type { TypeScriptProjectService } from '../src/createProjectService.js';
+
+import {
+  createProjectService,
+  setProjectServiceDefaultProject,
+} from '../src/createProjectService.js';
 
 const mockGetParsedConfigFileFromTSServer = vi.fn();
 
@@ -310,5 +315,70 @@ describe(createProjectService, () => {
     });
 
     expect(service.host.readFile).toEqual(readFile);
+  });
+
+  describe(setProjectServiceDefaultProject, () => {
+    it('updates compiler options for inferred projects when defaultProject config is found', () => {
+      const compilerOptions: ts.CompilerOptions = { strict: true };
+      mockGetParsedConfigFileFromTSServer.mockReturnValueOnce({
+        errors: [],
+        fileNames: [],
+        options: compilerOptions,
+      });
+      const { service } = createProjectService();
+      mockGetParsedConfigFileFromTSServer.mockClear();
+      mockSetCompilerOptionsForInferredProjects.mockClear();
+
+      mockGetParsedConfigFileFromTSServer.mockReturnValueOnce({
+        errors: [],
+        fileNames: [],
+        options: compilerOptions,
+      });
+      setProjectServiceDefaultProject(
+        service,
+        'tsconfig.eslint.json',
+        '/repo/root',
+      );
+
+      expect(mockGetParsedConfigFileFromTSServer).toHaveBeenCalledWith(
+        expect.any(Object),
+        'tsconfig.eslint.json',
+        true,
+        '/repo/root',
+      );
+      expect(mockSetCompilerOptionsForInferredProjects).toHaveBeenCalledWith(
+        compilerOptions,
+      );
+    });
+
+    it('resets compiler options for inferred projects when no defaultProject config is found', () => {
+      const { service } = createProjectService();
+      mockGetParsedConfigFileFromTSServer.mockClear();
+      mockSetCompilerOptionsForInferredProjects.mockClear();
+
+      mockGetParsedConfigFileFromTSServer.mockReturnValueOnce(undefined);
+      setProjectServiceDefaultProject(service, undefined, '/repo/root');
+
+      expect(mockGetParsedConfigFileFromTSServer).toHaveBeenCalledWith(
+        expect.any(Object),
+        'tsconfig.json',
+        false,
+        '/repo/root',
+      );
+      expect(mockSetCompilerOptionsForInferredProjects).toHaveBeenCalledWith(
+        {},
+      );
+    });
+
+    it('returns safely when passed a mocked service without setCompilerOptionsForInferredProjects', () => {
+      expect(() =>
+        setProjectServiceDefaultProject(
+          true as unknown as TypeScriptProjectService,
+          'tsconfig.eslint.json',
+          '/repo/root',
+        ),
+      ).not.toThrow();
+      expect(mockGetParsedConfigFileFromTSServer).not.toHaveBeenCalled();
+    });
   });
 });
