@@ -24,7 +24,7 @@ console.log(
 
 if (hasSpike) {
   console.log(
-    `More than ${MAX_FORKS} of them were within ${WINDOW_HOURS} hours, adding "${LABEL}".`,
+    `${AUTHOR} forked more than the allowed ${MAX_FORKS} repositories within ${WINDOW_HOURS} hours, adding "${LABEL}".`,
   );
 
   addLabel();
@@ -79,6 +79,7 @@ function getForkTimes(): number[] {
     .map(createdAt => Date.parse(createdAt));
 }
 
+// Expects `forkTimes` newest first.
 function hasForkSpike(forkTimes: number[]): boolean {
   const maxForks = Number(MAX_FORKS);
   const windowMs = Number(WINDOW_HOURS) * HOUR_MS;
