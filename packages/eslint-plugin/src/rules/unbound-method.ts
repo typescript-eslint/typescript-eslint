@@ -412,12 +412,8 @@ function checkIfMethod(
     );
 
   for (const signature of signatures) {
-    if (!signature.declaration) {
-      continue;
-    }
-
     const result = checkIfMethodDeclaration(
-      signature.declaration,
+      signature.getDeclaration(),
       ignoreStatic,
     );
     if (result.dangerous) {
