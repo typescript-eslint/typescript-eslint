@@ -1,17 +1,12 @@
-import { noFormat, RuleTester } from '@typescript-eslint/rule-tester';
-import * as path from 'node:path';
+import { noFormat } from '@typescript-eslint/rule-tester';
 
 import rule from '../../src/rules/no-unsafe-member-access';
-import { getFixturesRootDir } from '../RuleTester';
+import { createRuleTesterWithTypes, createTSConfig } from '../RuleTester';
 
-const ruleTester = new RuleTester({
-  languageOptions: {
-    parserOptions: {
-      projectService: true,
-      tsconfigRootDir: path.join(getFixturesRootDir(), 'noImplicitThis'),
-    },
-  },
-});
+const ruleTester = createRuleTesterWithTypes(
+  {},
+  { 'tsconfig.json': createTSConfig({ noImplicitThis: false }) },
+);
 
 ruleTester.run('no-unsafe-member-access', rule, {
   assertionOptions: {

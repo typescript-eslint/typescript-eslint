@@ -531,6 +531,9 @@ importers:
       '@typescript/native':
         specifier: 'catalog:'
         version: typescript@7.1.0-dev.20261009.1
+      '@typescript/vfs':
+        specifier: ^1.6.6
+        version: 1.6.6(@typescript/typescript6@6.0.2)(supports-color@8.1.1)
       ajv:
         specifier: 'catalog:'
         version: 6.15.0
@@ -4802,6 +4805,11 @@ packages:
   '@typescript/typescript6@6.0.2':
     resolution: {integrity: sha512-mbCddXd+jm7hfx7w2YU64/Av4/NqqeG3GoRZgxPcgoTxYjhrcfJRw9ULch71SS4G+Q3bOXFhRvPqjguN0Hyp5w==}
     hasBin: true
+
+  '@typescript/vfs@1.6.6':
+    resolution: {integrity: sha512-gXw0+tpchiQUjTcbnNIPnyLFIhbwJ7M1VaxLQ1vXhjQxtTBK3sdDLY1ih0jxCu1I5K3V0dDxq8CkVZtIMspC3A==}
+    peerDependencies:
+      typescript: '*'
 
   '@uiw/react-shields@2.0.2':
     resolution: {integrity: sha512-SRhxdEKuU9s4Ix+rT4gEsjblvHgTI22gXBcV85MfEcIGGGhSLQYfEf5/Z7c9sBhssv+R/jP2GVGJz5Mu6gzd+A==}
@@ -14980,6 +14988,13 @@ snapshots:
   '@typescript/typescript6@6.0.2':
     dependencies:
       '@typescript/old': typescript@6.0.3
+
+  '@typescript/vfs@1.6.6(@typescript/typescript6@6.0.2)(supports-color@8.1.1)':
+    dependencies:
+      debug: 4.4.3(supports-color@8.1.1)
+      typescript: '@typescript/typescript6@6.0.2'
+    transitivePeerDependencies:
+      - supports-color
 
   '@uiw/react-shields@2.0.2(@babel/runtime@7.29.7)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
     dependencies:

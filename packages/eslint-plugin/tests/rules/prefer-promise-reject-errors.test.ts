@@ -1,9 +1,21 @@
 import { noFormat } from '@typescript-eslint/rule-tester';
 
 import rule from '../../src/rules/prefer-promise-reject-errors';
-import { createRuleTesterWithTypes } from '../RuleTester';
+import { createRuleTesterWithTypes, createTSConfig } from '../RuleTester';
 
-const ruleTester = createRuleTesterWithTypes();
+const ruleTester = createRuleTesterWithTypes(
+  {},
+  {
+    'errors.d.ts': `
+declare module 'errors' {
+  class ErrorLike {}
+
+  export function createError(): ErrorLike;
+}
+    `,
+    'tsconfig.json': createTSConfig({}, ['errors.d.ts']),
+  },
+);
 
 ruleTester.run('prefer-promise-reject-errors', rule, {
   assertionOptions: {

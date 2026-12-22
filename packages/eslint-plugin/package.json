@@ -76,6 +76,7 @@
     "@typescript-eslint/rule-schema-to-typescript-types": "workspace:*",
     "@typescript-eslint/rule-tester": "workspace:*",
     "@typescript/native": "catalog:",
+    "@typescript/vfs": "^1.6.6",
     "ajv": "catalog:",
     "eslint": "catalog:",
     "json-schema": "catalog:",

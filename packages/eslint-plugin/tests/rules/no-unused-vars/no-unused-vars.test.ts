@@ -1,9 +1,8 @@
 import { noFormat, RuleTester } from '@typescript-eslint/rule-tester';
-import * as path from 'node:path';
 
 import rule from '../../../src/rules/no-unused-vars';
 import { collectVariables } from '../../../src/util';
-import { getFixturesRootDir } from '../../RuleTester';
+import { createTSConfig, createTypedParserOptions } from '../../RuleTester';
 
 const ruleTester = new RuleTester({
   languageOptions: {
@@ -15,10 +14,9 @@ const ruleTester = new RuleTester({
   },
 });
 
-const withMetaParserOptions = {
-  projectService: true,
-  tsconfigRootDir: path.join(getFixturesRootDir(), 'withmeta'),
-};
+const withMetaParserOptions = createTypedParserOptions({
+  'tsconfig.json': createTSConfig({ emitDecoratorMetadata: true }),
+});
 
 // this is used to ensure that the caching the utility does does not impact the results done by no-unused-vars
 ruleTester.defineRule('collect-unused-vars', {

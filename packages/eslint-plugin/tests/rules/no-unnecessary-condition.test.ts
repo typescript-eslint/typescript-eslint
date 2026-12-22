@@ -2,10 +2,25 @@ import { noFormat } from '@typescript-eslint/rule-tester';
 import * as path from 'node:path';
 
 import rule from '../../src/rules/no-unnecessary-condition';
-import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
+import {
+  createRuleTesterWithTypes,
+  createTSConfig,
+  getFixturesRootDir,
+} from '../RuleTester';
 
 const rootDir = getFixturesRootDir();
-const ruleTester = createRuleTesterWithTypes();
+const ruleTester = createRuleTesterWithTypes(
+  {},
+  {
+    'exactOptionalPropertyTypes/tsconfig.json': createTSConfig({
+      exactOptionalPropertyTypes: true,
+    }),
+    'noUncheckedIndexedAccess/tsconfig.json': createTSConfig({
+      noUncheckedIndexedAccess: true,
+    }),
+    'unstrict/tsconfig.json': createTSConfig({ strict: false }),
+  },
+);
 
 const optionsWithExactOptionalPropertyTypes = {
   tsconfigRootDir: path.join(rootDir, 'exactOptionalPropertyTypes'),

@@ -2,16 +2,12 @@
 import { noFormat, RuleTester } from '@typescript-eslint/rule-tester';
 
 import rule from '../../../src/rules/naming-convention';
-import { getFixturesRootDir } from '../../RuleTester';
+import { createTypedParserOptions } from '../../RuleTester';
 
 const ruleTester = new RuleTester();
 
 // only need parserOptions for the `type` option tests
-const rootDir = getFixturesRootDir();
-const parserOptions = {
-  projectService: true,
-  tsconfigRootDir: rootDir,
-};
+const parserOptions = createTypedParserOptions();
 
 ruleTester.run('naming-convention', rule, {
   assertionOptions: {

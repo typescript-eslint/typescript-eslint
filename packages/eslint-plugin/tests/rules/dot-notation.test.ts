@@ -2,10 +2,21 @@ import { noFormat } from '@typescript-eslint/rule-tester';
 import * as path from 'node:path';
 
 import rule from '../../src/rules/dot-notation';
-import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
+import {
+  createRuleTesterWithTypes,
+  createTSConfig,
+  getFixturesRootDir,
+} from '../RuleTester';
 
 const rootDir = getFixturesRootDir();
-const ruleTester = createRuleTesterWithTypes();
+const ruleTester = createRuleTesterWithTypes(
+  {},
+  {
+    'noPropertyAccessFromIndexSignature/tsconfig.json': createTSConfig({
+      noPropertyAccessFromIndexSignature: true,
+    }),
+  },
+);
 
 /**
  * Quote a string in "double quotes" because it’s painful

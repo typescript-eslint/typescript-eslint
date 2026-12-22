@@ -1,7 +1,7 @@
 import { noFormat, RuleTester } from '@typescript-eslint/rule-tester';
 
 import rule from '../../src/rules/consistent-type-imports';
-import { createRuleTesterWithTypes } from '../RuleTester';
+import { createRuleTesterWithTypes, createTSConfig } from '../RuleTester';
 
 const PARSER_OPTION_COMBOS = [
   {
@@ -2725,9 +2725,10 @@ export type T = Foo;
 // https://github.com/typescript-eslint/typescript-eslint/issues/8324
 describe('jsxPragma detected from the program', () => {
   describe('jsx: react-jsx', () => {
-    const ruleTester = createRuleTesterWithTypes({
-      project: './tsconfig.jsx-react-jsx.json',
-    });
+    const ruleTester = createRuleTesterWithTypes(
+      {},
+      { 'tsconfig.json': createTSConfig({ jsx: 'react-jsx' }) },
+    );
 
     ruleTester.run('consistent-type-imports', rule, {
       assertionOptions: {

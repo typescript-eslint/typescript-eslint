@@ -2,11 +2,29 @@ import { noFormat } from '@typescript-eslint/rule-tester';
 import * as path from 'node:path';
 
 import rule from '../../src/rules/no-unnecessary-type-assertion';
-import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
+import {
+  createRuleTesterWithTypes,
+  createTSConfig,
+  getFixturesRootDir,
+} from '../RuleTester';
 
 const rootDir = getFixturesRootDir();
 
-const ruleTester = createRuleTesterWithTypes();
+const ruleTester = createRuleTesterWithTypes(
+  {},
+  {
+    'exactOptionalPropertyTypes/tsconfig.json': createTSConfig({
+      exactOptionalPropertyTypes: true,
+    }),
+    'noUncheckedIndexedAccess/tsconfig.json': createTSConfig({
+      noUncheckedIndexedAccess: true,
+    }),
+    'tsconfig.json': createTSConfig({}, ['var-declaration.ts']),
+    'var-declaration.ts': `
+var varDeclarationFromFixture = 1;
+    `,
+  },
+);
 
 const optionsWithOnUncheckedIndexedAccess = {
   tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
