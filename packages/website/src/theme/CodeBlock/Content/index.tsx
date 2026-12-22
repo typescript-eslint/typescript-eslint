@@ -4,18 +4,20 @@ import type { Props } from '@theme/CodeBlock/Content';
 import type { Token } from 'prism-react-renderer';
 import type { ComponentProps, ReactNode, Ref } from 'react';
 
+import { Popover } from '@base-ui/react/popover';
 import { usePrismTheme } from '@docusaurus/theme-common';
 import { useCodeBlockContext } from '@docusaurus/theme-common/internal';
 import Line from '@theme/CodeBlock/Line';
 import clsx from 'clsx';
 import { Highlight } from 'prism-react-renderer';
-import React from 'react';
+import React, { useState } from 'react';
 
 import type { CodeDiagnostic } from '../../../../plugins/generated-rule-docs/codeBlockUtils';
 
 import { getLineDiagnosticRanges } from '../diagnosticRanges';
 import { useCodeBlockDiagnostics } from '../diagnostics';
 import { DiagnosticLine } from './DiagnosticLine';
+import { DiagnosticPopoverContext } from './DiagnosticMarker';
 import styles from './styles.module.css';
 
 function getLinesWithDiagnostics(
@@ -76,6 +78,39 @@ function Code(props: ComponentProps<'code'>) {
   );
 }
 
+function CodeLines({ children }: { children: ReactNode }) {
+  const diagnostics = useCodeBlockDiagnostics();
+  const popover = useState<string | null>(null);
+  const [triggerId, setTriggerId] = popover;
+
+  if (!diagnostics.length) {
+    return <Code>{children}</Code>;
+  }
+
+  return (
+    <Popover.Root
+      open={triggerId != null}
+      triggerId={triggerId}
+      onOpenChange={(open, { trigger }) =>
+        setTriggerId(open ? (trigger?.id ?? null) : null)
+      }
+    >
+      <Code
+        onKeyDown={event => {
+          // Close the currently open popover to prevent focus loss when tabbing.
+          if (event.key === 'Tab') {
+            setTriggerId(null);
+          }
+        }}
+      >
+        <DiagnosticPopoverContext.Provider value={popover}>
+          {children}
+        </DiagnosticPopoverContext.Provider>
+      </Code>
+    </Popover.Root>
+  );
+}
+
 export default function CodeBlockContent({
   className: classNameProp,
 }: Props): ReactNode {
@@ -98,7 +133,7 @@ export default function CodeBlockContent({
             className={clsx(classNameProp, className)}
             style={style}
           >
-            <Code>
+            <CodeLines>
               {linesWithDiagnostics.map(
                 ({ firstVisibleDiagnosticIndices, line, ranges }, index) =>
                   ranges.length === 0 ? (
@@ -125,7 +160,7 @@ export default function CodeBlockContent({
                     />
                   ),
               )}
-            </Code>
+            </CodeLines>
           </Pre>
         );
       }}

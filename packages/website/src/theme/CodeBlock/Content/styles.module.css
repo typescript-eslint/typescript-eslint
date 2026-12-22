@@ -89,7 +89,6 @@
   font-family: var(--ifm-font-family-base);
   font-size: 0.8rem;
   line-height: 1.35;
-  pointer-events: none;
   white-space: normal;
 }
 

@@ -1,11 +1,15 @@
 import type { ReactNode } from 'react';
 
-import { Tooltip } from '@base-ui/react/tooltip';
-import React from 'react';
+import { Popover } from '@base-ui/react/popover';
+import React, { createContext, useContext, useId } from 'react';
 
 import type { CodeDiagnostic } from '../../../../plugins/generated-rule-docs/codeBlockUtils';
 
 import styles from './styles.module.css';
+
+export const DiagnosticPopoverContext = createContext<
+  readonly [string | null, (id: string) => void] | null
+>(null);
 
 interface DiagnosticMarkerProps {
   children: ReactNode;
@@ -25,39 +29,68 @@ export function DiagnosticMarker({
   focusable,
 }: DiagnosticMarkerProps): React.JSX.Element {
   const diagnosticMessages = diagnostics.map(formatDiagnosticMessage);
+  const popover = useContext(DiagnosticPopoverContext);
+  if (!popover) {
+    throw new Error('DiagnosticMarker requires a diagnostic popover.');
+  }
+  const [activeTriggerId, openDiagnostic] = popover;
+  const triggerId = useId();
+  const descriptionId = `${triggerId}-description`;
+  const label = `Lint error${diagnostics.length > 1 ? 's' : ''}`;
 
   return (
-    <Tooltip.Root disableHoverablePopup>
-      <Tooltip.Trigger
-        aria-label={
-          focusable
-            ? `Lint error${diagnostics.length > 1 ? 's' : ''}: ${diagnosticMessages.join('; ')}`
-            : undefined
-        }
+    <>
+      <Popover.Trigger
+        aria-describedby={focusable ? descriptionId : undefined}
         className={styles.diagnostic}
         delay={0}
+        id={triggerId}
+        nativeButton={false}
+        onFocus={event => {
+          // Show lint errors on keyboard focus without requiring Enter.
+          if (event.currentTarget.matches(':focus-visible')) {
+            openDiagnostic(triggerId);
+          }
+        }}
+        openOnHover
         render={<span />}
-        role={focusable ? 'button' : undefined}
-        tabIndex={focusable ? 0 : undefined}
+        {...(!focusable && {
+          'aria-expanded': undefined,
+          'aria-haspopup': undefined,
+          role: undefined,
+          tabIndex: undefined,
+        })}
       >
         {children}
-      </Tooltip.Trigger>
-      <Tooltip.Portal>
-        <Tooltip.Positioner
-          align="start"
-          className={styles.diagnosticTooltipPositioner}
-          side="bottom"
-          sideOffset={8}
-        >
-          <Tooltip.Popup className={styles.diagnosticTooltip}>
-            {diagnosticMessages.map((message, index) => (
-              <div key={index} className={styles.diagnosticTooltipItem}>
-                {message}
-              </div>
-            ))}
-          </Tooltip.Popup>
-        </Tooltip.Positioner>
-      </Tooltip.Portal>
-    </Tooltip.Root>
+      </Popover.Trigger>
+      {focusable && (
+        // For `aria-describedby`; replaceable with `aria-description` once WAI-ARIA 1.3 stabilizes.
+        <span hidden id={descriptionId}>
+          {`${label}: ${diagnosticMessages.join('; ')}`}
+        </span>
+      )}
+      {activeTriggerId === triggerId && (
+        <Popover.Portal>
+          <Popover.Positioner
+            align="start"
+            className={styles.diagnosticTooltipPositioner}
+            side="bottom"
+            sideOffset={8}
+          >
+            <Popover.Popup
+              aria-label={label}
+              className={styles.diagnosticTooltip}
+              initialFocus={false}
+            >
+              {diagnosticMessages.map((message, index) => (
+                <div key={index} className={styles.diagnosticTooltipItem}>
+                  {message}
+                </div>
+              ))}
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      )}
+    </>
   );
 }
