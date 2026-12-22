@@ -1307,6 +1307,84 @@ type S<T> = (x: S<[T]>) => void;
 declare const r: R<string>;
 r as S<string>;
     `,
+    // https://github.com/typescript-eslint/typescript-eslint/issues/12277
+    `
+interface OptionsA {
+  foo: string;
+}
+interface OptionsB {
+  bar: number;
+}
+type AnyObject =
+  { type: 'a'; options?: OptionsA } | { type: 'b'; options?: OptionsB };
+declare const obj1: AnyObject;
+declare const obj2: AnyObject;
+declare function use(obj: AnyObject): void;
+if (obj1.type === obj2.type) {
+  use({ ...obj1, options: obj2.options as any });
+}
+    `,
+    `
+interface OptionsA {
+  foo: string;
+}
+interface OptionsB {
+  bar: number;
+}
+type AnyObject =
+  { type: 'a'; options?: OptionsA } | { type: 'b'; options?: OptionsB };
+declare const obj1: AnyObject;
+declare const obj2: AnyObject;
+if (obj1.type === obj2.type) {
+  const result: AnyObject = { ...obj1, options: obj2.options as any };
+}
+    `,
+    `
+interface OptionsA {
+  foo: string;
+}
+interface OptionsB {
+  bar: number;
+}
+type AnyObject =
+  { type: 'a'; options?: OptionsA } | { type: 'b'; options?: OptionsB };
+declare const obj1: AnyObject;
+declare const obj2: AnyObject;
+declare function use(obj: AnyObject): void;
+if (obj1.type === obj2.type) {
+  use({ ...obj1, options: obj2.options as never });
+}
+    `,
+    {
+      code: `
+declare namespace JSX {
+  interface Element {}
+}
+type Props =
+  { multiple?: false; value: string } | { multiple: true; value: string[] };
+declare function Select(props: Props): JSX.Element;
+function render(args: Props) {
+  return (
+    <Select multiple={args.multiple as never} value={args.value as never} />
+  );
+}
+      `,
+      languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+    },
+    {
+      code: `
+declare namespace JSX {
+  interface Element {}
+}
+type Props =
+  { multiple?: false; value: string } | { multiple: true; value: string[] };
+declare function Select(props: Props): JSX.Element;
+function render(args: Props) {
+  return <Select multiple={args.multiple as any} value={args.value as any} />;
+}
+      `,
+      languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+    },
   ],
 
   invalid: [
@@ -3593,6 +3671,127 @@ fn({ param: 42 as any });
       output: `
 declare function fn(params: { param: number });
 fn({ param: 42 });
+      `,
+    },
+    {
+      code: `
+type AnyObject = { type: 'a'; count: number } | { type: 'b'; count: number };
+declare const obj: AnyObject;
+declare const count: number;
+declare function use(obj: AnyObject): void;
+use({ ...obj, count: count as any });
+      `,
+      errors: [
+        {
+          column: 22,
+          endColumn: 34,
+          endLine: 6,
+          line: 6,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+type AnyObject = { type: 'a'; count: number } | { type: 'b'; count: number };
+declare const obj: AnyObject;
+declare const count: number;
+declare function use(obj: AnyObject): void;
+use({ ...obj, count: count });
+      `,
+    },
+    {
+      code: `
+declare namespace JSX {
+  interface Element {}
+}
+type Props = { multiple: boolean; label: string };
+declare function Select(props: Props): JSX.Element;
+declare const label: string;
+<Select multiple label={label as any} />;
+      `,
+      errors: [
+        {
+          column: 25,
+          endColumn: 37,
+          endLine: 8,
+          line: 8,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+      output: `
+declare namespace JSX {
+  interface Element {}
+}
+type Props = { multiple: boolean; label: string };
+declare function Select(props: Props): JSX.Element;
+declare const label: string;
+<Select multiple label={label} />;
+      `,
+    },
+    {
+      code: `
+declare namespace JSX {
+  interface Element {}
+}
+type Props =
+  { kind: 'a'; label: string; a: number } | { kind: 'b'; label: string };
+declare function Select(props: Props): JSX.Element;
+declare const label: string;
+<Select kind="b" label={label as any} />;
+      `,
+      errors: [
+        {
+          column: 25,
+          endColumn: 37,
+          endLine: 9,
+          line: 9,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+      output: `
+declare namespace JSX {
+  interface Element {}
+}
+type Props =
+  { kind: 'a'; label: string; a: number } | { kind: 'b'; label: string };
+declare function Select(props: Props): JSX.Element;
+declare const label: string;
+<Select kind="b" label={label} />;
+      `,
+    },
+    {
+      code: `
+declare namespace JSX {
+  interface Element {}
+  interface ElementChildrenAttribute {
+    children: {};
+  }
+}
+declare function Label(props: { children: string }): JSX.Element;
+declare const text: string;
+<Label>{text as any}</Label>;
+      `,
+      errors: [
+        {
+          column: 9,
+          endColumn: 20,
+          endLine: 10,
+          line: 10,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+      output: `
+declare namespace JSX {
+  interface Element {}
+  interface ElementChildrenAttribute {
+    children: {};
+  }
+}
+declare function Label(props: { children: string }): JSX.Element;
+declare const text: string;
+<Label>{text}</Label>;
       `,
     },
     {

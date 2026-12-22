@@ -726,10 +726,46 @@ export default createRule<Options, MessageIds>({
       );
     }
 
+    /**
+     * When an object (or the props of a JSX element) is contextually typed by
+     * a union, a property's contextual type mixes the property types of every
+     * union member. The value fitting that mix doesn't mean the whole object
+     * still matches one member, e.g. when it's a discriminated union.
+     */
+    function isPropertyValueProblematicInUnion(
+      node: TSESTree.TSAsExpression | TSESTree.TSTypeAssertion,
+    ): boolean {
+      const nodeTsNode = services.esTreeNodeToTSNodeMap.get(node);
+      const propContextualType = checker.getContextualType(nodeTsNode);
+      if (propContextualType == null) {
+        return true;
+      }
+      const nonNullableContextualType =
+        checker.getNonNullableType(propContextualType);
+      if (nonNullableContextualType.isUnion()) {
+        return true;
+      }
+      const uncastType = services.getTypeAtLocation(node.expression);
+      return !checker.isTypeAssignableTo(uncastType, nonNullableContextualType);
+    }
+
     function isPropertyInProblematicContext(
       node: TSESTree.TSAsExpression | TSESTree.TSTypeAssertion,
     ): boolean {
       const { parent } = node;
+      // `<Comp prop={x as T} />`
+      if (parent.type === AST_NODE_TYPES.JSXExpressionContainer) {
+        if (parent.parent.type !== AST_NODE_TYPES.JSXAttribute) {
+          return false;
+        }
+        const attributesTsNode = services.esTreeNodeToTSNodeMap.get(
+          parent.parent,
+        ).parent;
+        return (
+          !!checker.getContextualType(attributesTsNode)?.isUnion() &&
+          isPropertyValueProblematicInUnion(node)
+        );
+      }
       if (parent.type !== AST_NODE_TYPES.Property || parent.value !== node) {
         return false;
       }
@@ -739,21 +775,7 @@ export default createRule<Options, MessageIds>({
       }
       const objectTsNode = services.esTreeNodeToTSNodeMap.get(objectExpr);
       if (checker.getContextualType(objectTsNode)?.isUnion()) {
-        const nodeTsNode = services.esTreeNodeToTSNodeMap.get(node);
-        const propContextualType = checker.getContextualType(nodeTsNode);
-        if (propContextualType == null) {
-          return true;
-        }
-        const nonNullableContextualType =
-          checker.getNonNullableType(propContextualType);
-        if (nonNullableContextualType.isUnion()) {
-          return true;
-        }
-        const uncastType = services.getTypeAtLocation(node.expression);
-        return !checker.isTypeAssignableTo(
-          uncastType,
-          nonNullableContextualType,
-        );
+        return isPropertyValueProblematicInUnion(node);
       }
       const objectParent = objectExpr.parent;
       return (
@@ -885,7 +907,8 @@ export default createRule<Options, MessageIds>({
       if (castIsAny) {
         return (
           node.parent.type === AST_NODE_TYPES.LogicalExpression ||
-          isInGenericContext(node)
+          isInGenericContext(node) ||
+          isPropertyInProblematicContext(node)
         );
       }
 
