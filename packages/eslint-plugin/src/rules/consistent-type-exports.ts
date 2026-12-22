@@ -12,6 +12,7 @@ import {
   isOpeningBraceToken,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 
 export type Options = [
@@ -106,7 +107,7 @@ export default createRule<Options, MessageIds>({
         : true;
     }
 
-    return {
+    return defineRuleListener({
       ExportAllDeclaration(node): void {
         if (node.exportKind === 'type') {
           return;
@@ -186,7 +187,7 @@ export default createRule<Options, MessageIds>({
           },
         });
       },
-      ExportNamedDeclaration(node: TSESTree.ExportNamedDeclaration): void {
+      ExportNamedDeclaration(node): void {
         // Coerce the source into a string for use as a lookup entry.
         const source = getSourceFromExport(node) ?? 'undefined';
         // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
@@ -320,7 +321,7 @@ export default createRule<Options, MessageIds>({
           }
         }
       },
-    };
+    });
   },
 });
 

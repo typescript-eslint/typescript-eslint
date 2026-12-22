@@ -50,6 +50,8 @@ for (const [lib] of tsLibMap) {
     libMap.set(`${lib}.full`, `lib.${lib}.full.d.ts`);
   }
 }
+// removed in TS 5.7, but older TS versions we support still accept it
+libMap.set('es2022.sharedmemory', 'lib.es2024.sharedmemory.d.ts');
 // the base lib used when the target is unknown
 libMap.set('lib', 'lib.d.ts');
 
@@ -138,25 +140,28 @@ try {
 
 const filesWritten: string[] = [SHARED_CONFIG_MODULE, TYPES_FILE, BARREL_PATH];
 
-// the shared
+// isolatedDeclarations needs an explicit type, and the JSON object is also a valid type literal
+const frozenConst = (name: BASE_CONFIG_EXPORT_NAMES, value: object): string =>
+  `export const ${name}: Readonly<${JSON.stringify(value)}> = Object.freeze(${JSON.stringify(value)});`;
+
 fs.writeFileSync(
   SHARED_CONFIG_MODULE,
   await formatCode([
-    `export const TYPE = Object.freeze(${JSON.stringify({
+    frozenConst('TYPE', {
       eslintImplicitGlobalSetting: 'readonly',
       isTypeVariable: true,
       isValueVariable: false,
-    })});`,
-    `export const VALUE = Object.freeze(${JSON.stringify({
+    }),
+    frozenConst('VALUE', {
       eslintImplicitGlobalSetting: 'readonly',
       isTypeVariable: false,
       isValueVariable: true,
-    })});`,
-    `export const TYPE_VALUE = Object.freeze(${JSON.stringify({
+    }),
+    frozenConst('TYPE_VALUE', {
       eslintImplicitGlobalSetting: 'readonly',
       isTypeVariable: true,
       isValueVariable: true,
-    })});`,
+    }),
     '',
   ]),
 );
