@@ -3,7 +3,8 @@ name: Slop Detection
 on:
   # WARNING: Using pull_request_target here because we need write permissions to
   # label/comment/close PRs from forks.
-  # DO NOT CHECK OUT THE REPO IN THIS WORKFLOW
+  # NEVER EVER check out or execute any code from the fork. Checking out the
+  # base branch (the default for pull_request_target) is fine.
   pull_request_target: # zizmor: ignore[dangerous-triggers]
     types:
       - opened
@@ -65,3 +66,38 @@ jobs:
             If this was a mistake, please comment with more context or ask a
             maintainer to add the `spam:exempt` label before reopening.
           lock-pr: false
+
+  fork-spike:
+    name: Fork Spike
+    if: >-
+      github.event_name == 'pull_request_target'
+      && github.event.pull_request.user.type != 'Bot'
+      && !contains(github.event.pull_request.labels.*.name, 'spam:exempt')
+      && !contains(fromJSON('["COLLABORATOR","MEMBER","OWNER"]'), github.event.pull_request.author_association)
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Checkout base branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/scripts
+
+      - name: Use Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+
+      - name: Label authors with a fork spike
+        run: node tools/scripts/label-fork-spike.mts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+
+          LABEL: spam:fork-spike
+          MAX_FORKS: 20
+          WINDOW_HOURS: 24
+          HISTORY_DAYS: 90
