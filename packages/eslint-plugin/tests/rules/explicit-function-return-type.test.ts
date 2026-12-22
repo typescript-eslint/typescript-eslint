@@ -1,4 +1,4 @@
-import { RuleTester } from '@typescript-eslint/rule-tester';
+import { noFormat, RuleTester } from '@typescript-eslint/rule-tester';
 
 import rule from '../../src/rules/explicit-function-return-type';
 
@@ -698,9 +698,31 @@ const f = (gotcha: ObjectWithCallback = { callback: () => {} }): void => {};
       `,
       options: [{ allowTypedFunctionExpressions: true }],
     },
+    {
+      code: noFormat`
+const foo = /** @type {Foo} */ (() => 'bar');
+foo(/** @type {Foo} */ (() => 'bar'));
+      `,
+      filename: 'file.js',
+    },
   ],
 
   invalid: [
+    {
+      code: noFormat`
+const foo = /** @satisfies {Foo} */ (() => 'bar');
+      `,
+      errors: [
+        {
+          column: 41,
+          endColumn: 43,
+          endLine: 2,
+          line: 2,
+          messageId: 'missingReturnType',
+        },
+      ],
+      filename: 'file.js',
+    },
     {
       code: `
 function test(a: number, b: number) {

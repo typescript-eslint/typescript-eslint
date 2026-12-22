@@ -28,12 +28,12 @@ export function isNodeOfTypeWithConditions<
   conditions: Conditions,
 ): (
   node: TSESTree.Node | null | undefined,
-) => node is Conditions & ExtractedNode {
+) => node is ExtractedNode & Pick<Conditions, keyof Conditions> {
   const entries = Object.entries(conditions) as ObjectEntries<TSESTree.Node>;
 
   return (
     node: TSESTree.Node | null | undefined,
-  ): node is Conditions & ExtractedNode =>
+  ): node is ExtractedNode & Pick<Conditions, keyof Conditions> =>
     node?.type === nodeType &&
     entries.every(([key, value]) => node[key as keyof TSESTree.Node] === value);
 }

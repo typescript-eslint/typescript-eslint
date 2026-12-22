@@ -1,7 +1,11 @@
 import { noFormat } from '@typescript-eslint/rule-tester';
+import * as path from 'node:path';
 
 import rule from '../../../src/rules/prefer-optional-chain';
-import { createRuleTesterWithTypes } from '../../RuleTester';
+import {
+  createRuleTesterWithTypes,
+  getFixturesRootDir,
+} from '../../RuleTester';
 
 const ruleTester = createRuleTesterWithTypes();
 
@@ -54,6 +58,96 @@ b != null && a !== null && a !== undefined;
     `,
   ],
   invalid: [
+    {
+      code: noFormat`
+/** @param {{ a: string } | undefined} value @param {string} key */
+const test = (value, key) => (value || {})[/** @type {'a'} */ (key)];
+      `,
+      errors: [
+        {
+          column: 30,
+          endColumn: 69,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferOptionalChain',
+          suggestions: [
+            {
+              messageId: 'optionalChainSuggest',
+              output: `
+/** @param {{ a: string } | undefined} value @param {string} key */
+const test = (value, key) => value?.[/** @type {'a'} */ (key)];
+      `,
+            },
+          ],
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+const test = value => (/** @type {{ a: string } | undefined} */ (value) || {}).a;
+      `,
+      errors: [
+        {
+          column: 23,
+          endColumn: 81,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferOptionalChain',
+          suggestions: [
+            {
+              messageId: 'optionalChainSuggest',
+              output: `
+/** @param {unknown} value */
+const test = value => /** @type {{ a: string } | undefined} */ (value)?.a;
+      `,
+            },
+          ],
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+const test = value => (/** @type {{ a: string } | undefined} */ (value) ?? {}).a;
+      `,
+      errors: [
+        {
+          column: 23,
+          endColumn: 81,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferOptionalChain',
+          suggestions: [
+            {
+              messageId: 'optionalChainSuggest',
+              output: `
+/** @param {unknown} value */
+const test = value => /** @type {{ a: string } | undefined} */ (value)?.a;
+      `,
+            },
+          ],
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
     {
       code: '(foo || {}).bar;',
       errors: [

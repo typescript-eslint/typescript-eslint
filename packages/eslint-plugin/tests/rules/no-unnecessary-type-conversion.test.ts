@@ -1,5 +1,8 @@
+import { noFormat } from '@typescript-eslint/rule-tester';
+import * as path from 'node:path';
+
 import rule from '../../src/rules/no-unnecessary-type-conversion';
-import { createRuleTesterWithTypes } from '../RuleTester';
+import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
 
 const ruleTester = createRuleTesterWithTypes();
 
@@ -136,6 +139,56 @@ const compareWithToString = customId === CustomIds.Id1.toString();
   ],
 
   invalid: [
+    {
+      code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  return /** @type {string} */ (value).toString();
+}
+      `,
+      // `satisfies` requires TS 4.9
+      dependencyConstraints: { typescript: '4.9' },
+      errors: [
+        {
+          column: 40,
+          data: {
+            type: 'string',
+            violation: "Calling a string's .toString() method",
+          },
+          endColumn: 50,
+          endLine: 4,
+          line: 4,
+          messageId: 'unnecessaryTypeConversion',
+          suggestions: [
+            {
+              messageId: 'suggestRemove',
+              output: `
+/** @param {unknown} value */
+function test(value) {
+  return /** @type {string} */ (value);
+}
+      `,
+            },
+            {
+              data: { type: 'string' },
+              messageId: 'suggestSatisfies',
+              output: `
+/** @param {unknown} value */
+function test(value) {
+  return /** @type {string} */ (value) satisfies string;
+}
+      `,
+            },
+          ],
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
     {
       code: "String('asdf');",
       // Suggestion output uses `satisfies`, which requires TS 4.9

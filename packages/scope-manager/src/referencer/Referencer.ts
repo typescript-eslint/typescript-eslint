@@ -850,6 +850,13 @@ export class Referencer extends Visitor {
   }
 
   private visitExpressionTarget(left: TSESTree.Node) {
+    while (
+      left.type === AST_NODE_TYPES.JSDocSatisfiesExpression ||
+      left.type === AST_NODE_TYPES.JSDocTypeAssertion
+    ) {
+      left = left.expression;
+    }
+
     switch (left.type) {
       case AST_NODE_TYPES.TSAsExpression:
       case AST_NODE_TYPES.TSTypeAssertion:

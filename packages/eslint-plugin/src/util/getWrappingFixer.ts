@@ -6,6 +6,8 @@ import {
   ESLintUtils,
 } from '@typescript-eslint/utils';
 
+import { getRangeWithJSDoc } from './getRangeWithJSDoc';
+
 interface WrappingFixerParams {
   /**
    * Descendant of `node` we want to preserve.
@@ -38,7 +40,9 @@ export function getWrappingFixer(
 
   return (fixer): TSESLint.RuleFix => {
     const innerCodes = innerNodes.map(innerNode => {
-      let code = sourceCode.getText(innerNode);
+      let code = sourceCode.text.slice(
+        ...getRangeWithJSDoc(innerNode, sourceCode),
+      );
 
       /**
        * Wrap our node in parens to prevent the following cases:
@@ -56,7 +60,10 @@ export function getWrappingFixer(
     });
 
     if (!wrap) {
-      return fixer.replaceText(node, innerCodes.join(''));
+      return fixer.replaceTextRange(
+        getRangeWithJSDoc(node, sourceCode),
+        innerCodes.join(''),
+      );
     }
 
     // do the wrapping
@@ -77,7 +84,7 @@ export function getWrappingFixer(
       code = `;${code}`;
     }
 
-    return fixer.replaceText(node, code);
+    return fixer.replaceTextRange(getRangeWithJSDoc(node, sourceCode), code);
   };
 }
 /**
@@ -118,6 +125,8 @@ export function isStrongPrecedenceNode(innerNode: TSESTree.Node): boolean {
     innerNode.type === AST_NODE_TYPES.TSTypeReference ||
     innerNode.type === AST_NODE_TYPES.ArrayExpression ||
     innerNode.type === AST_NODE_TYPES.ObjectExpression ||
+    innerNode.type === AST_NODE_TYPES.JSDocSatisfiesExpression ||
+    innerNode.type === AST_NODE_TYPES.JSDocTypeAssertion ||
     innerNode.type === AST_NODE_TYPES.MemberExpression ||
     innerNode.type === AST_NODE_TYPES.CallExpression ||
     innerNode.type === AST_NODE_TYPES.NewExpression ||

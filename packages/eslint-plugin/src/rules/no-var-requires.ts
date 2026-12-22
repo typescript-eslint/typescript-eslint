@@ -83,6 +83,8 @@ export default createRule<Options, MessageIds>({
         if (
           [
             AST_NODE_TYPES.CallExpression,
+            AST_NODE_TYPES.JSDocSatisfiesExpression,
+            AST_NODE_TYPES.JSDocTypeAssertion,
             AST_NODE_TYPES.MemberExpression,
             AST_NODE_TYPES.NewExpression,
             AST_NODE_TYPES.TSAsExpression,

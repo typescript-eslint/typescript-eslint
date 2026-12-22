@@ -99,6 +99,19 @@ type Foo = { bar: unknown };
 const bar: any = 1;
 const foo: Foo = { bar };
     `,
+    {
+      code: noFormat`
+/** @type {any} */
+let value;
+const text = /** @type {string} */ (value);
+      `,
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
   ],
   invalid: [
     {
@@ -925,6 +938,51 @@ const foo: Foo = { bar };
           messageId: 'anyAssignment',
         },
       ],
+    },
+    {
+      code: noFormat`
+const text = "";
+const value = /** @type {any} */ (text);
+      `,
+      errors: [
+        {
+          column: 7,
+          data: { sender: '`any`' },
+          endColumn: 40,
+          endLine: 3,
+          line: 3,
+          messageId: 'anyAssignment',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
+      code: noFormat`
+/** @type {any} */
+let value;
+const text = /** @satisfies {string} */ (value);
+      `,
+      errors: [
+        {
+          column: 7,
+          data: { sender: '`any`' },
+          endColumn: 48,
+          endLine: 4,
+          line: 4,
+          messageId: 'anyAssignment',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
     },
   ],
 });

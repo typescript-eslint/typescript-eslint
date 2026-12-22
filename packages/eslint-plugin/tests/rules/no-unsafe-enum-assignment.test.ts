@@ -1,5 +1,8 @@
+import { noFormat } from '@typescript-eslint/rule-tester';
+import * as path from 'node:path';
+
 import rule from '../../src/rules/no-unsafe-enum-assignment';
-import { createRuleTesterWithTypes } from '../RuleTester';
+import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
 
 const ruleTester = createRuleTesterWithTypes();
 
@@ -4259,6 +4262,78 @@ const fruitConfig: { a: { b: { c: { d: { fruit: Fruit } } } } } = config;
           messageId: 'unsafeEnumAssignment',
         },
       ],
+    },
+    {
+      code: noFormat`
+enum Fruit {
+  Apple,
+}
+const fruit = /** @type {Fruit} */ (1);
+      `,
+      errors: [
+        {
+          column: 36,
+          endColumn: 39,
+          endLine: 5,
+          line: 5,
+          messageId: 'unsafeEnumAssertion',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
+      code: noFormat`
+enum Fruit {
+  Apple,
+}
+/** @type {{ readonly fruit: Fruit }} */
+const value = /** @type {const} */ ({ fruit: 1 });
+      `,
+      errors: [
+        {
+          column: 7,
+          endColumn: 50,
+          endLine: 6,
+          line: 6,
+          messageId: 'unsafeEnumAssignment',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
+      code: noFormat`
+enum Fruit {
+  Apple,
+}
+/** @param {{ fruit: Fruit }} value */
+function take(value) {}
+take(/** @satisfies {{ fruit: Fruit }} */ ({ fruit: 1 }));
+      `,
+      errors: [
+        {
+          column: 43,
+          endColumn: 57,
+          endLine: 7,
+          line: 7,
+          messageId: 'unsafeEnumArgument',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
     },
   ],
 });

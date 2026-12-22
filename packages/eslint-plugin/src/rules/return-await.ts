@@ -9,6 +9,7 @@ import {
   getAwaitTokenRemovalRange,
   getFixOrSuggest,
   getParserServices,
+  getRangeWithJSDoc,
   isAwaitExpression,
   isAwaitKeyword,
   isStartOfArrowFunctionBodyNeedingParentheses,
@@ -286,10 +287,16 @@ export default createRule({
       isHighPrecedence: boolean,
     ): TSESLint.RuleFix | TSESLint.RuleFix[] {
       if (isHighPrecedence) {
-        return fixer.insertTextBefore(node, 'await ');
+        return fixer.insertTextBeforeRange(
+          getRangeWithJSDoc(node, context.sourceCode),
+          'await ',
+        );
       }
       return [
-        fixer.insertTextBefore(node, 'await ('),
+        fixer.insertTextBeforeRange(
+          getRangeWithJSDoc(node, context.sourceCode),
+          'await (',
+        ),
         fixer.insertTextAfter(node, ')'),
       ];
     }

@@ -1,0 +1,97 @@
+Program {
+  type: "Program",
+  body: [
+    ExpressionStatement {
+      type: "ExpressionStatement",
+      expression: MemberExpression {
+        type: "MemberExpression",
+        computed: false,
+        object: JSDocTypeAssertion {
+          type: "JSDocTypeAssertion",
+          expression: ChainExpression {
+            type: "ChainExpression",
+            expression: MemberExpression {
+              type: "MemberExpression",
+              computed: false,
+              object: Identifier {
+                type: "Identifier",
+                decorators: [],
+                name: "x",
+                optional: false,
+
+                range: [30, 31],
+                loc: {
+                  start: { column: 30, line: 1 },
+                  end: { column: 31, line: 1 },
+                },
+              },
+              optional: true,
+              property: Identifier {
+                type: "Identifier",
+                decorators: [],
+                name: "y",
+                optional: false,
+
+                range: [33, 34],
+                loc: {
+                  start: { column: 33, line: 1 },
+                  end: { column: 34, line: 1 },
+                },
+              },
+
+              range: [30, 34],
+              loc: {
+                start: { column: 30, line: 1 },
+                end: { column: 34, line: 1 },
+              },
+            },
+
+            range: [30, 34],
+            loc: {
+              start: { column: 30, line: 1 },
+              end: { column: 34, line: 1 },
+            },
+          },
+
+          range: [29, 35],
+          loc: {
+            start: { column: 29, line: 1 },
+            end: { column: 35, line: 1 },
+          },
+        },
+        optional: false,
+        property: Identifier {
+          type: "Identifier",
+          decorators: [],
+          name: "z",
+          optional: false,
+
+          range: [36, 37],
+          loc: {
+            start: { column: 36, line: 1 },
+            end: { column: 37, line: 1 },
+          },
+        },
+
+        range: [29, 37],
+        loc: {
+          start: { column: 29, line: 1 },
+          end: { column: 37, line: 1 },
+        },
+      },
+
+      range: [29, 38],
+      loc: {
+        start: { column: 29, line: 1 },
+        end: { column: 38, line: 1 },
+      },
+    },
+  ],
+  sourceType: "script",
+
+  range: [0, 39],
+  loc: {
+    start: { column: 0, line: 1 },
+    end: { column: 0, line: 2 },
+  },
+}

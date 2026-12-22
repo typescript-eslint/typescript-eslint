@@ -1,7 +1,11 @@
 import { noFormat } from '@typescript-eslint/rule-tester';
+import * as path from 'node:path';
 
 import rule from '../../../src/rules/prefer-optional-chain';
-import { createRuleTesterWithTypes } from '../../RuleTester';
+import {
+  createRuleTesterWithTypes,
+  getFixturesRootDir,
+} from '../../RuleTester';
 
 const ruleTester = createRuleTesterWithTypes();
 
@@ -308,6 +312,31 @@ declare const foo: { bar: number | undefined } | null;
     `,
   ],
   invalid: [
+    {
+      code: noFormat`
+/** @param {Record<string, { b: string } | undefined>} value @param {string} key */
+const test = (value, key) => value[/** @type {'a'} */ (key)] && value[/** @type {'a'} */ (key)].b;
+      `,
+      errors: [
+        {
+          column: 30,
+          endColumn: 98,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferOptionalChain',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      output: `
+/** @param {Record<string, { b: string } | undefined>} value @param {string} key */
+const test = (value, key) => value[/** @type {'a'} */ (key)]?.b;
+      `,
+    },
     // two  errors
     {
       code: noFormat`foo && foo.bar && foo.bar.baz || baz && baz.bar && baz.bar.foo`,

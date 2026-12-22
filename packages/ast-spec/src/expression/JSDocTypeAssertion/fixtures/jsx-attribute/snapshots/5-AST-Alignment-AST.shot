@@ -1,0 +1,118 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`AST Fixtures > expression > JSDocTypeAssertion > jsx-attribute > AST Alignment - AST`]
+Snapshot Diff:
+- TSESTree
++ Babel
+
+  Program {
+    type: 'Program',
+    body: Array [
+      ExpressionStatement {
+        type: 'ExpressionStatement',
+        expression: JSXElement {
+          type: 'JSXElement',
+          children: Array [],
+          closingElement: null,
+          openingElement: JSXOpeningElement {
+            type: 'JSXOpeningElement',
+            attributes: Array [
+              JSXAttribute {
+                type: 'JSXAttribute',
+                name: JSXIdentifier {
+                  type: 'JSXIdentifier',
+                  name: 'b',
+
+                  range: [3, 4],
+                  loc: {
+                    start: { column: 3, line: 1 },
+                    end: { column: 4, line: 1 },
+                  },
+                },
+                value: JSXExpressionContainer {
+                  type: 'JSXExpressionContainer',
+-                 expression: JSDocTypeAssertion {
+-                   type: 'JSDocTypeAssertion',
+-                   expression: Identifier {
+-                     type: 'Identifier',
+-                     decorators: Array [],
+-                     name: 'x',
+-                     optional: false,
+-
+-                     range: [29, 30],
+-                     loc: {
+-                       start: { column: 29, line: 1 },
+-                       end: { column: 30, line: 1 },
+-                     },
+-                   },
++                 expression: Identifier {
++                   type: 'Identifier',
++                   decorators: Array [],
++                   name: 'x',
++                   optional: false,
+
+-                   range: [28, 31],
++                   range: [29, 30],
+                    loc: {
+-                     start: { column: 28, line: 1 },
+-                     end: { column: 31, line: 1 },
++                     start: { column: 29, line: 1 },
++                     end: { column: 30, line: 1 },
+                    },
+                  },
+
+                  range: [5, 32],
+                  loc: {
+                    start: { column: 5, line: 1 },
+                    end: { column: 32, line: 1 },
+                  },
+                },
+
+                range: [3, 32],
+                loc: {
+                  start: { column: 3, line: 1 },
+                  end: { column: 32, line: 1 },
+                },
+              },
+            ],
+            name: JSXIdentifier {
+              type: 'JSXIdentifier',
+              name: 'A',
+
+              range: [1, 2],
+              loc: {
+                start: { column: 1, line: 1 },
+                end: { column: 2, line: 1 },
+              },
+            },
+            selfClosing: true,
+
+            range: [0, 35],
+            loc: {
+              start: { column: 0, line: 1 },
+              end: { column: 35, line: 1 },
+            },
+          },
+
+          range: [0, 35],
+          loc: {
+            start: { column: 0, line: 1 },
+            end: { column: 35, line: 1 },
+          },
+        },
+
+        range: [0, 36],
+        loc: {
+          start: { column: 0, line: 1 },
+          end: { column: 36, line: 1 },
+        },
+      },
+    ],
+    sourceType: 'script',
+
+    range: [0, 37],
+    loc: {
+      start: { column: 0, line: 1 },
+      end: { column: 0, line: 2 },
+    },
+  }

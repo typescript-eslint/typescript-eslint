@@ -59,6 +59,13 @@ export default createRule<Options, MessageIds>({
 
     return defineRuleListener({
       ExpressionStatement(node): void {
+        while (
+          node.expression.type === AST_NODE_TYPES.JSDocSatisfiesExpression ||
+          node.expression.type === AST_NODE_TYPES.JSDocTypeAssertion
+        ) {
+          node = { ...node, expression: node.expression.expression };
+        }
+
         if (node.directive || isValidExpression(node.expression)) {
           return;
         }

@@ -4,6 +4,8 @@ import type { CallExpression } from '../expression/CallExpression/spec';
 import type { ClassExpression } from '../expression/ClassExpression/spec';
 import type { FunctionExpression } from '../expression/FunctionExpression/spec';
 import type { Identifier } from '../expression/Identifier/spec';
+import type { JSDocSatisfiesExpression } from '../expression/JSDocSatisfiesExpression/spec';
+import type { JSDocTypeAssertion } from '../expression/JSDocTypeAssertion/spec';
 import type { JSXElement } from '../expression/JSXElement/spec';
 import type { JSXFragment } from '../expression/JSXFragment/spec';
 import type { MemberExpression } from '../expression/MemberExpression/spec';
@@ -28,6 +30,8 @@ export type LeftHandSideExpression =
   | ClassExpression
   | FunctionExpression
   | Identifier
+  | JSDocSatisfiesExpression
+  | JSDocTypeAssertion
   | JSXElement
   | JSXFragment
   | LiteralExpression

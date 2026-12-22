@@ -1,5 +1,8 @@
+import { noFormat } from '@typescript-eslint/rule-tester';
+import * as path from 'node:path';
+
 import rule from '../../src/rules/prefer-includes';
-import { createRuleTesterWithTypes } from '../RuleTester';
+import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
 
 const ruleTester = createRuleTesterWithTypes();
 
@@ -91,6 +94,122 @@ function f(a) {
     `,
   ],
   invalid: [
+    {
+      code: noFormat`
+/** @param {string} value */
+function test(value) {
+  return /foo/.test(/** @satisfies {string} */ (value));
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 56,
+          endLine: 4,
+          line: 4,
+          messageId: 'preferStringIncludes',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      output: `
+/** @param {string} value */
+function test(value) {
+  return /** @satisfies {string} */ (value).includes('foo');
+}
+      `,
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  return /foo/.test(/** @type {string} */ (value) + 'bar');
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 59,
+          endLine: 4,
+          line: 4,
+          messageId: 'preferStringIncludes',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      output: `
+/** @param {unknown} value */
+function test(value) {
+  return (/** @type {string} */ (value) + 'bar').includes('foo');
+}
+      `,
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  return /foo/.test(/** @type {string} */ (value));
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 51,
+          endLine: 4,
+          line: 4,
+          messageId: 'preferStringIncludes',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      output: `
+/** @param {unknown} value */
+function test(value) {
+  return /** @type {string} */ (value).includes('foo');
+}
+      `,
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  return /foo/.test(/** @type {{ a: string }} */ (value).a);
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 60,
+          endLine: 4,
+          line: 4,
+          messageId: 'preferStringIncludes',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      output: `
+/** @param {unknown} value */
+function test(value) {
+  return /** @type {{ a: string }} */ (value).a.includes('foo');
+}
+      `,
+    },
     // positive
     {
       code: `

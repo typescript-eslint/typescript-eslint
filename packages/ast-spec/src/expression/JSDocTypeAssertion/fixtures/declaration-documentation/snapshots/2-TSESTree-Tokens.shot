@@ -1,0 +1,92 @@
+[
+  Keyword {
+    type: "Keyword",
+    value: "const",
+
+    range: [22, 27],
+    loc: {
+      start: { column: 0, line: 2 },
+      end: { column: 5, line: 2 },
+    },
+  },
+  Identifier {
+    type: "Identifier",
+    value: "x",
+
+    range: [28, 29],
+    loc: {
+      start: { column: 6, line: 2 },
+      end: { column: 7, line: 2 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: "=",
+
+    range: [30, 31],
+    loc: {
+      start: { column: 8, line: 2 },
+      end: { column: 9, line: 2 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: "(",
+
+    range: [32, 33],
+    loc: {
+      start: { column: 10, line: 2 },
+      end: { column: 11, line: 2 },
+    },
+  },
+  Identifier {
+    type: "Identifier",
+    value: "y",
+
+    range: [33, 34],
+    loc: {
+      start: { column: 11, line: 2 },
+      end: { column: 12, line: 2 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: ",",
+
+    range: [34, 35],
+    loc: {
+      start: { column: 12, line: 2 },
+      end: { column: 13, line: 2 },
+    },
+  },
+  Identifier {
+    type: "Identifier",
+    value: "z",
+
+    range: [36, 37],
+    loc: {
+      start: { column: 14, line: 2 },
+      end: { column: 15, line: 2 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: ")",
+
+    range: [37, 38],
+    loc: {
+      start: { column: 15, line: 2 },
+      end: { column: 16, line: 2 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: ";",
+
+    range: [38, 39],
+    loc: {
+      start: { column: 16, line: 2 },
+      end: { column: 17, line: 2 },
+    },
+  },
+]

@@ -1,4 +1,6 @@
 import type { Identifier } from '../expression/Identifier/spec';
+import type { JSDocSatisfiesExpression } from '../expression/JSDocSatisfiesExpression/spec';
+import type { JSDocTypeAssertion } from '../expression/JSDocTypeAssertion/spec';
 import type { MemberExpression } from '../expression/MemberExpression/spec';
 import type { TSAsExpression } from '../expression/TSAsExpression/spec';
 import type { TSNonNullExpression } from '../expression/TSNonNullExpression/spec';
@@ -13,6 +15,8 @@ export type DestructuringPattern =
   | ArrayPattern
   | AssignmentPattern
   | Identifier
+  | JSDocSatisfiesExpression
+  | JSDocTypeAssertion
   | MemberExpression
   | ObjectPattern
   | RestElement

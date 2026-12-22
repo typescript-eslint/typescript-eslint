@@ -86,6 +86,8 @@ export interface EstreeToTsNodeTypes {
   [AST_NODE_TYPES.ImportExpression]: ts.CallExpression;
   [AST_NODE_TYPES.ImportNamespaceSpecifier]: ts.NamespaceImport;
   [AST_NODE_TYPES.ImportSpecifier]: ts.ImportSpecifier;
+  [AST_NODE_TYPES.JSDocSatisfiesExpression]: ts.ParenthesizedExpression;
+  [AST_NODE_TYPES.JSDocTypeAssertion]: ts.ParenthesizedExpression;
   [AST_NODE_TYPES.JSXAttribute]: ts.JsxAttribute;
   [AST_NODE_TYPES.JSXClosingElement]: ts.JsxClosingElement;
   [AST_NODE_TYPES.JSXClosingFragment]: ts.JsxClosingFragment;

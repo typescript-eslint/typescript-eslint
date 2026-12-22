@@ -1,0 +1,77 @@
+Program {
+  type: "Program",
+  body: [
+    ExpressionStatement {
+      type: "ExpressionStatement",
+      expression: AssignmentExpression {
+        type: "AssignmentExpression",
+        left: ArrayPattern {
+          type: "ArrayPattern",
+          decorators: [],
+          elements: [
+            JSDocTypeAssertion {
+              type: "JSDocTypeAssertion",
+              expression: Identifier {
+                type: "Identifier",
+                decorators: [],
+                name: "x",
+                optional: false,
+
+                range: [21, 22],
+                loc: {
+                  start: { column: 21, line: 1 },
+                  end: { column: 22, line: 1 },
+                },
+              },
+
+              range: [20, 23],
+              loc: {
+                start: { column: 20, line: 1 },
+                end: { column: 23, line: 1 },
+              },
+            },
+          ],
+          optional: false,
+
+          range: [0, 24],
+          loc: {
+            start: { column: 0, line: 1 },
+            end: { column: 24, line: 1 },
+          },
+        },
+        operator: "=",
+        right: Identifier {
+          type: "Identifier",
+          decorators: [],
+          name: "y",
+          optional: false,
+
+          range: [27, 28],
+          loc: {
+            start: { column: 27, line: 1 },
+            end: { column: 28, line: 1 },
+          },
+        },
+
+        range: [0, 28],
+        loc: {
+          start: { column: 0, line: 1 },
+          end: { column: 28, line: 1 },
+        },
+      },
+
+      range: [0, 29],
+      loc: {
+        start: { column: 0, line: 1 },
+        end: { column: 29, line: 1 },
+      },
+    },
+  ],
+  sourceType: "script",
+
+  range: [0, 30],
+  loc: {
+    start: { column: 0, line: 1 },
+    end: { column: 0, line: 2 },
+  },
+}

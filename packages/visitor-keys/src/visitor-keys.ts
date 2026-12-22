@@ -177,6 +177,8 @@ const additionalKeys: AdditionalKeys = {
   ImportAttribute: ['key', 'value'],
   ImportDeclaration: ['specifiers', 'source', 'attributes'],
   ImportExpression: ['source', 'options'],
+  JSDocSatisfiesExpression: ['expression'],
+  JSDocTypeAssertion: ['expression'],
   JSXClosingFragment: [],
   JSXOpeningElement: ['name', 'typeArguments', 'attributes'],
   JSXOpeningFragment: [],

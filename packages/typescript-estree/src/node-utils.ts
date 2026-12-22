@@ -441,6 +441,46 @@ export function isOptional(node: {
 }
 
 /**
+ * Returns which JSDoc expression a parenthesized expression represents, if any.
+ *
+ * This reads comments' text instead of using `ts.getJSDocTypeTag()` because that:
+ * - doesn't find tags if `jsDocParsingMode` caused JSDoc comments to not be parsed
+ * - also finds tags documenting the declaration that contains the expression
+ */
+export function getJSDocExpressionType(
+  node: ts.ParenthesizedExpression,
+  ast: ts.SourceFile,
+):
+  | AST_NODE_TYPES.JSDocSatisfiesExpression
+  | AST_NODE_TYPES.JSDocTypeAssertion
+  | undefined {
+  if (!(node.flags & ts.NodeFlags.JavaScriptFile)) {
+    return undefined;
+  }
+
+  // As in TypeScript, only the last JSDoc comment before the parentheses applies.
+  const comment = [
+    ...(ts.getTrailingCommentRanges(ast.text, node.pos) ?? []),
+    ...(ts.getLeadingCommentRanges(ast.text, node.pos) ?? []),
+  ]
+    .map(({ end, pos }) => ast.text.slice(pos, end))
+    .filter(text => /^\/\*\*[^/]/.test(text))
+    .at(-1);
+
+  if (!comment) {
+    return undefined;
+  }
+
+  if (/[\s*]@satisfies(?![\p{ID_Continue}$-])/u.test(comment)) {
+    return AST_NODE_TYPES.JSDocSatisfiesExpression;
+  }
+
+  return /[\s*]@type(?![\p{ID_Continue}$-])/u.test(comment)
+    ? AST_NODE_TYPES.JSDocTypeAssertion
+    : undefined;
+}
+
+/**
  * Returns true if the node is an optional chain node
  */
 export function isChainExpression(
