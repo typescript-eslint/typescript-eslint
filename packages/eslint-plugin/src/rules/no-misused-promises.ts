@@ -732,8 +732,10 @@ export default createRule<Options, MessageId>({
       if (!typeReturnsThenable(checker, nodeMember, valueType)) {
         return;
       }
+      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+      const nodeSymbol = checker.getTypeAtLocation(tsNode).getSymbol()!;
       const nodeIndexInfos = checker.getIndexInfosOfType(
-        getInstanceType(checker, tsNode),
+        checker.getDeclaredTypeOfSymbol(nodeSymbol),
       );
       const memberIndexInfos = nodeIndexInfos.filter(
         indexInfo => indexInfo.declaration === nodeMember,
@@ -1153,17 +1155,6 @@ function getApplicableIndexInfos(
     indexInfo => !tsutils.isTypeFlagSet(indexInfo.keyType, ts.TypeFlags.String),
   );
   return specific.length ? specific : applicable;
-}
-
-function getInstanceType(
-  checker: ts.TypeChecker,
-  tsNode: ts.ClassDeclaration | ts.ClassExpression | ts.InterfaceDeclaration,
-): ts.Type {
-  const type = checker.getTypeAtLocation(tsNode);
-  if (ts.isClassExpression(tsNode)) {
-    return type.getConstructSignatures()[0]?.getReturnType() ?? type;
-  }
-  return type;
 }
 
 /**
