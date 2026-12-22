@@ -1838,6 +1838,39 @@ readonly.safe;
 readonly.arrow;
 record.m;
     `,
+    `
+interface Service {
+  fetch(): Promise<string>;
+}
+type Flags<T> = {
+  [K in keyof T]: boolean;
+};
+type Bound<T> = {
+  [K in keyof T]: T[K] extends (...args: infer A) => infer R
+    ? (this: void, ...args: A) => R
+    : T[K];
+};
+type Arrow<T> = {
+  [K in keyof T]: () => void;
+};
+declare const flags: Flags<Service>;
+declare const bound: Bound<Service>;
+declare const arrow: Arrow<Service>;
+
+flags.fetch;
+bound.fetch;
+arrow.fetch;
+    `,
+    `
+class Foo {
+  arrow = () => {};
+  safe(this: void) {}
+}
+declare const readonly: Readonly<Foo>;
+
+readonly.arrow;
+readonly.safe;
+    `,
   ],
   invalid: [
     {
@@ -1862,7 +1895,6 @@ Promise.resolve().then(console.log);
         },
       ],
     },
-    // Import aliases omit valueDeclaration and must not be treated as native globals.
     {
       code: `
 import { console } from './class';
@@ -3419,15 +3451,38 @@ readonly.m;
     },
     {
       code: `
-import { console } from './class';
-console.log;
+class Foo {
+  method() {}
+}
+declare const readonly: Readonly<Foo>;
+
+readonly.method;
       `,
       errors: [
         {
           column: 1,
-          endColumn: 12,
-          endLine: 3,
-          line: 3,
+          endColumn: 16,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+class Foo {
+  method = function () {};
+}
+declare const readonly: Readonly<Foo>;
+
+readonly.method;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 16,
+          endLine: 7,
+          line: 7,
           messageId: 'unboundWithoutThisAnnotation',
         },
       ],

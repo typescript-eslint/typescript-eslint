@@ -105,7 +105,7 @@ const isNotImported = (
 ): boolean => {
   const { valueDeclaration } = symbol;
   if (!valueDeclaration) {
-    // Some symbols omit valueDeclaration and cannot be attributed to another file.
+    // working around https://github.com/microsoft/TypeScript/issues/31294
     return false;
   }
 
@@ -176,6 +176,7 @@ export default createRule<Options, MessageIds>({
   ],
   create(context, [{ ignoreStatic }]) {
     const services = getParserServices(context);
+    const checker = services.program.getTypeChecker();
     const currentSourceFile = services.program.getSourceFile(context.filename);
 
     function checkIfMethodAndReport(
@@ -186,8 +187,14 @@ export default createRule<Options, MessageIds>({
         return false;
       }
 
+      const propertyType = checker.getTypeOfSymbolAtLocation(
+        symbol,
+        services.esTreeNodeToTSNodeMap.get(node),
+      );
       const { dangerous, firstParamIsThis } = checkIfMethod(
         symbol,
+        propertyType,
+        checker,
         ignoreStatic,
       );
       if (dangerous) {
@@ -388,6 +395,8 @@ interface CheckMethodResult {
 
 function checkIfMethod(
   symbol: ts.Symbol,
+  propertyType: ts.Type,
+  checker: ts.TypeChecker,
   ignoreStatic: boolean,
 ): CheckMethodResult {
   const { valueDeclaration } = symbol;
@@ -395,10 +404,22 @@ function checkIfMethod(
     return checkIfMethodDeclaration(valueDeclaration, ignoreStatic);
   }
 
-  // Synthesized symbols for mapped types can omit valueDeclaration while
-  // retaining the original method declarations.
-  for (const declaration of symbol.getDeclarations() ?? []) {
-    const result = checkIfMethodDeclaration(declaration, ignoreStatic);
+  const signatures = tsutils
+    .unionConstituents(propertyType)
+    .flatMap(unionPart => tsutils.intersectionConstituents(unionPart))
+    .flatMap(intersectionPart =>
+      checker.getSignaturesOfType(intersectionPart, ts.SignatureKind.Call),
+    );
+
+  for (const signature of signatures) {
+    if (!signature.declaration) {
+      continue;
+    }
+
+    const result = checkIfMethodDeclaration(
+      signature.declaration,
+      ignoreStatic,
+    );
     if (result.dangerous) {
       return result;
     }
@@ -408,7 +429,7 @@ function checkIfMethod(
 }
 
 function checkIfMethodDeclaration(
-  declaration: ts.Declaration,
+  declaration: ts.Node,
   ignoreStatic: boolean,
 ): CheckMethodResult {
   switch (declaration.kind) {
@@ -427,6 +448,9 @@ function checkIfMethodDeclaration(
         declaration as ts.MethodDeclaration | ts.MethodSignature,
         ignoreStatic,
       );
+    }
+    case ts.SyntaxKind.FunctionExpression: {
+      return checkMethod(declaration as ts.FunctionExpression, ignoreStatic);
     }
   }
 
