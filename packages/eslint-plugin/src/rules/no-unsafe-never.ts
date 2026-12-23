@@ -14,6 +14,10 @@ import {
   isTypeUnknownType,
   nullThrows,
 } from '../util';
+import {
+  CHECKED_BINARY_AND_ASSIGNMENT_OPERATORS,
+  CHECKED_UNARY_OPERATORS,
+} from '../util/checkedOperators';
 import { getParentFunctionNode } from '../util/getParentFunctionNode';
 
 type CallLike =
@@ -29,39 +33,21 @@ export type MessageIds =
   | 'unsafeSpread'
   | 'unsafeValue';
 
-const CHECKED_OPERATORS = new Set([
-  '-',
-  '*',
-  '/',
-  '%',
-  '**',
-  '&',
-  '|',
-  '^',
-  '<<',
-  '>>',
-  '>>>',
-  '<',
-  '<=',
-  '>',
-  '>=',
-  '-=',
-  '*=',
-  '/=',
-  '%=',
-  '**=',
-  '&=',
-  '|=',
-  '^=',
-  '<<=',
-  '>>=',
-  '>>>=',
-]);
-
-// Unary `+` is an explicit conversion to a number, so it is allowed
-const CHECKED_UNARY_OPERATORS = new Set(['-', '~']);
-
 const VALUE_ASSIGNMENT_OPERATORS = new Set(['=', '&&=', '??=', '||=']);
+
+function getNestedObjectPattern(
+  property: TSESTree.Property | TSESTree.RestElement,
+): TSESTree.ObjectPattern | undefined {
+  if (property.type === AST_NODE_TYPES.RestElement) {
+    return undefined;
+  }
+
+  const value =
+    property.value.type === AST_NODE_TYPES.AssignmentPattern
+      ? property.value.left
+      : property.value;
+  return value.type === AST_NODE_TYPES.ObjectPattern ? value : undefined;
+}
 
 export default createRule<[], MessageIds>({
   name: 'no-unsafe-never',
@@ -73,8 +59,7 @@ export default createRule<[], MessageIds>({
       requiresTypeChecking: true,
     },
     messages: {
-      unsafeComputedKey:
-        'Unsafe computed member access with a `never`-typed key.',
+      unsafeComputedKey: 'Unsafe `never`-typed computed key.',
       unsafeDestructuring: 'Unsafe destructuring of a `never`-typed value.',
       unsafeMemberAccess:
         'Unsafe member access {{property}} on a `never`-typed value.',
@@ -96,7 +81,9 @@ export default createRule<[], MessageIds>({
       return isTypeNeverType(getConstrainedTypeAtLocation(services, node));
     }
 
-    function getCallSignature(node: CallLike): ts.Signature | undefined {
+    function getDeclaredCallSignature(
+      node: CallLike,
+    ): ts.Signature | undefined {
       const declaration = checker
         .getResolvedSignature(services.esTreeNodeToTSNodeMap.get(node))
         ?.getDeclaration();
@@ -112,7 +99,7 @@ export default createRule<[], MessageIds>({
     // A call typed as `never` either never returns, or passes through a
     // `never` value it received, such as `identity(value)`.
     function isDivergentCall(node: CallLike): boolean {
-      const signature = getCallSignature(node);
+      const signature = getDeclaredCallSignature(node);
       if (signature && isTypeNeverType(signature.getReturnType())) {
         return true;
       }
@@ -147,6 +134,16 @@ export default createRule<[], MessageIds>({
         case AST_NODE_TYPES.LogicalExpression:
         case AST_NODE_TYPES.SequenceExpression:
           return undefined;
+
+        // Skip needless type lookups: only template literals can be `never`, and
+        // `restrict-template-expressions` reports the `never` value inside them
+        case AST_NODE_TYPES.ArrayExpression:
+        case AST_NODE_TYPES.ArrowFunctionExpression:
+        case AST_NODE_TYPES.FunctionExpression:
+        case AST_NODE_TYPES.Literal:
+        case AST_NODE_TYPES.ObjectExpression:
+        case AST_NODE_TYPES.TemplateLiteral:
+          return undefined;
       }
 
       if (!isNeverTyped(node)) {
@@ -177,27 +174,39 @@ export default createRule<[], MessageIds>({
       return node;
     }
 
+    // A `void` receiver discards the value, and so does `void | Promise<void>`,
+    // but the value of a `string | void` receiver may still be used
+    function isVoidReceiver(type: ts.Type): boolean {
+      const awaitedType = checker.getAwaitedType(type);
+      return (
+        !!awaitedType &&
+        tsutils.isIntrinsicVoidType(awaitedType) &&
+        tsutils.unionConstituents(type).some(tsutils.isIntrinsicVoidType)
+      );
+    }
+
     function isSafeReceiver(
       type: ts.Type,
       isInferredFromArgument: boolean,
     ): boolean {
-      return tsutils.unionConstituents(type).some(
-        part =>
-          isTypeAnyType(part) ||
-          isTypeNeverType(part) ||
-          isTypeUnknownType(part) ||
-          // A `void` receiver discards the value
-          tsutils.isIntrinsicVoidType(part) ||
-          // A generic parameter such as `T | PromiseLike<T>` infers
-          // `PromiseLike<never>` from a `never` argument
-          (isInferredFromArgument &&
-            tsutils.isTypeReference(part) &&
-            checker.getTypeArguments(part).some(isTypeNeverType)),
+      return (
+        isVoidReceiver(type) ||
+        tsutils.unionConstituents(type).some(
+          part =>
+            isTypeAnyType(part) ||
+            isTypeNeverType(part) ||
+            isTypeUnknownType(part) ||
+            // A generic parameter such as `T | PromiseLike<T>` infers
+            // `PromiseLike<never>` from a `never` argument
+            (isInferredFromArgument &&
+              tsutils.isTypeReference(part) &&
+              checker.getTypeArguments(part).some(isTypeNeverType)),
+        )
       );
     }
 
-    function hasInferredTypeParameters(node: CallLike): boolean {
-      return !!getCallSignature(node)?.getTypeParameters()?.length;
+    function isGenericCall(node: CallLike): boolean {
+      return !!getDeclaredCallSignature(node)?.getTypeParameters()?.length;
     }
 
     function getCallReceivingArgument(
@@ -255,7 +264,7 @@ export default createRule<[], MessageIds>({
       // A callback's return type may be inferred from what it returns, such
       // as `PromiseLike<never>` for `promise.then(() => value)`
       const call = getCallReceivingArgument(functionNode);
-      const isInferredFromArgument = !!call && hasInferredTypeParameters(call);
+      const isInferredFromArgument = !!call && isGenericCall(call);
 
       reportValue(
         valueNode,
@@ -301,7 +310,7 @@ export default createRule<[], MessageIds>({
             reportValue(
               valueNode,
               services.getContextualType(argument),
-              hasInferredTypeParameters(node),
+              isGenericCall(node),
             );
           }
         }
@@ -326,11 +335,18 @@ export default createRule<[], MessageIds>({
       }
     }
 
+    function checkComputedKey(node: TSESTree.Node): void {
+      const valueNode = getNeverValueNode(node);
+      if (valueNode) {
+        context.report({ node: valueNode, messageId: 'unsafeComputedKey' });
+      }
+    }
+
     function getCheckedOperator(node: TSESTree.Node): string | undefined {
       switch (node.type) {
         case AST_NODE_TYPES.AssignmentExpression:
         case AST_NODE_TYPES.BinaryExpression:
-          return CHECKED_OPERATORS.has(node.operator)
+          return CHECKED_BINARY_AND_ASSIGNMENT_OPERATORS.has(node.operator)
             ? node.operator
             : undefined;
 
@@ -378,8 +394,7 @@ export default createRule<[], MessageIds>({
       const parent = root.parent;
       if (
         parent.type === AST_NODE_TYPES.ReturnStatement ||
-        (parent.type === AST_NODE_TYPES.ArrowFunctionExpression &&
-          parent.body === root)
+        parent.type === AST_NODE_TYPES.ArrowFunctionExpression
       ) {
         reportReturnedValue(valueNode, root);
         return;
@@ -418,7 +433,9 @@ export default createRule<[], MessageIds>({
         return;
       }
 
-      checkNestedObjectPatterns(pattern, services.getTypeAtLocation(source));
+      if (pattern.properties.some(getNestedObjectPattern)) {
+        checkNestedObjectPatterns(pattern, services.getTypeAtLocation(source));
+      }
     }
 
     function checkNestedObjectPatterns(
@@ -434,11 +451,8 @@ export default createRule<[], MessageIds>({
           continue;
         }
 
-        const value =
-          property.value.type === AST_NODE_TYPES.AssignmentPattern
-            ? property.value.left
-            : property.value;
-        if (value.type !== AST_NODE_TYPES.ObjectPattern) {
+        const nestedPattern = getNestedObjectPattern(property);
+        if (!nestedPattern) {
           continue;
         }
 
@@ -449,9 +463,12 @@ export default createRule<[], MessageIds>({
 
         const propertyType = checker.getTypeOfSymbol(propertySymbol);
         if (isTypeNeverType(propertyType)) {
-          context.report({ node: value, messageId: 'unsafeDestructuring' });
+          context.report({
+            node: nestedPattern,
+            messageId: 'unsafeDestructuring',
+          });
         } else {
-          checkNestedObjectPatterns(value, propertyType);
+          checkNestedObjectPatterns(nestedPattern, propertyType);
         }
       }
     }
@@ -491,7 +508,7 @@ export default createRule<[], MessageIds>({
         }
       },
       'AssignmentExpression, BinaryExpression'(node) {
-        if (CHECKED_OPERATORS.has(node.operator)) {
+        if (CHECKED_BINARY_AND_ASSIGNMENT_OPERATORS.has(node.operator)) {
           checkOperand(node.left, node.operator);
           checkOperand(node.right, node.operator);
         } else if (
@@ -531,16 +548,13 @@ export default createRule<[], MessageIds>({
           });
         }
 
-        const propertyNode = getNeverValueNode(node.property);
-        if (propertyNode) {
-          context.report({
-            node: propertyNode,
-            messageId: 'unsafeComputedKey',
-          });
-        }
+        checkComputedKey(node.property);
       },
       'ObjectExpression > Property'(node: TSESTree.ObjectExpressionProperty) {
         checkValue(node.value);
+      },
+      'Property[computed = true]'(node) {
+        checkComputedKey(node.key);
       },
       'PropertyDefinition, AccessorProperty'(node) {
         if (node.value) {

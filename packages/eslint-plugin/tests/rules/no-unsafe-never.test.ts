@@ -240,6 +240,50 @@ declare class Wrapper<T> {
 }
 new Wrapper(() => value);
     `,
+    `
+declare const value: never;
+function* generate() {
+  yield 1;
+  return value;
+}
+    `,
+    `
+declare const value: never;
+declare const flag: boolean;
+const result: string = (flag ? value : 1) ? 'yes' : 'no';
+    `,
+    `
+declare const value: never;
+declare const flag: boolean;
+declare function log(): void;
+const result: number = (flag ? value : log(), 2);
+    `,
+    `
+declare const box: { inner: never; other: { key: string } };
+const inner = 'other';
+const {
+  [inner]: { key },
+} = box;
+    `,
+    `
+declare const value: never;
+declare function takeString(input: string): void;
+takeString(\`\${value}\` as const);
+    `,
+    `
+declare const value: never;
+new Promise<void>(resolve => resolve(value));
+    `,
+    `
+declare const value: never;
+declare function listen(callback: () => void | Promise<void>): void;
+listen(() => value);
+    `,
+    `
+declare const value: never;
+declare function wrap<T>(input?: T | PromiseLike<T> | null): void;
+wrap(value);
+    `,
   ],
   invalid: [
     {
@@ -1062,6 +1106,219 @@ wrap({ get: () => value });
           column: 19,
           data: { receiver: 'Set<never>' },
           endColumn: 24,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeValue',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: never;
+declare function takeString(input: string): void;
+takeString(value?.['key']);
+      `,
+      errors: [
+        {
+          column: 12,
+          data: { property: "['key']" },
+          endColumn: 17,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeMemberAccess',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: never;
+declare const flag: boolean;
+const text: string = flag ? value : value;
+      `,
+      errors: [
+        {
+          column: 29,
+          data: { receiver: 'string' },
+          endColumn: 34,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeValue',
+        },
+        {
+          column: 37,
+          data: { receiver: 'string' },
+          endColumn: 42,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeValue',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: never;
+declare function log(): void;
+const doubled = (log(), value) * 2;
+      `,
+      errors: [
+        {
+          column: 25,
+          data: { operator: '*' },
+          endColumn: 30,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeOperand',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: never;
+declare const flag: boolean;
+const count: number = (flag ? value : 1) satisfies unknown;
+      `,
+      dependencyConstraints: { typescript: '4.9' },
+      errors: [
+        {
+          column: 31,
+          data: { receiver: 'number' },
+          endColumn: 36,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeValue',
+        },
+      ],
+    },
+    {
+      code: `
+declare const nested: { inner: never };
+const { inner: { key } = { key: '' } } = nested;
+      `,
+      errors: [
+        {
+          column: 16,
+          endColumn: 23,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeDestructuring',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: never;
+let text = '';
+text &&= value;
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { receiver: 'string' },
+          endColumn: 15,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeValue',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: never;
+let text = '';
+text ||= value;
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { receiver: 'string' },
+          endColumn: 15,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeValue',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: never;
+const box = { [value]: 1 };
+      `,
+      errors: [
+        {
+          column: 16,
+          endColumn: 21,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeComputedKey',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: never;
+declare const record: { key: string };
+const { [value]: text } = record;
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 15,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeComputedKey',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: never;
+type Text = string | void;
+function getText(): Text {
+  return value;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { receiver: 'Text' },
+          endColumn: 15,
+          endLine: 5,
+          line: 5,
+          messageId: 'unsafeValue',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: never;
+type Text = string | void;
+async function getText(): Promise<Text> {
+  return value;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { receiver: 'Text' },
+          endColumn: 15,
+          endLine: 5,
+          line: 5,
+          messageId: 'unsafeValue',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: never;
+function run(): Promise<void> {
+  return value;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { receiver: 'Promise<void>' },
+          endColumn: 15,
           endLine: 4,
           line: 4,
           messageId: 'unsafeValue',

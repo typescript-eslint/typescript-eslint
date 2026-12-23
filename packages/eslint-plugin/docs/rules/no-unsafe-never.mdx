@@ -23,8 +23,8 @@ function describe(value: string | number) {
 `never` is assignable to every other type, so TypeScript allows a `never` value to be used anywhere.
 But code that TypeScript believes is unreachable can still run, for example when:
 
-- a value from outside the program, such as an API response, doesn't match its declared type
-- a newer server sends an enum or union member that older client code doesn't know about
+- a value from outside the program, such as parsed JSON, was never checked against its declared type
+- a type that used to be accurate is now out of date, such as when a newer server adds an enum or union member
 - an unsafe type assertion or `any` produced a value with the wrong type
 - a logic error, such as a typo in a `typeof` check, narrows a type to `never`
 
@@ -120,6 +120,7 @@ impossible satisfies never;
 
 This rule allows using a `never` value where `never`, `unknown`, `any`, or `void` is expected.
 That includes passing it to an `assertNever(value: never)` function, or to functions that take `any`, such as `String` and `JSON.stringify`.
+A union such as `string | void` isn't allowed, because the value might still be used.
 
 It also allows calls to functions that return `never`, such as `return assertNever(value)` or `process.exit()`, since those calls never return.
 
