@@ -47,11 +47,18 @@ interface PassedOn {
 }
 
 /**
- * How many types from one declaration `visitNestedTypes` expands for a type
- * parameter: enough for a declaration instantiated dozens of times, few enough
- * that types which expand without end take little time.
+ * How many types from one declaration `visitNestedTypes` expands for each
+ * inferred type: enough for a declaration instantiated dozens of times, few
+ * enough that types which expand without end take little time.
  */
 const expansionsPerDeclaration = 50;
+
+/**
+ * How many different types it expands for all inferred types together. Classes
+ * can have any number of members, and types can have parts from any number of
+ * declarations.
+ */
+const expansionsInAll = 5000;
 
 /**
  * Once `void` is meaningful for a type parameter, nothing else about how it
@@ -82,8 +89,10 @@ export function getTypeParameterUses(
   const inferredTypes: (ts.PropertyDeclaration | ts.SignatureDeclaration)[] =
     [];
   const passedOnPositions = new Map<ts.Symbol | undefined, PassedOn>();
-  // The types from each declaration that `visitNestedTypes` has expanded.
+  // The types from each declaration that `visitNestedTypes` has expanded for
+  // the current inferred type, and all types it has for any of them.
   const expanded = new Map<ts.Symbol | ts.Type, Set<ts.Type>>();
+  const expandedInAll = new Set<ts.Type>();
 
   /** Records a use, and returns whether to stop looking. */
   function use(position: Position): boolean {
@@ -358,6 +367,10 @@ export function getTypeParameterUses(
   function visitInferredType(
     node: ts.PropertyDeclaration | ts.SignatureDeclaration,
   ): boolean {
+    // A type from the same declaration in each of many members isn't one that
+    // expands without end, so each member has a count of its own.
+    expanded.clear();
+
     const queue: [ts.Type, Position][] = [];
     // The checker reuses types such as `T | null`, which can be used in a
     // parameter and in a return type alike, so each position is visited.
@@ -483,11 +496,15 @@ export function getTypeParameterUses(
       types = new Set();
       expanded.set(declaration, types);
     }
-    if (types.size === expansionsPerDeclaration && !types.has(type)) {
+    if (
+      (types.size === expansionsPerDeclaration && !types.has(type)) ||
+      (expandedInAll.size === expansionsInAll && !expandedInAll.has(type))
+    ) {
       passedTo.add(undefined);
       return;
     }
     types.add(type);
+    expandedInAll.add(type);
 
     for (const signature of [
       ...type.getCallSignatures(),
@@ -541,7 +558,10 @@ export function getTypeParameterUses(
       typeParameter.getDeclarations(),
       'Expected a type parameter symbol to have declarations.',
     ).some(declaration => visit(getTypeParameterOwner(declaration), 'other')) ||
-    inferredTypes.some(visitInferredType);
+    // `void` is accepted once a use is unknown, whatever the others are.
+    inferredTypes.some(
+      node => !passedTo.has(undefined) && visitInferredType(node),
+    );
 
   return found ? meaningfulUses : { meaningful, passedTo, thisParameter };
 }

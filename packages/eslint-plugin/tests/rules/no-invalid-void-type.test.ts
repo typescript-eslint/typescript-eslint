@@ -4014,8 +4014,226 @@ type Example = WithThis<void>;
       `,
       options: [{ allowAsThisParameter: true }],
     },
+    // An object type that is used in two positions
+    `
+declare function wrap<X>(value: X): { inner: X };
+class Holder<T> {
+  value!: T;
+  make() {
+    const wrapped = wrap(this.value);
+    return {
+      set: (value: typeof wrapped, label: string): void => {},
+      get: () => wrapped,
+    };
+  }
+}
+type VoidHolder = Holder<void>;
+    `,
+    // Members that together use more than 50 types from one declaration
+    `
+type Digit = 0 | 1 | 2 | 3 | 4;
+declare function ref<X>(value: X): { current: X };
+declare function refs<K extends string>(
+  prefix: K,
+  owner: unknown,
+): { [P in \`\${K}\${Digit}\${Digit}\`]: ReturnType<typeof ref<P>> };
+class Store<T> {
+  value!: T;
+  a = refs('a', this);
+  b = refs('b', this);
+  c = refs('c', this);
+  get = ref(() => this.value);
+}
+type VoidStore = Store<void>;
+    `,
+    // One that uses more than 50 by itself, whichever member it is
+    `
+type Digit = 0 | 1 | 2 | 3 | 4;
+declare function ref<X>(value: X): { current: X };
+declare function refs<K extends string>(
+  prefix: K,
+  owner: unknown,
+): { [P in \`\${K}\${Digit}\${Digit}\`]: ReturnType<typeof ref<P>> };
+class Store<T> {
+  value!: T;
+  a = refs('a', this);
+  b = { c: refs('c', this), d: refs('d', this), e: refs('e', this) };
+  f = refs('f', this);
+}
+type VoidStore = Store<void>;
+    `,
+    // Members that together use more than 5000 different types
+    `
+type Digit = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+declare function cell<X>(value: X): {
+  a: { value: X };
+  b: { value: X };
+  c: { value: X };
+  d: { value: X };
+  e: { value: X };
+  f: { value: X };
+  g: { value: X };
+  h: { value: X };
+  i: { value: X };
+  j: { value: X };
+};
+declare function cells<K extends string>(
+  prefix: K,
+  owner: unknown,
+): {
+  [P in \`\${K}\${0 | 1 | 2 | 3 | 4}\${Digit}\`]: ReturnType<typeof cell<P>>;
+};
+class Store<T> {
+  value!: T;
+  a = cells('a', this);
+  b = cells('b', this);
+  c = cells('c', this);
+  d = cells('d', this);
+  e = cells('e', this);
+  f = cells('f', this);
+  g = cells('g', this);
+  h = cells('h', this);
+  i = cells('i', this);
+  j = cells('j', this);
+}
+type VoidStore = Store<void>;
+    `,
   ],
   invalid: [
+    // Members that use the same types, more than 5000 when added up
+    {
+      code: `
+type Digit = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+declare function cell<X>(value: X): {
+  a: { value: X };
+  b: { value: X };
+  c: { value: X };
+  d: { value: X };
+  e: { value: X };
+  f: { value: X };
+  g: { value: X };
+  h: { value: X };
+  i: { value: X };
+  j: { value: X };
+};
+declare function cells<K extends string>(
+  prefix: K,
+  owner: unknown,
+): {
+  [P in \`\${K}\${0 | 1 | 2 | 3 | 4}\${Digit}\`]: ReturnType<typeof cell<P>>;
+};
+class Store<T> {
+  value!: T;
+  a = { get: () => cells('a', this), value: cells('a', this) };
+  b = cells('a', this);
+  c = cells('a', this);
+  d = cells('a', this);
+  e = cells('a', this);
+  f = cells('a', this);
+  g = cells('a', this);
+  h = cells('a', this);
+  i = cells('a', this);
+  j = cells('a', this);
+}
+type VoidStore = Store<void>;
+      `,
+      errors: [
+        {
+          column: 24,
+          endColumn: 28,
+          endLine: 34,
+          line: 34,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    // Members that together use more than 50 types from one declaration
+    {
+      code: `
+type Digit = 0 | 1 | 2 | 3 | 4;
+declare function ref<X>(value: X): { current: X };
+declare function refs<K extends string>(
+  prefix: K,
+  owner: unknown,
+): { [P in \`\${K}\${Digit}\${Digit}\`]: ReturnType<typeof ref<P>> };
+class Store<T> {
+  value!: T;
+  a = refs('a', this);
+  b = refs('b', this);
+  c = refs('c', this);
+}
+type VoidStore = Store<void>;
+      `,
+      errors: [
+        {
+          column: 24,
+          endColumn: 28,
+          endLine: 14,
+          line: 14,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+type Digit = 0 | 1 | 2 | 3 | 4;
+declare function ref<X>(value: X): { current: X };
+declare function refs<K extends string>(
+  prefix: K,
+  owner: unknown,
+): { [P in \`\${K}\${Digit}\${Digit}\`]: ReturnType<typeof ref<P>> };
+class Store<T> {
+  value!: T;
+  a() {
+    return refs('a', this);
+  }
+  b() {
+    return refs('b', this);
+  }
+  c() {
+    return refs('c', this);
+  }
+}
+type VoidStore = Store<void>;
+      `,
+      errors: [
+        {
+          column: 24,
+          endColumn: 28,
+          endLine: 20,
+          line: 20,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+type Digit = 0 | 1 | 2 | 3 | 4;
+declare function ref<X>(value: X): { current: X };
+declare function refs<K extends string>(
+  prefix: K,
+  owner: unknown,
+): { [P in \`\${K}\${Digit}\${Digit}\`]: ReturnType<typeof ref<P>> };
+class Store<T> {
+  value!: T;
+  a = refs('a', this);
+  b = refs('b', this);
+  c() {
+    return refs('c', this);
+  }
+}
+type VoidStore = Store<void>;
+      `,
+      errors: [
+        {
+          column: 24,
+          endColumn: 28,
+          endLine: 16,
+          line: 16,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
     {
       code: 'type alias = void;',
       errors: [
