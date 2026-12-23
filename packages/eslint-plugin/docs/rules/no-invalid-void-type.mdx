@@ -99,7 +99,7 @@ declare function logAndReturn<T>(value: T): T;
 logAndReturn<void>(undefined);
 
 declare function resolve<T>(value: T, options?: { delay: number }): void;
-resolve<void>();
+resolve<void>(undefined);
 
 type Results = void[];
 ```
@@ -135,7 +135,7 @@ Examples of code for this rule with:
 
 ```ts option='{"allow":[{"from":"file","name":"Mutation"}]}'
 interface Query<TVariables> {
-  fetch(variables: TVariables, options: FetchOptions): Promise<string>;
+  fetch(variables: TVariables, options: { retries: number }): Promise<string>;
 }
 
 type VoidQuery = Query<void>;
@@ -146,7 +146,7 @@ type VoidQuery = Query<void>;
 
 ```ts option='{"allow":[{"from":"file","name":"Mutation"}]}'
 interface Mutation<TVariables> {
-  mutate(variables: TVariables, options: MutateOptions): Promise<string>;
+  mutate(variables: TVariables, options: { retries: number }): Promise<string>;
 }
 
 type VoidMutation = Mutation<void>;
