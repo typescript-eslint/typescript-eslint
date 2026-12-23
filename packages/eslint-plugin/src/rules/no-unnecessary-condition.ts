@@ -23,6 +23,7 @@ import {
   isTypeFlagSet,
   isTypeLiteralType,
   isTypeUnknownType,
+  isUndefinedIdentifier,
   nullThrows,
   NullThrowsReasons,
   defineRuleListener,
@@ -122,6 +123,37 @@ function getPossibleValues(
     values.add(staticValue.value);
   }
   return values;
+}
+
+/**
+ * Whether the type is `{}` or an object type without any members, which `0`,
+ * `''` and `false` are assignable to.
+ */
+function isEmptyObjectType(type: ts.Type, checker: ts.TypeChecker): boolean {
+  return (
+    isTypeFlagSet(type, ts.TypeFlags.Object) &&
+    type.getProperties().length === 0 &&
+    type.getCallSignatures().length === 0 &&
+    type.getConstructSignatures().length === 0 &&
+    checker.getIndexInfosOfType(type).length === 0
+  );
+}
+
+/**
+ * Whether a value of the type can be falsy without TypeScript considering it,
+ * e.g. for a type parameter, a branded primitive or `{}`.
+ */
+function canHideFalsyValue(type: ts.Type, checker: ts.TypeChecker): boolean {
+  return tsutils.unionConstituents(type).some(part => {
+    const parts = tsutils.intersectionConstituents(part);
+    return (
+      (parts.length > 1 && isPossiblyFalsy(part)) ||
+      parts.every(t => isEmptyObjectType(t, checker)) ||
+      parts.some(t =>
+        isTypeFlagSet(t, ts.TypeFlags.Instantiable | ts.TypeFlags.Enum),
+      )
+    );
+  });
 }
 
 const BOOL_OPERATORS = new Set([
@@ -716,8 +748,7 @@ export default createRule<Options, MessageId>({
       const isLiteralLike =
         node.type === AST_NODE_TYPES.Literal ||
         node.type === AST_NODE_TYPES.TemplateLiteral ||
-        (node.type === AST_NODE_TYPES.Identifier &&
-          node.name === 'undefined') ||
+        isUndefinedIdentifier(node) ||
         (node.type === AST_NODE_TYPES.UnaryExpression &&
           node.operator === 'void' &&
           node.argument.type === AST_NODE_TYPES.Literal);
@@ -750,47 +781,49 @@ export default createRule<Options, MessageId>({
     }
 
     /**
-     * Whether the value of an expression can come from a read through an index
-     * signature. Without `noUncheckedIndexedAccess`, the type of such a read
-     * doesn't include `undefined`, although the value can be `undefined`.
+     * Whether `isSource` holds for an expression that `node` can get a nullish
+     * value from.
      */
-    function hasIndexSignatureRead(node: TSESTree.Node): boolean {
+    function canComeFrom(
+      node: TSESTree.Node,
+      isSource: (node: TSESTree.Node) => boolean,
+    ): boolean {
+      if (isSource(node)) {
+        return true;
+      }
       switch (node.type) {
         case AST_NODE_TYPES.ChainExpression:
         case AST_NODE_TYPES.TSAsExpression:
         case AST_NODE_TYPES.TSNonNullExpression:
         case AST_NODE_TYPES.TSSatisfiesExpression:
         case AST_NODE_TYPES.TSTypeAssertion:
-          return hasIndexSignatureRead(node.expression);
+          return canComeFrom(node.expression, isSource);
         case AST_NODE_TYPES.AssignmentExpression:
           // Only `a &&= b` can evaluate to `a` when `a` is `undefined`.
           return (
-            hasIndexSignatureRead(node.right) ||
-            (node.operator === '&&=' && hasIndexSignatureRead(node.left))
+            canComeFrom(node.right, isSource) ||
+            (node.operator === '&&=' && canComeFrom(node.left, isSource))
           );
         case AST_NODE_TYPES.AwaitExpression:
-          return hasIndexSignatureRead(node.argument);
+          return canComeFrom(node.argument, isSource);
         case AST_NODE_TYPES.CallExpression:
-          return optionalChainHasIndexSignatureRead(node);
+        case AST_NODE_TYPES.MemberExpression:
+          return optionalChainCanComeFrom(node, isSource);
         case AST_NODE_TYPES.ConditionalExpression:
           return (
-            hasIndexSignatureRead(node.consequent) ||
-            hasIndexSignatureRead(node.alternate)
+            canComeFrom(node.consequent, isSource) ||
+            canComeFrom(node.alternate, isSource)
           );
         case AST_NODE_TYPES.LogicalExpression:
           // Only `a && b` can evaluate to `a` when `a` is `undefined`.
           return (
-            hasIndexSignatureRead(node.right) ||
-            (node.operator === '&&' && hasIndexSignatureRead(node.left))
-          );
-        case AST_NODE_TYPES.MemberExpression:
-          return (
-            isIndexSignatureAccess(node) ||
-            optionalChainHasIndexSignatureRead(node)
+            canComeFrom(node.right, isSource) ||
+            (node.operator === '&&' && canComeFrom(node.left, isSource))
           );
         case AST_NODE_TYPES.SequenceExpression:
-          return hasIndexSignatureRead(
+          return canComeFrom(
             node.expressions[node.expressions.length - 1],
+            isSource,
           );
         default:
           return false;
@@ -801,12 +834,13 @@ export default createRule<Options, MessageId>({
      * In `a[i]?.b`, an `undefined` from `a[i]` goes through the `?.`. Without a
      * `?.`, as in `a[i].b`, it would throw instead.
      */
-    function optionalChainHasIndexSignatureRead(
+    function optionalChainCanComeFrom(
       node: TSESTree.CallExpression | TSESTree.MemberExpression,
+      isSource: (node: TSESTree.Node) => boolean,
     ): boolean {
       let inner =
         node.type === AST_NODE_TYPES.CallExpression ? node.callee : node.object;
-      if (node.optional && hasIndexSignatureRead(inner)) {
+      if (node.optional && canComeFrom(inner, isSource)) {
         return true;
       }
       while (inner.type === AST_NODE_TYPES.TSNonNullExpression) {
@@ -815,8 +849,41 @@ export default createRule<Options, MessageId>({
       return (
         (inner.type === AST_NODE_TYPES.CallExpression ||
           inner.type === AST_NODE_TYPES.MemberExpression) &&
-        optionalChainHasIndexSignatureRead(inner)
+        optionalChainCanComeFrom(inner, isSource)
       );
+    }
+
+    /**
+     * Whether the value of an expression can come from a read through an index
+     * signature. Without `noUncheckedIndexedAccess`, the type of such a read
+     * doesn't include `undefined`, although the value can be `undefined`.
+     */
+    function hasIndexSignatureRead(node: TSESTree.Node): boolean {
+      return canComeFrom(
+        node,
+        source =>
+          source.type === AST_NODE_TYPES.MemberExpression &&
+          isIndexSignatureAccess(source),
+      );
+    }
+
+    /**
+     * Whether the value of an expression can be a falsy `a` from `a && b` that
+     * the type of `a && b` doesn't include.
+     */
+    function hasHiddenFalsyOperand(node: TSESTree.Node): boolean {
+      return canComeFrom(node, source => {
+        if (
+          source.type !== AST_NODE_TYPES.LogicalExpression &&
+          source.type !== AST_NODE_TYPES.AssignmentExpression
+        ) {
+          return false;
+        }
+        return source.operator === '&&' || source.operator === '&&='
+          ? canHideFalsyValue(services.getTypeAtLocation(source.left), checker)
+          : // `(a && b) ?? c` can still evaluate to an `a` that isn't nullish.
+            source.operator === '??' && hasHiddenFalsyOperand(source.left);
+      });
     }
 
     /**
@@ -860,6 +927,14 @@ export default createRule<Options, MessageId>({
         return;
       }
 
+      if (
+        operator !== '&&' &&
+        (hasHiddenFalsyOperand(left) ||
+          (operator === '||' && canHideFalsyValue(leftType, checker)))
+      ) {
+        return;
+      }
+
       let replacedValues: Set<unknown> | undefined;
       if (operator === '??') {
         replacedValues = getPossibleValues(leftType, isPossiblyNullish);
@@ -886,7 +961,7 @@ export default createRule<Options, MessageId>({
       if (
         replacedValues?.size !== 1 ||
         !replacedValues.has(rightValue.value) ||
-        (operator === '??' && !isPossiblyNonNullish(leftType))
+        !isPossiblyNonNullish(leftType)
       ) {
         return;
       }

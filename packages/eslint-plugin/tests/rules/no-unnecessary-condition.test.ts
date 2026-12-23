@@ -1440,6 +1440,69 @@ declare const a: string | undefined;
 const b = undefined;
 const x = a ?? b;
     `,
+    // the type of the left-hand side doesn't show all of its falsy values
+    `
+function f<T extends { a: boolean } | undefined>(value: T): boolean {
+  return (value && value.a) || false;
+}
+    `,
+    `
+function f<T>(value: T, text: string | null): string | null {
+  return (value && text) ?? null;
+}
+    `,
+    `
+type Id = string & { __brand: 'id' };
+declare const id: Id;
+declare const flag: boolean;
+const x = (id && flag) || false;
+    `,
+    `
+function f(value: unknown) {
+  if (value === undefined) return null;
+  return value || null;
+}
+    `,
+    `
+function f<T>(value: NonNullable<T> | false) {
+  return value || false;
+}
+    `,
+    `
+function f<T>(value: NonNullable<T> | false, flag: boolean) {
+  return (value && flag) || false;
+}
+    `,
+    `
+declare const a: Uppercase<string>;
+declare const flag: boolean;
+const x = (a && flag) || false;
+    `,
+    `
+declare function getValue(): number;
+enum E {
+  A = getValue(),
+}
+declare const e: E | false;
+declare const flag: boolean;
+const x = (e && flag) || false;
+    `,
+    `
+declare const a: {} | false;
+declare const flag: boolean;
+const x = (a && flag) || false;
+    `,
+    `
+function f<T>(value: T, flag: boolean) {
+  return (value &&= flag) || false;
+}
+    `,
+    `
+type Id = string & { __brand: 'id' };
+declare const id: Id;
+declare const flag: boolean | null;
+const x = ((id && flag) ?? false) || false;
+    `,
     // the type of an index access doesn't include `undefined`
     `
 declare const arr: (string | null)[];
@@ -1524,6 +1587,15 @@ declare const arr: string[];
 declare const sym: unique symbol;
 declare const o: { [key: symbol]: string | null };
 const x = o[sym] ?? null;
+    `,
+    `
+declare const o: { a: string | null } | Record<string, string | null>;
+const x = o.a ?? null;
+    `,
+    `
+declare const o: { [key: string]: string | null; a: string | null };
+declare const k: 'a' | 'b';
+const x = o[k] ?? null;
     `,
     `
 declare const arr: (string | null)[];
@@ -6717,6 +6789,245 @@ if (a || false) {
         {
           column: 10,
           endColumn: 15,
+          endLine: 3,
+          line: 3,
+          messageId: 'alwaysFalsy',
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: {} | null;
+const x = a ?? null;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'null' },
+          endColumn: 20,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: {} | null;
+const x = a;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+type Id = string & { __brand: 'id' };
+declare const id: Id;
+declare const flag: boolean;
+const x = id && flag && true;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '&&', right: 'true' },
+          endColumn: 29,
+          endLine: 5,
+          line: 5,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '&&' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+type Id = string & { __brand: 'id' };
+declare const id: Id;
+declare const flag: boolean;
+const x = id && flag;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: Record<string, boolean> | null;
+const x = a || null;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '||', right: 'null' },
+          endColumn: 20,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '||' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: Record<string, boolean> | null;
+const x = a;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: (() => void) | null;
+const x = a || null;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '||', right: 'null' },
+          endColumn: 20,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '||' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: (() => void) | null;
+const x = a;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: (new () => object) | null;
+const x = a || null;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '||', right: 'null' },
+          endColumn: 20,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '||' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: (new () => object) | null;
+const x = a;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+interface Empty {}
+declare const a: (Empty & { a: string }) | null;
+const x = a || null;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '||', right: 'null' },
+          endColumn: 20,
+          endLine: 4,
+          line: 4,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '||' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+interface Empty {}
+declare const a: (Empty & { a: string }) | null;
+const x = a;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const o: { a: boolean };
+o.a ||= false;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { operator: '||=', right: 'false' },
+          endColumn: 14,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: true;
+const x = a && true;
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 12,
+          endLine: 3,
+          line: 3,
+          messageId: 'alwaysTruthy',
+        },
+      ],
+    },
+    {
+      code: `
+type Id = string & { __brand: 'id' };
+declare const id: Id;
+declare const flag: boolean;
+const x = (id && flag) || flag || false;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '||', right: 'false' },
+          endColumn: 40,
+          endLine: 5,
+          line: 5,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '||' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+type Id = string & { __brand: 'id' };
+declare const id: Id;
+declare const flag: boolean;
+const x = (id && flag) || flag;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: false;
+const x = a || false;
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 12,
           endLine: 3,
           line: 3,
           messageId: 'alwaysFalsy',
