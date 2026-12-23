@@ -11,6 +11,7 @@ import {
   isBuiltinSymbolLike,
   isSymbolFromDefaultLibrary,
   defineRuleListener,
+  nullThrows,
 } from '../util';
 
 //------------------------------------------------------------------------------
@@ -480,6 +481,7 @@ export default createRule<Options, MessageIds>({
       }
 
       const tsMember = services.esTreeNodeToTSNodeMap.get(member);
+      // TypeScript parses `static constructor() {}` as a constructor with no name
       const memberSymbol =
         tsMember.name && checker.getSymbolAtLocation(tsMember.name);
       if (!memberSymbol) {
@@ -530,10 +532,10 @@ export default createRule<Options, MessageIds>({
       // An `init` property of an object literal (not a destructuring pattern)
       const tsProperty = services.esTreeNodeToTSNodeMap.get(property) as
         ts.MethodDeclaration | ts.PropertyAssignment;
-      const memberSymbol = checker.getSymbolAtLocation(tsProperty.name);
-      if (!memberSymbol) {
-        return;
-      }
+      const memberSymbol = nullThrows(
+        checker.getSymbolAtLocation(tsProperty.name),
+        'Expected object property to have a symbol.',
+      );
       const { escapedName } = memberSymbol;
 
       // The object may match any union constituent, so all of them must agree

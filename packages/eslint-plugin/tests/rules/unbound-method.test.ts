@@ -4100,6 +4100,17 @@ const value: Foo = {
       `,
       options: [{ checkImplementations: true }],
     },
+    {
+      code: `
+class Base {}
+class Derived extends Base {
+  static constructor() {
+    return this;
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
   ],
   invalid: [
     {
