@@ -1503,6 +1503,106 @@ declare const id: Id;
 declare const flag: boolean | null;
 const x = ((id && flag) ?? false) || false;
     `,
+    // a type assertion can hide values
+    `
+declare const row: Record<string, unknown>;
+const x = (row.path as string | undefined) ?? undefined;
+    `,
+    `
+declare const formData: FormData;
+const x = (formData.get('name') as string) || '';
+    `,
+    `
+declare const a: any;
+const x = <string | null>a ?? null;
+    `,
+    `
+declare const a: string | null | undefined;
+const x = (a as string | undefined) ?? undefined;
+    `,
+    `
+declare const a: number | undefined;
+const x = (a as 1 | undefined) || undefined;
+    `,
+    `
+declare const a: {} | null;
+const x = (a as { b: string } | null) || null;
+    `,
+    `
+declare const a: unknown;
+const x = (a as boolean) && true;
+    `,
+    `
+declare const a: unknown;
+declare const b: boolean;
+const x = ((a as boolean) || b) && true;
+    `,
+    `
+declare const a: unknown;
+declare const b: string;
+const x = ((a as string | undefined) ?? b) || '';
+    `,
+    `
+declare const a: string | undefined;
+declare const b: string | null;
+const x = (a! && b) ?? null;
+    `,
+    `
+declare const a: string | undefined;
+const x = a! || '';
+    `,
+    `
+declare const a: string | null;
+declare const c: boolean;
+const x = (c ? (a as string) : undefined) ?? undefined;
+    `,
+    `
+declare const response: Response;
+async function f() {
+  return (await (response.json() as Promise<string | undefined>)) ?? undefined;
+}
+    `,
+    `
+declare const a: Promise<string | null>;
+async function f() {
+  return (await (a as Promise<string | undefined>)) ?? undefined;
+}
+    `,
+    `
+declare let a: unknown;
+(a as string | null) ??= null;
+    `,
+    `
+declare let a: unknown;
+declare const b: string;
+const x = ((a as string | undefined) ??= b) || '';
+    `,
+    `
+declare let a: unknown;
+declare const b: boolean;
+const x = ((a as boolean) ||= b) && true;
+    `,
+    `
+declare const text: string;
+const x = (JSON.parse(text) as { a?: string }).a ?? undefined;
+    `,
+    `
+declare const a: unknown;
+const x = (<{ b: { c?: string } }>a).b.c ?? undefined;
+    `,
+    `
+declare const a: unknown;
+const x = (a as { b(): string | undefined }).b!() ?? undefined;
+    `,
+    `
+declare const a: unknown;
+const x = (a as object as { b?: string }).b ?? undefined;
+    `,
+    `
+declare const a: unknown;
+const x =
+  ((a as { b: object } | undefined)?.b as { c?: string }).c ?? undefined;
+    `,
     // the type of an index access doesn't include `undefined`
     `
 declare const arr: (string | null)[];
@@ -7031,6 +7131,474 @@ const x = a || false;
           endLine: 3,
           line: 3,
           messageId: 'alwaysFalsy',
+        },
+      ],
+    },
+    {
+      code: `
+declare const o: { a: string } | undefined;
+const x = o?.a ?? undefined;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 28,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const o: { a: string } | undefined;
+const x = o?.a;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: string | undefined;
+const x = (a as string | undefined) ?? undefined;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 49,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: string | undefined;
+const x = (a as string | undefined);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: string;
+const x = (a as string | null) ?? null;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'null' },
+          endColumn: 39,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: string;
+const x = (a as string | null);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: string | undefined;
+const x = (a as 'a' | 'b' | undefined) ?? undefined;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 52,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: string | undefined;
+const x = (a as 'a' | 'b' | undefined);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: string | undefined;
+declare const b: string | undefined;
+const x = (a! && b) ?? undefined;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 33,
+          endLine: 4,
+          line: 4,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: string | undefined;
+declare const b: string | undefined;
+const x = (a! && b);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: unknown;
+declare const b: string | undefined;
+const x = ((a as string) || b) ?? undefined;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 44,
+          endLine: 4,
+          line: 4,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: unknown;
+declare const b: string | undefined;
+const x = ((a as string) || b);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: unknown;
+declare const b: string | undefined;
+const x = (a as string | null) ?? b ?? undefined;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 49,
+          endLine: 4,
+          line: 4,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: unknown;
+declare const b: string | undefined;
+const x = (a as string | null) ?? b;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: unknown;
+declare const b: boolean;
+const x = (a as string) && b && true;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '&&', right: 'true' },
+          endColumn: 37,
+          endLine: 4,
+          line: 4,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '&&' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: unknown;
+declare const b: boolean;
+const x = (a as string) && b;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: Promise<string | undefined>;
+async function f() {
+  return (await (a as Promise<string | undefined>)) ?? undefined;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 65,
+          endLine: 4,
+          line: 4,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: Promise<string | undefined>;
+async function f() {
+  return (await (a as Promise<string | undefined>));
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+type Id = string & { __brand: 'id' };
+declare const id: Id;
+declare const flag: boolean | null;
+const x = (id || flag) ?? null;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'null' },
+          endColumn: 31,
+          endLine: 5,
+          line: 5,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+type Id = string & { __brand: 'id' };
+declare const id: Id;
+declare const flag: boolean | null;
+const x = (id || flag);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: Promise<string | null> | undefined;
+const x = (a as Promise<string | null> | undefined) ?? undefined;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 65,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: Promise<string | null> | undefined;
+const x = (a as Promise<string | null> | undefined);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+type Id = string & { __brand: 'id' };
+declare const a: Id | null;
+const x = (a as string | null) ?? null;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'null' },
+          endColumn: 39,
+          endLine: 4,
+          line: 4,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+type Id = string & { __brand: 'id' };
+declare const a: Id | null;
+const x = (a as string | null);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+function f<T extends string | undefined>(a: () => T) {
+  return (a() as string | undefined) ?? undefined;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 50,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+function f<T extends string | undefined>(a: () => T) {
+  return (a() as string | undefined);
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const arr: string[];
+declare const a: string;
+const x = (arr[0] ?? a) || '';
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '||', right: "''" },
+          endColumn: 30,
+          endLine: 4,
+          line: 4,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '||' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const arr: string[];
+declare const a: string;
+const x = (arr[0] ?? a);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: object;
+const x = (a as { b?: string }).b ?? undefined;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 47,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: object;
+const x = (a as { b?: string }).b;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: { c: string } | null;
+declare const b: { c: string } | undefined;
+const x = ((a as { c: string } | null) ?? b)?.c ?? undefined;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 61,
+          endLine: 4,
+          line: 4,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: { c: string } | null;
+declare const b: { c: string } | undefined;
+const x = ((a as { c: string } | null) ?? b)?.c;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+function f<T extends object>(a: () => T) {
+  return (a() as { b?: string }).b ?? undefined;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 48,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+function f<T extends object>(a: () => T) {
+  return (a() as { b?: string }).b;
+}
+      `,
+            },
+          ],
         },
       ],
     },

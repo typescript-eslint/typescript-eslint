@@ -126,6 +126,24 @@ function getPossibleValues(
 }
 
 /**
+ * Returns the values of the given type for which `a {operator} b` uses `b`, or
+ * `undefined` if that can't be determined.
+ */
+function getReplacedValues(
+  type: ts.Type,
+  operator: '&&' | '??' | '||',
+): Set<unknown> | undefined {
+  switch (operator) {
+    case '&&':
+      return getPossibleValues(type, isPossiblyTruthy);
+    case '??':
+      return getPossibleValues(type, isPossiblyNullish);
+    case '||':
+      return getPossibleValues(type, isPossiblyFalsy, toFalsyStaticValue);
+  }
+}
+
+/**
  * Whether the type is `{}` or an object type without any members, which `0`,
  * `''` and `false` are assignable to.
  */
@@ -154,6 +172,29 @@ function canHideFalsyValue(type: ts.Type, checker: ts.TypeChecker): boolean {
       )
     );
   });
+}
+
+/**
+ * Whether `a` in `a {innerOperator} b` can be a value for which
+ * `(a {innerOperator} b) {operator} c` uses `c`.
+ */
+function canUseLeftHandSide(
+  innerOperator: string,
+  operator: '&&' | '??' | '||',
+): boolean {
+  switch (innerOperator) {
+    case '&&':
+    case '&&=':
+      return operator !== '&&';
+    case '??':
+    case '??=':
+      return operator !== '??';
+    case '||':
+    case '||=':
+      return operator === '&&';
+    default:
+      return false;
+  }
 }
 
 const BOOL_OPERATORS = new Set([
@@ -781,11 +822,12 @@ export default createRule<Options, MessageId>({
     }
 
     /**
-     * Whether `isSource` holds for an expression that `node` can get a nullish
-     * value from.
+     * Whether `isSource` holds for an expression that `node` can get a value
+     * from for which `node {operator} b` uses `b`.
      */
     function canComeFrom(
       node: TSESTree.Node,
+      operator: '&&' | '??' | '||',
       isSource: (node: TSESTree.Node) => boolean,
     ): boolean {
       if (isSource(node)) {
@@ -797,32 +839,28 @@ export default createRule<Options, MessageId>({
         case AST_NODE_TYPES.TSNonNullExpression:
         case AST_NODE_TYPES.TSSatisfiesExpression:
         case AST_NODE_TYPES.TSTypeAssertion:
-          return canComeFrom(node.expression, isSource);
+          return canComeFrom(node.expression, operator, isSource);
         case AST_NODE_TYPES.AssignmentExpression:
-          // Only `a &&= b` can evaluate to `a` when `a` is `undefined`.
+        case AST_NODE_TYPES.LogicalExpression:
           return (
-            canComeFrom(node.right, isSource) ||
-            (node.operator === '&&=' && canComeFrom(node.left, isSource))
+            canComeFrom(node.right, operator, isSource) ||
+            (canUseLeftHandSide(node.operator, operator) &&
+              canComeFrom(node.left, operator, isSource))
           );
         case AST_NODE_TYPES.AwaitExpression:
-          return canComeFrom(node.argument, isSource);
+          return canComeFrom(node.argument, operator, isSource);
         case AST_NODE_TYPES.CallExpression:
         case AST_NODE_TYPES.MemberExpression:
           return optionalChainCanComeFrom(node, isSource);
         case AST_NODE_TYPES.ConditionalExpression:
           return (
-            canComeFrom(node.consequent, isSource) ||
-            canComeFrom(node.alternate, isSource)
-          );
-        case AST_NODE_TYPES.LogicalExpression:
-          // Only `a && b` can evaluate to `a` when `a` is `undefined`.
-          return (
-            canComeFrom(node.right, isSource) ||
-            (node.operator === '&&' && canComeFrom(node.left, isSource))
+            canComeFrom(node.consequent, operator, isSource) ||
+            canComeFrom(node.alternate, operator, isSource)
           );
         case AST_NODE_TYPES.SequenceExpression:
           return canComeFrom(
             node.expressions[node.expressions.length - 1],
+            operator,
             isSource,
           );
         default:
@@ -840,7 +878,7 @@ export default createRule<Options, MessageId>({
     ): boolean {
       let inner =
         node.type === AST_NODE_TYPES.CallExpression ? node.callee : node.object;
-      if (node.optional && canComeFrom(inner, isSource)) {
+      if (node.optional && canComeFrom(inner, '??', isSource)) {
         return true;
       }
       while (inner.type === AST_NODE_TYPES.TSNonNullExpression) {
@@ -861,6 +899,7 @@ export default createRule<Options, MessageId>({
     function hasIndexSignatureRead(node: TSESTree.Node): boolean {
       return canComeFrom(
         node,
+        '??',
         source =>
           source.type === AST_NODE_TYPES.MemberExpression &&
           isIndexSignatureAccess(source),
@@ -871,18 +910,103 @@ export default createRule<Options, MessageId>({
      * Whether the value of an expression can be a falsy `a` from `a && b` that
      * the type of `a && b` doesn't include.
      */
-    function hasHiddenFalsyOperand(node: TSESTree.Node): boolean {
-      return canComeFrom(node, source => {
-        if (
-          source.type !== AST_NODE_TYPES.LogicalExpression &&
-          source.type !== AST_NODE_TYPES.AssignmentExpression
-        ) {
-          return false;
+    function hasHiddenFalsyOperand(
+      node: TSESTree.Node,
+      operator: '??' | '||',
+    ): boolean {
+      return canComeFrom(
+        node,
+        operator,
+        source =>
+          (source.type === AST_NODE_TYPES.LogicalExpression ||
+            source.type === AST_NODE_TYPES.AssignmentExpression) &&
+          (source.operator === '&&' || source.operator === '&&=') &&
+          canHideFalsyValue(services.getTypeAtLocation(source.left), checker),
+      );
+    }
+
+    /**
+     * Whether an expression reads from a type assertion on an `any` or `unknown`
+     * value, e.g. `(a as B).b` or `(a as B).b.c()`.
+     */
+    function isReadFromAssertedAny(
+      node: TSESTree.CallExpression | TSESTree.MemberExpression,
+    ): boolean {
+      let object: TSESTree.Node = node;
+      while (true) {
+        switch (object.type) {
+          case AST_NODE_TYPES.CallExpression:
+            object = object.callee;
+            break;
+          case AST_NODE_TYPES.MemberExpression:
+            object = object.object;
+            break;
+          case AST_NODE_TYPES.ChainExpression:
+          case AST_NODE_TYPES.TSNonNullExpression:
+            object = object.expression;
+            break;
+          case AST_NODE_TYPES.TSAsExpression:
+          case AST_NODE_TYPES.TSTypeAssertion:
+            object = object.expression;
+            if (
+              isConditionalAlwaysNecessary(
+                getConstrainedTypeAtLocation(services, object),
+              )
+            ) {
+              return true;
+            }
+            break;
+          default:
+            return false;
         }
-        return source.operator === '&&' || source.operator === '&&='
-          ? canHideFalsyValue(services.getTypeAtLocation(source.left), checker)
-          : // `(a && b) ?? c` can still evaluate to an `a` that isn't nullish.
-            source.operator === '??' && hasHiddenFalsyOperand(source.left);
+      }
+    }
+
+    /**
+     * Whether the value of an expression can come from a type assertion, such as
+     * `a as B` or `a!`, where the type of `a` includes a value other than `value`
+     * that `operator` would replace.
+     */
+    function hasOtherValueBeforeAssertion(
+      node: TSESTree.Node,
+      operator: '&&' | '??' | '||',
+      value: unknown,
+      isAwaited = false,
+    ): boolean {
+      return canComeFrom(node, operator, source => {
+        switch (source.type) {
+          case AST_NODE_TYPES.AwaitExpression:
+            return hasOtherValueBeforeAssertion(
+              source.argument,
+              operator,
+              value,
+              true,
+            );
+          case AST_NODE_TYPES.TSAsExpression:
+          case AST_NODE_TYPES.TSNonNullExpression:
+          case AST_NODE_TYPES.TSTypeAssertion: {
+            let type = getConstrainedTypeAtLocation(
+              services,
+              source.expression,
+            );
+            if (isAwaited) {
+              type = checker.getAwaitedType(type) ?? type;
+            }
+            if (
+              isConditionalAlwaysNecessary(type) ||
+              (operator === '||' && canHideFalsyValue(type, checker))
+            ) {
+              return true;
+            }
+            const values = getReplacedValues(type, operator);
+            return values == null || [...values].some(v => v !== value);
+          }
+          case AST_NODE_TYPES.CallExpression:
+          case AST_NODE_TYPES.MemberExpression:
+            return isReadFromAssertedAny(source);
+          default:
+            return false;
+        }
       });
     }
 
@@ -929,27 +1053,21 @@ export default createRule<Options, MessageId>({
 
       if (
         operator !== '&&' &&
-        (hasHiddenFalsyOperand(left) ||
+        (hasHiddenFalsyOperand(left, operator) ||
           (operator === '||' && canHideFalsyValue(leftType, checker)))
       ) {
         return;
       }
 
-      let replacedValues: Set<unknown> | undefined;
-      if (operator === '??') {
-        replacedValues = getPossibleValues(leftType, isPossiblyNullish);
-      } else if (!isPossiblyTruthy(leftType) || !isPossiblyFalsy(leftType)) {
+      if (
+        operator !== '??' &&
+        (!isPossiblyTruthy(leftType) || !isPossiblyFalsy(leftType))
+      ) {
         // Already reported as an unnecessary conditional on the left-hand side.
         return;
-      } else if (operator === '||') {
-        replacedValues = getPossibleValues(
-          leftType,
-          isPossiblyFalsy,
-          toFalsyStaticValue,
-        );
-      } else {
-        replacedValues = getPossibleValues(leftType, isPossiblyTruthy);
       }
+
+      const replacedValues = getReplacedValues(leftType, operator);
       if (
         operator !== '&&' &&
         replacedValues?.size &&
@@ -961,7 +1079,8 @@ export default createRule<Options, MessageId>({
       if (
         replacedValues?.size !== 1 ||
         !replacedValues.has(rightValue.value) ||
-        !isPossiblyNonNullish(leftType)
+        !isPossiblyNonNullish(leftType) ||
+        hasOtherValueBeforeAssertion(left, operator, rightValue.value)
       ) {
         return;
       }
