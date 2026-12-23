@@ -11,35 +11,68 @@ ruleTester.run('require-types-exports', rule, {
 type Local = number;
 
 function notExported(a: Local): void {}
+    `,
+    `
+type Local = number;
 
-export function f(a: number = 1 as Local) {
+export function f(a: number = 1 as Local): void {}
+    `,
+    `
+type Local = number;
+
+export function f() {
   const local: Local = 1;
   return local;
 }
+    `,
+    `
+type Local = number;
 
-export function g() {
+export function f() {
   return Math.random() ? (a: Local) => a : undefined;
 }
     `,
     `
-enum Fruit {}
+type Local = number;
 
+export const annotated: unknown = (a: Local) => {};
+    `,
+    `
+type Local = number;
+
+export const argument = undeclared((a: Local) => {});
+    `,
+    `
 type Local = number;
 
 const local: Local = 1;
 
+export const asserted = local as number;
+    `,
+    `
+type Local = number;
+
 declare function call(a: Local): string;
 
-function tag(a: Local): string {}
+export const called = call(1);
+    `,
+    `
+enum Fruit {}
+
+export const fruits = { Fruit };
+    `,
+    `
+type Local = number;
 
 export type Fn = () => void;
 
-export const annotated: unknown = (a: Local) => {};
-export const argument = undeclared((a: Local) => {});
-export const asserted = local as number;
-export const called = call(1);
-export const fruits = { Fruit };
 export const returned = (): Fn => (a: Local) => {};
+    `,
+    `
+type Local = number;
+
+function tag(a: Local): string {}
+
 export const tagged = tag\`\`;
     `,
     {
@@ -50,16 +83,13 @@ export const value = 1 satisfies Local;
       `,
       dependencyConstraints: { typescript: '4.9' },
     },
-    `
-export * from './a';
-export { b } from './b';
-export type { Undeclared };
-
-export let empty;
-export const array = [undeclared, , ...undeclared];
-export const object = { undeclared, ...undeclared };
-export default undeclared;
-    `,
+    "export * from './a';",
+    "export { b } from './b';",
+    'export type { Undeclared };',
+    'export let empty;',
+    'export const array = [undeclared, , ...undeclared];',
+    'export const object = { undeclared, ...undeclared };',
+    'export default undeclared;',
     `
 const a = { b };
 const b = { a };
@@ -77,61 +107,121 @@ export function f(a, b = 1, { c } = {}, ...d) {
     },
     `
 export type Modifier = number;
+
+export function f(a: Modifier): void {}
+    `,
+    `
 type Specifier = number;
+
+export function f(a: Specifier): void {}
+
+export { Specifier };
+    `,
+    `
 type Renamed = number;
+
+export function f(a: Renamed): void {}
+
+export { Renamed as Other };
+    `,
+    `
 type InlineTypeOnly = number;
+
+export function f(a: InlineTypeOnly): void {}
+
+export { type InlineTypeOnly };
+    `,
+    `
 type TypeOnly = number;
+
+export function f(a: TypeOnly): void {}
+
+export type { TypeOnly };
+    `,
+    `
 interface Default {}
 
-export function f(
-  a: Modifier,
-  b: Specifier,
-  c: Renamed,
-  d: InlineTypeOnly,
-  e: TypeOnly,
-  f: Default,
-): void {}
+export function f(a: Default): void {}
 
-export { Specifier, Renamed as Other, type InlineTypeOnly };
-export type { TypeOnly };
 export default Default;
     `,
     `
 export const modifier = 1;
-const { specifier } = undeclared;
-const typeOnly = 1;
 
-export function f(
-  a: typeof modifier,
-  b: typeof specifier,
-  c: typeof typeOnly,
-): void {}
+export function f(a: typeof modifier): void {}
+    `,
+    `
+const { specifier } = undeclared;
+
+export function f(a: typeof specifier): void {}
 
 export { specifier };
+    `,
+    `
+const typeOnly = 1;
+
+export function f(a: typeof typeOnly): void {}
+
 export type { typeOnly };
     `,
     `
 export type A = number;
 const A = 1;
 
+export function f(a: A): void {}
+    `,
+    `
 type B = number;
 export const B = 1;
 
+export function f(a: typeof B): void {}
+    `,
+    `
 type C = number;
 const C = 1;
 
-export function f(a: A, b: typeof B, c: C, d: typeof C): void {}
+export function f(a: C, b: typeof C): void {}
 
 export type { C };
     `,
     `
 import type { A } from './a';
-import B, { C, value } from './b';
+
+export function f(a: A): void {}
+    `,
+    `
+import B from './b';
+
+export function f(a: B): void {}
+    `,
+    `
+import { C } from './c';
+
+export function f(a: C): void {}
+    `,
+    `
 import * as d from './d';
+
+export function f(a: d.D): void {}
+    `,
+    `
 import e = require('./e');
+
+export function f(a: e.E): void {}
+    `,
+    `
+import * as d from './d';
 import F = d.F;
 
-export function f(a: A, b: B, c: C, d: d.D, e: e.E, f: F): typeof value {}
+export function f(a: F): void {}
+    `,
+    `
+import { value } from './value';
+
+export function f(): typeof value {}
+    `,
+    `
+import { value } from './value';
 
 export const values = { value };
     `,
@@ -140,30 +230,37 @@ declare global {
   interface Global {}
 }
 
-export function f(
-  a: Global,
-  b: HTMLElement,
-  c: import('types').Type,
-  d: typeof import('types'),
-  e: typeof undeclared.property,
-): void {}
+export function f(a: Global): void {}
     `,
+    'export function f(a: HTMLElement): void {}',
+    "export function f(a: import('types').Type): void {}",
+    "export function f(a: typeof import('types')): void {}",
+    'export function f(a: typeof undeclared.property): void {}',
     `
 type Implementation = number | string;
 
 export function f(a: number): void;
 export function f(a: string): void;
 export function f(a: Implementation): void {}
+    `,
+    `
+type Implementation = number | string;
 
-function g(a: number): void;
-function g(a: string): void;
-function g(a: Implementation): void {}
+function f(a: number): void;
+function f(a: string): void;
+function f(a: Implementation): void {}
 
-export { g };
+export { f };
+    `,
+    `
+type Implementation = number | string;
 
 export default function (a: number): void;
 export default function (a: string): void;
 export default function (a: Implementation): void {}
+    `,
+    `
+type Implementation = number | string;
 
 export class A {
   method(a: number): void;
@@ -178,17 +275,56 @@ export class Node {
 }
     `,
     `
-type Local = number;
-
 const Base = mixin();
 
-export class A extends Base {
+export class A extends Base {}
+    `,
+    `
+type Local = number;
+
+export class A {
   @Decorator<Local>() decorated: string;
+}
+    `,
+    `
+type Local = number;
+
+export class A {
   private a: Local;
+}
+    `,
+    `
+type Local = number;
+
+export class A {
   #b: Local;
+}
+    `,
+    `
+type Local = number;
+
+export class A {
   private c(d: Local): Local {}
+}
+    `,
+    `
+type Local = number;
+
+export class A {
   #e(f: Local): Local {}
+}
+    `,
+    `
+type Local = number;
+
+export class A {
   private constructor(g: Local) {}
+}
+    `,
+    `
+type Local = number;
+
+export class A {
   static {
     const h: Local = 1;
   }
@@ -197,37 +333,35 @@ export class A extends Base {
     `
 declare const key: unique symbol;
 
-export interface A<T> {
+export interface A {
   [key]: string;
+}
+    `,
+    `
+export interface A<T> {
   inferred: T extends Promise<infer U> ? U : never;
+}
+    `,
+    `
+export interface A<T> {
   mapped: { [K in keyof T]: T[K] };
 }
     `,
+    "export const value: { a: string } = { a: '' };",
+    'export type A = { a: { b: string } };',
     `
-export const value: { a: string } = { a: '' };
-
-export type A = { a: { b: string } };
-
 export class B {
   a: { b: string };
 }
-
-export function f<T extends { a: string }>(
-  a: <U extends { b: string }>(c: U) => void,
-): void {}
     `,
+    'export function f<T extends { a: string }>(): void {}',
+    'export function f(a: <U extends { b: string }>(c: U) => void): void {}',
+    'export function f(a: {}): void {}',
+    "export function f(a: 'b' | (string & {})): void {}",
+    "export function f(a: { [K in 'd']: string }): void {}",
+    'export type A<T> = T extends (a: { b: infer U }) => void ? U : never;',
+    'export type B<T> = T extends { method(a: { b: string }): void } ? true : false;',
     `
-export function f(
-  a: {},
-  b: 'b' | (string & {}),
-  c: { [K in 'd']: string },
-): void {}
-    `,
-    `
-export type A<T> = T extends (a: { b: infer U }) => void ? U : never;
-
-export type B<T> = T extends { method(a: { b: string }): void } ? true : false;
-
 export type C<T> =
   T extends <U extends (a: { b: string }) => void>() => void ? true : false;
     `,
@@ -235,8 +369,25 @@ export type C<T> =
 const fruits = { apple: 'apple' };
 
 export type Fruits = typeof fruits;
+    `,
+    `
+const fruits = { apple: 'apple' };
 
 export type Getters = { get(key: keyof typeof fruits): void };
+    `,
+    `
+const fruits = { apple: 'apple' };
+
+export interface Getters {
+  get(key: keyof typeof fruits): void;
+}
+    `,
+    `
+function callback() {}
+
+export interface A {
+  returned: ReturnType<typeof callback>;
+}
     `,
     `
 function f(a: string): typeof a {}
@@ -258,13 +409,19 @@ export = createFruit;
 type Local = number;
 
 export namespace A {
-  export type B = number;
-
   const hidden: Local = 1;
+}
+    `,
+    `
+export namespace A {
+  export type B = number;
 
   export function f(a: B): void {}
 }
 
+export function f(a: A.B): void {}
+    `,
+    `
 export declare namespace C {
   type D = number;
 
@@ -274,8 +431,13 @@ export declare namespace C {
     export function f(a: D, b: E): void;
   }
 }
+    `,
+    `
+export namespace A.B {
+  export type C = number;
+}
 
-export function f(a: A.B): void {}
+export function f(a: A.B.C): void {}
     `,
     `
 namespace A.B {
@@ -283,16 +445,23 @@ namespace A.B {
 }
 
 export function f(a: A.B.C): void {}
+
+export { A };
     `,
     `
-declare module 'shorthand';
+namespace A.B {}
 
+export function f(a: Undeclared.B): void {}
+    `,
+    "declare module 'shorthand';",
+    `
 declare module 'named' {
   interface Options {}
 
   export function f(options: Options): void;
 }
-
+    `,
+    `
 declare module 'default' {
   interface Options {}
 
@@ -344,7 +513,25 @@ import type { A } from './a';
 interface Options {}
 
 export default function f(options: Options, a: A): void;
+      `,
+      filename: 'file.d.ts',
+    },
+    {
+      code: `
+import type { A } from './a';
+
+interface Options {}
+
+export declare function f(options: Options): void;
 export import B = A.B;
+      `,
+      filename: 'file.d.ts',
+    },
+    {
+      code: `
+interface Options {}
+
+export declare function f(options: Options): void;
 export as namespace Library;
       `,
       filename: 'file.d.ts',
@@ -354,7 +541,11 @@ export as namespace Library;
 interface Global {
   method(options: { a: string }): void;
 }
-
+      `,
+      filename: 'file.d.ts',
+    },
+    {
+      code: `
 declare namespace Globals {
   interface Hidden {}
   export interface Shown {
@@ -831,6 +1022,40 @@ export const useStore = create<State>()(() => ({}));
     },
     {
       code: `
+type Arg = number;
+
+export const f = Math.random() ? (a: Arg) => {} : undefined;
+      `,
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Arg' },
+          endColumn: 9,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+type Arg = number;
+
+export const f = undeclared || ((a: Arg) => {});
+      `,
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Arg' },
+          endColumn: 9,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
 interface Props {}
 
 export const Button = undeclared<Props>\`red\`;
@@ -929,6 +1154,27 @@ export class A extends Bases.Base {}
           column: 11,
           data: { name: 'Bases' },
           endColumn: 16,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+type Arg = number;
+
+const Base = class {
+  method(a: Arg) {}
+};
+
+export class A extends Base {}
+      `,
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Arg' },
+          endColumn: 9,
           endLine: 2,
           line: 2,
           messageId: 'requireTypeExport',
@@ -1382,25 +1628,6 @@ export function f(a: typeof apple.length): void {}
     },
     {
       code: `
-function callback() {}
-
-export interface A {
-  returned: ReturnType<typeof callback>;
-}
-      `,
-      errors: [
-        {
-          column: 10,
-          data: { name: 'callback' },
-          endColumn: 18,
-          endLine: 2,
-          line: 2,
-          messageId: 'requireTypeQueryExport',
-        },
-      ],
-    },
-    {
-      code: `
 type Arg = string;
 
 export type A = typeof undeclared<Arg>;
@@ -1431,6 +1658,46 @@ export type { f };
           endColumn: 9,
           endLine: 2,
           line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+namespace A.B {
+  export type C = number;
+}
+
+export function f(a: A.B.C): void {}
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { name: 'A' },
+          endColumn: 12,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+export namespace Outer {
+  namespace A.B {
+    export type C = number;
+  }
+
+  export function f(a: A.B.C): void {}
+}
+      `,
+      errors: [
+        {
+          column: 13,
+          data: { name: 'A' },
+          endColumn: 14,
+          endLine: 3,
+          line: 3,
           messageId: 'requireTypeExport',
         },
       ],

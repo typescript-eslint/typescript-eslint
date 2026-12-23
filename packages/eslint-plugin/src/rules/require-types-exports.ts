@@ -1,6 +1,9 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
-import { DefinitionType } from '@typescript-eslint/scope-manager';
+import {
+  DefinitionType,
+  TSModuleNameDefinition,
+} from '@typescript-eslint/scope-manager';
 import { AST_NODE_TYPES, ASTUtils } from '@typescript-eslint/utils';
 
 import type { FunctionNode } from '../util/explicitReturnTypeUtils';
@@ -142,10 +145,20 @@ export default createRule<[], MessageIds>({
           visitClass(node);
           break;
 
+        case AST_NODE_TYPES.ConditionalExpression:
+          visit(node.consequent);
+          visit(node.alternate);
+          break;
+
         case AST_NODE_TYPES.Identifier:
           for (const definition of getDefinitions(node)) {
             visit(definition.node);
           }
+          break;
+
+        case AST_NODE_TYPES.LogicalExpression:
+          visit(node.left);
+          visit(node.right);
           break;
 
         case AST_NODE_TYPES.ObjectExpression:
@@ -302,8 +315,14 @@ export default createRule<[], MessageIds>({
     ): void {
       visitType(node.typeParameters);
 
-      if (node.superClass && getLeftmostName(node.superClass)) {
-        checkName(node.superClass, 'requireTypeExport');
+      const superName = node.superClass && getLeftmostName(node.superClass);
+      if (
+        superName &&
+        getDefinitions(superName).some(
+          definition => definition.isTypeDefinition,
+        )
+      ) {
+        checkName(superName, 'requireTypeExport');
       } else {
         visit(node.superClass);
       }
@@ -392,7 +411,7 @@ export default createRule<[], MessageIds>({
           break;
 
         case AST_NODE_TYPES.TSTypeQuery:
-          if (!isInTypeAlias(node)) {
+          if (!isInTypeDeclaration(node)) {
             checkName(node.exprName, 'requireTypeQueryExport');
           }
           break;
@@ -421,22 +440,21 @@ export default createRule<[], MessageIds>({
         return;
       }
 
-      const definitions = getDefinitions(name).filter(
+      const definition = getDefinitions(name).find(
         definition =>
           definition.isTypeDefinition || messageId === 'requireTypeQueryExport',
       );
-      const id = definitions.at(0)?.name;
-      if (id?.type !== AST_NODE_TYPES.Identifier || checkedNames.has(id)) {
+      if (
+        definition?.name.type !== AST_NODE_TYPES.Identifier ||
+        checkedNames.has(definition.name)
+      ) {
         return;
       }
+      const id = definition.name;
       checkedNames.add(id);
 
-      if (
-        definitions.every(definition => {
-          const container = getContainer(definition);
-          return container && !isExported(definition, container);
-        })
-      ) {
+      const container = getContainer(definition);
+      if (container && !isExported(definition, container)) {
         context.report({
           // The range of a variable's name includes its type annotation
           loc: nullThrows(
@@ -458,16 +476,18 @@ export default createRule<[], MessageIds>({
       }
 
       // Scope analysis only resolves type-only exports to types, not values
-      if (node.parent.type === AST_NODE_TYPES.ExportSpecifier) {
-        return ASTUtils.findVariable(reference.from, node.name)?.defs ?? [];
-      }
+      const definitions =
+        node.parent.type === AST_NODE_TYPES.ExportSpecifier
+          ? ASTUtils.findVariable(reference.from, node.name)?.defs
+          : reference.resolved?.defs.filter(
+              definition =>
+                (reference.isTypeReference && definition.isTypeDefinition) ||
+                (reference.isValueReference && definition.isVariableDefinition),
+            );
 
       return (
-        reference.resolved?.defs.filter(
-          definition =>
-            (reference.isTypeReference && definition.isTypeDefinition) ||
-            (reference.isValueReference && definition.isVariableDefinition),
-        ) ?? []
+        definitions ??
+        getQualifiedNamespaceDefinitions(reference.from, node.name)
       );
     }
 
@@ -509,11 +529,13 @@ export default createRule<[], MessageIds>({
       );
     }
 
-    function isInTypeAlias(node: TSESTree.Node): boolean {
+    function isInTypeDeclaration(node: TSESTree.Node): boolean {
       return sourceCode
         .getAncestors(node)
         .some(
-          ancestor => ancestor.type === AST_NODE_TYPES.TSTypeAliasDeclaration,
+          ancestor =>
+            ancestor.type === AST_NODE_TYPES.TSInterfaceDeclaration ||
+            ancestor.type === AST_NODE_TYPES.TSTypeAliasDeclaration,
         );
     }
   },
@@ -542,6 +564,44 @@ function getContainer(
     container.type === AST_NODE_TYPES.TSModuleBlock
     ? container
     : undefined;
+}
+
+/**
+ * Scope analysis doesn't declare the first name of `namespace A.B {}`.
+ */
+function getQualifiedNamespaceDefinitions(
+  scope: TSESLint.Scope.Scope | null,
+  name: string,
+): TSESLint.Scope.Definition[] {
+  for (; scope; scope = scope.upper) {
+    const body =
+      scope.block.type === AST_NODE_TYPES.Program
+        ? scope.block.body
+        : scope.block.type === AST_NODE_TYPES.TSModuleDeclaration
+          ? scope.block.body?.body
+          : undefined;
+
+    for (const statement of body ?? []) {
+      const declaration =
+        statement.type === AST_NODE_TYPES.ExportNamedDeclaration
+          ? statement.declaration
+          : statement;
+      if (
+        declaration?.type === AST_NODE_TYPES.TSModuleDeclaration &&
+        declaration.id.type === AST_NODE_TYPES.TSQualifiedName
+      ) {
+        const id = nullThrows(
+          getLeftmostName(declaration.id),
+          'Expected a namespace name to start with an identifier.',
+        );
+        if (id.name === name) {
+          return [new TSModuleNameDefinition(id, declaration)];
+        }
+      }
+    }
+  }
+
+  return [];
 }
 
 function isSeparateExport(node: TSESTree.Node): node is TSESTree.Identifier {

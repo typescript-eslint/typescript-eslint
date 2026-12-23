@@ -128,7 +128,7 @@ Exporting a type might cause new reports for the types that it uses.
 
 Some uses are allowed because naming the type wouldn't help:
 
-- `typeof` inside an exported type alias, such as `export type Config = z.infer<typeof schema>`, because the alias already names the type
+- `typeof` inside an exported type alias or interface, such as `export type Config = z.infer<typeof schema>`, because the declaration already names the type
 - The empty object type `{}`, such as in `'small' | 'large' | (string & {})`
 - Object type literals in the `extends` clause of a conditional type, because they're patterns to match
 
@@ -153,7 +153,9 @@ You can use [`explicit-module-boundary-types`](./explicit-module-boundary-types.
 
 This rule also only looks at one file at a time.
 It doesn't report types that are imported from other files, and it can't tell whether an exported type is also exported from your package's entry point.
-Tools that check a whole project, such as [Knip](https://knip.dev), are better suited to that.
+Tools that check a whole package, such as [API Extractor](https://api-extractor.com/pages/messages/ae-forgotten-export), are better suited to that.
+
+If you use [Knip](https://knip.dev) to find unused exports, its [`ignoreExportsUsedInFile`](https://knip.dev/reference/configuration#ignoreexportsusedinfile) option can keep it from reporting types that are only exported for this rule.
 
 Files that use `export =` need a different fix, because TypeScript 6 and earlier don't allow any other exports next to it.
 You can move the types into a namespace with the same name as the exported value instead:
