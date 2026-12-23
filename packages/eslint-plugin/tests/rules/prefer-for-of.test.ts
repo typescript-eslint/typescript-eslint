@@ -1636,6 +1636,65 @@ for (const value of obj.a.b) {
     },
     {
       code: `
+class Queue {
+  #items = ['a', 'b'];
+  print() {
+    for (let i = 0; i < this.#items.length; i++) {
+      console.log(this.#items[i]);
+    }
+  }
+}
+      `,
+      errors: [
+        {
+          column: 5,
+          endColumn: 6,
+          endLine: 7,
+          line: 5,
+          messageId: 'preferForOf',
+          suggestions: [
+            {
+              messageId: 'suggestForOf',
+              output: `
+class Queue {
+  #items = ['a', 'b'];
+  print() {
+    for (const value of this.#items) {
+      console.log(value);
+    }
+  }
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+class Queue {
+  #items = ['a', 'b'];
+  print() {
+    for (let i = 0; i < this.#items.length; i++) {
+      console.log(this.#items[i]);
+      this.#items = [];
+    }
+  }
+}
+      `,
+      errors: [
+        {
+          column: 5,
+          endColumn: 6,
+          endLine: 8,
+          line: 5,
+          messageId: 'preferForOf',
+          suggestions: null,
+        },
+      ],
+    },
+    {
+      code: `
 for (let i = 0; i < this.items.length; i++) {
   console.log(this.items[i]);
   this.items = [];
