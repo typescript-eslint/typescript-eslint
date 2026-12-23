@@ -1511,6 +1511,17 @@ if (isReqNum(optStr)) {
     },
     {
       code: `
+declare function isT<T>(x: unknown, t: T): x is T;
+
+function f<T>(t: T) {
+  if (isT(null, t)) {
+  }
+}
+      `,
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
 type A = { [name in Lowercase<string>]?: A };
 declare const a: A;
 a.a?.a?.a;
@@ -5662,6 +5673,46 @@ if (isPair(single)) {
           column: 12,
           data: { typeGuardOrAssertionFunction: 'type guard' },
           endColumn: 18,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isT<T extends string>(x: unknown, t: T): x is T;
+
+function f<T extends string>(t: T, x: number) {
+  if (isT(x, t)) {
+  }
+}
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 12,
+          endLine: 5,
+          line: 5,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isNumber(x: unknown): x is number;
+declare const s: \`foo-\${string}\`;
+if (isNumber(s)) {
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 15,
           endLine: 4,
           line: 4,
           messageId: 'typeGuardNeverIsType',

@@ -173,31 +173,20 @@ const patternStringFlags = (ts.TypeFlags.StringMapping |
 function isDiscriminantType(type: ts.Type): boolean {
   return tsutils
     .unionConstituents(type)
-    .every(part => isTypeFlagSet(part, ts.TypeFlags.Unit | patternStringFlags));
+    .every(part =>
+      isTypeFlagSet(part, ts.TypeFlags.Unit | ts.TypeFlags.TemplateLiteral),
+    );
 }
 
 function areAtomicTypesDisjoint(
   checker: ts.TypeChecker,
   a: ts.Type,
   b: ts.Type,
-  checkDiscriminants: boolean,
 ): boolean {
-  const constrainedA = isTypeFlagSet(a, patternStringFlags)
-    ? checker.getBaseConstraintOfType(a)
-    : undefined;
-  const constrainedB = isTypeFlagSet(b, patternStringFlags)
-    ? checker.getBaseConstraintOfType(b)
-    : undefined;
-  if (
-    (constrainedA != null && constrainedA !== a) ||
-    (constrainedB != null && constrainedB !== b)
-  ) {
-    return areTypesDisjoint(
-      checker,
-      constrainedA ?? a,
-      constrainedB ?? b,
-      checkDiscriminants,
-    );
+  const constrainedA = checker.getBaseConstraintOfType(a) ?? a;
+  const constrainedB = checker.getBaseConstraintOfType(b) ?? b;
+  if (constrainedA !== a || constrainedB !== b) {
+    return areTypesDisjoint(checker, constrainedA, constrainedB);
   }
 
   if (checker.isTypeAssignableTo(a, b) || checker.isTypeAssignableTo(b, a)) {
@@ -226,7 +215,6 @@ function areAtomicTypesDisjoint(
   }
 
   if (
-    checkDiscriminants &&
     isTypeFlagSet(a, ts.TypeFlags.Object) &&
     isTypeFlagSet(b, ts.TypeFlags.Object)
   ) {
@@ -248,7 +236,7 @@ function areAtomicTypesDisjoint(
 
       if (
         (isDiscriminantType(typeA) || isDiscriminantType(typeB)) &&
-        areTypesDisjoint(checker, typeA, typeB, false)
+        areTypesDisjoint(checker, typeA, typeB)
       ) {
         return true;
       }
@@ -262,7 +250,6 @@ function areTypesDisjoint(
   checker: ts.TypeChecker,
   argumentType: ts.Type,
   predicateType: ts.Type,
-  checkDiscriminants = true,
 ): boolean {
   return tsutils.unionConstituents(argumentType).every(argUnionPart =>
     tsutils.unionConstituents(predicateType).every(predUnionPart => {
@@ -270,12 +257,7 @@ function areTypesDisjoint(
       const predInterParts = tsutils.intersectionConstituents(predUnionPart);
       return argInterParts.some(argInterPart =>
         predInterParts.some(predInterPart =>
-          areAtomicTypesDisjoint(
-            checker,
-            argInterPart,
-            predInterPart,
-            checkDiscriminants,
-          ),
+          areAtomicTypesDisjoint(checker, argInterPart, predInterPart),
         ),
       );
     }),
