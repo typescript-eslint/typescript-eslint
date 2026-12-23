@@ -76,9 +76,11 @@ export function getTypeParameterUses(
   let thisParameter = false;
   const passedTo = new Set<ts.Symbol | undefined>();
   const typeParameterType = checker.getDeclaredTypeOfSymbol(typeParameter);
-  // Inferring a return type has the checker check the function's body, so
-  // it waits until the syntax of every declaration turns out not to be enough.
-  const inferredReturnTypes: ts.SignatureDeclaration[] = [];
+  // Inferring a type has the checker check a function's body or a field's
+  // initializer, so it waits until the syntax of every declaration turns out
+  // not to be enough.
+  const inferredTypes: (ts.PropertyDeclaration | ts.SignatureDeclaration)[] =
+    [];
   const passedOnPositions = new Map<ts.Symbol | undefined, PassedOn>();
   // The types from each declaration that `visitNestedTypes` has expanded.
   const expanded = new Map<ts.Symbol | ts.Type, Set<ts.Type>>();
@@ -99,6 +101,18 @@ export function getTypeParameterUses(
       ts.isIdentifier(node.typeName) &&
       node.typeName.text === typeParameter.name &&
       checker.getSymbolAtLocation(node.typeName) === typeParameter
+    );
+  }
+
+  /**
+   * Whether the type of a field's initializer may use the type parameter of
+   * its class, which takes `this`, `super` or the type parameter's name.
+   */
+  function mayUseTypeParameter(initializer: ts.Expression): boolean {
+    // Unlike the nodes of an initializer, its text includes JSDoc casts.
+    const text = initializer.getFullText();
+    return ['super', 'this', typeParameter.name].some(name =>
+      text.includes(name),
     );
   }
 
@@ -192,17 +206,20 @@ export function getTypeParameterUses(
       }
 
       // A field initialized with a function, such as
-      // `get = (): T => this.value`, is used as a method is. Other
-      // initializers and mapped type keys aren't uses of a type.
-      const initializer = ts.isPropertyDeclaration(node)
-        ? node.initializer
-        : undefined;
-      return (
-        initializer != null &&
-        (ts.isArrowFunction(initializer) ||
-          ts.isFunctionExpression(initializer)) &&
-        visitSignature(initializer)
-      );
+      // `get = (): T => this.value`, is used as a method is. The types of
+      // other initializers are inferred. Mapped type keys aren't uses.
+      if (ts.isPropertyDeclaration(node) && node.initializer) {
+        if (
+          ts.isArrowFunction(node.initializer) ||
+          ts.isFunctionExpression(node.initializer)
+        ) {
+          return visitSignature(node.initializer);
+        }
+        if (mayUseTypeParameter(node.initializer)) {
+          inferredTypes.push(node);
+        }
+      }
+      return false;
     }
 
     return (
@@ -307,7 +324,7 @@ export function getTypeParameterUses(
         return true;
       }
     } else if (hasInferredReturnType(node)) {
-      inferredReturnTypes.push(node);
+      inferredTypes.push(node);
     }
 
     const lastRequiredParameter = getLastRequiredParameter(node);
@@ -333,11 +350,14 @@ export function getTypeParameterUses(
   }
 
   /**
-   * Looks for the type parameter in the return type the checker inferred for a
-   * function, the way `visit` does in a type node. The types to visit wait in a
-   * queue, as they can be nested deeper than recursion can go.
+   * Looks for the type parameter in the type the checker inferred for a field,
+   * or for what a function returns, the way `visit` does in a type node. The
+   * types to visit wait in a queue, as they can be nested deeper than recursion
+   * can go.
    */
-  function visitInferredReturnType(node: ts.SignatureDeclaration): boolean {
+  function visitInferredType(
+    node: ts.PropertyDeclaration | ts.SignatureDeclaration,
+  ): boolean {
     const queue: [ts.Type, Position][] = [];
     // The checker reuses types such as `T | null`, which can be used in a
     // parameter and in a return type alike, so each position is visited.
@@ -355,9 +375,13 @@ export function getTypeParameterUses(
       }
     }
 
-    const signature = checker.getSignatureFromDeclaration(node);
-    if (signature) {
-      enqueue(checker.getReturnTypeOfSignature(signature), 'return');
+    if (ts.isPropertyDeclaration(node)) {
+      enqueue(checker.getTypeAtLocation(node), 'other');
+    } else {
+      const signature = checker.getSignatureFromDeclaration(node);
+      if (signature) {
+        enqueue(checker.getReturnTypeOfSignature(signature), 'return');
+      }
     }
 
     for (const [type, position] of queue) {
@@ -372,7 +396,7 @@ export function getTypeParameterUses(
 
   /**
    * Gets the position of a type passed on to a type parameter in an inferred
-   * type: one for each type parameter, so that `visitInferredReturnType` can
+   * type: one for each type parameter, so that `visitInferredType` can
    * tell them apart.
    */
   function passedOnTo(typeParameter: ts.Symbol | undefined): PassedOn {
@@ -517,7 +541,7 @@ export function getTypeParameterUses(
       typeParameter.getDeclarations(),
       'Expected a type parameter symbol to have declarations.',
     ).some(declaration => visit(getTypeParameterOwner(declaration), 'other')) ||
-    inferredReturnTypes.some(visitInferredReturnType);
+    inferredTypes.some(visitInferredType);
 
   return found ? meaningfulUses : { meaningful, passedTo, thisParameter };
 }

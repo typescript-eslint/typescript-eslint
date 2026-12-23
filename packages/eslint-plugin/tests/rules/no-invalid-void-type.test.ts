@@ -748,6 +748,103 @@ class Store<T> {
 }
 type VoidStore = Store<void>;
     `,
+    // The type of a field initialized with anything else is inferred.
+    noFormat`
+class Store<T> {
+  value!: T;
+  get = ((): T => this.value);
+}
+type VoidStore = Store<void>;
+    `,
+    noFormat`
+class Store<T> {
+  emit = ((payload: T): void => {});
+}
+type VoidStore = Store<void>;
+    `,
+    `
+class Store<T> {
+  value!: T;
+  get = (() => this.value) as () => T;
+}
+type VoidStore = Store<void>;
+    `,
+    `
+class Store<T> {
+  value!: T;
+  get = <() => T>(() => this.value);
+}
+type VoidStore = Store<void>;
+    `,
+    `
+declare function memo<F>(callback: F): F;
+class Store<T> {
+  value!: T;
+  get = memo((): T => this.value);
+}
+type VoidStore = Store<void>;
+    `,
+    `
+declare function memo<F>(callback: F): F;
+class Store<T> {
+  emit = memo((payload: T): void => {});
+}
+type VoidStore = Store<void>;
+    `,
+    `
+declare function toAsync<R>(get: () => R): () => Promise<R>;
+class Store<T> {
+  value!: T;
+  get = toAsync((): T => this.value);
+}
+type VoidStore = Store<void>;
+    `,
+    `
+class Store<T> {
+  value!: T;
+  get = Math.random() ? (): T => this.value : () => this.value;
+}
+type VoidStore = Store<void>;
+    `,
+    `
+class Store<T> {
+  value!: T;
+  api = { get: (): T => this.value };
+}
+type VoidStore = Store<void>;
+    `,
+    `
+class Store<T> {
+  value!: T;
+  api = { nested: { get: () => this.value } };
+}
+type VoidStore = Store<void>;
+    `,
+    `
+class Store<T> {
+  values = new Set<T>();
+}
+type VoidStore = Store<void>;
+    `,
+    {
+      code: `
+class Store<T> {
+  value!: T;
+  get = ((): T => this.value) satisfies () => unknown;
+}
+type VoidStore = Store<void>;
+      `,
+      dependencyConstraints: { typescript: '4.9' },
+    },
+    {
+      code: `
+class Store<T> {
+  emit = (payload => {}) satisfies (payload: T) => void;
+}
+type VoidStore = Store<void>;
+      `,
+      dependencyConstraints: { typescript: '4.9' },
+    },
     // A type is checked in every position it is used in.
     `
 type Maybe<V> = V | null;
@@ -2031,6 +2128,112 @@ type VoidStore = Store<void>;
         },
       ],
     },
+    {
+      code: `
+class Store<T> {
+  value!: T;
+  get = ((): T => this.value) as () => unknown;
+}
+type VoidStore = Store<void>;
+      `,
+      errors: [
+        {
+          column: 24,
+          endColumn: 28,
+          endLine: 6,
+          line: 6,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+class Store<T> {
+  value!: T;
+  api = { current: this.value };
+}
+type VoidStore = Store<void>;
+      `,
+      errors: [
+        {
+          column: 24,
+          endColumn: 28,
+          endLine: 6,
+          line: 6,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+class Store<T> {
+  value!: T;
+  api = { set: (value: T, label: string): void => {} };
+}
+type VoidStore = Store<void>;
+      `,
+      errors: [
+        {
+          column: 24,
+          endColumn: 28,
+          endLine: 6,
+          line: 6,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+declare function memo<F>(callback: F): F;
+class Store<T> {
+  emit = memo((payload: T, label: string): void => {});
+}
+type VoidStore = Store<void>;
+      `,
+      errors: [
+        {
+          column: 24,
+          endColumn: 28,
+          endLine: 6,
+          line: 6,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+class Store<T> {
+  value = (() => undefined as T)();
+}
+type VoidStore = Store<void>;
+      `,
+      errors: [
+        {
+          column: 24,
+          endColumn: 28,
+          endLine: 5,
+          line: 5,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+class Store<T> {
+  value = 1;
+}
+type VoidStore = Store<void>;
+      `,
+      errors: [
+        {
+          column: 24,
+          endColumn: 28,
+          endLine: 5,
+          line: 5,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
     // A type is checked in every position it is used in.
     {
       code: `
@@ -2658,8 +2861,31 @@ type VoidGetter = Getter<void>;
       `,
       languageOptions: jsDocLanguageOptions,
     },
+    {
+      code: `
+import { CastStore } from './templates';
+type VoidCastStore = CastStore<void>;
+      `,
+      languageOptions: jsDocLanguageOptions,
+    },
   ],
   invalid: [
+    {
+      code: `
+import { OpaqueStore } from './templates';
+type VoidOpaqueStore = OpaqueStore<void>;
+      `,
+      errors: [
+        {
+          column: 36,
+          endColumn: 40,
+          endLine: 3,
+          line: 3,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+      languageOptions: jsDocLanguageOptions,
+    },
     {
       code: `
 import { makeBoxReader } from './templates';

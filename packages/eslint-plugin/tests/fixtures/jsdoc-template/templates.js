@@ -155,3 +155,21 @@ export function makeBoxReader() {
    */
   return (box, label) => label;
 }
+
+/**
+ * @template T
+ */
+export class CastStore {
+  /** @type {T} */
+  value = /** @type {any} */ (null);
+  get = /** @type {() => T} */ (() => this.value);
+}
+
+/**
+ * @template T
+ */
+export class OpaqueStore {
+  /** @type {T} */
+  value = /** @type {any} */ (null);
+  get = /** @type {() => unknown} */ (() => this.value);
+}
