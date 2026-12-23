@@ -28,7 +28,23 @@ export interface ReadonlynessOptions {
   readonly treatMethodsAsReadonly?: boolean;
 }
 
-export const readonlynessOptionsSchema = {
+interface ReadonlynessOptionsSchema {
+  additionalProperties: false;
+  properties: {
+    allow: typeof typeOrValueSpecifiersSchema;
+    treatMethodsAsReadonly: { type: 'boolean' };
+  };
+  type: 'object';
+}
+
+type ReadonlynessOptionsDefaults = {
+  readonly [Key in keyof ReadonlynessOptions]-?: Exclude<
+    ReadonlynessOptions[Key],
+    undefined
+  >;
+};
+
+export const readonlynessOptionsSchema: ReadonlynessOptionsSchema = {
   additionalProperties: false,
   properties: {
     allow: typeOrValueSpecifiersSchema,
@@ -39,12 +55,7 @@ export const readonlynessOptionsSchema = {
   type: 'object',
 } satisfies JSONSchema4;
 
-export const readonlynessOptionsDefaults: {
-  readonly [Key in keyof ReadonlynessOptions]-?: Exclude<
-    ReadonlynessOptions[Key],
-    undefined
-  >;
-} = {
+export const readonlynessOptionsDefaults: ReadonlynessOptionsDefaults = {
   allow: [],
   treatMethodsAsReadonly: false,
 };
