@@ -9,6 +9,8 @@ import type {
 } from '@typescript/native/sync';
 import type * as ts from 'typescript';
 
+import { createParserServices } from '@typescript-eslint/parser-services';
+
 import type { ParseAndGenerateServicesResult } from '../parser';
 import type { TSESTreeOptions } from '../parser-options';
 import type { ParseSettings } from '../parseSettings';
@@ -16,7 +18,6 @@ import type { NativeProjectContext } from './types';
 
 import { astConverter } from '../ast-converter';
 import { convertError } from '../convert';
-import { createParserServices } from '../createParserServices';
 import { getFirstSemanticOrSyntacticError } from '../semantic-or-syntactic-errors';
 import { getNativeProjectService } from './createNativeProjectService';
 import { createNativeChecker } from './nativeCheckerAdapter';

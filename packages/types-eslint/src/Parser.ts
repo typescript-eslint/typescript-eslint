@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-namespace */
 
-import type { ParserServices, TSESTree } from '../ts-estree';
+import type { ParserServices } from '@typescript-eslint/parser-services';
+import type { TSESTree } from '@typescript-eslint/types';
+
 import type { ParserOptions } from './ParserOptions';
 import type { Scope } from './Scope';
 

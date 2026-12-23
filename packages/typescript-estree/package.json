@@ -54,6 +54,7 @@
     "attw-check": "pnpm -w exec nx attw-check"
   },
   "dependencies": {
+    "@typescript-eslint/parser-services": "workspace:*",
     "@typescript-eslint/project-service": "workspace:*",
     "@typescript-eslint/tsconfig-utils": "workspace:*",
     "@typescript-eslint/types": "workspace:*",

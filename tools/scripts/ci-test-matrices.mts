@@ -38,8 +38,11 @@ const EXCLUDED_PACKAGES = ['integration-tests'];
 const WINDOWS_EXCLUDED_PACKAGES = [
   'ast-spec',
   'eslint-plugin-internal',
+  'parser-services',
+  'rule-creator',
   'rule-schema-to-typescript-types',
   'scope-manager',
+  'types-eslint',
   'utils',
   'visitor-keys',
 ];
@@ -49,11 +52,14 @@ const WINDOWS_EXCLUDED_PACKAGES = [
 const LINUX_GROUPS = [
   ['typescript-estree'],
   [
+    'parser-services',
     'project-service',
     'repo',
+    'rule-creator',
     'rule-schema-to-typescript-types',
     'tsconfig-utils',
     'type-utils',
+    'types-eslint',
     'typescript-eslint',
     'utils',
   ],

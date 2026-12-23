@@ -1,7 +1,9 @@
-import type { JSONSchema4 } from '../json-schema';
-import type { ParserServices, TSESTree } from '../ts-estree';
+import type { ParserServices } from '@typescript-eslint/parser-services';
+import type { TSESTree } from '@typescript-eslint/types';
+
 import type { AST } from './AST';
 import type { FlatConfig } from './Config';
+import type { JSONSchema4 } from './json-schema';
 import type { Linter } from './Linter';
 import type { Scope } from './Scope';
 import type { SourceCode } from './SourceCode';

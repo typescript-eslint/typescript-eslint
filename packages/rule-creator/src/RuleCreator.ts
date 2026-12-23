@@ -4,7 +4,7 @@ import type {
   RuleMetaData,
   RuleMetaDataDocs,
   RuleModule,
-} from '../ts-eslint/Rule';
+} from '@typescript-eslint/types-eslint';
 
 import { applyDefault } from './applyDefault';
 
@@ -147,4 +147,7 @@ export namespace RuleCreator {
   }
 }
 
-export { type RuleListener, type RuleModule } from '../ts-eslint/Rule';
+export {
+  type RuleListener,
+  type RuleModule,
+} from '@typescript-eslint/types-eslint';

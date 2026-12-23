@@ -63,8 +63,9 @@
   },
   "dependencies": {
     "@eslint-community/eslint-utils": "^4.9.1",
-    "@typescript-eslint/scope-manager": "workspace:*",
+    "@typescript-eslint/rule-creator": "workspace:*",
     "@typescript-eslint/types": "workspace:*",
+    "@typescript-eslint/types-eslint": "workspace:*",
     "@typescript-eslint/typescript-estree": "workspace:*"
   },
   "peerDependencies": {

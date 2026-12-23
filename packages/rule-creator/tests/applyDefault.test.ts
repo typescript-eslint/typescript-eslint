@@ -1,10 +1,10 @@
-import { ESLintUtils } from '../../src';
+import { applyDefault } from '../src';
 
-describe(ESLintUtils.applyDefault, () => {
+describe(applyDefault, () => {
   it('returns a clone of the default if no options given', () => {
     const defaults = [{ prop: 'setting' }];
     const user = null;
-    const result = ESLintUtils.applyDefault(defaults, user);
+    const result = applyDefault(defaults, user);
 
     expect(result).toEqual(defaults);
     expect(result).not.toBe(defaults);
@@ -26,7 +26,7 @@ describe(ESLintUtils.applyDefault, () => {
         prop: 'new',
       },
     ];
-    const result = ESLintUtils.applyDefault(defaults, user);
+    const result = applyDefault(defaults, user);
 
     expect(result).toEqual([
       {
@@ -44,7 +44,7 @@ describe(ESLintUtils.applyDefault, () => {
   it('returns a brand new array', () => {
     const defaults: undefined[] = [];
     const user: undefined[] = [];
-    const result = ESLintUtils.applyDefault(defaults, user);
+    const result = applyDefault(defaults, user);
 
     expect(result).not.toBe(defaults);
     expect(result).not.toBe(user);
@@ -53,7 +53,7 @@ describe(ESLintUtils.applyDefault, () => {
   it('should work with array of options', () => {
     const defaults: unknown[] = ['1tbs'];
     const user: unknown[] = ['2tbs'];
-    const result = ESLintUtils.applyDefault(defaults, user);
+    const result = applyDefault(defaults, user);
 
     expect(result).toEqual(['2tbs']);
     expect(result).not.toBe(defaults);
@@ -68,7 +68,7 @@ describe(ESLintUtils.applyDefault, () => {
         prop: 'setting1',
       },
     ];
-    const result = ESLintUtils.applyDefault(defaults, user);
+    const result = applyDefault(defaults, user);
     expect(result).toEqual(user);
     expect(result).not.toBe(defaults);
     expect(result).not.toBe(user);

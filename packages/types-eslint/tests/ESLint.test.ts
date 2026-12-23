@@ -1,6 +1,6 @@
 import { ESLint as BaseESLint } from 'eslint';
 
-import * as ESLint from '../../src/ts-eslint/ESLint';
+import * as ESLint from '../src/ESLint';
 
 describe('ESLint v10+', () => {
   describe('FlatESLint', () => {
