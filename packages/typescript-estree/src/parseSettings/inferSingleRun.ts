@@ -23,8 +23,10 @@ export function inferSingleRun(options: TSESTreeOptions | undefined): boolean {
   }
 
   if (
-    // single-run implies type-aware linting - no projects means we can't be in single-run mode
-    (options?.project == null && !options?.projectService) ||
+    // single-run implies type-aware linting - no project (including an
+    // explicit `project: false`, e.g. from disableTypeChecked) means we
+    // can't be in single-run mode
+    (!options?.project && !options?.projectService) ||
     // programs passed via options means the user should be managing the programs, so we shouldn't
     // be creating our own single-run programs accidentally
     options.programs != null

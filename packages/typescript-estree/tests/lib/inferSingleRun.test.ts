@@ -21,6 +21,31 @@ describe(inferSingleRun, () => {
     expect(actual).toBe(false);
   });
 
+  it('returns false when options.project is false', () => {
+    const actual = inferSingleRun({ project: false });
+
+    expect(actual).toBe(false);
+  });
+
+  it('returns false when options.project is false even when CI is true', () => {
+    // Regression test for https://github.com/typescript-eslint/typescript-eslint/issues/13441:
+    // `project: false` (e.g. from disableTypeChecked) must not be treated as a project,
+    // otherwise single-run mode creates an isolated program on the second lint of a file.
+    vi.stubEnv('CI', 'true');
+
+    const actual = inferSingleRun({ project: false });
+
+    expect(actual).toBe(false);
+  });
+
+  it('returns false when options.project is false and projectService is false', () => {
+    vi.stubEnv('CI', 'true');
+
+    const actual = inferSingleRun({ project: false, projectService: false });
+
+    expect(actual).toBe(false);
+  });
+
   it('returns false when options.programs is defined', () => {
     const actual = inferSingleRun({ programs: [], project: true });
 
