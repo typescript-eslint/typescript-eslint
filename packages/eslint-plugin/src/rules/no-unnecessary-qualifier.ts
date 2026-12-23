@@ -4,7 +4,7 @@ import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
-import { createRule, getParserServices } from '../util';
+import { createRule, getParserServices, defineRuleListener } from '../util';
 
 export default createRule({
   name: 'no-unnecessary-qualifier',
@@ -158,7 +158,7 @@ export default createRule({
       );
     }
 
-    return {
+    return defineRuleListener({
       'ExportNamedDeclaration[declaration.type="TSEnumDeclaration"]':
         enterDeclaration,
       'ExportNamedDeclaration[declaration.type="TSEnumDeclaration"]:exit':
@@ -168,9 +168,7 @@ export default createRule({
       'ExportNamedDeclaration[declaration.type="TSModuleDeclaration"]:exit':
         exitDeclaration,
       'MemberExpression:exit': resetCurrentNamespaceExpression,
-      'MemberExpression[computed=false]'(
-        node: TSESTree.MemberExpression,
-      ): void {
+      'MemberExpression[computed=false]'(node): void {
         const property = node.property as TSESTree.Identifier;
         if (isEntityNameExpression(node.object)) {
           visitNamespaceAccess(node, node.object, property);
@@ -179,15 +177,13 @@ export default createRule({
       TSEnumDeclaration: enterDeclaration,
       'TSEnumDeclaration:exit': exitDeclaration,
       'TSModuleDeclaration:exit': exitDeclaration,
-      'TSModuleDeclaration > TSModuleBlock'(
-        node: TSESTree.TSModuleBlock,
-      ): void {
+      'TSModuleDeclaration > TSModuleBlock'(node): void {
         enterDeclaration(node.parent);
       },
-      TSQualifiedName(node: TSESTree.TSQualifiedName): void {
+      TSQualifiedName(node): void {
         visitNamespaceAccess(node, node.left, node.right);
       },
       'TSQualifiedName:exit': resetCurrentNamespaceExpression,
-    };
+    });
   },
 });

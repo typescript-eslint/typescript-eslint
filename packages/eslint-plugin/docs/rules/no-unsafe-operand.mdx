@@ -1,0 +1,90 @@
+---
+description: 'Disallow arithmetic, bitwise, and relational operations on a value with type `any`.'
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+> 🛑 This file is source code, not the primary documentation location! 🛑
+>
+> See **https://typescript-eslint.io/rules/no-unsafe-operand/** for documentation.
+
+The `any` type in TypeScript is a dangerous "escape hatch" from the type system.
+Using `any` disables many type checking rules and is generally best used only as a last resort or when prototyping code.
+
+Despite your best intentions, the `any` type can sometimes leak into your codebase.
+Using an `any`-typed value in an arithmetic, bitwise, or relational operation creates a potential type safety hole and source of bugs in your codebase.
+The result is typed as `number`, `bigint`, or `boolean`, which hides the `any` from the other `no-unsafe-*` rules.
+
+This rule disallows `any`-typed operands of the following operators:
+
+- Arithmetic: `-`, `*`, `/`, `%`, `**`, unary `-`, `++`, and `--`
+- Bitwise: `&`, `|`, `^`, `<<`, `>>`, `>>>`, and unary `~`
+- Compound assignment: `-=`, `*=`, `/=`, `%=`, `**=`, `&=`, `|=`, `^=`, `<<=`, `>>=`, and `>>>=`
+- Relational: `<`, `<=`, `>`, and `>=`
+
+The `+` and `+=` operators also concatenate strings, so this rule does not check them.
+Use [`restrict-plus-operands`](./restrict-plus-operands.mdx) with `allowAny: false` to report `any`-typed operands there.
+
+The unary `+` operator is an explicit conversion to a number, so this rule allows it on an `any`-typed value.
+
+## Examples
+
+<Tabs>
+<TabItem value="❌ Incorrect">
+
+```ts
+declare const price: any;
+declare let total: number;
+declare const input: unknown;
+
+const doubled: number = price * 2;
+const isCheap = price < 100;
+total -= price;
+
+if (Array.isArray(input)) {
+  // `Array.isArray` narrows `input` to `any[]`
+  input.map(item => item * 2);
+}
+```
+
+</TabItem>
+<TabItem value="✅ Correct">
+
+```ts
+declare const price: any;
+declare let total: number;
+declare const input: unknown;
+
+const doubled: number = typeof price === 'number' ? price * 2 : 0;
+const isCheap = typeof price === 'number' && price < 100;
+
+if (typeof price === 'number') {
+  total -= price;
+}
+
+if (Array.isArray(input)) {
+  input.map((item: unknown) => (typeof item === 'number' ? item * 2 : 0));
+}
+```
+
+</TabItem>
+</Tabs>
+
+## When Not To Use It
+
+If your codebase uses many `any`-typed values in calculations or comparisons, such as values from parsed JSON, it may be difficult to enable this rule.
+It may be easier to skip the `no-unsafe-*` rules until those values have types.
+You might consider using [ESLint disable comments](https://eslint.org/docs/latest/use/configure/rules#use-configuration-comments) for specific situations instead of completely disabling this rule.
+
+## Related To
+
+- [Avoiding `any`s with Linting and TypeScript](/blog/avoiding-anys)
+- [`no-explicit-any`](./no-explicit-any.mdx)
+- [`no-unsafe-argument`](./no-unsafe-argument.mdx)
+- [`no-unsafe-assignment`](./no-unsafe-assignment.mdx)
+- [`no-unsafe-call`](./no-unsafe-call.mdx)
+- [`no-unsafe-member-access`](./no-unsafe-member-access.mdx)
+- [`no-unsafe-return`](./no-unsafe-return.mdx)
+- [`no-unsafe-unary-minus`](./no-unsafe-unary-minus.mdx)
+- [`restrict-plus-operands`](./restrict-plus-operands.mdx)

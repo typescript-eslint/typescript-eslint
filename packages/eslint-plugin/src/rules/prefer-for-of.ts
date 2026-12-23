@@ -12,6 +12,7 @@ import {
   isAssignee,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 
 export default createRule({
@@ -477,8 +478,8 @@ export default createRule({
       return name;
     }
 
-    return {
-      'ForStatement:exit'(node: TSESTree.ForStatement): void {
+    return defineRuleListener({
+      'ForStatement:exit'(node): void {
         if (!isSingleVariableDeclaration(node.init)) {
           return;
         }
@@ -544,6 +545,6 @@ export default createRule({
           });
         }
       },
-    };
+    });
   },
 });
