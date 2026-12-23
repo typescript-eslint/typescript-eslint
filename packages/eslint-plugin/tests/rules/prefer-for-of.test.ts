@@ -1720,5 +1720,37 @@ for (let i = 0; i < arr.length; i++) {
         },
       ],
     },
+    // Strings iterate by code point in `for...of`, not by code unit, so this
+    // changes behavior and must stay a suggestion.
+    {
+      code: `
+const s = 'a😀b';
+const chars: string[] = [];
+for (let i = 0; i < s.length; i++) {
+  chars.push(s[i]);
+}
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 2,
+          endLine: 6,
+          line: 4,
+          messageId: 'preferForOf',
+          suggestions: [
+            {
+              messageId: 'suggestForOf',
+              output: `
+const s = 'a😀b';
+const chars: string[] = [];
+for (const value of s) {
+  chars.push(value);
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
   ],
 });
