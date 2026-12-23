@@ -1,6 +1,6 @@
 {
   "name": "@typescript-eslint/rule-creator",
-  "version": "8.76.0",
+  "version": "8.77.0",
   "description": "Creates well-typed ESLint rules without the rest of @typescript-eslint/utils",
   "files": [
     "dist",
