@@ -92,7 +92,7 @@ export function getNameFromIndexSignature(
   node: TSESTree.TSIndexSignature,
 ): string {
   const propName: TSESTree.PropertyName | undefined = node.parameters.find(
-    (parameter: TSESTree.Parameter): parameter is TSESTree.Identifier =>
+    (parameter): parameter is TSESTree.Identifier =>
       parameter.type === AST_NODE_TYPES.Identifier,
   );
   return propName ? propName.name : '(index signature)';
