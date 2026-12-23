@@ -63,31 +63,37 @@ array[array.length - 1] = 'new value';
 
 ## Options
 
-### `ignoreFunctionCalls`
+### `ignoreSideEffects`
 
 {/* insert option description */}
 
 By default, this rule assumes that evaluating the same expression twice gives the same value.
-Enable this option if your code calls functions that might return a different value each time.
-It also ignores other expressions with side effects, such as `await` and `new`.
+Enable this option to ignore expressions with side effects, such as function calls, `await`, and `new`, which might give a different value each time.
 
-Examples of code for this rule with `{ ignoreFunctionCalls: true }`:
+Examples of code for this rule with `{ ignoreSideEffects: true }`:
 
 <Tabs>
 <TabItem value="❌ Incorrect">
 
-```ts option='{ "ignoreFunctionCalls": true }'
-// Expressions without function calls are still reported.
-declare const array: string[];
+```ts option='{ "ignoreSideEffects": true }'
+declare const getArray: () => string[];
+const array = getArray();
 array[array.length - 1];
+
+declare const promise: Promise<string[]>;
+const resolved = await promise;
+resolved[resolved.length - 1];
 ```
 
 </TabItem>
 <TabItem value="✅ Correct">
 
-```ts option='{ "ignoreFunctionCalls": true }'
+```ts option='{ "ignoreSideEffects": true }'
 declare const getArray: () => string[];
 getArray()[getArray().length - 1];
+
+declare const promise: Promise<string[]>;
+(await promise)[(await promise).length - 1];
 ```
 
 </TabItem>

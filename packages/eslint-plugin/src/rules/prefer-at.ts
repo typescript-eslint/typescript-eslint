@@ -45,7 +45,7 @@ export type MessageIds = 'preferAt' | 'useAt';
 
 export type Options = [
   {
-    ignoreFunctionCalls?: boolean;
+    ignoreSideEffects?: boolean;
   },
 ];
 
@@ -69,10 +69,10 @@ export default createRule<Options, MessageIds>({
         type: 'object',
         additionalProperties: false,
         properties: {
-          ignoreFunctionCalls: {
+          ignoreSideEffects: {
             type: 'boolean',
             description:
-              'Whether to ignore values that come from function calls, which might differ between calls.',
+              'Whether to ignore expressions with side effects, such as function calls, which might give a different value each time.',
           },
         },
       },
@@ -82,11 +82,11 @@ export default createRule<Options, MessageIds>({
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [
     {
-      ignoreFunctionCalls: false,
+      ignoreSideEffects: false,
     },
   ],
 
-  create(context, [{ ignoreFunctionCalls }]) {
+  create(context, [{ ignoreSideEffects }]) {
     const { sourceCode } = context;
     const services = getParserServices(context);
     const checker = services.program.getTypeChecker();
@@ -218,7 +218,7 @@ export default createRule<Options, MessageIds>({
           getPropertyName(lengthAccess, sourceCode.getScope(node)) !==
             'length' ||
           !isSameValue(object, lengthAccess.object) ||
-          (ignoreFunctionCalls && hasSideEffect(object, sourceCode)) ||
+          (ignoreSideEffects && hasSideEffect(object, sourceCode)) ||
           isAssignee(node) ||
           !canBePositiveInteger(property.right) ||
           !isBuiltinWithAt(object)

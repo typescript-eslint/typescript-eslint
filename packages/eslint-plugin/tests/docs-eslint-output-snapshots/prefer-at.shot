@@ -35,15 +35,23 @@ array[0];
 array[array.length - 1] = 'new value';
 
 Incorrect
-Options: { "ignoreFunctionCalls": true }
+Options: { "ignoreSideEffects": true }
 
-// Expressions without function calls are still reported.
-declare const array: string[];
+declare const getArray: () => string[];
+const array = getArray();
 array[array.length - 1];
 ~~~~~~~~~~~~~~~~~~~~~~~ Prefer using `.at()` with a negative index over subtracting from `.length`.
 
+declare const promise: Promise<string[]>;
+const resolved = await promise;
+resolved[resolved.length - 1];
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ Prefer using `.at()` with a negative index over subtracting from `.length`.
+
 Correct
-Options: { "ignoreFunctionCalls": true }
+Options: { "ignoreSideEffects": true }
 
 declare const getArray: () => string[];
 getArray()[getArray().length - 1];
+
+declare const promise: Promise<string[]>;
+(await promise)[(await promise).length - 1];

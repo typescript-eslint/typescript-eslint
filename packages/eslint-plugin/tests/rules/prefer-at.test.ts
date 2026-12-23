@@ -140,14 +140,14 @@ array[array.length - 1];
 declare const getArray: () => string[];
 getArray()[getArray().length - 1];
       `,
-      options: [{ ignoreFunctionCalls: true }],
+      options: [{ ignoreSideEffects: true }],
     },
     {
       code: `
 declare const promise: Promise<string[]>;
 (await promise)[(await promise).length - 1];
       `,
-      options: [{ ignoreFunctionCalls: true }],
+      options: [{ ignoreSideEffects: true }],
     },
     `
 declare const lists: string[][];
@@ -1446,7 +1446,7 @@ array.at(-1);
           ],
         },
       ],
-      options: [{ ignoreFunctionCalls: true }],
+      options: [{ ignoreSideEffects: true }],
     },
   ],
 });

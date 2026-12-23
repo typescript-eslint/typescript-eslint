@@ -5,8 +5,8 @@
   {
     "additionalProperties": false,
     "properties": {
-      "ignoreFunctionCalls": {
-        "description": "Whether to ignore values that come from function calls, which might differ between calls.",
+      "ignoreSideEffects": {
+        "description": "Whether to ignore expressions with side effects, such as function calls, which might give a different value each time.",
         "type": "boolean"
       }
     },
@@ -19,7 +19,7 @@
 
 type Options = [
   {
-    /** Whether to ignore values that come from function calls, which might differ between calls. */
-    ignoreFunctionCalls?: boolean;
+    /** Whether to ignore expressions with side effects, such as function calls, which might give a different value each time. */
+    ignoreSideEffects?: boolean;
   },
 ];
