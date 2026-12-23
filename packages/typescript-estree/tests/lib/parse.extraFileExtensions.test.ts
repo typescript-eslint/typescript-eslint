@@ -99,6 +99,12 @@ describe('extraFileExtensions', () => {
       );
     });
 
+    it('keeps global variables from TypeScript files with uppercase extensions available', () => {
+      expect(
+        getTypeOfLastVariable('one.vue', 'const used = upperGlobal;'),
+      ).toBe('{ a: number; }');
+    });
+
     it('keeps JSON imports typed when their extension is included', () => {
       expect(
         getTypeOfLastVariable(

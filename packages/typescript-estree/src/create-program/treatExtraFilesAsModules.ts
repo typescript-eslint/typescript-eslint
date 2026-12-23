@@ -18,7 +18,7 @@ function treatExtraFileAsModule<Options extends SourceFileOptions | undefined>(
 ): Options | ts.CreateSourceFileOptions {
   if (
     typeof options !== 'object' ||
-    DEFAULT_EXTRA_FILE_EXTENSIONS.has(path.extname(fileName))
+    DEFAULT_EXTRA_FILE_EXTENSIONS.has(path.extname(fileName).toLowerCase())
   ) {
     return options;
   }

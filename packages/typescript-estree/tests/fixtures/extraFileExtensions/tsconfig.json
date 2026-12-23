@@ -8,5 +8,6 @@
     "target": "es2022",
     "types": []
   },
+  "files": ["AMBIENT.D.TS"],
   "include": ["*"]
 }
