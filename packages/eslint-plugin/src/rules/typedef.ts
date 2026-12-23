@@ -172,7 +172,10 @@ export default createRule<Options, MessageIds>({
             break;
         }
 
-        if (!annotationNode.typeAnnotation) {
+        if (
+          !('typeAnnotation' in annotationNode) ||
+          !annotationNode.typeAnnotation
+        ) {
           report(param, getNodeName(param));
         }
       }

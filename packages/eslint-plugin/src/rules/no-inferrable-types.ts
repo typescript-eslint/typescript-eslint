@@ -228,6 +228,7 @@ export default createRule<Options, MessageIds>({
         *fix(fixer) {
           if (
             (node.type === AST_NODE_TYPES.AssignmentPattern &&
+              'optional' in node.left &&
               node.left.optional) ||
             (node.type === AST_NODE_TYPES.PropertyDefinition && node.definite)
           ) {
@@ -265,7 +266,13 @@ export default createRule<Options, MessageIds>({
         }
 
         if (param.type === AST_NODE_TYPES.AssignmentPattern) {
-          reportInferrableType(param, param.left.typeAnnotation, param.right);
+          if (
+            param.left.type === AST_NODE_TYPES.Identifier ||
+            param.left.type === AST_NODE_TYPES.ArrayPattern ||
+            param.left.type === AST_NODE_TYPES.ObjectPattern
+          ) {
+            reportInferrableType(param, param.left.typeAnnotation, param.right);
+          }
         }
       });
     }

@@ -242,6 +242,8 @@ export default createRule<[], MessageIds>({
             ],
           };
         }
+        default:
+          return undefined;
       }
     }
 

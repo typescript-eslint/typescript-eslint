@@ -322,7 +322,9 @@ export class Referencer extends Visitor {
   ): void {
     switch (node.type) {
       case AST_NODE_TYPES.AssignmentPattern:
-        this.visitType(node.left.typeAnnotation);
+        if ('typeAnnotation' in node.left) {
+          this.visitType(node.left.typeAnnotation);
+        }
         break;
       case AST_NODE_TYPES.TSParameterProperty:
         this.visitFunctionParameterTypeAnnotation(node.parameter);

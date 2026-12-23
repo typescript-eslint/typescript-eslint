@@ -75,7 +75,14 @@ export default createRule<Options, MessageIds>({
             case AST_NODE_TYPES.AccessorProperty:
               return [node, node.value];
             case AST_NODE_TYPES.AssignmentPattern:
-              return [node.left, node.right];
+              if (
+                node.left.type === AST_NODE_TYPES.Identifier ||
+                node.left.type === AST_NODE_TYPES.ArrayPattern ||
+                node.left.type === AST_NODE_TYPES.ObjectPattern
+              ) {
+                return [node.left, node.right];
+              }
+              throw new Error('Unhandled AssignmentPattern left type');
             default:
               throw new Error(
                 `Unhandled node type: ${(node as { type: string }).type}`,
