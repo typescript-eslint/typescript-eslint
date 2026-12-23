@@ -477,7 +477,7 @@ export default createRule<Options, MessageIds>({
       sig: SignatureDefinition,
       isTypeParameter: IsTypeParameter,
     ): boolean {
-      return sig.params.some((p: TSESTree.Parameter) =>
+      return sig.params.some(p =>
         typeContainsTypeParameter(
           isTSParameterProperty(p)
             ? p.parameter.typeAnnotation

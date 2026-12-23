@@ -14,6 +14,7 @@ import type { TSESTreeOptions } from '../parser-options';
 import type { MutableParseSettings } from './index';
 
 import { ensureAbsolutePath } from '../create-program/shared';
+import { treatExtraFilesAsModulesInProjectService } from '../create-program/treatExtraFilesAsModules';
 import { validateDefaultProjectForFilesGlob } from '../create-program/validateDefaultProjectForFilesGlob';
 import { isSourceFile } from '../source-files';
 import { typescriptVersionIsAtLeast } from '../version-check';
@@ -414,10 +415,10 @@ function populateProjectService(
 
   validateDefaultProjectForFilesGlob(options.allowDefaultProject);
 
-  TSSERVER_PROJECT_SERVICE ??= createProjectService({
-    options,
-    ...settings,
-  });
+  if (!TSSERVER_PROJECT_SERVICE) {
+    TSSERVER_PROJECT_SERVICE = createProjectService({ options, ...settings });
+    treatExtraFilesAsModulesInProjectService(TSSERVER_PROJECT_SERVICE.service);
+  }
 
   return TSSERVER_PROJECT_SERVICE;
 }
