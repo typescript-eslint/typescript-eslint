@@ -346,27 +346,16 @@ export default createRule<Options, MessageIds>({
         return false;
       }
 
-      // Parameters such as `this: unknown` allow for being called unbound
       const thisType = getThisParameterType(
         checker,
         services.esTreeNodeToTSNodeMap.get(node),
       );
-      return (
-        !thisType ||
-        !tsutils
-          .unionConstituents(thisType)
-          .some(part =>
-            tsutils.isTypeFlagSet(
-              part,
-              ts.TypeFlags.Undefined | ts.TypeFlags.Unknown | ts.TypeFlags.Void,
-            ),
-          )
-      );
+      return !thisType || !allowsUndefined(thisType);
     }
 
     /**
-     * Whether a member is a function-typed property or declared with
-     * `this: void`, and so may be separated from its object.
+     * Whether a member is a function-typed property or declared with a `this`
+     * such as `this: void`, and so may be separated from its object.
      */
     function canBeCalledUnbound(symbol: ts.Symbol, location: ts.Node): boolean {
       const declarations = symbol.getDeclarations() ?? [];
@@ -377,25 +366,26 @@ export default createRule<Options, MessageIds>({
             checker,
             getDeclaredMethod(declaration),
           );
-          return thisType && isVoidLike(thisType);
+          return thisType && allowsUndefined(thisType);
         })
       ) {
         return true;
       }
 
+      const type = checker.getTypeOfSymbolAtLocation(symbol, location);
+
       // Members of mapped types such as `Record<K, V>` have no declarations
-      if (declarations.length && !declarations.some(isNonMethodProperty)) {
-        return false;
-      }
+      return (
+        (!declarations.length ||
+          declarations.some(isNonMethodProperty) ||
+          (declarations.every(isMethod) && !isMethodType(type))) &&
+        isTypeCallableUnbound(type)
+      );
+    }
 
-      const signatures = tsutils
-        .unionConstituents(
-          checker.getNonNullableType(
-            checker.getTypeOfSymbolAtLocation(symbol, location),
-          ),
-        )
-        .flatMap(part => part.getCallSignatures());
-
+    /** Whether all of a type's call signatures may be called without a `this`. */
+    function isTypeCallableUnbound(type: ts.Type): boolean {
+      const signatures = getCallSignatures(type);
       return (
         signatures.length > 0 &&
         signatures.every(signature => {
@@ -403,7 +393,7 @@ export default createRule<Options, MessageIds>({
             checker,
             signature.getDeclaration(),
           );
-          return !thisType || isVoidLike(thisType);
+          return !thisType || allowsUndefined(thisType);
         })
       );
     }
@@ -452,16 +442,6 @@ export default createRule<Options, MessageIds>({
       }
     }
 
-    /** Excludes dynamic names (`[getKey()]`), which all share one symbol name. */
-    function getNamedMemberSymbol(
-      name: ts.PropertyName | undefined,
-    ): ts.Symbol | undefined {
-      const symbol = name && checker.getSymbolAtLocation(name);
-      return symbol?.escapedName === ts.InternalSymbolName.Computed
-        ? undefined
-        : symbol;
-    }
-
     function reportImplementation(
       node: TSESTree.Node,
       symbol: ts.Symbol,
@@ -500,7 +480,8 @@ export default createRule<Options, MessageIds>({
       }
 
       const tsMember = services.esTreeNodeToTSNodeMap.get(member);
-      const memberSymbol = getNamedMemberSymbol(tsMember.name);
+      const memberSymbol =
+        tsMember.name && checker.getSymbolAtLocation(tsMember.name);
       if (!memberSymbol) {
         return;
       }
@@ -549,25 +530,31 @@ export default createRule<Options, MessageIds>({
       // An `init` property of an object literal (not a destructuring pattern)
       const tsProperty = services.esTreeNodeToTSNodeMap.get(property) as
         ts.MethodDeclaration | ts.PropertyAssignment;
-      const memberSymbol = getNamedMemberSymbol(tsProperty.name);
+      const memberSymbol = checker.getSymbolAtLocation(tsProperty.name);
       if (!memberSymbol) {
         return;
       }
+      const { escapedName } = memberSymbol;
 
       // The object may match any union constituent, so all of them must agree
       const candidates = tsutils
         .unionConstituents(contextualType)
         .flatMap(part => {
-          const symbol = tsutils.getPropertyOfType(
-            part,
-            memberSymbol.escapedName,
-          );
-          return symbol ? [{ type: part, symbol }] : [];
+          const symbol = tsutils.getPropertyOfType(part, escapedName);
+          if (symbol) {
+            return [
+              { type: part, unbound: canBeCalledUnbound(symbol, tsProperty) },
+            ];
+          }
+
+          const indexType = isInternalSymbolName(escapedName)
+            ? undefined
+            : checker.getIndexTypeOfType(part, ts.IndexKind.String);
+          return indexType
+            ? [{ type: part, unbound: isTypeCallableUnbound(indexType) }]
+            : [];
         });
-      if (
-        candidates.length &&
-        candidates.every(({ symbol }) => canBeCalledUnbound(symbol, tsProperty))
-      ) {
+      if (candidates.length && candidates.every(({ unbound }) => unbound)) {
         reportImplementation(property.key, memberSymbol, candidates[0].type);
       }
     }
@@ -858,12 +845,44 @@ function getThisParameterType(
     : undefined;
 }
 
-function isVoidLike(type: ts.Type): boolean {
+/** Whether a `this` parameter type, such as `unknown` or `void`, allows for being called unbound. */
+function allowsUndefined(thisType: ts.Type): boolean {
+  return tsutils
+    .unionConstituents(thisType)
+    .some(part =>
+      tsutils.isTypeFlagSet(
+        part,
+        ts.TypeFlags.Undefined | ts.TypeFlags.Unknown | ts.TypeFlags.Void,
+      ),
+    );
+}
+
+function getCallSignatures(type: ts.Type): ts.Signature[] {
   return tsutils
     .unionConstituents(type)
-    .every(part =>
-      tsutils.isTypeFlagSet(part, ts.TypeFlags.Undefined | ts.TypeFlags.Void),
-    );
+    .flatMap(part => [...part.getCallSignatures()]);
+}
+
+function isMethod(node: ts.Node): boolean {
+  return ts.isMethodDeclaration(node) || ts.isMethodSignature(node);
+}
+
+/**
+ * Whether a type comes from a method, rather than a function type. Mapped types
+ * may change a method to a function property while keeping its declarations.
+ */
+function isMethodType(type: ts.Type): boolean {
+  return getCallSignatures(type).every(signature =>
+    isMethod(signature.getDeclaration()),
+  );
+}
+
+/**
+ * Whether a name is for a symbol key (`__@iterator@12`) or a dynamic key
+ * (`__computed`). Written names that start with `__` are escaped to `___`.
+ */
+function isInternalSymbolName(name: ts.__String): boolean {
+  return /^__[^_]/.test(name as string);
 }
 
 function isNonMethodProperty(declaration: ts.Declaration): boolean {
