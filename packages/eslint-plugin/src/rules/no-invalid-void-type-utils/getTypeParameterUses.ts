@@ -23,7 +23,8 @@ export interface TypeParameterUses {
   readonly meaningful: boolean;
   /**
    * The type parameters it is passed on to, as a type argument or a type
-   * parameter default. `undefined` stands for one that can't be resolved.
+   * parameter default. `undefined` stands for one that can't be resolved, or
+   * for types left unexpanded.
    */
   readonly passedTo: ReadonlySet<ts.Symbol | undefined>;
   /** Whether it is the type of a `this` parameter. */
@@ -46,10 +47,9 @@ interface PassedOn {
 }
 
 /**
- * How many types from one declaration `visitType` expands for a type
- * parameter before it assumes `void` is meaningful: enough for a declaration
- * instantiated dozens of times, few enough that types which expand without
- * end take little time and stack.
+ * How many types from one declaration `visitNestedTypes` expands for a type
+ * parameter: enough for a declaration instantiated dozens of times, few enough
+ * that types which expand without end take little time.
  */
 const expansionsPerDeclaration = 50;
 
@@ -80,7 +80,7 @@ export function getTypeParameterUses(
   // it waits until the syntax of every declaration turns out not to be enough.
   const inferredReturnTypes: ts.SignatureDeclaration[] = [];
   const passedOnPositions = new Map<ts.Symbol | undefined, PassedOn>();
-  // The types from each declaration that `visitType` has expanded.
+  // The types from each declaration that `visitNestedTypes` has expanded.
   const expanded = new Map<ts.Symbol | ts.Type, Set<ts.Type>>();
 
   /** Records a use, and returns whether to stop looking. */
@@ -332,22 +332,48 @@ export function getTypeParameterUses(
     return node.typeParameters?.some(child => visit(child, 'other')) ?? false;
   }
 
+  /**
+   * Looks for the type parameter in the return type the checker inferred for a
+   * function, the way `visit` does in a type node. The types to visit wait in a
+   * queue, as they can be nested deeper than recursion can go.
+   */
   function visitInferredReturnType(node: ts.SignatureDeclaration): boolean {
+    const queue: [ts.Type, Position][] = [];
+    // The checker reuses types such as `T | null`, which can be used in a
+    // parameter and in a return type alike, so each position is visited.
+    const visited = new Map<ts.Type, Set<Position>>();
+
+    function enqueue(type: ts.Type, position: Position): void {
+      let positions = visited.get(type);
+      if (!positions) {
+        positions = new Set();
+        visited.set(type, positions);
+      }
+      if (!positions.has(position)) {
+        positions.add(position);
+        queue.push([type, position]);
+      }
+    }
+
     const signature = checker.getSignatureFromDeclaration(node);
-    return (
-      signature != null &&
-      visitType(
-        checker.getReturnTypeOfSignature(signature),
-        'return',
-        new Map(),
-      )
-    );
+    if (signature) {
+      enqueue(checker.getReturnTypeOfSignature(signature), 'return');
+    }
+
+    for (const [type, position] of queue) {
+      if (type !== typeParameterType) {
+        visitNestedTypes(type, position, enqueue);
+      } else if (use(position)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
    * Gets the position of a type passed on to a type parameter in an inferred
-   * type: one for each type parameter, so that `visitType` can tell them
-   * apart.
+   * type: one for each type parameter, so that `visitInferredReturnType` can
+   * tell them apart.
    */
   function passedOnTo(typeParameter: ts.Symbol | undefined): PassedOn {
     let position = passedOnPositions.get(typeParameter);
@@ -358,40 +384,26 @@ export function getTypeParameterUses(
     return position;
   }
 
-  /**
-   * Looks for the type parameter in a type the checker inferred, the way
-   * `visit` does in a type node.
-   */
-  function visitType(
+  /** Visits the types that a type the checker inferred is made up of. */
+  function visitNestedTypes(
     type: ts.Type,
     position: Position,
-    visited: Map<ts.Type, Set<Position>>,
-  ): boolean {
-    if (type === typeParameterType) {
-      return use(position);
-    }
-
-    // The checker reuses types such as `T | null`, which can be used in a
-    // parameter and in a return type alike, so each position is visited.
-    let positions = visited.get(type);
-    if (!positions) {
-      positions = new Set();
-      visited.set(type, positions);
-    } else if (positions.has(position)) {
-      return false;
-    }
-    positions.add(position);
-
+    visitNested: (type: ts.Type, position: Position) => void,
+  ): void {
     const nested = position === 'return' ? 'return' : 'other';
 
     if (tsutils.isUnionType(type)) {
-      return type.types.some(part => visitType(part, position, visited));
+      for (const part of type.types) {
+        visitNested(part, position);
+      }
+      return;
     }
 
     if (tsutils.isIntersectionType(type)) {
-      return type.types.some(part =>
-        visitType(part, inIntersection(position), visited),
-      );
+      for (const part of type.types) {
+        visitNested(part, inIntersection(position));
+      }
+      return;
     }
 
     const aliasDeclaration = type.aliasSymbol
@@ -399,85 +411,82 @@ export function getTypeParameterUses(
       ?.find(isTypeAliasDeclarationLike);
     if (aliasDeclaration && type.aliasTypeArguments) {
       const typeParameters = getDeclaredTypeParameters(aliasDeclaration);
-      return type.aliasTypeArguments.some((typeArgument, index) =>
-        visitType(
+      for (const [index, typeArgument] of type.aliasTypeArguments.entries()) {
+        visitNested(
           typeArgument,
           position === 'return'
             ? nested
             : passedOnTo(getSymbolOfTypeParameter(typeParameters?.[index])),
-          visited,
-        ),
-      );
+        );
+      }
+      return;
     }
 
     if (!tsutils.isObjectType(type)) {
-      return false;
+      return;
     }
 
     if (checker.isArrayType(type) || checker.isTupleType(type)) {
-      return checker
-        .getTypeArguments(type)
-        .some(element => visitType(element, 'element', visited));
+      for (const element of checker.getTypeArguments(type)) {
+        visitNested(element, 'element');
+      }
+      return;
     }
 
     if (tsutils.isTypeReference(type)) {
       const typeArguments = checker.getTypeArguments(type);
-      return (type.target.typeParameters ?? []).some((target, index) =>
-        visitType(
+      for (const [index, target] of (
+        type.target.typeParameters ?? []
+      ).entries()) {
+        visitNested(
           typeArguments[index],
           position === 'return' ? nested : passedOnTo(target.getSymbol()),
-          visited,
-        ),
-      );
+        );
+      }
+      return;
     }
 
     // Instantiating a generic type can make new types without end, which
     // `visited` can't tell apart: the property types of
     // `{ inner: ReturnType<typeof nest<[X]>> }` for `nest<X>`, for one. Past
-    // a number of types from one declaration, rather than expand more and
-    // report what wasn't checked, this assumes `void` is meaningful. Counting
-    // types, not how deeply they are nested, gives the same result whatever
-    // order they are visited in.
+    // a number of types from one declaration, how the others use the type
+    // parameter is unknown, as it is for a type parameter that can't be
+    // resolved. Counting types, not how deeply they are nested, gives the same
+    // result whatever order they are visited in.
     const declaration = type.getSymbol() ?? type;
     let types = expanded.get(declaration);
     if (!types) {
       types = new Set();
       expanded.set(declaration, types);
     }
-    types.add(type);
-    if (types.size > expansionsPerDeclaration) {
-      meaningful = true;
-      return true;
+    if (types.size === expansionsPerDeclaration && !types.has(type)) {
+      passedTo.add(undefined);
+      return;
     }
+    types.add(type);
 
     for (const signature of [
       ...type.getCallSignatures(),
       ...type.getConstructSignatures(),
     ]) {
+      visitNested(signature.getReturnType(), 'return');
+
       const parameters = signature.getParameters();
       const lastRequired = findLastIndex(
         parameters,
         parameter => !isOptionalParameterSymbol(parameter),
       );
-      if (
-        visitType(signature.getReturnType(), 'return', visited) ||
-        parameters.some((parameter, index) =>
-          visitType(
-            checker.getTypeOfSymbol(parameter),
-            index === lastRequired ? 'parameter' : 'other',
-            visited,
-          ),
-        )
-      ) {
-        return true;
+      for (const [index, parameter] of parameters.entries()) {
+        visitNested(
+          checker.getTypeOfSymbol(parameter),
+          index === lastRequired ? 'parameter' : 'other',
+        );
       }
     }
 
-    return type
-      .getProperties()
-      .some(property =>
-        visitType(checker.getTypeOfSymbol(property), nested, visited),
-      );
+    for (const property of type.getProperties()) {
+      visitNested(checker.getTypeOfSymbol(property), nested);
+    }
   }
 
   /**

@@ -741,7 +741,51 @@ class Store<T> {
 type VoidStore = Store<void>;
     `,
 
+    `
+class Store<T> {
+  value!: T;
+  get = async () => this.value;
+}
+type VoidStore = Store<void>;
+    `,
     // A type is checked in every position it is used in.
+    `
+type Maybe<V> = V | null;
+class Pair<T> {
+  make() {
+    return {
+      set(value: Maybe<T>, label: string): void {},
+      get(): Maybe<T> {
+        return null;
+      },
+    };
+  }
+}
+type VoidPair = Pair<void>;
+    `,
+    `
+class Pair<T> {
+  value!: T & object;
+  make() {
+    return {
+      set: (value: T & object, label: string): void => {},
+      get: (): T & object => this.value,
+    };
+  }
+}
+type VoidPair = Pair<void>;
+    `,
+    `
+class Pair<T> {
+  make() {
+    return {
+      first(value: T | null, label: string): void {},
+      last(label: string, value: T | null): void {},
+    };
+  }
+}
+type VoidPair = Pair<void>;
+    `,
     `
 class Pair<T> {
   make() {
@@ -1932,6 +1976,61 @@ type VoidEmitter = Emitter<void>;
       ],
     },
 
+    {
+      code: `
+class Store<T> {
+  value!: T;
+  identity = <T,>(value: T): T => value;
+}
+type VoidStore = Store<void>;
+      `,
+      errors: [
+        {
+          column: 24,
+          endColumn: 28,
+          endLine: 6,
+          line: 6,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+class Store<T> {
+  value!: T;
+  get: () => unknown = (): T => this.value;
+}
+type VoidStore = Store<void>;
+      `,
+      errors: [
+        {
+          column: 24,
+          endColumn: 28,
+          endLine: 6,
+          line: 6,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+declare function count(get: () => unknown): number;
+class Store<T> {
+  value!: T;
+  size = count((): T => this.value);
+}
+type VoidStore = Store<void>;
+      `,
+      errors: [
+        {
+          column: 24,
+          endColumn: 28,
+          endLine: 7,
+          line: 7,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
     // A type is checked in every position it is used in.
     {
       code: `
@@ -2811,6 +2910,31 @@ class Holder<T> {
 }
 type VoidHolder = Holder<void>;
     `,
+    // Array types too count towards how deep this gets, but not as expansions.
+    `
+declare function nest<X>(value: X): {
+  inner: ReturnType<
+    typeof nest<[X]>
+  >[][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][];
+};
+class Holder<T> {
+  value!: T;
+  make() {
+    return nest(this.value);
+  }
+}
+type VoidHolder = Holder<void>;
+    `,
+    `
+declare function nest<X>(value: X): { inner: ReturnType<typeof nest<[X]>> };
+class Holder<T> {
+  value!: T;
+  make() {
+    return { deep: nest('value'), get: (): T => this.value };
+  }
+}
+type VoidHolder = Holder<void>;
+    `,
     `
 declare function wrap<X>(value: X): { inner: X };
 class Holder<T> {
@@ -3105,6 +3229,79 @@ type VoidHolder = Holder<void>;
           endColumn: 30,
           endLine: 10,
           line: 10,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    // Each level passes the one below on twice: 2 ** 30 paths to `T`
+    {
+      code: `
+interface Pair<A, B> {
+  set(first: A, second: B, label: string): void;
+}
+declare function twice<X>(value: X): Pair<X, X>;
+class Holder<T> {
+  value!: T;
+  make() {
+    const p5 = twice(twice(twice(twice(twice(this.value)))));
+    const p10 = twice(twice(twice(twice(twice(p5)))));
+    const p15 = twice(twice(twice(twice(twice(p10)))));
+    const p20 = twice(twice(twice(twice(twice(p15)))));
+    const p25 = twice(twice(twice(twice(twice(p20)))));
+    const p30 = twice(twice(twice(twice(twice(p25)))));
+    return (pair: typeof p30, label: string): void => {};
+  }
+}
+type VoidHolder = Holder<void>;
+      `,
+      errors: [
+        {
+          column: 26,
+          endColumn: 30,
+          endLine: 18,
+          line: 18,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    // An inferred type without a symbol: `{}`, for a truthy `unknown`
+    {
+      code: `
+class Box<T> {
+  value!: T;
+  parse(input: unknown) {
+    if (input) {
+      return input;
+    }
+    throw new Error();
+  }
+}
+type VoidBox = Box<void>;
+      `,
+      errors: [
+        {
+          column: 20,
+          endColumn: 24,
+          endLine: 11,
+          line: 11,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+interface Box<T> {
+  label;
+  value: T;
+}
+type VoidBox = Box<void>;
+      `,
+      errors: [
+        {
+          column: 20,
+          endColumn: 24,
+          endLine: 6,
+          line: 6,
           messageId: 'invalidVoidForTypeParameter',
         },
       ],

@@ -793,5 +793,30 @@ export declare namespace factory {
 export type StringBox = import('./file').factory.Box;
       `,
     },
+    {
+      code: `
+export interface Box<T = string> {
+  value: T;
+}
+export declare function make<T = number>(value?: T): T;
+export type MakeBox = typeof import('./file').make<Box<string>>;
+      `,
+      errors: [
+        {
+          column: 56,
+          endColumn: 62,
+          endLine: 6,
+          line: 6,
+          messageId: 'unnecessaryTypeParameter',
+        },
+      ],
+      output: `
+export interface Box<T = string> {
+  value: T;
+}
+export declare function make<T = number>(value?: T): T;
+export type MakeBox = typeof import('./file').make<Box>;
+      `,
+    },
   ],
 });
