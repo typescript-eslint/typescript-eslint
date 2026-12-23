@@ -1055,8 +1055,12 @@ export default createRule<Options, MessageId>({
         }
       }
 
+      const primitives = [...strings, ...numbers];
       if (
-        types.some(type => tsutils.isTypeFlagSet(type, ts.TypeFlags.EnumLike))
+        primitives.length &&
+        primitives.every(type =>
+          tsutils.isTypeFlagSet(type, ts.TypeFlags.EnumLike),
+        )
       ) {
         variantTypes.add('enum');
       }
