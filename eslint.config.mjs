@@ -554,10 +554,7 @@ export default defineConfig(
   {
     name: 'packages-without-typescript/no-typescript-imports',
     files: [
-      'packages/ast-spec/src/**/*.?(m|c)ts?(x)',
-      'packages/scope-manager/src/**/*.?(m|c)ts?(x)',
-      'packages/types/src/**/*.?(m|c)ts?(x)',
-      'packages/visitor-keys/src/**/*.?(m|c)ts?(x)',
+      'packages/{ast-spec,scope-manager,types,visitor-keys}/src/**/*.?(m|c)ts?(x)'
     ],
     rules: {
       '@typescript-eslint/no-restricted-imports': [
