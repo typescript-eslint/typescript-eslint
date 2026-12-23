@@ -1,8 +1,8 @@
 Incorrect
 
 declare const array: string[];
-declare const text: string;
 declare const offset: number;
+declare const text: string;
 
 array[array.length - 1];
 ~~~~~~~~~~~~~~~~~~~~~~~ Prefer using `.at()` with a negative index over subtracting from `.length`.
@@ -18,12 +18,15 @@ getArray()[getArray().length - 1];
 Correct
 
 declare const array: string[];
-declare const text: string;
 declare const offset: number;
+declare const text: string;
 
 array.at(-1);
 array.at(-offset);
 text.at(-1);
+
+declare const getArray: () => string[];
+getArray().at(-1);
 
 // Non-negative indices are allowed.
 array[0];
@@ -31,12 +34,10 @@ array[0];
 // .at() can't be assigned to.
 array[array.length - 1] = 'new value';
 
-declare const getArray: () => string[];
-getArray().at(-1);
-
 Incorrect
 Options: { "ignoreFunctionCalls": true }
 
+// Expressions without function calls are still reported.
 declare const array: string[];
 array[array.length - 1];
 ~~~~~~~~~~~~~~~~~~~~~~~ Prefer using `.at()` with a negative index over subtracting from `.length`.

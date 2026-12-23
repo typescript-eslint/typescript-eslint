@@ -17,7 +17,6 @@ import {
   isNumberLike,
   isOpeningBracketToken,
   isParenthesized,
-  isSameTokens,
   isStrongPrecedenceNode,
   nullThrows,
   NullThrowsReasons,
@@ -42,7 +41,7 @@ const builtinIndexedTypes = [
   'Uint8ClampedArray',
 ];
 
-export type MessageIds = 'preferAt' | 'preferAtSuggestion';
+export type MessageIds = 'preferAt' | 'useAt';
 
 export type Options = [
   {
@@ -63,7 +62,7 @@ export default createRule<Options, MessageIds>({
     messages: {
       preferAt:
         'Prefer using `.at()` with a negative index over subtracting from `.length`.',
-      preferAtSuggestion: 'Use `.at()` with a negative index instead.',
+      useAt: 'Use `.at()` with a negative index instead.',
     },
     schema: [
       {
@@ -131,6 +130,53 @@ export default createRule<Options, MessageIds>({
     }
 
     /**
+     * Gets a node's tokens, skipping non-null assertions and treating `?.`
+     * like `.`, so `a?.b`, `a!.b`, and `a.b` are seen as the same value.
+     * If an optional chain short-circuits, so does the `.at()` call.
+     */
+    function getComparableTokens(node: TSESTree.Node): string[] {
+      const tokens = sourceCode.getTokens(node);
+
+      return tokens.flatMap((token, i) => {
+        if (
+          token.value === '!' &&
+          sourceCode.getNodeByRangeIndex(token.range[0])?.type ===
+            AST_NODE_TYPES.TSNonNullExpression
+        ) {
+          return [];
+        }
+
+        if (token.value === '?.') {
+          const next = tokens[i + 1].value;
+          return next === '[' || next === '(' ? [] : ['Punctuator:.'];
+        }
+
+        return [`${token.type}:${token.value}`];
+      });
+    }
+
+    function isSameValue(node1: TSESTree.Node, node2: TSESTree.Node): boolean {
+      const tokens1 = getComparableTokens(node1);
+      const tokens2 = getComparableTokens(node2);
+
+      return (
+        tokens1.length === tokens2.length &&
+        tokens1.every((token, i) => token === tokens2[i])
+      );
+    }
+
+    /**
+     * Skips wrappers around the `.length` access, as in `a?.b.length` and
+     * `a.length!`.
+     */
+    function skipWrappers(node: TSESTree.Expression): TSESTree.Expression {
+      return node.type === AST_NODE_TYPES.ChainExpression ||
+        node.type === AST_NODE_TYPES.TSNonNullExpression
+        ? skipWrappers(node.expression)
+        : node;
+    }
+
+    /**
      * Whether adding a call to the node would end an enclosing `new` early:
      * `new array.at(-1)()` is parsed as `(new array.at(-1))()`.
      */
@@ -160,11 +206,18 @@ export default createRule<Options, MessageIds>({
 
         if (
           property.type !== AST_NODE_TYPES.BinaryExpression ||
-          property.operator !== '-' ||
-          property.left.type !== AST_NODE_TYPES.MemberExpression ||
-          getPropertyName(property.left, sourceCode.getScope(node)) !==
+          property.operator !== '-'
+        ) {
+          return;
+        }
+
+        const lengthAccess = skipWrappers(property.left);
+
+        if (
+          lengthAccess.type !== AST_NODE_TYPES.MemberExpression ||
+          getPropertyName(lengthAccess, sourceCode.getScope(node)) !==
             'length' ||
-          !isSameTokens(object, property.left.object, sourceCode) ||
+          !isSameValue(object, lengthAccess.object) ||
           (ignoreFunctionCalls && hasSideEffect(object, sourceCode)) ||
           isAssignee(node) ||
           !canBePositiveInteger(property.right) ||
@@ -178,7 +231,7 @@ export default createRule<Options, MessageIds>({
           messageId: 'preferAt',
           suggest: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               *fix(fixer) {
                 const openingBracket = nullThrows(
                   sourceCode.getTokenAfter(object, isOpeningBracketToken),

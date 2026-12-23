@@ -16,7 +16,7 @@ There are two common ways to get an element by its distance from the end of an a
 
 Using `.at()` is shorter and doesn't repeat the array.
 
-This rule reports on the first form when used on an array, tuple, string, or typed array.
+This rule reports on the first form when used on an array, tuple, or string.
 
 ## Examples
 
@@ -25,8 +25,8 @@ This rule reports on the first form when used on an array, tuple, string, or typ
 
 ```ts
 declare const array: string[];
-declare const text: string;
 declare const offset: number;
+declare const text: string;
 
 array[array.length - 1];
 array[array.length - offset];
@@ -41,21 +41,21 @@ getArray()[getArray().length - 1];
 
 ```ts
 declare const array: string[];
-declare const text: string;
 declare const offset: number;
+declare const text: string;
 
 array.at(-1);
 array.at(-offset);
 text.at(-1);
+
+declare const getArray: () => string[];
+getArray().at(-1);
 
 // Non-negative indices are allowed.
 array[0];
 
 // .at() can't be assigned to.
 array[array.length - 1] = 'new value';
-
-declare const getArray: () => string[];
-getArray().at(-1);
 ```
 
 </TabItem>
@@ -77,6 +77,7 @@ Examples of code for this rule with `{ ignoreFunctionCalls: true }`:
 <TabItem value="❌ Incorrect">
 
 ```ts option='{ "ignoreFunctionCalls": true }'
+// Expressions without function calls are still reported.
 declare const array: string[];
 array[array.length - 1];
 ```

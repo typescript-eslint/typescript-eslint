@@ -149,6 +149,11 @@ declare const promise: Promise<string[]>;
       `,
       options: [{ ignoreFunctionCalls: true }],
     },
+    `
+declare const lists: string[][];
+declare const flag: boolean;
+lists[+!flag][lists[+flag].length - 1];
+    `,
   ],
   invalid: [
     {
@@ -165,7 +170,7 @@ array[array.length - 1];
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const array: string[];
 array.at(-1);
@@ -189,7 +194,7 @@ array[array.length - 1];
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const array: readonly string[];
 array.at(-1);
@@ -213,7 +218,7 @@ tuple[tuple.length - 1];
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const tuple: [string, number];
 tuple.at(-1);
@@ -237,7 +242,7 @@ text[text.length - 1];
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const text: string;
 text.at(-1);
@@ -260,7 +265,7 @@ text.at(-1);
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 'abc'.at(-1);
       `,
@@ -283,7 +288,7 @@ text[text.length - 1];
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const text: String;
 text.at(-1);
@@ -307,7 +312,7 @@ bytes[bytes.length - 1];
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const bytes: Uint8Array;
 bytes.at(-1);
@@ -334,7 +339,7 @@ class Stack extends Array<string> {
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 class Stack extends Array<string> {
   peek() {
@@ -362,7 +367,7 @@ function last<T extends string | null>(value: T) {
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 function last<T extends string | null>(value: T) {
   return value!.at(-1);
@@ -387,7 +392,7 @@ value[value.length - 1];
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const value: string | string[] | [number];
 value.at(-1);
@@ -411,7 +416,7 @@ id[id.length - 1];
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const id: string & { __brand: 'id' };
 id.at(-1);
@@ -435,10 +440,158 @@ array?.[array.length - 1];
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const array: string[] | undefined;
 array?.at(-1);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const object: { items: string[] } | undefined;
+object?.items[object?.items.length - 1];
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 40,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferAt',
+          suggestions: [
+            {
+              messageId: 'useAt',
+              output: `
+declare const object: { items: string[] } | undefined;
+object?.items.at(-1);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const object: { items: string[] } | undefined;
+object?.items[object.items.length - 1];
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 39,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferAt',
+          suggestions: [
+            {
+              messageId: 'useAt',
+              output: `
+declare const object: { items: string[] } | undefined;
+object?.items.at(-1);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const array: string[] | undefined;
+array?.[array!.length - 1];
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 27,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferAt',
+          suggestions: [
+            {
+              messageId: 'useAt',
+              output: `
+declare const array: string[] | undefined;
+array?.at(-1);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const array: string[] | undefined;
+array![array.length! - 1];
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 26,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferAt',
+          suggestions: [
+            {
+              messageId: 'useAt',
+              output: `
+declare const array: string[] | undefined;
+array!.at(-1);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const array: string[][];
+for (const item of array[array.length - 1]) {
+}
+      `,
+      errors: [
+        {
+          column: 20,
+          endColumn: 43,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferAt',
+          suggestions: [
+            {
+              messageId: 'useAt',
+              output: `
+declare const array: string[][];
+for (const item of array.at(-1)) {
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const array: object[];
+for (const key in array[array.length - 1]) {
+}
+      `,
+      errors: [
+        {
+          column: 19,
+          endColumn: 42,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferAt',
+          suggestions: [
+            {
+              messageId: 'useAt',
+              output: `
+declare const array: object[];
+for (const key in array.at(-1)) {
+}
       `,
             },
           ],
@@ -459,7 +612,7 @@ object.a.b[object.a.b.length - 1];
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const object: { a: { b: string[] } };
 object.a.b.at(-1);
@@ -487,7 +640,7 @@ class Box {
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 class Box {
   #items: string[] = [];
@@ -515,7 +668,7 @@ declare const array: string[];
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const array: string[];
 (array).at(-1);
@@ -539,7 +692,7 @@ array[((array.length) - (1))];
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const array: string[];
 array.at(-1);
@@ -565,7 +718,7 @@ object
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const object: { items: string[] };
 object
@@ -591,7 +744,7 @@ array[/* a */ array /* b */.length - /* c */ 1 /* d */];
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const array: string[];
 array.at(/* a */ /* b */ /* c */ /* d */ -1);
@@ -618,7 +771,7 @@ array[
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const array: string[];
 array.at(// last
@@ -644,7 +797,7 @@ array[array.length - getOffset(/* a */)];
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const array: string[];
 declare const getOffset: () => number;
@@ -670,7 +823,7 @@ array[array[key] - 1];
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const array: string[];
 const key = 'length';
@@ -696,7 +849,7 @@ array[array.length - i];
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const array: string[];
 declare const i: number;
@@ -722,7 +875,7 @@ array[array.length - i];
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const array: string[];
 declare const i: 1 | 2;
@@ -750,7 +903,7 @@ array[array.length - Offset.One];
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 enum Offset {
   One = 1,
@@ -778,7 +931,7 @@ function nth<N extends number>(array: string[], n: N) {
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 function nth<N extends number>(array: string[], n: N) {
   return array.at(-n);
@@ -804,7 +957,7 @@ array[array.length - (i + 1)];
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const array: string[];
 declare const i: number;
@@ -830,7 +983,7 @@ array[array.length - -i];
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const array: string[];
 declare const i: number;
@@ -855,7 +1008,7 @@ const last: string = array[array.length - 1]!;
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const array: string[];
 const last: string = array.at(-1)!;
@@ -879,7 +1032,7 @@ array[array.length - 1].name = 'a';
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const array: { name: string }[];
 array.at(-1).name = 'a';
@@ -903,7 +1056,7 @@ array[array.length - 1]();
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const array: (() => void)[];
 array.at(-1)();
@@ -927,7 +1080,7 @@ declare const array: string[];
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const array: string[];
 ({ a: array.at(-1) });
@@ -952,7 +1105,7 @@ let a: string;
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const array: string[];
 let a: string;
@@ -977,7 +1130,7 @@ const { a = array[array.length - 1] } = { a: 'a' };
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const array: string[];
 const { a = array.at(-1) } = { a: 'a' };
@@ -1001,7 +1154,7 @@ new array[array.length - 1]();
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const array: (new () => object)[];
 new (array.at(-1))();
@@ -1025,7 +1178,7 @@ new array[array.length - 1]!();
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const array: (new () => object)[];
 new (array.at(-1))!();
@@ -1049,7 +1202,7 @@ new array[array.length - 1].Class();
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const array: { Class: new () => object }[];
 new (array.at(-1)).Class();
@@ -1073,7 +1226,7 @@ new array[array.length - 1]\`a\`();
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const array: ((text: TemplateStringsArray) => new () => object)[];
 new (array.at(-1))\`a\`();
@@ -1097,7 +1250,7 @@ new (array[array.length - 1])();
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const array: (new () => object)[];
 new (array.at(-1))();
@@ -1121,7 +1274,7 @@ new (array[array.length - 1].Class)();
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const array: { Class: new () => object }[];
 new (array.at(-1).Class)();
@@ -1146,7 +1299,7 @@ new registry[names[names.length - 1]]();
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const names: string[];
 declare const registry: Record<string, new () => object>;
@@ -1171,7 +1324,7 @@ new Set(array[array.length - 1]);
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const array: string[];
 new Set(array.at(-1));
@@ -1201,7 +1354,7 @@ export {};
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare global {
   interface Array<T> {
@@ -1236,7 +1389,7 @@ getArray('a')[getArray('a').length - 1];
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const getArray: (key: string) => string[];
 getArray('a').at(-1);
@@ -1260,7 +1413,7 @@ new (getClasses())[getClasses().length - 1]();
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const getClasses: () => (new () => object)[];
 new ((getClasses()).at(-1))();
@@ -1284,7 +1437,7 @@ array[array.length - 1];
           messageId: 'preferAt',
           suggestions: [
             {
-              messageId: 'preferAtSuggestion',
+              messageId: 'useAt',
               output: `
 declare const array: string[];
 array.at(-1);
