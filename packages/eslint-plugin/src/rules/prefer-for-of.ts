@@ -221,9 +221,9 @@ export default createRule({
           }
           const { property } = node;
           if (!node.computed) {
-            return property.type === AST_NODE_TYPES.PrivateIdentifier
-              ? `${object}.#${property.name}`
-              : `${object}[${JSON.stringify(property.name)}]`;
+            return node.property.type === AST_NODE_TYPES.PrivateIdentifier
+              ? `${object}.#${node.property.name}`
+              : `${object}[${JSON.stringify(node.property.name)}]`;
           }
           if (property.type === AST_NODE_TYPES.Literal) {
             return `${object}[${JSON.stringify(String(property.value))}]`;
