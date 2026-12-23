@@ -137,7 +137,7 @@ export function createCircularInferenceChecker(
         .map(variable => variable.name),
     );
 
-    for (const use of [declarator, ...uses]) {
+    for (const use of uses) {
       for (const node of [use, ...sourceCode.getAncestors(use)]) {
         for (const name of namesByNode.get(node) ?? []) {
           namesInferredFromVariable.add(name);

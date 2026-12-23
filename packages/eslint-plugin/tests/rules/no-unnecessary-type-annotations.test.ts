@@ -1350,6 +1350,25 @@ class Pages {
   count = () => [...this].length;
 }
     `,
+    `
+declare function create<T>(): T;
+declare const condition: boolean;
+const value: string = condition ? create() : 'a';
+    `,
+    `
+declare function create<T>(): T;
+declare const condition: boolean;
+const value: string = condition ? 'a' : create();
+    `,
+    `
+declare function create<T>(): T;
+declare const maybe: string | undefined;
+const value: string = maybe ?? create();
+    `,
+    `
+declare function create<T>(): T;
+const value: string = create() ?? 'a';
+    `,
   ],
 
   invalid: [
@@ -1433,6 +1452,69 @@ const value: string = create();
       output: `
 declare function create(): string;
 const value = create();
+      `,
+    },
+    {
+      code: `
+var count: number = 0;
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 18,
+          endLine: 2,
+          line: 2,
+          messageId: 'unnecessaryTypeAnnotation',
+        },
+      ],
+      output: `
+var count = 0;
+      `,
+    },
+    {
+      code: `
+function getValue(record: Record<string, number>, key: string) {
+  const value: number = record[key];
+  return value;
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 22,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryTypeAnnotation',
+        },
+      ],
+      output: `
+function getValue(record: Record<string, number>, key: string) {
+  const value = record[key];
+  return value;
+}
+      `,
+    },
+    {
+      code: `
+function countDown(count: number) {
+  const unused: number = countDown(count - 1);
+  return count;
+}
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 23,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryTypeAnnotation',
+        },
+      ],
+      output: `
+function countDown(count: number) {
+  const unused = countDown(count - 1);
+  return count;
+}
       `,
     },
     {

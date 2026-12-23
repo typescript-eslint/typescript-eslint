@@ -9,11 +9,11 @@ import TabItem from '@theme/TabItem';
 >
 > See **https://typescript-eslint.io/rules/no-unnecessary-type-annotations/** for documentation.
 
-TypeScript infers parameter and variable types from their default or initial values.
+TypeScript infers variable types from their initial values, and parameter types from how the function is used.
 Annotating them with the type TypeScript would infer anyway adds code to read and keep up to date, without making any types stricter.
 
 This rule checks for those unnecessary annotations.
-It reports any annotation when removing it wouldn't change any types or cause type errors.
+It reports annotations when removing them wouldn't change any types or cause type errors.
 
 ## Examples
 
@@ -118,7 +118,7 @@ This rule doesn't report them.
 TypeScript narrows types through a condition stored in a `const` only if the `const` has no annotation.
 Removing this annotation would narrow `input` to `string` inside the `if`:
 
-```ts
+```ts showPlaygroundButton
 declare const input: string | number;
 
 const isText: boolean = typeof input === 'string';
@@ -133,7 +133,7 @@ if (isText) {
 TypeScript requires [assertion functions](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-3-7.html#assertion-functions) to be called through names with explicit types.
 Removing this annotation would cause a type error on `check(value)`:
 
-```ts
+```ts showPlaygroundButton
 type Assert = (value: unknown) => asserts value;
 
 declare function createAssert(): Assert;
@@ -150,7 +150,7 @@ check(value);
 TypeScript can't infer a type that depends on itself.
 Removing this annotation would cause type errors, because the types of `next` and `countDown` would each depend on the other:
 
-```ts
+```ts showPlaygroundButton
 function countDown(n: number) {
   const next: number = n > 0 ? countDown(n - 1) : 0;
   return next;
@@ -212,7 +212,7 @@ If you prefer variables and parameters to have explicit types even when TypeScri
 
 This rule conflicts with [`typedef`](./typedef.mdx) options that require annotations on variables or parameters.
 
-[`no-inferrable-types`](./no-inferrable-types.mdx) overlaps with this rule for variables initialized to primitive values.
+[`no-inferrable-types`](./no-inferrable-types.mdx) overlaps with this rule for variables initialized to primitive values, and is planned to be deprecated in favor of this rule.
 It also reports class properties and parameters with default values, which this rule doesn't check.
 But it reports `const count: number = 0`, which this rule allows because the annotation changes the type from `0` to `number`.
 
@@ -222,6 +222,7 @@ But it reports `const count: number = 0`, which this rule allows because the ann
 - [`no-inferrable-types`](./no-inferrable-types.mdx)
 - [`no-unnecessary-type-arguments`](./no-unnecessary-type-arguments.mdx)
 - [`no-unnecessary-type-assertion`](./no-unnecessary-type-assertion.mdx)
+- [`typedef`](./typedef.mdx)
 
 ## Further Reading
 

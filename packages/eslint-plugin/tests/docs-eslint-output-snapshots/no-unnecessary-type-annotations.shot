@@ -70,3 +70,32 @@ const greet: Greet = user => `Hello, ${user.name}!`;
 
 // Nothing else says what `user` is, so the annotation is needed
 const getLength = (user: User) => user.name.length;
+
+
+
+declare const input: string | number;
+
+const isText: boolean = typeof input === 'string';
+
+if (isText) {
+  input; // string | number
+}
+
+
+
+type Assert = (value: unknown) => asserts value;
+
+declare function createAssert(): Assert;
+
+const check: Assert = createAssert();
+
+declare const value: string | undefined;
+
+check(value);
+
+
+
+function countDown(n: number) {
+  const next: number = n > 0 ? countDown(n - 1) : 0;
+  return next;
+}
