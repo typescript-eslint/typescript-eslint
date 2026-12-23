@@ -168,6 +168,7 @@ interface ParseAndGenerateServicesOptions extends ParseOptions {
   /**
    * When `project` is provided, this controls the non-standard file extensions which will be parsed.
    * It accepts an array of file extensions, each preceded by a `.`.
+   * Files with these extensions are treated as modules even if they don't have any imports or exports.
    *
    * NOTE: When used with {@link projectService}, full project reloads may occur.
    */
