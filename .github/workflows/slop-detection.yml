@@ -99,6 +99,6 @@ jobs:
           AUTHOR: ${{ github.event.pull_request.user.login }}
 
           LABEL: spam:fork-spike
-          MAX_FORKS: 20
+          MAX_FORKS: 6
           WINDOW_HOURS: 24
           HISTORY_DAYS: 90

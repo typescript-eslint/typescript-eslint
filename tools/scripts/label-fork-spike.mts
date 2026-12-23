@@ -6,7 +6,7 @@ const {
   AUTHOR = '',
   HISTORY_DAYS = '90',
   LABEL = 'spam:fork-spike',
-  MAX_FORKS = '20',
+  MAX_FORKS = '6',
   PR_NUMBER = '',
   REPO = '',
   WINDOW_HOURS = '24',
