@@ -14,7 +14,7 @@ import {
 import { typescriptVersionIsAtLeast } from '../../src/version-check';
 
 const { createProjectService, projectService } = vi.hoisted(() => {
-  const projectService = { service: true };
+  const projectService = { service: { documentRegistry: {} } };
   return {
     createProjectService: vi.fn(
       (_settings: CreateProjectServiceSettings) => projectService,
