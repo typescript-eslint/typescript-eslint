@@ -937,13 +937,6 @@ const partial: Partial<HasToString> = {};
 declare const value: object;
 const asserted = value as { toString(): string };
     `,
-    {
-      code: `
-declare const value: object;
-const satisfied = value satisfies { toString(): string };
-      `,
-      dependencyConstraints: { typescript: '4.9' },
-    },
     `
 interface List<T> extends Array<T> {}
 const list: List<object> = [{}];
@@ -1187,6 +1180,56 @@ const label = <Label text="text" />;
       `,
       filename: 'react.tsx',
     },
+    `
+interface Stringable {
+  toString(): string;
+}
+declare function accept<T extends Stringable>(value: T): void;
+declare const value: object;
+declare const stringable: Stringable;
+accept(value && stringable);
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+declare const stringable: Stringable;
+declare const value: object;
+const either = stringable || value;
+const nullish = stringable ?? value;
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+const asserted = { inner: value } as const as { inner: Stringable };
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+declare function accept(text: string, other: object): void;
+declare const values: [string, object];
+accept(...values);
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+declare function accept(value: Stringable, ...rest: Stringable[]): void;
+declare const values: [Stringable, ...object[]];
+// @ts-expect-error
+accept(...values);
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+declare function accept(text: string, ...rest: [Stringable]): void;
+declare const values: [string, object];
+accept(...values);
+    `,
   ],
   invalid: [
     {
@@ -4111,6 +4154,183 @@ const list: List<object> = value;
           endLine: 6,
           line: 6,
           messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+type Stringable =
+  { kind: 'a'; toString(): string } | { kind: 'b'; toString(): string };
+declare const value: { kind: 'a' | 'b' };
+const stringable: Stringable = value;
+      `,
+      errors: [
+        {
+          column: 32,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 37,
+          endLine: 5,
+          line: 5,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: object;
+const record: Record<'toString', () => string> = value;
+      `,
+      errors: [
+        {
+          column: 50,
+          data: {
+            certainty: 'will',
+            name: 'value',
+            type: 'Record<"toString", () => string>',
+          },
+          endColumn: 55,
+          endLine: 3,
+          line: 3,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare function accept(value: Stringable): void;
+declare const values: [object];
+accept(...values);
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { certainty: 'will', name: 'values', type: 'Stringable' },
+          endColumn: 17,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare function accept(text: string, value: Stringable): void;
+declare const values: [object];
+accept('text', ...values);
+      `,
+      errors: [
+        {
+          column: 19,
+          data: { certainty: 'will', name: 'values', type: 'Stringable' },
+          endColumn: 25,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare function accept(text: string, ...values: Stringable[]): void;
+declare const values: [string, string, object];
+accept(...values);
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { certainty: 'will', name: 'values', type: 'Stringable' },
+          endColumn: 17,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: object;
+const satisfied = value satisfies { toString(): string };
+      `,
+      dependencyConstraints: { typescript: '4.9' },
+      errors: [
+        {
+          column: 19,
+          data: {
+            certainty: 'will',
+            name: 'value',
+            type: '{ toString(): string; }',
+          },
+          endColumn: 24,
+          endLine: 3,
+          line: 3,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+const tuple: [Stringable] = [value];
+      `,
+      errors: [
+        {
+          column: 30,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 35,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const values: { a: string }[] | { b: string }[];
+const list: Stringable[] = values;
+      `,
+      errors: [
+        {
+          column: 28,
+          data: { certainty: 'will', name: 'values', type: 'Stringable[]' },
+          endColumn: 34,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+namespace Container {
+  export class Implemented implements Stringable {}
+}
+      `,
+      errors: [
+        {
+          column: 39,
+          data: { certainty: 'will', type: 'Stringable' },
+          endColumn: 49,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringImplements',
         },
       ],
     },

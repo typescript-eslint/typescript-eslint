@@ -34,6 +34,9 @@ export type MessageIds =
   | 'baseToString'
   | 'baseToStringAssignment'
   | 'baseToStringImplements';
+
+const stringificationMethodNames = ['toLocaleString', 'toString', 'valueOf'];
+
 const canHaveTypeParameters = (declaration: ts.Declaration) => {
   return (
     ts.isTypeAliasDeclaration(declaration) ||
@@ -363,7 +366,7 @@ export default createRule<Options, MessageIds>({
       // Failing that, we'll fall back to one that is.
       let foundFallbackOnObject = false;
 
-      for (const propertyName of ['toLocaleString', 'toString', 'valueOf']) {
+      for (const propertyName of stringificationMethodNames) {
         const candidate = checker.getPropertyOfType(type, propertyName);
         if (!candidate) {
           continue;
@@ -413,7 +416,7 @@ export default createRule<Options, MessageIds>({
         return false;
       }
 
-      return ['toLocaleString', 'toString', 'valueOf'].some(propertyName => {
+      return stringificationMethodNames.some(propertyName => {
         const property = checker.getPropertyOfType(type, propertyName);
         if (
           !property ||
@@ -424,7 +427,7 @@ export default createRule<Options, MessageIds>({
 
         const declarations = property.getDeclarations();
         return (
-          !!declarations?.length &&
+          !declarations?.length ||
           isDeclaredOutside(declarations, ['Array', 'Object', 'ReadonlyArray'])
         );
       });
@@ -451,13 +454,6 @@ export default createRule<Options, MessageIds>({
       }
 
       return undefined;
-    }
-
-    function isFixedLengthTuple(type: ts.Type) {
-      return (
-        checker.isTupleType(type) &&
-        !(type.target.combinedFlags & ts.ElementFlags.Variable)
-      );
     }
 
     function getWorstCertainty(certainties: Usefulness[]) {
@@ -525,16 +521,16 @@ export default createRule<Options, MessageIds>({
       }
 
       if (resolvedTarget.isUnion()) {
-        const certainties = resolvedTarget.types
-          .filter(part => checker.isTypeAssignableTo(resolvedSource, part))
-          .map(part =>
-            collectAssignmentCertainty(resolvedSource, part, visited),
-          );
+        const assignableParts = resolvedTarget.types.filter(part =>
+          checker.isTypeAssignableTo(resolvedSource, part),
+        );
+        const certainties = (
+          assignableParts.length ? assignableParts : resolvedTarget.types
+        ).map(part =>
+          collectAssignmentCertainty(resolvedSource, part, visited),
+        );
 
-        if (
-          certainties.length === 0 ||
-          certainties.includes(Usefulness.Always)
-        ) {
+        if (certainties.includes(Usefulness.Always)) {
           return Usefulness.Always;
         }
 
@@ -558,10 +554,7 @@ export default createRule<Options, MessageIds>({
         if (
           !sourceElementTypes ||
           (isTargetTuple &&
-            !(
-              isFixedLengthTuple(resolvedTarget) &&
-              isFixedLengthTuple(resolvedSource)
-            ))
+            resolvedTarget.target.combinedFlags & ts.ElementFlags.Variable)
         ) {
           return Usefulness.Always;
         }
@@ -618,6 +611,11 @@ export default createRule<Options, MessageIds>({
 
     type TargetTypeGetter = () => ts.Type | undefined;
 
+    type CallLikeExpression =
+      | TSESTree.CallExpression
+      | TSESTree.NewExpression
+      | TSESTree.TaggedTemplateExpression;
+
     const reportedAssignedValues = new Set<TSESTree.Node>();
 
     function isConstAssertion(
@@ -671,7 +669,7 @@ export default createRule<Options, MessageIds>({
           );
         case AST_NODE_TYPES.YieldExpression: {
           const functionNode = getParentFunctionNode(parent);
-          return !!functionNode?.async && functionNode.generator;
+          return !!functionNode?.async;
         }
         default:
           return false;
@@ -690,8 +688,9 @@ export default createRule<Options, MessageIds>({
     function checkAssignedValue(
       node: TSESTree.Expression,
       targetTypeGetters: TargetTypeGetter[],
+      sourceTypeOverride?: ts.Type,
     ): void {
-      let sourceType: ts.Type | undefined;
+      let sourceType = sourceTypeOverride;
 
       for (const getTargetType of targetTypeGetters) {
         const targetType = getTargetType();
@@ -787,7 +786,11 @@ export default createRule<Options, MessageIds>({
           checkParts(node.consequent, node.alternate);
           return;
         case AST_NODE_TYPES.LogicalExpression:
-          checkParts(node.left, node.right);
+          if (node.operator === '&&') {
+            checkParts(node.right);
+          } else {
+            checkParts(node.left, node.right);
+          }
           return;
         case AST_NODE_TYPES.SequenceExpression:
           checkParts(node.expressions[node.expressions.length - 1]);
@@ -812,12 +815,41 @@ export default createRule<Options, MessageIds>({
       ]);
     }
 
+    function getRestParameterIndex(parameters: ts.Symbol[]) {
+      const lastParameter = parameters.at(-1);
+      return lastParameter?.valueDeclaration &&
+        isRestParameterDeclaration(lastParameter.valueDeclaration)
+        ? parameters.length - 1
+        : parameters.length;
+    }
+
+    function getParameterTypeAt(
+      parameters: ts.Symbol[],
+      parameterIndex: number,
+      tsNode: ts.Node,
+    ) {
+      const restIndex = getRestParameterIndex(parameters);
+      if (parameterIndex < restIndex) {
+        return checker.getTypeOfSymbolAtLocation(
+          parameters[parameterIndex],
+          tsNode,
+        );
+      }
+      if (restIndex === parameters.length) {
+        return undefined;
+      }
+      const restType = checker.getTypeOfSymbolAtLocation(
+        parameters[restIndex],
+        tsNode,
+      );
+      return checker.isArrayType(restType)
+        ? restType.getNumberIndexType()
+        : undefined;
+    }
+
     // TypeScript contextually types generic arguments by their inferred type
     function getGenericParameterConstraints(
-      node:
-        | TSESTree.CallExpression
-        | TSESTree.NewExpression
-        | TSESTree.TaggedTemplateExpression,
+      node: CallLikeExpression,
       argumentCount: number,
       parameterOffset: number,
     ): (ts.Type | undefined)[] {
@@ -832,32 +864,12 @@ export default createRule<Options, MessageIds>({
       }
 
       const parameters = signature.getParameters();
-      const lastParameter = parameters.at(-1);
-      const restParameter =
-        lastParameter?.valueDeclaration &&
-        isRestParameterDeclaration(lastParameter.valueDeclaration)
-          ? lastParameter
-          : undefined;
-
       return Array.from({ length: argumentCount }, (_, index) => {
-        const parameterIndex = index + parameterOffset;
-        let parameterType: ts.Type | undefined;
-
-        if (restParameter && parameterIndex >= parameters.length - 1) {
-          const restType = checker.getTypeOfSymbolAtLocation(
-            restParameter,
-            tsNode,
-          );
-          parameterType = checker.isArrayType(restType)
-            ? restType.getNumberIndexType()
-            : undefined;
-        } else if (parameterIndex < parameters.length) {
-          parameterType = checker.getTypeOfSymbolAtLocation(
-            parameters[parameterIndex],
-            tsNode,
-          );
-        }
-
+        const parameterType = getParameterTypeAt(
+          parameters,
+          index + parameterOffset,
+          tsNode,
+        );
         return parameterType &&
           tsutils
             .unionConstituents(parameterType)
@@ -870,10 +882,7 @@ export default createRule<Options, MessageIds>({
     }
 
     function checkArguments(
-      node:
-        | TSESTree.CallExpression
-        | TSESTree.NewExpression
-        | TSESTree.TaggedTemplateExpression,
+      node: CallLikeExpression,
       args: readonly TSESTree.CallExpressionArgument[],
       parameterOffset = 0,
     ): void {
@@ -892,40 +901,77 @@ export default createRule<Options, MessageIds>({
 
       args.forEach((arg, index) => {
         if (arg.type === AST_NODE_TYPES.SpreadElement) {
-          checkAssignedValue(arg.argument, [
-            () => getRestParameterType(node, spreadIndex + parameterOffset),
-          ]);
+          checkSpreadArgument(
+            node,
+            arg,
+            spreadIndex + parameterOffset,
+            index === spreadIndex,
+          );
         } else {
           checkAssignmentSite(arg, [() => getConstraint(index)]);
         }
       });
     }
 
-    function getRestParameterType(
-      node:
-        | TSESTree.CallExpression
-        | TSESTree.NewExpression
-        | TSESTree.TaggedTemplateExpression,
+    function checkSpreadArgument(
+      node: CallLikeExpression,
+      spread: TSESTree.SpreadElement,
       firstSpreadParameterIndex: number,
+      isFirstSpread: boolean,
     ) {
       const tsNode = services.esTreeNodeToTSNodeMap.get(node);
       const parameters =
         checker.getResolvedSignature(tsNode)?.getParameters() ?? [];
-      const restParameter = parameters.at(-1);
+      const restIndex = getRestParameterIndex(parameters);
 
-      if (
-        !restParameter?.valueDeclaration ||
-        !isRestParameterDeclaration(restParameter.valueDeclaration) ||
-        firstSpreadParameterIndex < parameters.length - 1
-      ) {
-        return undefined;
+      if (firstSpreadParameterIndex >= restIndex) {
+        if (restIndex === parameters.length) {
+          return;
+        }
+        const restType = checker.getTypeOfSymbolAtLocation(
+          parameters[restIndex],
+          tsNode,
+        );
+        if (
+          firstSpreadParameterIndex === restIndex ||
+          !checker.isTupleType(restType)
+        ) {
+          checkAssignedValue(spread.argument, [() => restType]);
+        }
+        return;
       }
 
-      const restType = checker.getTypeOfSymbolAtLocation(restParameter, tsNode);
-      return firstSpreadParameterIndex === parameters.length - 1 ||
-        !checker.isTupleType(restType)
-        ? restType
-        : undefined;
+      if (!isFirstSpread) {
+        return;
+      }
+
+      const spreadType = resolveConstraint(
+        services.getTypeAtLocation(spread.argument),
+      );
+      if (!spreadType || !checker.isTupleType(spreadType)) {
+        return;
+      }
+
+      for (const [index, elementType] of checker
+        .getTypeArguments(spreadType)
+        .entries()) {
+        if (spreadType.target.elementFlags[index] & ts.ElementFlags.Variable) {
+          return;
+        }
+
+        checkAssignedValue(
+          spread.argument,
+          [
+            () =>
+              getParameterTypeAt(
+                parameters,
+                firstSpreadParameterIndex + index,
+                tsNode,
+              ),
+          ],
+          elementType,
+        );
+      }
     }
 
     function isArrayLikeContextualType(contextualType: ts.Type) {
@@ -1101,8 +1147,10 @@ export default createRule<Options, MessageIds>({
         checkAssignmentSite(node);
       },
       LogicalExpression(node): void {
-        checkAssignmentSite(node.left);
-        checkAssignmentSite(node.right);
+        if (services.getContextualType(node)) {
+          checkAssignmentSite(node.left);
+          checkAssignmentSite(node.right);
+        }
       },
       NewExpression(node): void {
         checkArguments(node, node.arguments);
@@ -1128,6 +1176,9 @@ export default createRule<Options, MessageIds>({
         for (const expression of node.expressions) {
           checkExpression(expression);
         }
+      },
+      TSSatisfiesExpression(node): void {
+        checkAssignmentSite(node.expression);
       },
       VariableDeclarator(node): void {
         if (node.init && node.id.typeAnnotation) {
