@@ -270,7 +270,7 @@ function createWatchProgram(
       ts.createAbstractBuilder(
         rootNames,
         options,
-        host && treatExtraFilesAsModulesInHost(host),
+        host && treatExtraFilesAsModulesInHost(host, options),
         ...rest,
       ),
     diagnosticReporter,

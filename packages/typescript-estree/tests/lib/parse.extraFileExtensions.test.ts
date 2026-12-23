@@ -143,4 +143,38 @@ describe('extraFileExtensions', () => {
       ['two.vue', true],
     ]);
   });
+
+  it.each([
+    ['project', { project: './tsconfig.json', projectService: false }],
+    ['projectService', { projectService: true }],
+  ] satisfies [string, TSESTreeOptions][])(
+    'keeps TypeScript module detection with %s when moduleDetection is legacy',
+    (_, projectOptions) => {
+      const legacyFixturesDir = path.join(
+        __dirname,
+        '..',
+        'fixtures',
+        'extraFileExtensionsLegacy',
+      );
+
+      const sourceFiles = parseAndGenerateServices('const props = { a: 1 };', {
+        ...projectOptions,
+        disallowAutomaticSingleRunInference: true,
+        extraFileExtensions: ['.vue'],
+        filePath: path.join(legacyFixturesDir, 'one.vue'),
+        tsconfigRootDir: legacyFixturesDir,
+      })
+        .services.program?.getSourceFiles()
+        .filter(sourceFile => sourceFile.fileName.endsWith('.vue'))
+        .map(sourceFile => [
+          path.basename(sourceFile.fileName),
+          !!sourceFile.externalModuleIndicator,
+        ]);
+
+      expect(sourceFiles).toStrictEqual([
+        ['one.vue', false],
+        ['two.vue', false],
+      ]);
+    },
+  );
 });
