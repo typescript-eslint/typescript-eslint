@@ -2,18 +2,22 @@ import type {
   Node as NativeNode,
   NodeArray as NativeNodeArray,
   SourceFile as NativeSourceFile,
+  SyntaxKind as NativeSyntaxKindEnum,
 } from '@typescript/native/ast';
 import type { Diagnostic as NativeDiagnostic } from '@typescript/native/sync';
 
-import {
-  isAsExpression,
-  isSatisfiesExpression,
-  NodeFlags as NativeNodeFlags,
-  SyntaxKind as NativeSyntaxKind,
-} from '@typescript/native/ast';
 import * as ts from 'typescript';
 
+import { getNativeModules } from './nativeModules';
 import { createFlagTranslations, translateFlags } from './translateFlags';
+
+const {
+  isAsExpression,
+  isSatisfiesExpression,
+  NodeFlags: NativeNodeFlags,
+  SyntaxKind: NativeSyntaxKind,
+} = getNativeModules().ast;
+type NativeSyntaxKind = NativeSyntaxKindEnum;
 
 export interface NativeNodeAdapter {
   releaseChildren(sourceFile: NativeSourceFile): void;
@@ -38,12 +42,18 @@ export function toClassicDiagnostic(
     messageText: diagnostic.messageChain?.length
       ? toMessageChain(diagnostic)
       : diagnostic.text,
-    relatedInformation: diagnostic.relatedInformation?.map(related =>
-      toClassicDiagnostic(related, getFile),
-    ),
-    reportsDeprecated: diagnostic.reportsDeprecated,
-    reportsUnnecessary: diagnostic.reportsUnnecessary,
-    source: diagnostic.source,
+    ...(diagnostic.relatedInformation && {
+      relatedInformation: diagnostic.relatedInformation.map(related =>
+        toClassicDiagnostic(related, getFile),
+      ),
+    }),
+    ...(diagnostic.reportsDeprecated != null && {
+      reportsDeprecated: diagnostic.reportsDeprecated,
+    }),
+    ...(diagnostic.reportsUnnecessary != null && {
+      reportsUnnecessary: diagnostic.reportsUnnecessary,
+    }),
+    ...(diagnostic.source != null && { source: diagnostic.source }),
     start: diagnostic.pos,
   };
 }
@@ -56,7 +66,9 @@ function toMessageChain(
     category: diagnostic.category,
     code: diagnostic.code,
     messageText: diagnostic.text,
-    next: diagnostic.messageChain?.map(toMessageChain),
+    ...(diagnostic.messageChain && {
+      next: diagnostic.messageChain.map(toMessageChain),
+    }),
   };
 }
 
@@ -76,7 +88,7 @@ nativeToClassicKind.set(
   ts.SyntaxKind.EndOfFileToken,
 );
 
-export function toNativeKind(kind: ts.SyntaxKind): NativeSyntaxKind {
+export function toNativeKind(kind: ts.SyntaxKind): NativeSyntaxKindEnum {
   const translated = classicToNativeKind.get(kind);
   if (translated != null) {
     return translated;
@@ -421,6 +433,12 @@ export function createNativeNodeAdapter({
         ? undefined
         : adapted;
     }
+
+    // Native keeps some node lists, such as `jsDoc`, in plain arrays.
+    if (Array.isArray(value) && value.every(isNativeNode)) {
+      return value.map(node => wrapNode(node));
+    }
+
     return value;
   }
 

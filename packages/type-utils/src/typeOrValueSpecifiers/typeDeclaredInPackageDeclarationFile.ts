@@ -2,6 +2,10 @@ import path from 'node:path';
 import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
+import type { Pattern } from './patternMatches';
+
+import { parsePattern, patternMatches } from './patternMatches';
+
 function findParentModuleDeclaration(
   node: ts.Node,
 ): ts.ModuleDeclaration | undefined {
@@ -24,13 +28,14 @@ function findParentModuleDeclaration(
 }
 
 function typeDeclaredInDeclareModule(
-  packageName: string,
+  packageName: Pattern,
   declarations: ts.Node[],
 ): boolean {
-  return declarations.some(
-    declaration =>
-      findParentModuleDeclaration(declaration)?.name.text === packageName,
-  );
+  return declarations.some(declaration => {
+    const moduleName = findParentModuleDeclaration(declaration)?.name.text;
+
+    return moduleName != null && patternMatches(packageName, moduleName);
+  });
 }
 
 function resolveExportedSymbol(
@@ -43,11 +48,13 @@ function resolveExportedSymbol(
 }
 
 function typeExportedFromDeclareModule(
-  packageName: string,
+  packageName: Pattern,
   symbol: ts.Symbol | undefined,
   program: ts.Program,
 ): boolean {
-  if (!symbol) {
+  // TODO: match regexes too, using `checker.getAmbientModules()`.
+  // tsgo added it only in >= 7.1.1-rc.
+  if (!symbol || typeof packageName !== 'string') {
     return false;
   }
 
@@ -96,7 +103,7 @@ function packageIdMatchesSpecifier(
 }
 
 function typeDeclaredInDeclarationFile(
-  packageName: string,
+  packageName: Pattern,
   declarationFiles: ts.SourceFile[],
   program: ts.Program,
 ): boolean {
@@ -111,10 +118,17 @@ function typeDeclaredInDeclarationFile(
       program.sourceFileToPackageName.get(declaration.path) ??
       resolvePackageIdName(declaration.fileName);
 
-    return (
-      packageIdName != null &&
-      packageIdMatchesSpecifier(packageIdName, packageName)
-    );
+    if (packageIdName == null) {
+      return false;
+    }
+
+    if (typeof packageName !== 'string') {
+      return getPackageNamesFromPath(packageIdName).some(name =>
+        patternMatches(packageName, name),
+      );
+    }
+
+    return packageIdMatchesSpecifier(packageIdName, packageName);
   });
 }
 
@@ -173,6 +187,31 @@ function getPackageName(directory: string): string | undefined {
   const config = result.config as { name?: unknown } | undefined;
 
   return typeof config?.name === 'string' ? config.name : undefined;
+}
+
+/**
+ * Gets the name of the package a file is in, so a regex can be tested against it.
+ * For an `@types` package, also gets the name of the package it adds types for.
+ *
+ * - `semver/classes/semver.d.ts` → `semver`
+ * - `@types/babel__code-frame/index.d.ts` → `@types/babel__code-frame`, `@babel/code-frame`
+ */
+function getPackageNamesFromPath(packageIdName: string): string[] {
+  const [scopeOrName, name] = packageIdName.split('/');
+
+  const packageName = scopeOrName.startsWith('@')
+    ? `${scopeOrName}/${name}`
+    : scopeOrName;
+
+  if (!packageName.startsWith('@types/')) {
+    return [packageName];
+  }
+
+  const typedPackageName = packageName
+    .slice('@types/'.length)
+    .replace(/^([^/]+)__/, '@$1/');
+
+  return [packageName, typedPackageName];
 }
 
 const packageExportSymbolsCache = new WeakMap<
@@ -332,22 +371,27 @@ function getPackageExportSymbols(
 }
 
 function typeReExportedFromPackage(
-  packageName: string,
+  packageName: Pattern,
   symbol: ts.Symbol | undefined,
   program: ts.Program,
 ): boolean {
+  // A regex can't be resolved to a package entry, so only strings are supported.
   return (
-    symbol != null && getPackageExportSymbols(packageName, program).has(symbol)
+    symbol != null &&
+    typeof packageName === 'string' &&
+    getPackageExportSymbols(packageName, program).has(symbol)
   );
 }
 
 export function typeDeclaredInPackageDeclarationFile(
-  packageName: string,
+  packageName: Pattern,
   symbol: ts.Symbol | undefined,
   declarations: ts.Node[],
   declarationFiles: ts.SourceFile[],
   program: ts.Program,
 ): boolean {
+  packageName = parsePattern(packageName);
+
   return (
     typeDeclaredInDeclareModule(packageName, declarations) ||
     typeDeclaredInDeclarationFile(packageName, declarationFiles, program) ||

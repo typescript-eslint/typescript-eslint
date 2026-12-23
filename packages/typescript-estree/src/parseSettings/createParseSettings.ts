@@ -9,10 +9,12 @@ import debug from 'debug';
 import path from 'node:path';
 import * as ts from 'typescript';
 
+import type { NativeBackendName } from '../nativeParserRegistry';
 import type { TSESTreeOptions } from '../parser-options';
 import type { MutableParseSettings } from './index';
 
 import { ensureAbsolutePath } from '../create-program/shared';
+import { treatExtraFilesAsModulesInProjectService } from '../create-program/treatExtraFilesAsModules';
 import { validateDefaultProjectForFilesGlob } from '../create-program/validateDefaultProjectForFilesGlob';
 import { isSourceFile } from '../source-files';
 import { typescriptVersionIsAtLeast } from '../version-check';
@@ -52,7 +54,8 @@ export function createParseSettings(
 ): MutableParseSettings {
   const codeFullText = enforceCodeString(code);
   const singleRun = inferSingleRun(tsestreeOptions);
-  const { backend, fallbackReason } = resolveBackend(tsestreeOptions);
+  const { backend, fallbackReason, runExternalCode } =
+    resolveBackend(tsestreeOptions);
 
   const tsconfigRootDir = (() => {
     if (tsestreeOptions.tsconfigRootDir == null) {
@@ -164,6 +167,7 @@ export function createParseSettings(
             tsconfigRootDir,
           })
         : undefined,
+    runExternalCode,
     setExternalModuleIndicator:
       tsestreeOptions.sourceType === 'module' ||
       (tsestreeOptions.sourceType == null && extension === ts.Extension.Mjs) ||
@@ -290,41 +294,58 @@ function findUnsupportedNativeOption(
   return unsupported.find(([, value]) => value)?.[0];
 }
 
+function toNativeBackendName(value: unknown): NativeBackendName | undefined {
+  return value === 'tsgo' || value === 'tsrs' ? value : undefined;
+}
+
 function resolveBackend(tsestreeOptions: Partial<TSESTreeOptions>) {
   const { projectService } = tsestreeOptions;
   const projectServiceOptions =
     projectService && typeof projectService === 'object' ? projectService : {};
-  const requested = projectServiceOptions.EXPERIMENTAL_backend === 'tsgo';
+  const backendOptions =
+    typeof projectServiceOptions.EXPERIMENTAL_backend === 'string'
+      ? { type: projectServiceOptions.EXPERIMENTAL_backend }
+      : projectServiceOptions.EXPERIMENTAL_backend;
+  const requested = toNativeBackendName(backendOptions?.type);
 
-  const viaEnvironment =
+  const fromEnvironment =
     !requested &&
-    process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsgo' &&
     projectService !== false &&
-    (projectService != null || !!tsestreeOptions.project);
+    (projectService != null || !!tsestreeOptions.project)
+      ? toNativeBackendName(process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND)
+      : undefined;
 
-  if (!requested && !viaEnvironment) {
-    return { backend: 'classic' } as const;
+  const backend = requested ?? fromEnvironment;
+  if (!backend) {
+    return { backend: 'classic', runExternalCode: false } as const;
   }
 
   const unsupportedOption = findUnsupportedNativeOption(
     tsestreeOptions,
     projectServiceOptions,
-    viaEnvironment,
+    !!fromEnvironment,
   );
   const unsupportedReason = !process.features.require_module
-    ? 'The experimental tsgo backend requires a Node.js version that can require() ES modules: 20.19, 22.12, or newer.'
+    ? `The experimental ${backend} backend requires a Node.js version that can require() ES modules: 20.19, 22.12, or newer.`
     : !typescriptVersionIsAtLeast['6.0'] || typescriptVersionIsAtLeast['6.1']
-      ? `The experimental tsgo backend requires classic TypeScript 6.0, but found ${ts.version}.`
+      ? `The experimental ${backend} backend requires classic TypeScript 6.0, but found ${ts.version}.`
       : unsupportedOption &&
-        `${unsupportedOption} is not supported by the experimental tsgo backend.`;
+        `${unsupportedOption} is not supported by the experimental ${backend} backend.`;
 
   if (!unsupportedReason) {
-    return { backend: 'tsgo' } as const;
+    return {
+      backend,
+      runExternalCode: backendOptions?.runExternalCode === true,
+    } as const;
   }
 
-  if (viaEnvironment) {
+  if (fromEnvironment) {
     log('Falling back to the classic backend: %s', unsupportedReason);
-    return { backend: 'classic', fallbackReason: unsupportedReason } as const;
+    return {
+      backend: 'classic',
+      fallbackReason: unsupportedReason,
+      runExternalCode: false,
+    } as const;
   }
 
   throw new Error(unsupportedReason);
@@ -346,7 +367,7 @@ function warnAboutBackendFallback(
     (typeof process === 'undefined' ? false : process.stdout?.isTTY)
   ) {
     parseSettings.log(
-      `WARNING: TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND=tsgo is set, but some files are being linted with the classic backend. ${fallbackReason}`,
+      `WARNING: TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND=${process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND} is set, but some files are being linted with the classic backend. ${fallbackReason}`,
     );
   }
 
@@ -394,10 +415,10 @@ function populateProjectService(
 
   validateDefaultProjectForFilesGlob(options.allowDefaultProject);
 
-  TSSERVER_PROJECT_SERVICE ??= createProjectService({
-    options,
-    ...settings,
-  });
+  if (!TSSERVER_PROJECT_SERVICE) {
+    TSSERVER_PROJECT_SERVICE = createProjectService({ options, ...settings });
+    treatExtraFilesAsModulesInProjectService(TSSERVER_PROJECT_SERVICE.service);
+  }
 
   return TSSERVER_PROJECT_SERVICE;
 }

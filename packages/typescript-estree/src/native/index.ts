@@ -1,9 +1,9 @@
-import './checkNativeVersion';
 import { registerNativeBackend } from '../nativeParserRegistry';
 import { clearNativeProjectService } from './createNativeProjectService';
+import { getNativeBackendName } from './nativeModules';
 import { parseAndGenerateNativeServices } from './parseAndGenerateNativeServices';
 
-registerNativeBackend({
+registerNativeBackend(getNativeBackendName(), {
   clearProjectService: clearNativeProjectService,
   parse: parseAndGenerateNativeServices,
 });

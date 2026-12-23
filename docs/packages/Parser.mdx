@@ -154,6 +154,9 @@ This option allows you to provide one or more additional file extensions which s
 The default extensions are `['.js', '.mjs', '.cjs', '.jsx', '.ts', '.mts', '.cts', '.tsx']`.
 Add extensions starting with `.`, followed by the file extension. E.g. for a `.vue` file use `"extraFileExtensions": [".vue"]`.
 
+With [typed linting](../getting-started/Typed_Linting.mdx), files with these extensions are treated as modules even if they don't have any imports or exports.
+If your files with these extensions are scripts that share global variables, set [`moduleDetection`](https://www.typescriptlang.org/tsconfig/#moduleDetection) to `"legacy"` in your TSConfig to keep TypeScript's own module detection.
+
 :::note
 See [Changes to `extraFileExtensions` with `projectService`](../troubleshooting/typed-linting/Performance.mdx#changes-to-extrafileextensions-with-projectservice) to avoid performance issues.
 :::
@@ -190,6 +193,8 @@ This should not be a member expression - just the root identifier (i.e. use `"h"
 
 If you provide `parserOptions.project`, you do not need to set this, as it will be automatically detected from the compiler.
 
+File pragmas can override this too; see [`jsxPragma`](#jsxpragma).
+
 ### `jsxPragma`
 
 > Default: `'React'`
@@ -201,6 +206,10 @@ This should not be a member expression - just the root identifier (i.e. use `"Re
 
 If you provide `parserOptions.project`, you do not need to set this, as it will be automatically detected from the compiler.
 When the compiler's `jsx` option is `react-jsx` or `react-jsxdev`, it is detected as `null`.
+
+Block comments before a file's first token can change these settings for that one file, the same way TypeScript treats them.
+`@jsx` sets this option and `@jsxFrag` sets `jsxFragmentName`, both using the root identifier (`/* @jsx Preact.h */` gives `"Preact"`).
+`@jsxImportSource` and `/* @jsxRuntime automatic */` switch the file to the automatic runtime, which sets both to `null` and ignores `@jsx`; `/* @jsxRuntime classic */` switches it back.
 
 ### `lib`
 
@@ -351,17 +360,32 @@ This option brings two main benefits over the older `project`:
 
 See [FAQs > Typed Linting > Project Service Issues](../troubleshooting/typed-linting/index.mdx#project-service-issues) for help on working with the project service.
 
-#### Experimental tsgo backend
+#### Experimental native backends
 
-The parser includes an experimental backend for tsgo, TypeScript >=7.1's native implementation.
-It requires a Node.js version that can `require()` ES modules (20.19, 22.12, or newer) and a side-by-side installation of classic TypeScript 6 and a TypeScript 7.1 nightly aliased as `@typescript/native`.
+The parser includes experimental backends for TypeScript >=7.1's native implementations:
+
+- **tsgo**: TypeScript's own native implementation, installed as `@typescript/native`
+- **tsrs**: [tsrs](https://github.com/oxc-project/tsrs), a Rust port of tsgo, installed as `tsrs`
+
+Both require a Node.js version that can `require()` ES modules (20.19, 22.12, or newer) and a side-by-side installation of classic TypeScript 6.
+
+For tsgo, install a TypeScript 7.1 nightly aliased as `@typescript/native`.
 The nightly must be at least `7.1.0-dev.20261009.1`:
 
 ```shell
 pnpm add --save-dev typescript@^6 @typescript/native@npm:typescript@7.1.0-dev.20261009.1
 ```
 
-Select the tsgo backend by specifying it as `projectService.EXPERIMENTAL_backend`:
+For tsrs, install a release that ports TypeScript 7.1, such as `7.1.0-rc.1`:
+
+```shell
+pnpm add --save-dev typescript@^6 tsrs@7.1.0-rc.1
+```
+
+tsrs numbers its releases separately from the TypeScript version it ports: for example, tsrs `7.1.0-rc.1` ports TypeScript `7.1.1-rc`.
+The parser checks the TypeScript version a tsrs release ports.
+
+Select a native backend by specifying it as `projectService.EXPERIMENTAL_backend`:
 
 ```js
 import parser from '@typescript-eslint/parser';
@@ -373,7 +397,7 @@ export default [
       parser,
       parserOptions: {
         projectService: {
-          EXPERIMENTAL_backend: 'tsgo',
+          EXPERIMENTAL_backend: 'tsgo', // or 'tsrs'
         },
       },
     },
@@ -381,14 +405,16 @@ export default [
 ];
 ```
 
-The tsgo backend operates as a facade over TypeScript 7's program, types, symbols, and other entities.
+Only one native backend can run in a process: requesting the other one throws an error.
+
+The native backends operate as a facade over TypeScript 7's program, types, symbols, and other entities.
 See [#12803](https://github.com/typescript-eslint/typescript-eslint/pull/12803) for more information.
 
-The tsgo backend does not support the legacy `parserOptions.project` and `parserOptions.programs` configuration options.
+The native backends do not support the legacy `parserOptions.project` and `parserOptions.programs` configuration options.
 Use `projectService` instead.
-It also does not yet support `parserOptions.extraFileExtensions` or the `allowDefaultProject`, `defaultProject`, `loadTypeScriptPlugins`, and `maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING` project service options.
+They also do not yet support `parserOptions.extraFileExtensions` or the `allowDefaultProject`, `defaultProject`, `loadTypeScriptPlugins`, and `maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING` project service options.
 
-The tsgo backend also differs from classic TypeScript in a few known ways:
+The native backends also differ from classic TypeScript in a few known ways:
 
 - A file that a project only includes through a symlinked path is not found by its real path.
 - Boolean literal types have a `value` property.
@@ -433,7 +459,11 @@ There are several restrictions on this option to prevent it from being overused:
 
 > Default: `undefined` _(the classic TypeScript backend)_
 
-Set to `'tsgo'` to opt in to the experimental tsgo backend described [above](#experimental-tsgo-backend).
+Set to `'tsgo'` or `'tsrs'` to opt in to an experimental native backend described [above](#experimental-native-backends).
+
+It may instead be set to an object with a `type` of `'tsgo'` or `'tsrs'` and these options:
+
+- `runExternalCode` _(default: `false`)_: whether the backend may run external code configured in a TSConfig, such as `contentMappers`
 
 ##### `defaultProject`
 

@@ -1,0 +1,25 @@
+
+# SCHEMA:
+
+[
+  {
+    "additionalProperties": false,
+    "properties": {
+      "ignoreSideEffects": {
+        "description": "Whether to ignore expressions with side effects, such as function calls, which might give a different value each time.",
+        "type": "boolean"
+      }
+    },
+    "type": "object"
+  }
+]
+
+
+# TYPES:
+
+type Options = [
+  {
+    /** Whether to ignore expressions with side effects, such as function calls, which might give a different value each time. */
+    ignoreSideEffects?: boolean;
+  },
+];
