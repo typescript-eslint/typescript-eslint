@@ -404,27 +404,30 @@ function getReportRange(
 
 /**
  * Gets the code to replace an `if` statement with, given the code for its chain.
- * Comments in call arguments are already in that code. Any others go before it.
+ * Comments inside `chainRanges` are already in that code. Any others go before it.
  */
 function getIfStatementReplacement(
   sourceCode: SourceCode,
   node: TSESTree.IfStatement,
   chainCode: string,
+  chainRanges: TSESTree.Range[],
 ): string {
   const comments = sourceCode
     .getCommentsInside(node)
-    .map(comment => sourceCode.getText(comment))
-    .filter(comment => !chainCode.includes(comment));
+    .filter(
+      comment =>
+        !chainRanges.some(
+          ([start, end]) =>
+            start <= comment.range[0] && comment.range[1] <= end,
+        ),
+    )
+    .map(comment => sourceCode.getText(comment));
   const semicolon =
     chainCode.startsWith('(') && needsPrecedingSemicolon(sourceCode, node)
       ? ';'
       : '';
-  const statement = [...comments, `${semicolon}${chainCode};`].join('\n');
 
-  return node.parent.type === AST_NODE_TYPES.IfStatement &&
-    node.parent.alternate === node
-    ? `{ ${statement} }`
-    : statement;
+  return [...comments, `${semicolon}${chainCode};`].join('\n');
 }
 
 function getReportDescriptor(
@@ -514,7 +517,7 @@ function getReportDescriptor(
   // 6) diff(`foo.bar.baz?.bam`, `foo.bar.baz.bam()`) = `()`
   // 7) result = `foo?.bar?.baz?.bam?.()`
 
-  const parts = [];
+  const parts: FlattenedChain[] = [];
   for (const current of chain) {
     const nextOperand = flattenChainExpression(
       sourceCode,
@@ -600,7 +603,12 @@ function getReportDescriptor(
     if (node.type === AST_NODE_TYPES.IfStatement) {
       return fixer.replaceText(
         node,
-        getIfStatementReplacement(sourceCode, node, newCode),
+        getIfStatementReplacement(
+          sourceCode,
+          node,
+          newCode,
+          parts.flatMap(part => part.ranges),
+        ),
       );
     }
 
@@ -675,6 +683,8 @@ function getReportDescriptor(
     nonNull: boolean;
     optional: boolean;
     precedence: OperatorPrecedence;
+    /** The ranges of source code that `text` was copied from. */
+    ranges: TSESTree.Range[];
     requiresDot: boolean;
     text: string;
   }
@@ -687,7 +697,7 @@ function getReportDescriptor(
         return flattenChainExpression(sourceCode, node.expression);
 
       case AST_NODE_TYPES.CallExpression: {
-        const argumentsText = (() => {
+        const argumentsRange = ((): TSESTree.Range => {
           const closingParenToken = nullThrows(
             sourceCode.getLastToken(node),
             NullThrowsReasons.MissingToken('closing parenthesis', node.type),
@@ -700,11 +710,9 @@ function getReportDescriptor(
             ),
             NullThrowsReasons.MissingToken('opening parenthesis', node.type),
           );
-          return sourceCode.text.substring(
-            openingParenToken.range[0],
-            closingParenToken.range[1],
-          );
+          return [openingParenToken.range[0], closingParenToken.range[1]];
         })();
+        const argumentsText = sourceCode.text.slice(...argumentsRange);
 
         const typeArgumentsText = (() => {
           if (node.typeArguments == null) {
@@ -721,6 +729,9 @@ function getReportDescriptor(
             optional: node.optional,
             // no precedence for this
             precedence: OperatorPrecedence.Invalid,
+            ranges: node.typeArguments
+              ? [node.typeArguments.range, argumentsRange]
+              : [argumentsRange],
             requiresDot: false,
             text: typeArgumentsText + argumentsText,
           },
@@ -738,6 +749,7 @@ function getReportDescriptor(
               ? // computed is already wrapped in [] so no need to wrap in () as well
                 OperatorPrecedence.Invalid
               : getOperatorPrecedenceForNode(node.property),
+            ranges: [node.property.range],
             requiresDot: !node.computed,
             text: node.computed ? `[${propertyText}]` : propertyText,
           },
@@ -753,6 +765,7 @@ function getReportDescriptor(
             nonNull: false,
             optional: false,
             precedence: getOperatorPrecedenceForNode(node),
+            ranges: [node.range],
             requiresDot: false,
             text: sourceCode.getText(node),
           },

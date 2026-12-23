@@ -78,6 +78,25 @@ if (foo || other) {
       `,
       options: [{ checkIfStatements: true }],
     },
+    {
+      code: `
+declare const foo: (() => void) | undefined;
+declare const other: {} | undefined;
+if (other && foo) {
+  foo();
+}
+      `,
+      options: [{ checkIfStatements: true }],
+    },
+    {
+      code: `
+declare const foo: { bar: number } | undefined;
+if (foo) {
+  foo.bar = 1;
+}
+      `,
+      options: [{ checkIfStatements: true }],
+    },
   ],
   invalid: [
     {
@@ -176,8 +195,8 @@ if (other) {
 declare const foo: (() => void) | undefined;
 declare const other: boolean;
 if (other) {
-} else { // comment
-foo?.(); }
+} else // comment
+foo?.();
       `,
     },
     {
@@ -251,6 +270,106 @@ if ((foo as any).bar) { (foo as any).bar() }
 declare const foo: unknown;
 const other = 1
 ;(foo as any).bar?.();
+      `,
+    },
+    {
+      code: `
+declare const foo: ((value: number) => void) | undefined;
+if (foo /* a */) {
+  foo(/* a */ 1);
+}
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 2,
+          endLine: 5,
+          line: 3,
+          messageId: 'preferOptionalChain',
+          suggestions: null,
+        },
+      ],
+      options: [{ checkIfStatements: true }],
+      output: `
+declare const foo: ((value: number) => void) | undefined;
+/* a */
+foo?.(/* a */ 1);
+      `,
+    },
+    {
+      code: `
+declare const foo: (<T>(value: T) => void) | undefined;
+if (foo /* a */) {
+  foo</* a */ string>('/* a */');
+}
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 2,
+          endLine: 5,
+          line: 3,
+          messageId: 'preferOptionalChain',
+          suggestions: null,
+        },
+      ],
+      options: [{ checkIfStatements: true }],
+      output: `
+declare const foo: (<T>(value: T) => void) | undefined;
+/* a */
+foo?.</* a */ string>('/* a */');
+      `,
+    },
+    {
+      code: noFormat`
+declare const foo: (() => void) | undefined;
+const other = 1
+if (foo) {
+  foo();
+}
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 2,
+          endLine: 6,
+          line: 4,
+          messageId: 'preferOptionalChain',
+          suggestions: null,
+        },
+      ],
+      options: [{ checkIfStatements: true }],
+      output: `
+declare const foo: (() => void) | undefined;
+const other = 1
+foo?.();
+      `,
+    },
+    {
+      code: `
+declare const foo: { bar?: () => void } | undefined;
+declare const other: () => void;
+if (foo && foo.bar) {
+  other();
+}
+      `,
+      errors: [
+        {
+          column: 5,
+          endColumn: 19,
+          endLine: 4,
+          line: 4,
+          messageId: 'preferOptionalChain',
+          suggestions: null,
+        },
+      ],
+      options: [{ checkIfStatements: true }],
+      output: `
+declare const foo: { bar?: () => void } | undefined;
+declare const other: () => void;
+if (foo?.bar) {
+  other();
+}
       `,
     },
   ],
