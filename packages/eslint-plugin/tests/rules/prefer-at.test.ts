@@ -548,6 +548,54 @@ array!.at(-1);
     },
     {
       code: `
+declare const arrays: string[][] | undefined;
+arrays?.[0][arrays[0].length - 1];
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 34,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferAt',
+          suggestions: [
+            {
+              messageId: 'useAt',
+              output: `
+declare const arrays: string[][] | undefined;
+arrays?.[0].at(-1);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const getArray: (() => string[]) | undefined;
+getArray?.()[getArray().length - 1];
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 36,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferAt',
+          suggestions: [
+            {
+              messageId: 'useAt',
+              output: `
+declare const getArray: (() => string[]) | undefined;
+getArray?.().at(-1);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
 declare const array: string[][];
 for (const item of array[array.length - 1]) {
 }
