@@ -631,10 +631,83 @@ class User {
   name = '';
 }
 interface Registry<T> {
-  register(items: Record<string, T>, meta: Readonly<{ primary: T }>): void;
+  register(items: Record<string, T>): void;
 }
 declare const plain: Registry<{ name: string }>;
 const users: Registry<User> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Registry<T> {
+  register(meta: Readonly<{ primary: T }>): void;
+}
+declare const plain: Registry<{ name: string }>;
+const users: Registry<User> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Factory<T> {
+  new (value: T): object;
+}
+declare const plain: Factory<{ name: string }>;
+const factory: Factory<User> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Handler<T> {
+  handle(value: T): AsyncIterable<string>;
+  entries(value: T): ReadonlyMap<string, string>;
+  status(value: T): Promise<{ ok: boolean }>;
+  meta(value: T): Promise<Date>;
+  dict(value: T): Promise<Record<string, string>>;
+  run<U extends string>(fn: () => U): Promise<U>;
+  fallback<U = unknown>(fn: () => U): Promise<U>;
+}
+declare const plain: Handler<{ name: string }>;
+const users: Handler<User> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+interface AsyncTransformer<T, U> {
+  transform(input: T): Promise<U>;
+}
+declare const toLen: AsyncTransformer<{ name: string }, number>;
+const userToLen: AsyncTransformer<User, number> = toLen;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Emitter<A> {
+  emit<K extends string>(event: K, payload: A): void;
+}
+interface Service<T> {
+  emitter: Emitter<T>;
+}
+declare const plain: Service<{ name: string }>;
+const users: Service<User> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+class Scope<T> {
+  obs = class {
+    next(value: T): void {
+      void value;
+    }
+  };
+}
+declare const plain: Scope<{ name: string }>;
+const userObs: InstanceType<Scope<User>['obs']> = new plain.obs();
     `,
     `
 class User {
@@ -2897,17 +2970,11 @@ class User {
   name = '';
 }
 class Scope<T> {
-  obs = class {
-    next(value: T): void {
-      void value;
-    }
-  };
   box = class {
     value!: T;
   };
 }
 declare const plain: Scope<{ name: string }>;
-const userObs: InstanceType<Scope<User>['obs']> = new plain.obs();
 const userBox: InstanceType<Scope<User>['box']> = new plain.box();
       `,
       errors: [
@@ -2915,8 +2982,104 @@ const userBox: InstanceType<Scope<User>['box']> = new plain.box();
           column: 51,
           data: { type: 'User' },
           endColumn: 66,
-          endLine: 17,
-          line: 17,
+          endLine: 11,
+          line: 11,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Base<A> {
+  find<U extends A>(id: string): U;
+}
+interface Repository<T> extends Base<T> {
+  save(value: T): void;
+}
+declare const plain: Repository<{ name: string }>;
+const users: Repository<User> = plain;
+      `,
+      errors: [
+        {
+          column: 33,
+          data: { type: 'User' },
+          endColumn: 38,
+          endLine: 12,
+          line: 12,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface AsyncStore<T> {
+  get(): Promise<Readonly<T>>;
+  set(value: T): void;
+}
+declare const plain: AsyncStore<{ name: string }>;
+const users: AsyncStore<User> = plain;
+      `,
+      errors: [
+        {
+          column: 33,
+          data: { type: 'User' },
+          endColumn: 38,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+type Nested<T> = T | Nested<T[]>[];
+interface Handler<T> {
+  handle(value: T): Promise<Nested<string>>;
+}
+declare const plain: Handler<{ name: string }>;
+const users: Handler<User> = plain;
+      `,
+      errors: [
+        {
+          column: 30,
+          data: { type: 'User' },
+          endColumn: 35,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Sink<T> {
+  set value(v: T);
+}
+interface Holder<T> {
+  fill(sink: Sink<T>): void;
+}
+declare const plain: Holder<{ name: string }>;
+const users: Holder<User> = plain;
+      `,
+      errors: [
+        {
+          column: 29,
+          data: { type: 'User' },
+          endColumn: 34,
+          endLine: 12,
+          line: 12,
           messageId: 'nonInstance',
         },
       ],

@@ -21,172 +21,59 @@ enum Variance {
 const maximumVarianceDepth = 12;
 const maximumVarianceVisits = 256;
 
-const typeParameterVarianceCache = new WeakMap<
-  ts.Type,
-  WeakMap<ts.TypeParameter, Variance>
->();
-
-interface ActiveVarianceEntry {
-  polarity: boolean;
-  rootType: ts.Type;
-  typeParameter: ts.TypeParameter;
-}
-
-interface VarianceState {
-  inProgress: ActiveVarianceEntry[];
-  visits: number;
-}
-
-interface VarianceResult {
-  incomplete: boolean;
-  variance: Variance;
-}
-
 function getTypeParameterVariance(
   checker: ts.TypeChecker,
   rootType: ts.Type,
   typeParameter: ts.TypeParameter,
 ): Variance {
-  return computeTypeParameterVariance(
-    checker,
-    rootType,
-    typeParameter,
-    { inProgress: [], visits: 0 },
-    true,
-    0,
-  ).variance;
-}
-
-function computeTypeParameterVariance(
-  checker: ts.TypeChecker,
-  rootType: ts.Type,
-  typeParameter: ts.TypeParameter,
-  state: VarianceState,
-  polarity: boolean,
-  depth: number,
-): VarianceResult {
-  const cached = typeParameterVarianceCache.get(rootType)?.get(typeParameter);
-  if (cached != null) {
-    return { incomplete: false, variance: cached };
-  }
-
-  const activeEntry = state.inProgress.find(
-    entry =>
-      entry.rootType === rootType && entry.typeParameter === typeParameter,
-  );
-  if (activeEntry) {
-    return {
-      incomplete: true,
-      variance:
-        activeEntry.polarity === polarity ? Variance.None : Variance.Invariant,
-    };
-  }
-
-  state.inProgress.push({ polarity, rootType, typeParameter });
-
-  let result: VarianceResult;
-  try {
-    result = measureVariance(
-      checker,
-      rootType,
-      rootType,
-      typeParameter,
-      state,
-      polarity,
-      depth,
-    );
-  } finally {
-    state.inProgress.pop();
-  }
-
-  if (!result.incomplete || state.inProgress.length === 0) {
-    let parameterCache = typeParameterVarianceCache.get(rootType);
-    if (parameterCache == null) {
-      parameterCache = new WeakMap();
-      typeParameterVarianceCache.set(rootType, parameterCache);
-    }
-    parameterCache.set(typeParameter, result.variance);
-  }
-
-  return result;
-}
-
-function measureVariance(
-  checker: ts.TypeChecker,
-  startType: ts.Type,
-  rootType: ts.Type,
-  typeParameter: ts.TypeParameter,
-  state: VarianceState,
-  polarity: boolean,
-  depth: number,
-): VarianceResult {
-  const result: VarianceResult = {
-    incomplete: false,
-    variance: Variance.None,
-  };
+  let variance = Variance.None;
+  let visits = 0;
   const seenCovariant = new Set<ts.Type>();
   const seenContravariant = new Set<ts.Type>();
   const localTypeParameters = new Set<ts.TypeParameter>();
 
-  function visit(
+  function visitChildren(
     type: ts.Type,
-    covariant: boolean,
-    currentDepth: number,
+    shallowReferences: boolean,
+    onChild: (child: ts.Type, flipVariance: boolean) => void,
+    onOpaque: () => void,
   ): void {
-    if (result.variance === Variance.Invariant) {
-      return;
-    }
-
-    if (type === typeParameter) {
-      result.variance |= covariant
-        ? Variance.Covariant
-        : Variance.Contravariant;
-      return;
-    }
-
-    const seen = covariant ? seenCovariant : seenContravariant;
-    if (seen.has(type)) {
-      return;
-    }
-
-    if (
-      currentDepth > maximumVarianceDepth ||
-      ++state.visits > maximumVarianceVisits
-    ) {
-      result.incomplete = true;
-      result.variance = Variance.Invariant;
-      return;
-    }
-
-    seen.add(type);
-
     if (tsutils.isUnionOrIntersectionType(type)) {
       for (const part of type.types) {
-        visit(part, covariant, currentDepth + 1);
+        onChild(part, false);
       }
       return;
     }
 
     if (tsutils.isSubstitutionType(type)) {
-      visit(type.baseType, covariant, currentDepth + 1);
+      onChild(type.baseType, false);
       return;
     }
 
-    if (tsutils.isTypeParameter(type) && localTypeParameters.has(type)) {
-      const constraintNode = type
+    if (tsutils.isTypeParameter(type)) {
+      if (!localTypeParameters.has(type)) {
+        return;
+      }
+      const declaration = type
         .getSymbol()
         ?.getDeclarations()
-        ?.find(ts.isTypeParameterDeclaration)?.constraint;
-      if (constraintNode) {
-        visit(
-          checker.getTypeAtLocation(constraintNode),
-          covariant,
-          currentDepth + 1,
+        ?.find(ts.isTypeParameterDeclaration);
+      if (declaration?.constraint) {
+        const declaredConstraint = checker.getTypeAtLocation(
+          declaration.constraint,
         );
+        if (
+          checker.getTypeAtLocation(declaration) !== type &&
+          mentionsTypeParameter(declaredConstraint, true)
+        ) {
+          onOpaque();
+          return;
+        }
+        onChild(declaredConstraint, false);
       }
       const defaultType = checker.getDefaultFromTypeParameter(type);
       if (defaultType) {
-        visit(defaultType, covariant, currentDepth + 1);
+        onChild(defaultType, false);
       }
       return;
     }
@@ -197,7 +84,7 @@ function measureVariance(
         ts.TypeFlags.Conditional | ts.TypeFlags.IndexedAccess,
       )
     ) {
-      result.variance = Variance.Invariant;
+      onOpaque();
       return;
     }
 
@@ -205,60 +92,31 @@ function measureVariance(
       return;
     }
 
-    if (type !== rootType) {
+    if (shallowReferences) {
+      if (tsutils.isTypeReference(type)) {
+        for (const typeArgument of checker.getTypeArguments(type)) {
+          onChild(typeArgument, false);
+        }
+        return;
+      }
+      if (tsutils.isObjectFlagSet(type, ts.ObjectFlags.ClassOrInterface)) {
+        return;
+      }
+    } else if (type !== rootType) {
       if (checker.isTupleType(type) || checker.isArrayType(type)) {
         for (const typeArgument of checker.getTypeArguments(type)) {
-          visit(typeArgument, covariant, currentDepth + 1);
+          onChild(typeArgument, false);
         }
         return;
       }
 
       if (tsutils.isTypeReference(type)) {
-        const innerParameters = type.target.typeParameters;
-        if (innerParameters) {
-          const typeArguments = checker.getTypeArguments(type);
-          for (const [i, innerParameter] of innerParameters
-            .slice(0, typeArguments.length)
-            .entries()) {
-            const typeArgument = typeArguments[i];
-            const innerResult = computeTypeParameterVariance(
-              checker,
-              type.target,
-              innerParameter,
-              state,
-              polarity === covariant,
-              currentDepth + 1,
-            );
-            result.incomplete ||= innerResult.incomplete;
-            if ((innerResult.variance & Variance.Covariant) !== 0) {
-              visit(typeArgument, covariant, currentDepth + 1);
-            }
-            if ((innerResult.variance & Variance.Contravariant) !== 0) {
-              visit(typeArgument, !covariant, currentDepth + 1);
-            }
-            if (
-              innerResult.incomplete &&
-              typeArgument !== typeParameter &&
-              (measureVariance(
-                checker,
-                typeArgument,
-                rootType,
-                typeParameter,
-                state,
-                polarity === covariant,
-                currentDepth + 1,
-              ).variance &
-                Variance.Contravariant) !==
-                0
-            ) {
-              result.variance = Variance.Invariant;
-            }
-          }
+        if (!mentionsTypeParameter(type, false)) {
+          return;
         }
-        return;
-      }
-
-      if (tsutils.isObjectFlagSet(type, ts.ObjectFlags.ClassOrInterface)) {
+      } else if (
+        tsutils.isObjectFlagSet(type, ts.ObjectFlags.ClassOrInterface)
+      ) {
         return;
       }
     }
@@ -271,12 +129,12 @@ function measureVariance(
       properties.length === 0 &&
       indexInfos.length === 0
     ) {
-      result.variance = Variance.Invariant;
+      onOpaque();
       return;
     }
 
     for (const info of indexInfos) {
-      visit(info.type, covariant, currentDepth + 1);
+      onChild(info.type, false);
     }
 
     for (const signature of [
@@ -290,30 +148,101 @@ function measureVariance(
         }
       }
       const returnType = signature.getReturnType();
-      visit(
+      onChild(
         checker.getTypePredicateOfSignature(signature)?.type ?? returnType,
-        covariant,
-        currentDepth + 1,
+        false,
       );
       if (signature.thisParameter) {
-        visit(
-          checker.getTypeOfSymbol(signature.thisParameter),
-          !covariant,
-          currentDepth + 1,
-        );
+        onChild(checker.getTypeOfSymbol(signature.thisParameter), true);
       }
       for (const param of signature.getParameters()) {
-        visit(checker.getTypeOfSymbol(param), !covariant, currentDepth + 1);
+        onChild(checker.getTypeOfSymbol(param), true);
       }
     }
 
     for (const prop of properties) {
-      visit(checker.getTypeOfSymbol(prop), covariant, currentDepth + 1);
+      const isWriteOnlySetter =
+        tsutils.isSymbolFlagSet(prop, ts.SymbolFlags.SetAccessor) &&
+        !tsutils.isSymbolFlagSet(prop, ts.SymbolFlags.GetAccessor);
+      onChild(checker.getTypeOfSymbol(prop), isWriteOnlySetter);
     }
   }
 
-  visit(startType, true, depth);
-  return result;
+  function mentionsTypeParameter(
+    startType: ts.Type,
+    anyTypeParameter: boolean,
+  ): boolean {
+    const seen = new Set<ts.Type>();
+    let found = false;
+
+    function check(type: ts.Type, depth: number): void {
+      if (found || seen.has(type)) {
+        return;
+      }
+      if (
+        anyTypeParameter
+          ? tsutils.isTypeParameter(type)
+          : type === typeParameter
+      ) {
+        found = true;
+        return;
+      }
+      if (depth > maximumVarianceDepth || seen.size >= maximumVarianceVisits) {
+        found = true;
+        return;
+      }
+      seen.add(type);
+      visitChildren(
+        type,
+        true,
+        child => {
+          check(child, depth + 1);
+        },
+        () => {
+          found = true;
+        },
+      );
+    }
+
+    check(startType, 0);
+    return found;
+  }
+
+  function visit(type: ts.Type, covariant: boolean, depth: number): void {
+    if (variance === Variance.Invariant) {
+      return;
+    }
+
+    if (type === typeParameter) {
+      variance |= covariant ? Variance.Covariant : Variance.Contravariant;
+      return;
+    }
+
+    const seen = covariant ? seenCovariant : seenContravariant;
+    if (seen.has(type)) {
+      return;
+    }
+
+    if (depth > maximumVarianceDepth || ++visits > maximumVarianceVisits) {
+      variance = Variance.Invariant;
+      return;
+    }
+
+    seen.add(type);
+    visitChildren(
+      type,
+      false,
+      (child, flipVariance) => {
+        visit(child, flipVariance ? !covariant : covariant, depth + 1);
+      },
+      () => {
+        variance = Variance.Invariant;
+      },
+    );
+  }
+
+  visit(rootType, true, 0);
+  return variance;
 }
 
 export default createRule({
