@@ -55,6 +55,23 @@ describe('private names in type queries', () => {
     });
   });
 
+  it('writes a private name in a synthesized type query', () => {
+    const { ast, checker, services, sourceFile } = parseOnBackend(
+      'class Box { #value = 1; get(): typeof this.#value { return 1; } }',
+      true,
+    );
+    const method = services.getTypeAtLocation(ast.body[0]).getProperty('get')!;
+    const node = checker.typeToTypeNode(
+      checker.getTypeOfSymbol(method),
+      sourceFile,
+      undefined,
+    )!;
+
+    expect(
+      ts.createPrinter().printNode(ts.EmitHint.Unspecified, node, sourceFile),
+    ).toBe('() => typeof this.#value');
+  });
+
   it('reports an error on TypeScript 6', () => {
     expect(() =>
       parseOnBackend(

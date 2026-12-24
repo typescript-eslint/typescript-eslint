@@ -565,6 +565,60 @@ describe('checker methods added in TypeScript 7.1', () => {
     expect(native).toEqual(classic);
   });
 
+  it.each([
+    "function () { return JSON.parse(''); }",
+    "<T extends string>(a: T, ...b: string[]) => JSON.parse('')",
+    'null! as new <T>(a: T) => any',
+    'null! as abstract new () => any',
+  ])(
+    'prints the reused type of %s without its any the same as classic',
+    value => {
+      const { classic, native } = onBothBackends(
+        `const value = { a: ${value} };`,
+        context => {
+          const { checker, print, sourceFile, typeOf } = createQueries(context);
+          return print(
+            checker.typeToTypeNode(typeOf('value'), sourceFile, suppressAny),
+          );
+        },
+      );
+
+      expect(native).toEqual(classic);
+    },
+  );
+
+  it('prints a private name the same as classic', () => {
+    const { classic, native } = onBothBackends(
+      'class Box { #secret = 1; read() { this.#secret; } }',
+      context => {
+        const { checker, find, print, sourceFile } = createQueries(context);
+        const symbol = checker.getSymbolAtLocation(
+          find(ts.isPrivateIdentifier),
+        )!;
+        return [undefined, sourceFile].map(enclosing => [
+          print(
+            checker.symbolToEntityName(
+              symbol,
+              ts.SymbolFlags.Value,
+              enclosing,
+              undefined,
+            ),
+          ),
+          print(
+            checker.symbolToExpression(
+              symbol,
+              ts.SymbolFlags.Value,
+              enclosing,
+              undefined,
+            ),
+          ),
+        ]);
+      },
+    );
+
+    expect(native).toEqual(classic);
+  });
+
   it('prints template literals from source the same as classic', () => {
     const { classic, native } = onBothBackends(
       'declare const value: { a: `a\\n${string}\\t${number}é` };',
@@ -727,6 +781,7 @@ export function withProperties(options) {}
   });
 
   it.each([
+    'ArrowFunction',
     'CallSignature',
     'Constructor',
     'ConstructSignature',
