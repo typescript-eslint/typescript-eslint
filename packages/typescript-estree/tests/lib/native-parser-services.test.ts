@@ -174,6 +174,7 @@ describe('native parser services', () => {
           a(): void;
           b(): void;
           c(): void;
+          own(): void;
         }
       `;
 
