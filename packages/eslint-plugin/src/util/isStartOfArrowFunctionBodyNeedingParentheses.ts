@@ -19,7 +19,7 @@ function isStartOfArrowFunctionBody(
   node: TSESTree.Node,
   sourceCode: TSESLint.SourceCode,
 ): boolean {
-  let current: TSESTree.Node = node;
+  let current = node;
   while (true) {
     if (isParenthesized(current, sourceCode)) {
       return false;

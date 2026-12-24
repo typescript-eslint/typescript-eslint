@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/dot-notation -- ['implicit'] is private */
+/* eslint-disable @typescript-eslint/no-unnecessary-type-annotations -- ['implicit'] is `any` in the built .d.ts files */
 import type { Variable, Reference } from '../../src/index.js';
 
 import { DefinitionType, ScopeType } from '../../src/index.js';
