@@ -816,48 +816,6 @@ export function checkSyntaxError(
   }
 }
 
-/**
- * `import.defer` in `import.defer('mod')` or `import.source` in `import.source('mod')`
- */
-function isImportPhaseCallee(node: ts.Expression): node is ts.MetaProperty {
-  return (
-    ts.isMetaProperty(node) &&
-    node.keywordToken === SyntaxKind.ImportKeyword &&
-    (node.name.text === 'defer' || node.name.text === 'source')
-  );
-}
-
-/**
- * Checks an element of an object or array destructuring assignment,
- * e.g. `b` in `({ a: b } = x)` or `[b = 1] = x`
- */
-function checkDestructuringTarget(
-  node: ts.Expression,
-  message = 'The left-hand side of an assignment expression must be a variable or a property access.',
-): void {
-  const target = isDefaultValue(node) ? node.left : node;
-
-  if (
-    !isValidAssignmentTarget(target) &&
-    !ts.isObjectLiteralExpression(target) &&
-    !ts.isArrayLiteralExpression(target)
-  ) {
-    throw createError(target, message);
-  }
-}
-
-/**
- * `b = 1` in `({ a: b = 1 } = x)` or `[b = 1] = x`
- */
-function isDefaultValue(
-  node: ts.Expression,
-): node is ts.AssignmentExpression<ts.EqualsToken> {
-  return (
-    ts.isBinaryExpression(node) &&
-    node.operatorToken.kind === SyntaxKind.EqualsToken
-  );
-}
-
 // `checkGrammarImportAttributesType` in TypeScript
 function checkImportAttributesType(attributes: ts.TypeLiteralNode): void {
   for (const member of attributes.members) {
@@ -919,6 +877,48 @@ function checkImportAttributesType(attributes: ts.TypeLiteralNode): void {
     // `convertChild` never sees the members, so check them as it would
     checkSyntaxError(member, attributes, false);
   }
+}
+
+/**
+ * `import.defer` in `import.defer('mod')` or `import.source` in `import.source('mod')`
+ */
+function isImportPhaseCallee(node: ts.Expression): node is ts.MetaProperty {
+  return (
+    ts.isMetaProperty(node) &&
+    node.keywordToken === SyntaxKind.ImportKeyword &&
+    (node.name.text === 'defer' || node.name.text === 'source')
+  );
+}
+
+/**
+ * Checks an element of an object or array destructuring assignment,
+ * e.g. `b` in `({ a: b } = x)` or `[b = 1] = x`
+ */
+function checkDestructuringTarget(
+  node: ts.Expression,
+  message = 'The left-hand side of an assignment expression must be a variable or a property access.',
+): void {
+  const target = isDefaultValue(node) ? node.left : node;
+
+  if (
+    !isValidAssignmentTarget(target) &&
+    !ts.isObjectLiteralExpression(target) &&
+    !ts.isArrayLiteralExpression(target)
+  ) {
+    throw createError(target, message);
+  }
+}
+
+/**
+ * `b = 1` in `({ a: b = 1 } = x)` or `[b = 1] = x`
+ */
+function isDefaultValue(
+  node: ts.Expression,
+): node is ts.AssignmentExpression<ts.EqualsToken> {
+  return (
+    ts.isBinaryExpression(node) &&
+    node.operatorToken.kind === SyntaxKind.EqualsToken
+  );
 }
 
 function checkForStatementDeclaration(
