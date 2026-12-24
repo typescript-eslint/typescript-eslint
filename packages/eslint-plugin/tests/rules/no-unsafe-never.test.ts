@@ -1256,6 +1256,57 @@ const box = { [value]: 1 };
     {
       code: `
 declare const value: never;
+class Box {
+  [value]() {}
+}
+      `,
+      errors: [
+        {
+          column: 4,
+          endColumn: 9,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeComputedKey',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: never;
+class Box {
+  [value] = 1;
+}
+      `,
+      errors: [
+        {
+          column: 4,
+          endColumn: 9,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeComputedKey',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: never;
+class Box {
+  accessor [value] = 1;
+}
+      `,
+      errors: [
+        {
+          column: 13,
+          endColumn: 18,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeComputedKey',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: never;
 declare const record: { key: string };
 const { [value]: text } = record;
       `,

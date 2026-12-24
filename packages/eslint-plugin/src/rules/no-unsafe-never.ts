@@ -490,6 +490,15 @@ export default createRule<[], MessageIds>({
     }
 
     return defineRuleListener({
+      ':matches(AccessorProperty, MethodDefinition, Property, PropertyDefinition)[computed = true]'(
+        node:
+          | TSESTree.AccessorProperty
+          | TSESTree.MethodDefinition
+          | TSESTree.Property
+          | TSESTree.PropertyDefinition,
+      ) {
+        checkComputedKey(node.key);
+      },
       ArrayExpression(node) {
         for (const element of node.elements) {
           if (element?.type === AST_NODE_TYPES.SpreadElement) {
@@ -552,15 +561,6 @@ export default createRule<[], MessageIds>({
       },
       'ObjectExpression > Property'(node: TSESTree.ObjectExpressionProperty) {
         checkValue(node.value);
-      },
-      ':matches(AccessorProperty, MethodDefinition, Property, PropertyDefinition)[computed = true]'(
-        node:
-          | TSESTree.AccessorProperty
-          | TSESTree.MethodDefinition
-          | TSESTree.Property
-          | TSESTree.PropertyDefinition,
-      ) {
-        checkComputedKey(node.key);
       },
       'PropertyDefinition, AccessorProperty'(node) {
         if (node.value) {
