@@ -29,7 +29,7 @@ export function getSpecificNode(
   selector: AST_NODE_TYPES,
   cb?: (node: TSESTree.Node) => boolean | TSESTree.Node | null | undefined,
 ): TSESTree.Node {
-  let node: TSESTree.Node | null | undefined = null;
+  let node: TSESTree.Node | undefined;
   simpleTraverse(
     ast,
     {

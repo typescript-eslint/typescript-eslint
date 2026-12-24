@@ -15,6 +15,7 @@ import {
   getCanonicalRealPath,
   getSourceFileFromProgram,
 } from './shared';
+import { treatExtraFilesAsModulesInHost } from './treatExtraFilesAsModules';
 
 const log = debug(
   'typescript-eslint:typescript-estree:create-program:getWatchProgramsForProjects',
@@ -265,7 +266,13 @@ function createWatchProgram(
     tsconfigPath,
     createDefaultCompilerOptionsFromExtra(parseSettings),
     ts.sys,
-    ts.createAbstractBuilder,
+    (rootNames, options, host, ...rest) =>
+      ts.createAbstractBuilder(
+        rootNames,
+        options,
+        host && treatExtraFilesAsModulesInHost(host, options),
+        ...rest,
+      ),
     diagnosticReporter,
     // TODO: file issue on TypeScript to suggest making optional?
     // eslint-disable-next-line @typescript-eslint/no-empty-function
