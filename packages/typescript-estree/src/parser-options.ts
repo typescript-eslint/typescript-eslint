@@ -9,6 +9,11 @@ import type * as ts from 'typescript';
 
 import type { TSESTree, TSESTreeToTSNode, TSNode, TSToken } from './ts-estree';
 
+declare module '@typescript-eslint/types' {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- fills in the types package's placeholder
+  interface TypeScriptProgram extends ts.Program {}
+}
+
 //////////////////////////////////////////////////////////
 // MAKE SURE THIS IS KEPT IN SYNC WITH THE WEBSITE DOCS //
 //////////////////////////////////////////////////////////

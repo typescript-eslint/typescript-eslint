@@ -1,5 +1,3 @@
-import type { Program } from 'typescript';
-
 import type { Lib } from './lib';
 
 export type DebugLevel =
@@ -40,6 +38,14 @@ export type SourceTypeClassic = 'module' | 'script';
 export type SourceType = 'commonjs' | SourceTypeClassic;
 
 export type JSDocParsingMode = 'all' | 'none' | 'type-info';
+
+/**
+ * A TypeScript `Program`.
+ * `@typescript-eslint/typescript-estree` augments this to extend `ts.Program`,
+ * so that this package does not need to depend on `typescript`.
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- filled in by typescript-estree
+export interface TypeScriptProgram {}
 
 /**
  * An experimental TypeScript 7.1 native backend: tsgo (`@typescript/native`)
@@ -136,7 +142,7 @@ export interface ParserOptions {
   // scope-manager specific
   jsxPragma?: string | null;
   lib?: Lib[];
-  programs?: Program[] | null;
+  programs?: TypeScriptProgram[] | null;
   project?: boolean | string | string[] | null;
   projectFolderIgnoreList?: string[];
   projectService?: boolean | ProjectServiceOptions;
