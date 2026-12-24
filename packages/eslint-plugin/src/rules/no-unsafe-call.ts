@@ -139,13 +139,13 @@ export default createRule<[], MessageIds>({
     }
 
     return defineRuleListener({
-      'CallExpression > *.callee'(node): void {
+      'CallExpression > *.callee'(node: TSESTree.Expression): void {
         checkCall(node, node, 'unsafeCall', 'errorCall');
       },
       NewExpression(node): void {
         checkCall(node.callee, node, 'unsafeNew', 'errorNew');
       },
-      'TaggedTemplateExpression > *.tag'(node): void {
+      'TaggedTemplateExpression > *.tag'(node: TSESTree.Expression): void {
         checkCall(node, node, 'unsafeTemplateTag', 'errorTemplateTag');
       },
     });

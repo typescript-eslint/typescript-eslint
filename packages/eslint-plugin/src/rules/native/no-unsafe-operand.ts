@@ -8,7 +8,7 @@ import type { MessageIds } from '../no-unsafe-operand';
 import {
   CHECKED_BINARY_AND_ASSIGNMENT_OPERATORS,
   CHECKED_UNARY_OPERATORS,
-} from '../no-unsafe-operand';
+} from '../../util/checkedOperators';
 import { getUnionConstituents } from './utils/constituents';
 import { deferListenersByType } from './utils/deferListenersByType';
 

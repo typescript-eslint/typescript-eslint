@@ -26,6 +26,7 @@ import {
   isClosingParenToken,
   isOpeningParenToken,
   isTypeFlagSet,
+  needsPrecedingSemicolon,
   nullThrows,
   NullThrowsReasons,
   OperatorPrecedence,
@@ -401,6 +402,34 @@ function getReportRange(
   return [leftMost.range[0], rightMost.range[1]];
 }
 
+/**
+ * Gets the code to replace an `if` statement with, given the code for its chain.
+ * Comments inside `chainRanges` are already in that code. Any others go before it.
+ */
+function getIfStatementReplacement(
+  sourceCode: SourceCode,
+  node: TSESTree.IfStatement,
+  chainCode: string,
+  chainRanges: TSESTree.Range[],
+): string {
+  const comments = sourceCode
+    .getCommentsInside(node)
+    .filter(
+      comment =>
+        !chainRanges.some(
+          ([start, end]) =>
+            start <= comment.range[0] && comment.range[1] <= end,
+        ),
+    )
+    .map(comment => sourceCode.getText(comment));
+  const semicolon =
+    chainCode.startsWith('(') && needsPrecedingSemicolon(sourceCode, node)
+      ? ';'
+      : '';
+
+  return [...comments, `${semicolon}${chainCode};`].join('\n');
+}
+
 function getReportDescriptor(
   sourceCode: SourceCode,
   parserServices: ParserServicesWithTypeInformation,
@@ -488,7 +517,7 @@ function getReportDescriptor(
   // 6) diff(`foo.bar.baz?.bam`, `foo.bar.baz.bam()`) = `()`
   // 7) result = `foo?.bar?.baz?.bam?.()`
 
-  const parts = [];
+  const parts: FlattenedChain[] = [];
   for (const current of chain) {
     const nextOperand = flattenChainExpression(
       sourceCode,
@@ -565,9 +594,24 @@ function getReportDescriptor(
     newCode = `!${newCode}`;
   }
 
-  const reportRange = getReportRange(chain, node.range, sourceCode);
+  const reportRange =
+    node.type === AST_NODE_TYPES.IfStatement
+      ? node.range
+      : getReportRange(chain, node.range, sourceCode);
 
   const fix: ReportFixFunction = fixer => {
+    if (node.type === AST_NODE_TYPES.IfStatement) {
+      return fixer.replaceText(
+        node,
+        getIfStatementReplacement(
+          sourceCode,
+          node,
+          newCode,
+          parts.flatMap(part => part.ranges),
+        ),
+      );
+    }
+
     let unclosedParens = 0;
 
     const tokensInRange = sourceCode.getTokens(node, {
@@ -639,6 +683,8 @@ function getReportDescriptor(
     nonNull: boolean;
     optional: boolean;
     precedence: OperatorPrecedence;
+    /** The ranges of source code that `text` was copied from. */
+    ranges: TSESTree.Range[];
     requiresDot: boolean;
     text: string;
   }
@@ -651,7 +697,7 @@ function getReportDescriptor(
         return flattenChainExpression(sourceCode, node.expression);
 
       case AST_NODE_TYPES.CallExpression: {
-        const argumentsText = (() => {
+        const argumentsRange = ((): TSESTree.Range => {
           const closingParenToken = nullThrows(
             sourceCode.getLastToken(node),
             NullThrowsReasons.MissingToken('closing parenthesis', node.type),
@@ -664,11 +710,9 @@ function getReportDescriptor(
             ),
             NullThrowsReasons.MissingToken('opening parenthesis', node.type),
           );
-          return sourceCode.text.substring(
-            openingParenToken.range[0],
-            closingParenToken.range[1],
-          );
+          return [openingParenToken.range[0], closingParenToken.range[1]];
         })();
+        const argumentsText = sourceCode.text.slice(...argumentsRange);
 
         const typeArgumentsText = (() => {
           if (node.typeArguments == null) {
@@ -685,6 +729,9 @@ function getReportDescriptor(
             optional: node.optional,
             // no precedence for this
             precedence: OperatorPrecedence.Invalid,
+            ranges: node.typeArguments
+              ? [node.typeArguments.range, argumentsRange]
+              : [argumentsRange],
             requiresDot: false,
             text: typeArgumentsText + argumentsText,
           },
@@ -702,6 +749,7 @@ function getReportDescriptor(
               ? // computed is already wrapped in [] so no need to wrap in () as well
                 OperatorPrecedence.Invalid
               : getOperatorPrecedenceForNode(node.property),
+            ranges: [node.property.range],
             requiresDot: !node.computed,
             text: node.computed ? `[${propertyText}]` : propertyText,
           },
@@ -717,6 +765,7 @@ function getReportDescriptor(
             nonNull: false,
             optional: false,
             precedence: getOperatorPrecedenceForNode(node),
+            ranges: [node.range],
             requiresDot: false,
             text: sourceCode.getText(node),
           },
@@ -725,6 +774,9 @@ function getReportDescriptor(
   }
 }
 
+/**
+ * @returns Whether a chain was found.
+ */
 export function analyzeChain(
   context: RuleContext<
     PreferOptionalChainMessageIds,
@@ -736,14 +788,14 @@ export function analyzeChain(
   operator: TSESTree.LogicalExpression['operator'],
   chain: ValidOperand[],
   lastChainOperand?: LastChainOperand,
-): void {
+): boolean {
   // need at least 2 operands in a chain for it to be a chain
   if (
     chain.length + (lastChainOperand ? 1 : 0) <= 1 ||
     /* istanbul ignore next -- previous checks make this unreachable, but keep it for exhaustiveness check */
     operator === '??'
   ) {
-    return;
+    return false;
   }
 
   const analyzeOperand = (() => {
@@ -761,6 +813,7 @@ export function analyzeChain(
   let subChain: (readonly ValidOperand[])[] = [];
   let lastChain: LastChainOperandForReport | ValidOperand | undefined =
     undefined;
+  let foundChain = false;
 
   const maybeReportThenReset = (
     newChainSeed?: readonly [ValidOperand, ...ValidOperand[]],
@@ -782,8 +835,14 @@ export function analyzeChain(
         }
       }
     }
-    if (subChain.length + (lastChain ? 1 : 0) > 1) {
-      const subChainFlat = subChain.flat();
+    const subChainFlat = subChain.flat();
+    const isChain = subChain.length + (lastChain ? 1 : 0) > 1;
+    // an `if` can only be replaced if its whole test and body are one chain
+    const canReplaceNode =
+      node.type !== AST_NODE_TYPES.IfStatement ||
+      subChainFlat.length === chain.length;
+    if (isChain && canReplaceNode) {
+      foundChain = true;
       const maybeNullishNodes = lastChain
         ? subChainFlat.map(({ node }) => node)
         : subChainFlat.slice(0, -1).map(({ node }) => node);
@@ -905,4 +964,6 @@ export function analyzeChain(
   }
   // check the leftovers
   maybeReportThenReset();
+
+  return foundChain;
 }

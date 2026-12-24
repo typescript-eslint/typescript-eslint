@@ -11,40 +11,12 @@ import {
   getParserServices,
   isTypeAnyType,
 } from '../util';
+import {
+  CHECKED_BINARY_AND_ASSIGNMENT_OPERATORS,
+  CHECKED_UNARY_OPERATORS,
+} from '../util/checkedOperators';
 
 export type MessageIds = 'errorOperand' | 'unsafeOperand';
-
-export const CHECKED_BINARY_AND_ASSIGNMENT_OPERATORS = new Set([
-  '-',
-  '*',
-  '/',
-  '%',
-  '**',
-  '&',
-  '|',
-  '^',
-  '<<',
-  '>>',
-  '>>>',
-  '<',
-  '<=',
-  '>',
-  '>=',
-  '-=',
-  '*=',
-  '/=',
-  '%=',
-  '**=',
-  '&=',
-  '|=',
-  '^=',
-  '<<=',
-  '>>=',
-  '>>>=',
-]);
-
-// Unary `+` is an explicit conversion to a number, so it is allowed
-export const CHECKED_UNARY_OPERATORS = new Set(['-', '~']);
 
 export default createRule<[], MessageIds>({
   name: 'no-unsafe-operand',
