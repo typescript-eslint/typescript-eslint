@@ -195,6 +195,29 @@ describe('native parser services', () => {
       expect(getTypeAtLocation).toHaveBeenCalledOnce();
     });
 
+    it('skips inherited tags of a member that is also a @typedef', () => {
+      const { classic, native } = onBothBackends(
+        `
+          type Lib = typeof import('./deprecated.js');
+
+          export interface Extended extends Lib {
+            Mode: { A: 'a'; B: 'b' };
+          }
+        `,
+        ({ ast, checker, tsNode }) => {
+          const declaration = ast.body[1] as TSESTree.ExportNamedDeclaration;
+
+          return checker
+            .getTypeAtLocation(tsNode(declaration.declaration!))
+            .getProperty('Mode')
+            ?.getJsDocTags(checker);
+        },
+      );
+
+      expect(native).toEqual([]);
+      expect(native).toEqual(classic);
+    });
+
     it('answers the JSDoc tags of a node', () => {
       const { classic, native } = onBothBackends(
         `

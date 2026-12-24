@@ -378,8 +378,11 @@ export function createNativeTypeAdapter({
             : baseType,
           name.text,
         );
-        if (symbol?.declarations?.length === 1) {
-          return symbol.getJsDocTags();
+        if (symbol) {
+          const { declarations } = unwrapSymbol(symbol);
+          if (declarations.length === 1) {
+            return symbol.getJsDocTags();
+          }
         }
       }
     }
