@@ -13,6 +13,12 @@ import { isTypeAnyType } from './typePredicates';
 const { all } = EXPERIMENTAL_getNativeModules().sync;
 
 /**
+ * Types that keep expanding, such as `type Nest<T> = Nest<Set<T>>[]`, would
+ * never run out of new type arguments, so give up after this many.
+ */
+const MAX_TYPE_REFERENCES = 100;
+
+/**
  * Whether the type is `any`, or a type reference with `any` anywhere among its
  * type arguments.
  */
@@ -25,7 +31,7 @@ export function* mayContainAny(
 
   // One IPC call per level of type arguments.
   while (level.length) {
-    if (level.some(isTypeAnyType)) {
+    if (seen.size > MAX_TYPE_REFERENCES || level.some(isTypeAnyType)) {
       return true;
     }
 
@@ -42,7 +48,7 @@ export function* mayContainAny(
       ),
     );
 
-    level = typeArguments.flat();
+    level = [...new Set(typeArguments.flat())];
   }
 
   return false;
