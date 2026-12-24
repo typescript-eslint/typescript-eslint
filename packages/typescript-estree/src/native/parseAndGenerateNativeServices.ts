@@ -184,6 +184,7 @@ export function parseAndGenerateNativeServices<
   const context = getNativeProjectService(
     parseSettings.tsconfigRootDir,
     parseSettings.runExternalCode,
+    parseSettings.nativeHost,
   ).openFile(parseSettings.filePath, parseSettings.codeFullText);
   currentAdapters = getAdapters(context);
   const { prefetch, prefetchedSourceFiles, program } = currentAdapters;

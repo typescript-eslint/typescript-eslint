@@ -1,4 +1,6 @@
+import type { FileSystemCallbacks } from '@typescript/native/fs';
 import type { CreateSnapshotParams, Snapshot } from '@typescript/native/sync';
+import type * as ts from 'typescript';
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,7 +11,7 @@ import { getCanonicalFileName } from '../create-program/shared';
 import { getNativeBackendName, getNativeModules } from './nativeModules';
 
 const {
-  fs: { createFileSystemLayer },
+  fs: { createFileSystemLayer, serverFS },
   sync: { API },
 } = getNativeModules();
 const backendName = getNativeBackendName();
@@ -45,10 +47,32 @@ export function toCompilerPath(filePath: string): string {
     .replace(/^[A-Z]:\//, drive => drive.toLowerCase());
 }
 
+// Whatever the host doesn't provide is read from the disk.
+function toNativeFileSystem(
+  host: Partial<ts.server.ServerHost>,
+): FileSystemCallbacks {
+  const { directoryExists, fileExists, readFile, realpath } = host;
+  return {
+    directoryExists: directoryExists
+      ? directoryName => directoryExists(directoryName)
+      : serverFS.useOS,
+    fileExists: fileExists ? fileName => fileExists(fileName) : serverFS.useOS,
+    // Virtual directories aren't listed, so tsconfig `include` globs only see the disk.
+    getAccessibleEntries: serverFS.useOS,
+    readFile: readFile ? fileName => readFile(fileName) : serverFS.useOS,
+    realpath: realpath ? filePath => realpath(filePath) : serverFS.useOS,
+    removeFile: serverFS.noop,
+    stat: serverFS.fakeStat,
+    writeFile: serverFS.noop,
+  };
+}
+
 export function createNativeProjectService(
   cwd: string = process.cwd(),
   runExternalCode = false,
+  host?: Partial<ts.server.ServerHost>,
 ): NativeProjectService {
+  const configExists = host?.fileExists ?? fs.existsSync;
   const fileContexts = new Map<string, NativeProjectContext>();
   const fileProjects = new Map<string, string>();
   const unverifiedFiles = new Map<string, string>();
@@ -59,7 +83,11 @@ export function createNativeProjectService(
 
   function startAPI() {
     try {
-      return new API({ cwd, runExternalCode });
+      return new API({
+        cwd,
+        ...(host && { fs: toNativeFileSystem(host) }),
+        runExternalCode,
+      });
     } catch (error) {
       throw startupError(error);
     }
@@ -89,7 +117,7 @@ export function createNativeProjectService(
     const nearest =
       ['tsconfig.json', 'jsconfig.json']
         .map(name => path.join(directory, name))
-        .find(fileName => fs.existsSync(fileName)) ??
+        .find(fileName => configExists(fileName)) ??
       (parent === directory ? undefined : findNearestConfig(parent));
     nearestConfigs.set(directory, nearest);
     return nearest;
@@ -292,10 +320,11 @@ export function clearNativeProjectService(): void {
 export function getNativeProjectService(
   cwd?: string,
   runExternalCode = false,
+  host?: Partial<ts.server.ServerHost>,
 ): NativeProjectService {
   let service = nativeProjectServices.get(runExternalCode);
   if (!service) {
-    service = createNativeProjectService(cwd, runExternalCode);
+    service = createNativeProjectService(cwd, runExternalCode, host);
     nativeProjectServices.set(runExternalCode, service);
   }
   return service;
