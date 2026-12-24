@@ -1,9 +1,6 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
-import {
-  DefinitionType,
-  TSModuleNameDefinition,
-} from '@typescript-eslint/scope-manager';
+import { DefinitionType } from '@typescript-eslint/scope-manager';
 import { AST_NODE_TYPES, ASTUtils } from '@typescript-eslint/utils';
 
 import type { FunctionNode } from '../util/explicitReturnTypeUtils';
@@ -485,10 +482,7 @@ export default createRule<[], MessageIds>({
                 (reference.isValueReference && definition.isVariableDefinition),
             );
 
-      return (
-        definitions ??
-        getQualifiedNamespaceDefinitions(reference.from, node.name)
-      );
+      return definitions ?? [];
     }
 
     function isExported(
@@ -564,44 +558,6 @@ function getContainer(
     container.type === AST_NODE_TYPES.TSModuleBlock
     ? container
     : undefined;
-}
-
-/**
- * Scope analysis doesn't declare the first name of `namespace A.B {}`.
- */
-function getQualifiedNamespaceDefinitions(
-  scope: TSESLint.Scope.Scope | null,
-  name: string,
-): TSESLint.Scope.Definition[] {
-  for (; scope; scope = scope.upper) {
-    const body =
-      scope.block.type === AST_NODE_TYPES.Program
-        ? scope.block.body
-        : scope.block.type === AST_NODE_TYPES.TSModuleDeclaration
-          ? scope.block.body?.body
-          : undefined;
-
-    for (const statement of body ?? []) {
-      const declaration =
-        statement.type === AST_NODE_TYPES.ExportNamedDeclaration
-          ? statement.declaration
-          : statement;
-      if (
-        declaration?.type === AST_NODE_TYPES.TSModuleDeclaration &&
-        declaration.id.type === AST_NODE_TYPES.TSQualifiedName
-      ) {
-        const id = nullThrows(
-          getLeftmostName(declaration.id),
-          'Expected a namespace name to start with an identifier.',
-        );
-        if (id.name === name) {
-          return [new TSModuleNameDefinition(id, declaration)];
-        }
-      }
-    }
-  }
-
-  return [];
 }
 
 function isSeparateExport(node: TSESTree.Node): node is TSESTree.Identifier {
