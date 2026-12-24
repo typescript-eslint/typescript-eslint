@@ -567,25 +567,23 @@ export class Converter {
     attributes: ts.TypeLiteralNode | undefined,
   ): TSESTree.ImportAttribute[] {
     return (
-      attributes?.members.flatMap(member => {
+      attributes?.members
         // These invalid members are possible only with `allowInvalidAST`. Skip them in that case.
-        if (
-          !ts.isPropertySignature(member) ||
-          !member.type ||
-          !ts.isLiteralTypeNode(member.type)
-        ) {
-          return [];
-        }
+        .filter(ts.isPropertySignature)
+        .flatMap(member => {
+          if (!member.type || !ts.isLiteralTypeNode(member.type)) {
+            return [];
+          }
 
-        const result = this.createNode<TSESTree.ImportAttribute>(member, {
-          type: AST_NODE_TYPES.ImportAttribute,
-          range: [member.name.getStart(this.ast), member.type.end],
-          key: this.convertChild(member.name),
-          value: this.convertChild(member.type.literal),
-        });
-        this.registerTSNodeInNodeMap(member, result);
-        return [result];
-      }) ?? []
+          const result = this.createNode<TSESTree.ImportAttribute>(member, {
+            type: AST_NODE_TYPES.ImportAttribute,
+            range: [member.name.getStart(this.ast), member.type.end],
+            key: this.convertChild(member.name),
+            value: this.convertChild(member.type.literal),
+          });
+          this.registerTSNodeInNodeMap(member, result);
+          return [result];
+        }) ?? []
     );
   }
 
