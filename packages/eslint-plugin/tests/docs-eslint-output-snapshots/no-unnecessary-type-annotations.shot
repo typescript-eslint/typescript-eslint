@@ -52,6 +52,12 @@ type Greet = (user: User) => string;
 const greet: Greet = (user: User) => `Hello, ${user.name}!`;
                           ~~~~~~ This type annotation is unnecessary because it is the same as the type TypeScript infers from how the function is used.
 
+declare const defaults: { limit: number };
+
+// `defaults.limit` already tells TypeScript that `limit` is a `number`
+function fetchUsers(limit: number = defaults.limit) {}
+                         ~~~~~~~~ This type annotation is unnecessary because it is the same as the type TypeScript infers from the parameter's default value.
+
 Correct
 
 interface User {
@@ -67,6 +73,13 @@ users.forEach(user => {
 type Greet = (user: User) => string;
 
 const greet: Greet = user => `Hello, ${user.name}!`;
+
+declare const defaults: { limit: number };
+
+function fetchUsers(limit = defaults.limit) {}
+
+// Without the annotation, the type would be just `number`
+function parseLimit(limit: number | string = defaults.limit) {}
 
 // Nothing else says what `user` is, so the annotation is needed
 const getLength = (user: User) => user.name.length;
@@ -99,3 +112,14 @@ function countDown(n: number) {
   const next: number = n > 0 ? countDown(n - 1) : 0;
   return next;
 }
+
+
+
+interface Options {
+  size?: number;
+}
+
+declare const config: any;
+declare const options: Options;
+
+const { size = config.size }: Options = options;
