@@ -1,9 +1,21 @@
 import * as path from 'node:path';
 
 import rule from '../../src/rules/no-unnecessary-type-annotations';
-import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
+import {
+  createRuleTesterWithTypes,
+  createTSConfig,
+  getFixturesRootDir,
+} from '../RuleTester';
 
-const ruleTester = createRuleTesterWithTypes();
+const ruleTester = createRuleTesterWithTypes(
+  {},
+  {
+    'isolatedDeclarations/tsconfig.json': createTSConfig({
+      declaration: true,
+      isolatedDeclarations: true,
+    }),
+  },
+);
 
 ruleTester.run('no-unnecessary-type-annotations', rule, {
   valid: [
@@ -501,8 +513,6 @@ const value: string = load();
       dependencyConstraints: { typescript: '5.5' },
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.json',
-          projectService: false,
           sourceType: 'script',
           tsconfigRootDir: path.join(
             getFixturesRootDir(),
@@ -920,8 +930,6 @@ export const value: string = load();
       dependencyConstraints: { typescript: '5.5' },
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.json',
-          projectService: false,
           tsconfigRootDir: path.join(
             getFixturesRootDir(),
             'isolatedDeclarations',
@@ -938,8 +946,6 @@ export { value };
       dependencyConstraints: { typescript: '5.5' },
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.json',
-          projectService: false,
           tsconfigRootDir: path.join(
             getFixturesRootDir(),
             'isolatedDeclarations',
@@ -957,8 +963,6 @@ export namespace Values {
       dependencyConstraints: { typescript: '5.5' },
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.json',
-          projectService: false,
           tsconfigRootDir: path.join(
             getFixturesRootDir(),
             'isolatedDeclarations',
@@ -2430,8 +2434,6 @@ function run(): void {
       ],
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.json',
-          projectService: false,
           tsconfigRootDir: path.join(
             getFixturesRootDir(),
             'isolatedDeclarations',
@@ -3413,8 +3415,6 @@ declare function load(): string;
       ],
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.json',
-          projectService: false,
           tsconfigRootDir: path.join(
             getFixturesRootDir(),
             'isolatedDeclarations',
