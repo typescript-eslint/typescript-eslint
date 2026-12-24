@@ -30,9 +30,11 @@ export interface NativeTypeAdapter {
   toSignature: (signature: NativeSignature) => ts.Signature;
   toSymbol: (symbol: NativeSymbol) => ts.Symbol;
   toType: (type: NativeType) => ts.Type;
+  unwrapIndexInfo: (info: ts.IndexInfo) => NativeIndexInfo;
   unwrapSignature: (signature: ts.Signature) => NativeSignature;
   unwrapSymbol: (symbol: ts.Symbol) => NativeSymbol;
   unwrapType: (type: ts.Type) => NativeType;
+  unwrapTypePredicate: (predicate: ts.TypePredicate) => NativeTypePredicate;
   wrapIndexInfo: (info: NativeIndexInfo) => ts.IndexInfo;
   wrapSignature: {
     (signature: NativeSignature): ts.Signature;
@@ -649,6 +651,22 @@ export function createNativeTypeAdapter({
     return wrappedTable as unknown as ts.SymbolTable;
   }
 
+  function unwrapIndexInfo({
+    type,
+    declaration,
+    isReadonly,
+    keyType,
+  }: ts.IndexInfo) {
+    return {
+      declaration: declaration && {
+        resolve: () => nodeAdapter.unwrapNode(declaration),
+      },
+      isReadonly,
+      keyType: unwrapType(keyType),
+      valueType: unwrapType(type),
+    } as NativeIndexInfo;
+  }
+
   function wrapIndexInfo(info: NativeIndexInfo) {
     return {
       type: wrapType(info.valueType),
@@ -658,6 +676,13 @@ export function createNativeTypeAdapter({
       isReadonly: info.isReadonly,
       keyType: wrapType(info.keyType),
     };
+  }
+
+  function unwrapTypePredicate(predicate: ts.TypePredicate) {
+    return {
+      ...predicate,
+      type: predicate.type && unwrapType(predicate.type),
+    } as unknown as NativeTypePredicate;
   }
 
   function wrapTypePredicate(predicate: NativeTypePredicate | undefined) {
@@ -675,9 +700,11 @@ export function createNativeTypeAdapter({
     toSignature,
     toSymbol,
     toType,
+    unwrapIndexInfo,
     unwrapSignature,
     unwrapSymbol,
     unwrapType,
+    unwrapTypePredicate,
     wrapIndexInfo,
     wrapSignature,
     wrapSymbol,

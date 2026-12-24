@@ -1,0 +1,8 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`AST Fixtures > expression > ImportExpression > _error_ > import-source-no-arguments > Babel - Error`]
+BabelError
+> 1 | import.source();
+    | ^ `import.source()` requires exactly one or two arguments. (1:0)
+  2 |
+  

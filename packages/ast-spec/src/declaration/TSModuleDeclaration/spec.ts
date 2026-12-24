@@ -81,7 +81,7 @@ export interface TSModuleDeclarationModuleBase extends TSModuleDeclarationBase {
   kind: 'module';
 }
 
-interface TSModuleDeclarationModuleWithStringIdBase extends TSModuleDeclarationModuleBase {
+export interface TSModuleDeclarationModuleWithStringIdBase extends TSModuleDeclarationModuleBase {
   /**
    * The import attributes that an import must have to resolve to the module.
    * This is an empty array if the declaration has no `with` clause.

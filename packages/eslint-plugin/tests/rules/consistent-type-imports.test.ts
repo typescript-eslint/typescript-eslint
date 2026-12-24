@@ -2808,3 +2808,67 @@ export const el = <div />;
     });
   });
 });
+
+const isNativeBackend =
+  process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsgo' ||
+  process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsrs';
+
+// Only TypeScript 7 parses `import source`.
+describe.runIf(isNativeBackend)('source phase imports', () => {
+  createRuleTesterWithTypes().run('consistent-type-imports', rule, {
+    valid: [
+      noFormat`
+import source mod from './foo.wasm';
+
+type Module = typeof mod;
+      `,
+      {
+        code: noFormat`
+import source mod from './foo.wasm';
+
+type Module = typeof mod;
+        `,
+        options: [{ fixStyle: 'inline-type-imports' }],
+      },
+      {
+        code: noFormat`
+import source mod from './foo.wasm';
+
+type Module = typeof mod;
+        `,
+        options: [{ prefer: 'no-type-imports' }],
+      },
+    ],
+    invalid: [
+      {
+        code: noFormat`
+import source mod from './foo';
+import { Foo, bar } from './foo';
+
+type Module = typeof mod;
+type T = Foo;
+bar();
+        `,
+        errors: [
+          {
+            column: 10,
+            data: { typeImports: '"Foo"' },
+            endColumn: 13,
+            endLine: 3,
+            line: 3,
+            messageId: 'someImportsAreOnlyTypes',
+          },
+        ],
+        options: [{ fixStyle: 'inline-type-imports' }],
+        output: noFormat`
+import source mod from './foo';
+import { type Foo, bar } from './foo';
+
+type Module = typeof mod;
+type T = Foo;
+bar();
+        `,
+      },
+    ],
+  });
+});

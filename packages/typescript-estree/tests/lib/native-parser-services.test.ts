@@ -369,7 +369,7 @@ describe('native parser services', () => {
     },
   );
 
-  it.each(['TypeChecker#getAmbientModules', 'Program#getTypeCount'])(
+  it.each(['TypeChecker#getSymbolOfExpando', 'Program#getTypeCount'])(
     'names the missing %s API when an unsupported one is reached',
     name => {
       const { checker, program } = parse('const value = 1;');

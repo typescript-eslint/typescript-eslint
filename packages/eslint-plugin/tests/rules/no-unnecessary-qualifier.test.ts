@@ -1,3 +1,5 @@
+import { noFormat } from '@typescript-eslint/rule-tester';
+
 import rule from '../../src/rules/no-unnecessary-qualifier';
 import { createRuleTesterWithTypes } from '../RuleTester';
 
@@ -312,4 +314,58 @@ declare module './foo' {
       `,
     },
   ],
+});
+
+const isNativeBackend =
+  process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsgo' ||
+  process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsrs';
+
+// Only TypeScript 7 parses private names in `typeof` types.
+describe.runIf(isNativeBackend)('private names in type queries', () => {
+  ruleTester.run('no-unnecessary-qualifier', rule, {
+    valid: [
+      noFormat`
+class Box {
+  #value = 1;
+  get(box: Box): typeof box.#value {
+    return this.#value;
+  }
+}
+      `,
+    ],
+    invalid: [
+      {
+        code: noFormat`
+namespace Space {
+  export class Box {
+    static #value = 1;
+    get(): typeof Space.Box.#value {
+      return Box.#value;
+    }
+  }
+}
+        `,
+        errors: [
+          {
+            column: 19,
+            data: { name: 'Box' },
+            endColumn: 24,
+            endLine: 5,
+            line: 5,
+            messageId: 'unnecessaryQualifier',
+          },
+        ],
+        output: `
+namespace Space {
+  export class Box {
+    static #value = 1;
+    get(): typeof Box.#value {
+      return Box.#value;
+    }
+  }
+}
+        `,
+      },
+    ],
+  });
 });

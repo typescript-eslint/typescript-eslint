@@ -27,8 +27,9 @@ export interface ImportExpression extends BaseNode {
    * ```ts
    * import('mod'); // phase: null
    * import.defer('mod'); // phase: defer
+   * import.source('mod'); // phase: source
    * ```
    */
-  phase: 'defer' | null;
+  phase: 'defer' | 'source' | null;
   source: Expression;
 }

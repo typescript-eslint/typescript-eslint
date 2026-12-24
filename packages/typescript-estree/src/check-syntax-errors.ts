@@ -486,6 +486,22 @@ export function checkSyntaxError(
         );
       }
 
+      if (importPhase === 'source') {
+        if (importClause?.namedBindings) {
+          throw createError(
+            importClause,
+            'Named and namespace imports are not allowed in a source phase import.',
+          );
+        }
+
+        if (!isDefaultImport) {
+          throw createError(
+            importClause ?? node,
+            'A source phase import must specify a local binding.',
+          );
+        }
+      }
+
       assertModuleSpecifier(node, false);
 
       break;
@@ -515,13 +531,25 @@ export function checkSyntaxError(
 
     case SyntaxKind.CallExpression:
       if (
-        node.expression.kind === SyntaxKind.ImportKeyword &&
+        (node.expression.kind === SyntaxKind.ImportKeyword ||
+          isImportPhaseCallee(node.expression)) &&
         node.arguments.length !== 1 &&
         node.arguments.length !== 2
       ) {
         throw createError(
           node.arguments.length > 1 ? node.arguments[2] : node,
           'Dynamic import requires exactly one or two arguments.',
+        );
+      }
+
+      if (
+        node.questionDotToken &&
+        isImportPhaseCallee(node.expression) &&
+        node.expression.name.text === 'source'
+      ) {
+        throw createError(
+          node.questionDotToken,
+          "Optional chaining cannot be used with 'import.source'.",
         );
       }
       break;
@@ -686,12 +714,12 @@ export function checkSyntaxError(
       const metaPropertyName = node.name.text;
       if (metaObject === 'import') {
         if (
-          metaPropertyName === 'defer' &&
-          node.parent.kind !== SyntaxKind.CallExpression
+          (metaPropertyName === 'defer' || metaPropertyName === 'source') &&
+          (!ts.isCallExpression(node.parent) || node.parent.expression !== node)
         ) {
           throw createError(
             node,
-            "'import.defer' is only valid when called. Use 'import.defer()' instead.",
+            `'import.${metaPropertyName}' is only valid when called. Use 'import.${metaPropertyName}()' instead.`,
           );
         }
 
@@ -754,6 +782,12 @@ export function checkSyntaxError(
 
       if (ts.isStringLiteral(node.name)) {
         if (node.attributes) {
+          if (!node.name.text.includes('*')) {
+            throw createError(
+              node.name,
+              "An ambient module declaration with import attributes must use a pattern name with an '*' character.",
+            );
+          }
           checkImportAttributesType(node.attributes);
         }
         return;
@@ -780,6 +814,17 @@ export function checkSyntaxError(
 
     // No default
   }
+}
+
+/**
+ * `import.defer` in `import.defer('mod')` or `import.source` in `import.source('mod')`
+ */
+function isImportPhaseCallee(node: ts.Expression): node is ts.MetaProperty {
+  return (
+    ts.isMetaProperty(node) &&
+    node.keywordToken === SyntaxKind.ImportKeyword &&
+    (node.name.text === 'defer' || node.name.text === 'source')
+  );
 }
 
 /**
@@ -811,6 +856,8 @@ function isDefaultValue(
     ts.isBinaryExpression(node) &&
     node.operatorToken.kind === SyntaxKind.EqualsToken
   );
+}
+
 // `checkGrammarImportAttributesType` in TypeScript
 function checkImportAttributesType(attributes: ts.TypeLiteralNode): void {
   for (const member of attributes.members) {

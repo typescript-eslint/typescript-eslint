@@ -4,6 +4,7 @@ import { AST_NODE_TYPES } from '@typescript-eslint/types';
 import * as ts from 'typescript';
 
 import { parseAndGenerateServices } from '../../src/index.js';
+import { nativeBackendName } from '../test-utils/nativeBackend.js';
 import {
   isolateNativeBackend,
   nativeFilePath as filePath,
@@ -15,7 +16,7 @@ function parse(code: string, allowInvalidAST = false) {
   const { ast, services } = parseAndGenerateServices(code, {
     allowInvalidAST,
     filePath,
-    projectService: { EXPERIMENTAL_backend: 'tsgo' },
+    projectService: { EXPERIMENTAL_backend: nativeBackendName },
     range: true,
   });
   const { attributes } = ast
@@ -50,6 +51,10 @@ describe('ambient module import attributes', () => {
   });
 
   it.each([
+    [
+      'declare module "css" with { type: "css" } {}',
+      "An ambient module declaration with import attributes must use a pattern name with an '*' character.",
+    ],
     [
       'declare module "*.css" with { type(): void } {}',
       'An import attributes type may only contain property signatures.',
@@ -88,7 +93,7 @@ describe('ambient module import attributes', () => {
 
   it('skips members that cannot be import attributes with allowInvalidAST', () => {
     const { attributes } = parse(
-      'declare module "*.css" with { type(): void; kind: "css"; size: number; flag } {}',
+      'declare module "*.css" with { type(): "css"; kind: "css"; size: number; flag } {}',
       true,
     );
 

@@ -27,6 +27,9 @@ export interface NativeNodeAdapter {
 
 export interface NativeNodeAdapterOptions {
   getSyntacticDiagnostics: (fileName: string) => readonly NativeDiagnostic[];
+
+  /** Whether to include the types that native hoists from JSDoc comments. */
+  includeReparsed?: boolean;
 }
 
 export function toClassicDiagnostic(
@@ -86,6 +89,11 @@ for (const [name, value] of Object.entries(NativeSyntaxKind)) {
 nativeToClassicKind.set(
   NativeSyntaxKind.EndOfFile,
   ts.SyntaxKind.EndOfFileToken,
+);
+// Classic has no `source` keyword, so it reads as the identifier it would be.
+nativeToClassicKind.set(
+  NativeSyntaxKind.SourceKeyword,
+  ts.SyntaxKind.Identifier,
 );
 
 export function toNativeKind(kind: ts.SyntaxKind): NativeSyntaxKindEnum {
@@ -250,10 +258,15 @@ const NATIVE_ONLY_KEYS = new Set([
   'sourceFile',
 ]);
 
+/** Nodes the checker synthesizes, such as `typeToTypeNode`'s result, have no parent. */
+function getParent(node: NativeNode) {
+  return node.parent as NativeNode | undefined;
+}
+
 function isHeritageTypeReference(node: NativeNode) {
   return (
     node.kind === NativeSyntaxKind.TypeReference &&
-    node.parent.kind === NativeSyntaxKind.HeritageClause
+    getParent(node)?.kind === NativeSyntaxKind.HeritageClause
   );
 }
 
@@ -262,11 +275,11 @@ function isHeritageQualifiedName(node: NativeNode) {
   if (node.kind !== NativeSyntaxKind.QualifiedName) {
     return false;
   }
-  let typeName = node;
-  while (typeName.parent.kind === NativeSyntaxKind.QualifiedName) {
-    typeName = typeName.parent;
+  let parent = getParent(node);
+  while (parent?.kind === NativeSyntaxKind.QualifiedName) {
+    parent = getParent(parent);
   }
-  return isHeritageTypeReference(typeName.parent);
+  return parent != null && isHeritageTypeReference(parent);
 }
 
 function translateNodeKind(node: NativeNode) {
@@ -301,8 +314,14 @@ function isNativeNodeArray(
 
 export function createNativeNodeAdapter({
   getSyntacticDiagnostics,
+  includeReparsed = false,
 }: NativeNodeAdapterOptions): NativeNodeAdapter {
   const VIEW = Symbol('view');
+
+  function isHidden(node: NativeNode) {
+    return !includeReparsed && isReparsed(node);
+  }
+
   const nativeArrayToAdapter = new WeakMap<
     NativeNodeArray<NativeNode>,
     ts.NodeArray<ts.Node>
@@ -332,12 +351,13 @@ export function createNativeNodeAdapter({
     nativeArrayToAdapter.set(nodes, adaptedNodeArray);
     Object.assign(adaptedNodeArray, {
       end: nodes.end,
-      hasTrailingComma: nodes.hasTrailingComma,
+      // Synthesized arrays have no text for a comma to be in.
+      hasTrailingComma: nodes.pos >= 0 && nodes.hasTrailingComma,
       pos: nodes.pos,
       transformFlags: nodes.transformFlags,
     });
     for (const node of nodes) {
-      if (!isReparsed(node)) {
+      if (!isHidden(node)) {
         adapted.push(wrapNode(skipReparsedCasts(node)));
       }
     }
@@ -377,7 +397,7 @@ export function createNativeNodeAdapter({
 
     const parent = wrapNode(node);
     const children = node.getChildren().flatMap(child => {
-      if (isReparsed(child)) {
+      if (isHidden(child)) {
         return [];
       }
       if (child.kind !== NativeSyntaxKind.LessThanSlashToken) {
@@ -423,7 +443,7 @@ export function createNativeNodeAdapter({
         const reference = skipReparsedCastParents(value);
         return hasClassicKind(reference) ? wrapNode(reference) : undefined;
       }
-      return isReparsed(value) ? undefined : wrapNode(skipReparsedCasts(value));
+      return isHidden(value) ? undefined : wrapNode(skipReparsedCasts(value));
     }
     if (isNativeNodeArray(value)) {
       const adapted = adaptArray(value);
@@ -445,7 +465,7 @@ export function createNativeNodeAdapter({
   /** Classic has no array at all where native only synthesized nodes, such as a nested namespace's `export`. */
   function hasReparsedNode(nodes: NativeNodeArray<NativeNode>) {
     for (const node of nodes) {
-      if (isReparsed(node)) {
+      if (isHidden(node)) {
         return true;
       }
     }
@@ -479,7 +499,7 @@ export function createNativeNodeAdapter({
     ): T | undefined {
       return unwrap(this).forEachChild(
         child =>
-          isReparsed(child)
+          isHidden(child)
             ? undefined
             : visitor(wrapNode(skipReparsedCasts(child))),
         visitArray && (children => visitArray(adaptArray(children))),
