@@ -88,7 +88,7 @@ export function createTypedParserOptions(
  * Root directory of the virtual files. It doesn't exist on disk.
  */
 export function getFixturesRootDir(): string {
-  return ts.server.toNormalizedPath(path.join(__dirname, 'vfs'));
+  return path.join(__dirname, 'vfs').replaceAll('\\', '/');
 }
 
 /**

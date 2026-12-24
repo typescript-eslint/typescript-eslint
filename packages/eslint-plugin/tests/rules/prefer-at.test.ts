@@ -2,9 +2,18 @@ import { noFormat } from '@typescript-eslint/rule-tester';
 import * as path from 'node:path';
 
 import rule from '../../src/rules/prefer-at';
-import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
+import {
+  createRuleTesterWithTypes,
+  createTSConfig,
+  getFixturesRootDir,
+} from '../RuleTester';
 
-const ruleTester = createRuleTesterWithTypes();
+const ruleTester = createRuleTesterWithTypes(
+  {},
+  {
+    'lib-es2021/tsconfig.json': createTSConfig({ lib: ['es2021'] }),
+  },
+);
 
 ruleTester.run('prefer-at', rule, {
   valid: [
