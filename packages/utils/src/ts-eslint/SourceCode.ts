@@ -451,6 +451,9 @@ namespace SourceCode {
       };
 }
 
-class SourceCode extends (ESLintSourceCode as typeof SourceCodeBase) {}
+export type SourceCodeConstructor = typeof SourceCodeBase;
+
+const SourceCodeClass = ESLintSourceCode as SourceCodeConstructor;
+class SourceCode extends SourceCodeClass {}
 
 export { SourceCode };

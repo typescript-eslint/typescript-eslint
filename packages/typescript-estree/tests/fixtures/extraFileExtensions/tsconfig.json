@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "lib": ["es2022"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "strict": true,
+    "target": "es2022",
+    "types": []
+  },
+  "files": ["AMBIENT.D.TS"],
+  "include": ["*"]
+}

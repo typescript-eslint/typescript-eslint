@@ -8,10 +8,12 @@ import {
   isValidAssignmentTarget,
   createError,
   hasModifier,
+  isAssignmentOperator,
   getDeclarationKind,
   getTextForTokenKind,
   isEntityNameExpression,
   declarationNameToString,
+  unwrapAssignmentTarget,
 } from './node-utils';
 
 const SyntaxKind = ts.SyntaxKind;
@@ -208,6 +210,10 @@ export function checkSyntaxError(
           'A property assignment cannot have an exclamation token.',
         );
       }
+
+      if (allowPattern) {
+        checkDestructuringTarget(node.initializer);
+      }
       break;
     }
 
@@ -235,8 +241,50 @@ export function checkSyntaxError(
           'A shorthand property assignment cannot have an exclamation token.',
         );
       }
+
+      if (node.equalsToken && !allowPattern) {
+        throw createError(
+          node.equalsToken,
+          "Did you mean to use a ':'? An '=' can only follow a property name when the containing object literal is part of a destructuring pattern.",
+        );
+      }
       break;
     }
+
+    case SyntaxKind.SpreadAssignment:
+      if (allowPattern) {
+        checkDestructuringTarget(
+          node.expression,
+          'The target of an object rest assignment must be a variable or a property access.',
+        );
+      }
+      break;
+
+    case SyntaxKind.ArrayLiteralExpression:
+      if (!allowPattern) {
+        break;
+      }
+
+      for (const element of node.elements) {
+        if (ts.isOmittedExpression(element)) {
+          continue;
+        }
+
+        if (!ts.isSpreadElement(element)) {
+          checkDestructuringTarget(element);
+          continue;
+        }
+
+        if (isDefaultValue(element.expression)) {
+          throw createError(
+            element.expression.operatorToken,
+            'A rest element cannot have an initializer.',
+          );
+        }
+
+        checkDestructuringTarget(element.expression);
+      }
+      break;
 
     case SyntaxKind.PropertyDeclaration: {
       const isAbstract = hasModifier(SyntaxKind.AbstractKeyword, node);
@@ -294,6 +342,15 @@ export function checkSyntaxError(
 
     case SyntaxKind.BinaryExpression:
       if (
+        isAssignmentOperator(node.operatorToken) &&
+        unwrapAssignmentTarget(node.left).kind ===
+          SyntaxKind.ExpressionWithTypeArguments
+      ) {
+        throw createError(
+          node.left,
+          'The left-hand side of an assignment expression must be a variable or a property access.',
+        );
+      } else if (
         node.operatorToken.kind !== SyntaxKind.InKeyword &&
         node.left.kind === SyntaxKind.PrivateIdentifier
       ) {
@@ -608,6 +665,19 @@ export function checkSyntaxError(
             : `Method '${declarationNameToString(node.name)}' cannot have an implementation because it is marked abstract.`,
         );
       }
+
+      if (node.parent.kind === SyntaxKind.ObjectLiteralExpression) {
+        if (allowPattern) {
+          throw createError(node.name, 'Property assignment expected.');
+        }
+
+        if (node.questionToken) {
+          throw createError(
+            node.questionToken,
+            'An object member cannot be declared optional.',
+          );
+        }
+      }
       break;
     }
 
@@ -695,6 +765,7 @@ export function checkSyntaxError(
 
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Fixme: confirm if it's possible
       if (node.name.kind !== ts.SyntaxKind.Identifier) {
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-never -- Fixme: same as the unreachable check above
         throw createError(node.name, '`namespace`s must have an Identifier id');
       }
 
@@ -772,6 +843,37 @@ function checkImportAttributesType(attributes: ts.TypeLiteralNode): void {
     // `convertChild` never sees the members, so check them as it would
     checkSyntaxError(member, attributes, false);
   }
+}
+
+/**
+ * Checks an element of an object or array destructuring assignment,
+ * e.g. `b` in `({ a: b } = x)` or `[b = 1] = x`
+ */
+function checkDestructuringTarget(
+  node: ts.Expression,
+  message = 'The left-hand side of an assignment expression must be a variable or a property access.',
+): void {
+  const target = isDefaultValue(node) ? node.left : node;
+
+  if (
+    !isValidAssignmentTarget(target) &&
+    !ts.isObjectLiteralExpression(target) &&
+    !ts.isArrayLiteralExpression(target)
+  ) {
+    throw createError(target, message);
+  }
+}
+
+/**
+ * `b = 1` in `({ a: b = 1 } = x)` or `[b = 1] = x`
+ */
+function isDefaultValue(
+  node: ts.Expression,
+): node is ts.AssignmentExpression<ts.EqualsToken> {
+  return (
+    ts.isBinaryExpression(node) &&
+    node.operatorToken.kind === SyntaxKind.EqualsToken
+  );
 }
 
 function checkForStatementDeclaration(

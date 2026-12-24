@@ -34,9 +34,17 @@ describe.for(PARSER_OPTION_COMBOS)(
 import Foo from 'foo';
 const foo: Foo = new Foo();
         `,
+        {
+          code: `
+import defer * as foo from './foo';
+foo.bar();
+          `,
+          // `import defer` requires TS 5.9
+          dependencyConstraints: { typescript: '5.9' },
+        },
         `
 import foo from 'foo';
-const foo: foo.Foo = foo.fn();
+const bar: foo.Foo = foo.fn();
         `,
         `
 import { A, B } from 'foo';
@@ -383,6 +391,20 @@ const x = T;
 import { type T } from 'mod';
 const x = T;
         `,
+
+        // https://github.com/typescript-eslint/typescript-eslint/issues/8315
+        `
+import { Foo } from 'foo';
+function Foo() {}
+Foo();
+        `,
+        `
+import { Foo } from 'foo';
+namespace Foo {
+  export type T = string;
+}
+Foo();
+        `,
       ],
       invalid: [
         {
@@ -572,6 +594,29 @@ let foo: A.Foo;
           output: `
 import type * as A from 'foo';
 let foo: A.Foo;
+          `,
+        },
+        {
+          code: `
+import * as A from 'foo';
+export class Foo<A> implements A.Bar {
+  baz: A;
+}
+          `,
+          errors: [
+            {
+              column: 1,
+              endColumn: 26,
+              endLine: 2,
+              line: 2,
+              messageId: 'typeOverValue',
+            },
+          ],
+          output: `
+import type * as A from 'foo';
+export class Foo<A> implements A.Bar {
+  baz: A;
+}
           `,
         },
         {
@@ -1140,6 +1185,97 @@ import type * as Type from 'foo';
 
 type T = typeof Type;
 type T = typeof Type.foo;
+          `,
+        },
+        {
+          code: `
+import defer * as foo from './foo';
+
+export type Bar = foo.Bar;
+          `,
+          // `import defer` requires TS 5.9
+          dependencyConstraints: { typescript: '5.9' },
+          errors: [
+            {
+              column: 1,
+              endColumn: 36,
+              endLine: 2,
+              line: 2,
+              messageId: 'typeOverValue',
+            },
+          ],
+          output: `
+import type * as foo from './foo';
+
+export type Bar = foo.Bar;
+          `,
+        },
+        {
+          code: `
+import defer * as foo from './foo';
+
+export type Bar = foo.Bar;
+          `,
+          // `import defer` requires TS 5.9
+          dependencyConstraints: { typescript: '5.9' },
+          errors: [
+            {
+              column: 1,
+              endColumn: 36,
+              endLine: 2,
+              line: 2,
+              messageId: 'typeOverValue',
+            },
+          ],
+          options: [{ fixStyle: 'inline-type-imports' }],
+          output: `
+import type * as foo from './foo';
+
+export type Bar = foo.Bar;
+          `,
+        },
+        {
+          code: `
+import defer * as Type from 'foo';
+
+type T = typeof Type;
+          `,
+          // `import defer` requires TS 5.9
+          dependencyConstraints: { typescript: '5.9' },
+          errors: [
+            {
+              column: 1,
+              endColumn: 35,
+              endLine: 2,
+              line: 2,
+              messageId: 'typeOverValue',
+            },
+          ],
+          output: `
+import type * as Type from 'foo';
+
+type T = typeof Type;
+          `,
+        },
+        {
+          code: `
+import defer from 'foo';
+
+type T = defer;
+          `,
+          errors: [
+            {
+              column: 1,
+              endColumn: 25,
+              endLine: 2,
+              line: 2,
+              messageId: 'typeOverValue',
+            },
+          ],
+          output: `
+import type defer from 'foo';
+
+type T = defer;
           `,
         },
         {
@@ -2274,6 +2410,128 @@ import {} from 'foo';
 import type { Foo} from 'foo';
 import { Bar } from 'foo';
 function test(foo: Foo) {}
+          `,
+        },
+        // https://github.com/typescript-eslint/typescript-eslint/issues/8315
+        {
+          code: `
+import { Placeholder } from 'placeholder';
+
+export type Config = {
+  placeholder: Placeholder;
+};
+
+function Placeholder() {
+  return null;
+}
+
+export function Main() {
+  return <Placeholder />;
+}
+          `,
+          errors: [
+            {
+              column: 1,
+              endColumn: 43,
+              endLine: 2,
+              line: 2,
+              messageId: 'typeOverValue',
+            },
+          ],
+          languageOptions: {
+            parserOptions: {
+              ecmaFeatures: {
+                jsx: true,
+              },
+            },
+          },
+          output: `
+import type { Placeholder } from 'placeholder';
+
+export type Config = {
+  placeholder: Placeholder;
+};
+
+function Placeholder() {
+  return null;
+}
+
+export function Main() {
+  return <Placeholder />;
+}
+          `,
+        },
+        {
+          code: `
+import { Foo } from 'foo';
+let foo: Foo;
+const Foo = 1;
+console.log(Foo);
+          `,
+          errors: [
+            {
+              column: 1,
+              endColumn: 27,
+              endLine: 2,
+              line: 2,
+              messageId: 'typeOverValue',
+            },
+          ],
+          output: `
+import type { Foo } from 'foo';
+let foo: Foo;
+const Foo = 1;
+console.log(Foo);
+          `,
+        },
+        {
+          code: `
+import { Foo } from 'foo';
+export type T = Foo;
+declare function Foo(): void;
+export { Foo };
+          `,
+          errors: [
+            {
+              column: 1,
+              endColumn: 27,
+              endLine: 2,
+              line: 2,
+              messageId: 'typeOverValue',
+            },
+          ],
+          output: `
+import type { Foo } from 'foo';
+export type T = Foo;
+declare function Foo(): void;
+export { Foo };
+          `,
+        },
+        {
+          code: `
+import { Foo, Bar } from 'foo';
+type T = Foo;
+function Foo() {}
+Foo();
+Bar();
+          `,
+          errors: [
+            {
+              column: 10,
+              data: { typeImports: '"Foo"' },
+              endColumn: 13,
+              endLine: 2,
+              line: 2,
+              messageId: 'someImportsAreOnlyTypes',
+            },
+          ],
+          output: `
+import type { Foo} from 'foo';
+import { Bar } from 'foo';
+type T = Foo;
+function Foo() {}
+Foo();
+Bar();
           `,
         },
       ],

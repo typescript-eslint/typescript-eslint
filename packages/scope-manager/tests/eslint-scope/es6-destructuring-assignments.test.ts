@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/dot-notation -- ['implicit'] is private */
+/* eslint-disable @typescript-eslint/no-unnecessary-type-annotations -- ['implicit'] is `any` in the built .d.ts files */
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import type { Reference } from '../../src/index.js';

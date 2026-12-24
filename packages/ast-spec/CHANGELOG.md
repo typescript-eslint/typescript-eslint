@@ -1,3 +1,49 @@
+## 8.77.0 (2026-12-21)
+
+### 🚀 Features
+
+- **typescript-estree:** error on instantiation expressions as assignment targets ([#13235](https://github.com/typescript-eslint/typescript-eslint/pull/13235))
+
+### ❤️ Thank You
+
+- Josh Goldberg
+- sanjai balajee (e/acc) @sanjaibalajee
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.77.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning/) and [releases](https://typescript-eslint.io/users/releases/) on our website.
+
+## 8.76.0 (2026-12-14)
+
+This was a version bump only for ast-spec to align it with other projects, there were no code changes.
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.76.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning/) and [releases](https://typescript-eslint.io/users/releases/) on our website.
+
+## 8.75.0 (2026-12-07)
+
+This was a version bump only for ast-spec to align it with other projects, there were no code changes.
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.75.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning/) and [releases](https://typescript-eslint.io/users/releases/) on our website.
+
+## 8.74.0 (2026-11-23)
+
+### 🚀 Features
+
+- **ast-spec:** tighten types of `Property` ([#13074](https://github.com/typescript-eslint/typescript-eslint/pull/13074))
+- **ast-spec:** tighten types of `MethodDefinition` ([#13075](https://github.com/typescript-eslint/typescript-eslint/pull/13075))
+
+### ❤️ Thank You
+
+- Evyatar Daud @StyleShit
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.74.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning) and [releases](https://typescript-eslint.io/users/releases) on our website.
+
 ## 8.73.0 (2026-11-16)
 
 This was a version bump only for ast-spec to align it with other projects, there were no code changes.

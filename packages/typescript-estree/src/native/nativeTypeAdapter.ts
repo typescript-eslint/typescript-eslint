@@ -12,21 +12,19 @@ import type {
   TypePredicate as NativeTypePredicate,
 } from '@typescript/native/sync';
 
-import { getJSDocTags, getTextOfJSDocComment } from '@typescript/native/ast';
-import {
-  CheckFlags,
-  ElementFlags,
-  ObjectFlags,
-  SymbolFlags,
-  TypeFlags,
-} from '@typescript/native/sync';
 import * as ts from 'typescript';
 
 import type { NativeNodeAdapter } from './nativeNodeAdapter';
 
 import { getModifiers } from '../getModifiers';
+import { getNativeModules } from './nativeModules';
 import { hasClassicKind } from './nativeNodeAdapter';
 import { createFlagTranslations, translateFlags } from './translateFlags';
+
+const {
+  ast: { getJSDocTags, getTextOfJSDocComment },
+  sync: { CheckFlags, ElementFlags, ObjectFlags, SymbolFlags, TypeFlags },
+} = getNativeModules();
 
 export interface NativeTypeAdapter {
   toSignature: (signature: NativeSignature) => ts.Signature;
@@ -53,7 +51,7 @@ export interface NativeTypeAdapter {
   ) => ts.TypePredicate | undefined;
 }
 
-interface NativeTypeAdapterContext {
+export interface NativeTypeAdapterContext {
   checker: NativeChecker;
   nodeAdapter: NativeNodeAdapter;
   project: NativeProject;
@@ -232,8 +230,11 @@ export function createNativeTypeAdapter({
     return types.length ? types.map(toType) : undefined;
   }
 
-  function toJSDocTagInfo(name: string, text: string | undefined) {
-    return { name, text: text ? [{ kind: 'text', text }] : undefined };
+  function toJSDocTagInfo(
+    name: string,
+    text: string | undefined,
+  ): ts.JSDocTagInfo {
+    return text ? { name, text: [{ kind: 'text', text }] } : { name };
   }
 
   const propertiesByName = new WeakMap<

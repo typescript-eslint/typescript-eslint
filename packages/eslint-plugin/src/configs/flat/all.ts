@@ -1,6 +1,6 @@
 // THIS CODE WAS AUTOMATICALLY GENERATED
 // DO NOT EDIT THIS CODE BY HAND
-// SEE https://typescript-eslint.io/users/configs
+// SEE https://typescript-eslint.io/users/configs/
 //
 // For developers working in the typescript-eslint monorepo:
 // You can regenerate it using `pnpm run generate-configs`
@@ -12,7 +12,7 @@ import eslintRecommendedConfig from './eslint-recommended';
 
 /**
  * Enables each the rules provided as a part of typescript-eslint. Note that many rules are not applicable in all codebases, or are meant to be configured.
- * @see {@link https://typescript-eslint.io/users/configs#all}
+ * @see {@link https://typescript-eslint.io/users/configs/#all}
  */
 export default (
   plugin: FlatConfig.Plugin,
@@ -106,6 +106,7 @@ export default (
         'error',
       '@typescript-eslint/no-unnecessary-qualifier': 'error',
       '@typescript-eslint/no-unnecessary-template-expression': 'error',
+      '@typescript-eslint/no-unnecessary-type-annotations': 'error',
       '@typescript-eslint/no-unnecessary-type-arguments': 'error',
       '@typescript-eslint/no-unnecessary-type-assertion': 'error',
       '@typescript-eslint/no-unnecessary-type-constraint': 'error',
@@ -120,9 +121,12 @@ export default (
       '@typescript-eslint/no-unsafe-enum-comparison': 'error',
       '@typescript-eslint/no-unsafe-function-type': 'error',
       '@typescript-eslint/no-unsafe-member-access': 'error',
+      '@typescript-eslint/no-unsafe-never': 'error',
+      '@typescript-eslint/no-unsafe-operand': 'error',
       '@typescript-eslint/no-unsafe-return': 'error',
       '@typescript-eslint/no-unsafe-type-assertion': 'error',
       '@typescript-eslint/no-unsafe-unary-minus': 'error',
+      '@typescript-eslint/no-unused-destructure-type-properties': 'error',
       'no-unused-expressions': 'off',
       '@typescript-eslint/no-unused-expressions': 'error',
       'no-unused-private-class-members': 'off',
@@ -141,6 +145,7 @@ export default (
       '@typescript-eslint/only-throw-error': 'error',
       '@typescript-eslint/parameter-properties': 'error',
       '@typescript-eslint/prefer-as-const': 'error',
+      '@typescript-eslint/prefer-at': 'error',
       'prefer-destructuring': 'off',
       '@typescript-eslint/prefer-destructuring': 'error',
       '@typescript-eslint/prefer-enum-initializers': 'error',
@@ -165,6 +170,7 @@ export default (
       '@typescript-eslint/require-array-sort-compare': 'error',
       'require-await': 'off',
       '@typescript-eslint/require-await': 'error',
+      '@typescript-eslint/require-types-exports': 'error',
       '@typescript-eslint/restrict-plus-operands': 'error',
       '@typescript-eslint/restrict-template-expressions': 'error',
       'no-return-await': 'off',

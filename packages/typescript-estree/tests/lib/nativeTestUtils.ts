@@ -5,9 +5,9 @@ import path from 'node:path';
 
 import type { ParserServicesWithTypeInformation } from '../../src/index.js';
 
-import '../../src/native/index.js';
 import { clearCaches, parseAndGenerateServices } from '../../src/index.js';
 import { toCompilerPath } from '../../src/native/createNativeProjectService.js';
+import { nativeBackendName } from '../test-utils/nativeBackend.js';
 
 export function nativePath(...segments: string[]): string {
   return toCompilerPath(path.join(...segments));
@@ -42,7 +42,7 @@ export function parseOnBackend(
 ): NativeQueryContext {
   const { ast, services } = parseAndGenerateServices(code, {
     filePath,
-    projectService: native ? { EXPERIMENTAL_backend: 'tsgo' } : true,
+    projectService: native ? { EXPERIMENTAL_backend: nativeBackendName } : true,
   });
   assert.isNotNull(services.program);
   return {
@@ -55,11 +55,16 @@ export function parseOnBackend(
   };
 }
 
+export interface BothBackendsResults<T> {
+  classic: T;
+  native: T;
+}
+
 export function onBothBackends<T>(
   code: string,
   query: (context: NativeQueryContext) => T,
   filePath = nativeFilePath,
-): { classic: T; native: T } {
+): BothBackendsResults<T> {
   return {
     classic: query(parseOnBackend(code, false, filePath)),
     native: query(parseOnBackend(code, true, filePath)),

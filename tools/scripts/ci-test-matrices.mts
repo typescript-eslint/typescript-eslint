@@ -1,18 +1,17 @@
-interface UnitTestsGroup {
+export interface UnitTestsGroup {
   codecovName: string;
   name: string;
   os: 'ubuntu-latest' | 'windows-latest';
   projects: string[];
 }
 
-interface ProjectServiceGroup {
-  backend: 'classic' | 'tsgo';
+export interface ProjectServiceGroup {
+  backend: 'classic' | 'tsgo' | 'tsrs';
   os: 'ubuntu-latest' | 'windows-latest';
-  plugin: boolean;
   projects: string[];
 }
 
-interface TestMatrices {
+export interface TestMatrices {
   isPluginAffected: boolean;
   projectServiceMatrix: ProjectServiceGroup[];
   snapshotPackages: string[];
@@ -25,8 +24,8 @@ const PROJECT_SERVICE_PACKAGES = [
   'typescript-estree',
 ];
 
-// Packages that should also be tested with the experimental tsgo backend, alongside `eslint-plugin`.
-const TSGO_PACKAGES = [...PROJECT_SERVICE_PACKAGES, 'type-utils'];
+// Packages that should also be tested with the experimental native backends, alongside `eslint-plugin`.
+const NATIVE_PACKAGES = [...PROJECT_SERVICE_PACKAGES, 'type-utils'];
 
 // Packages whose fixture snapshots are regenerated from scratch to check that they're clean.
 const SNAPSHOT_CHECK_PACKAGES = ['ast-spec', 'scope-manager'];
@@ -93,34 +92,40 @@ const toMatrix = (
     }));
 
 function toProjectServiceMatrix(affected: string[]): ProjectServiceGroup[] {
-  const tsgoPackages = TSGO_PACKAGES.filter(pkg => affected.includes(pkg));
+  const nativePackages = NATIVE_PACKAGES.filter(pkg => affected.includes(pkg));
   const groups: ProjectServiceGroup[] = [
     {
       backend: 'classic',
       os: 'ubuntu-latest',
-      plugin: false,
       projects: PROJECT_SERVICE_PACKAGES.filter(pkg => affected.includes(pkg)),
     },
-    // `eslint-plugin` is slow, so its tsgo coverage only runs on Linux.
     {
       backend: 'tsgo',
       os: 'ubuntu-latest',
-      plugin: affected.includes('eslint-plugin'),
-      projects: tsgoPackages,
+      projects: nativePackages,
+    },
+    {
+      backend: 'tsrs',
+      os: 'ubuntu-latest',
+      projects: nativePackages,
     },
     {
       backend: 'tsgo',
       os: 'windows-latest',
-      plugin: false,
-      projects: tsgoPackages.filter(
+      projects: nativePackages.filter(
         pkg => !WINDOWS_EXCLUDED_PACKAGES.includes(pkg),
       ),
     },
   ];
-  return groups.filter(group => group.plugin || group.projects.length > 0);
+  return groups.filter(group => group.projects.length > 0);
 }
 
-export function getTestMatrices(affected: string[]): TestMatrices {
+export function getTestMatrices(affectedByNx: string[]): TestMatrices {
+  // The `ast-spec` tests run `typescript-estree`, but that dependency is excluded from the Nx graph because `typescript-estree` is built after `ast-spec`.
+  const affected = affectedByNx.includes('typescript-estree')
+    ? [...new Set([...affectedByNx, 'ast-spec'])]
+    : affectedByNx;
+
   const unitTests = affected.filter(pkg => !EXCLUDED_PACKAGES.includes(pkg));
 
   // Fail instead of silently skipping the tests of packages that aren't in any group (e.g. new packages).

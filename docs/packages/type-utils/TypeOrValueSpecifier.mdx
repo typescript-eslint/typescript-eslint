@@ -45,7 +45,8 @@ interface FileSpecifier {
 Describes specific types or values declared in local files.
 
 `path` may be used to specify a file the types or values must be declared in.
-If omitted, all files will be matched.
+If omitted, all local files will be matched, excluding packages and TypeScript's built-in lib files.
+To match them, use [`PackageSpecifier`](#packagespecifier) and [`LibSpecifier`](#libspecifier) respectively.
 
 ### FileSpecifier Examples
 
@@ -122,6 +123,18 @@ Matching the `describe`, `it`, and `test` values from `vitest`:
 { "from": "package", "name": ["describe", "it", "test"], "package": "vitest" }
 ```
 
+## Regular Expressions
+
+`name` and `package` also accept regular expressions, written as regex literal strings such as `"/^Mutable/u"`.
+
+For example, matching all types from any `@foo/*` package:
+
+```json
+{ "from": "package", "name": "/.*/", "package": "/^@foo\\//" }
+```
+
+`package` patterns are tested against the package name only, such as `@types/semver` and `semver`, not the path of the declaration file inside it.
+
 ## Universal String Specifiers
 
 `TypeOrValueSpecifier` also allows providing a plain string specifier to match all names regardless of declaration source.
@@ -136,7 +149,11 @@ Universal string specifiers will be removed in a future major version of typescr
 
 ## Rule Options Using This Format
 
+- [`@typescript-eslint/no-deprecated` > `allow`](/rules/no-deprecated/#allow)
 - [`@typescript-eslint/no-floating-promises` > `allowForKnownSafeCalls`](/rules/no-floating-promises#allowforknownsafecalls)
 - [`@typescript-eslint/no-floating-promises` > `allowForKnownSafePromises`](/rules/no-floating-promises#allowforknownsafepromises)
+- [`@typescript-eslint/no-misused-spread` > `allow`](/rules/no-misused-spread/#allow)
 - [`@typescript-eslint/only-throw-error` > `allow`](/rules/only-throw-error/#allow)
+- [`@typescript-eslint/prefer-promise-reject-errors` > `allow`](/rules/prefer-promise-reject-errors/#allow)
 - [`@typescript-eslint/prefer-readonly-parameter-types` > `allow`](/rules/prefer-readonly-parameter-types/#allow)
+- [`@typescript-eslint/restrict-template-expressions` > `allow`](/rules/restrict-template-expressions/#allow)

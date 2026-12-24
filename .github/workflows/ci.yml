@@ -108,8 +108,8 @@ jobs:
       - name: Build
         run: pnpm exec nx run-many --target=build --parallel --exclude=website --exclude=website-eslint
 
-  generate_configs:
-    name: Generate Configs
+  post_build_checks:
+    name: Post-build checks
     environment: ${{ (github.repository == 'typescript-eslint/typescript-eslint' && github.ref == 'refs/heads/main') && 'main' || '' }} # Have to specify per job
     needs: [build]
     runs-on: ubuntu-latest
@@ -124,10 +124,63 @@ jobs:
         uses: ./.github/actions/prepare-install
         with:
           node-version: ${{ env.PRIMARY_NODE_VERSION }}
-      - run: pnpm exec nx run generate-configs
-      - run: git status --porcelain
-      - if: failure()
-        run: echo "Outdated result detected from pnpm run generate-configs. Please check in any file changes."
+
+      - name: Generate configs, check types, and run integration tests
+        run: pnpm exec nx run repo:post-build-checks
+        env:
+          CI: true
+
+      - name: Fail if generated configs are outdated
+        if: ${{ !cancelled() }}
+        run: |
+          changes="$(git status --porcelain -- packages/eslint-plugin/src/configs)"
+          if [ -n "$changes" ]; then
+            echo "$changes"
+            echo "::error::Outdated result detected from pnpm run generate-configs. Please check in any file changes."
+            exit 1
+          fi
+
+      - name: Delete all ast-spec fixture snapshots
+        id: ast_spec_clean
+        if: ${{ !cancelled() && contains(fromJson(needs.build.outputs.snapshot_packages || '[]'), 'ast-spec') }}
+        run: pnpm exec nx run ast-spec:clean-fixtures
+
+      - name: Regenerate ast-spec fixture snapshots
+        if: ${{ !cancelled() && steps.ast_spec_clean.outcome == 'success' }}
+        run: pnpm exec nx test ast-spec -u
+        env:
+          CI: true
+
+      - name: Fail if regenerating ast-spec snapshots produced a diff
+        if: ${{ !cancelled() && steps.ast_spec_clean.outcome == 'success' }}
+        run: |
+          changes="$(git status --porcelain -- packages/ast-spec/src)"
+          if [ -n "$changes" ]; then
+            echo "$changes"
+            echo "::error::Regenerating ast-spec fixture snapshots from scratch produced a different set of files than what is committed. This means some snapshot files are stale/orphaned/missing in git. Run 'pnpm exec nx run ast-spec:clean-fixtures && pnpm exec nx test ast-spec' locally and commit the resulting changes."
+            exit 1
+          fi
+
+      - name: Delete all scope-manager fixture snapshots
+        id: scope_manager_clean
+        if: ${{ !cancelled() && contains(fromJson(needs.build.outputs.snapshot_packages || '[]'), 'scope-manager') }}
+        run: pnpm exec nx run scope-manager:clean-fixtures
+
+      - name: Regenerate scope-manager fixture snapshots
+        if: ${{ !cancelled() && steps.scope_manager_clean.outcome == 'success' }}
+        run: pnpm exec nx test scope-manager -u
+        env:
+          CI: true
+
+      - name: Fail if regenerating scope-manager snapshots produced a diff
+        if: ${{ !cancelled() && steps.scope_manager_clean.outcome == 'success' }}
+        run: |
+          changes="$(git status --porcelain -- packages/scope-manager/tests/fixtures)"
+          if [ -n "$changes" ]; then
+            echo "$changes"
+            echo "::error::Regenerating scope-manager fixture snapshots from scratch produced a different set of files than what is committed. This means some snapshot files are stale/orphaned/missing in git. Run 'pnpm exec nx run scope-manager:clean-fixtures && pnpm exec nx test scope-manager' locally and commit the resulting changes."
+            exit 1
+          fi
 
   lint_without_build:
     name: Lint without build
@@ -169,10 +222,6 @@ jobs:
     # because we lint with our own tooling, we need to build
     needs: [build]
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        lint-task: ['typecheck', 'typecheck:tsc6', 'knip']
     env:
       NX_CI_EXECUTION_ENV: 'ubuntu-latest'
     steps:
@@ -186,31 +235,18 @@ jobs:
           node-version: ${{ env.PRIMARY_NODE_VERSION }}
       # knip runs outside of Nx, but loads config files (e.g. the website's docusaurus config) that import built packages
       - name: Build
-        if: matrix.lint-task == 'knip'
         run: pnpm build
 
-      - name: Run Check
-        run: pnpm ${{ matrix.lint-task }}
+      - name: Lint packages other than eslint-plugin
+        run: pnpm lint --exclude=eslint-plugin
 
-  attw:
-    name: Are The Types Wrong?
-    environment: ${{ (github.repository == 'typescript-eslint/typescript-eslint' && github.ref == 'refs/heads/main') && 'main' || '' }} # Have to specify per job
-    needs: [build]
-    runs-on: ubuntu-latest
-    env:
-      NX_CI_EXECUTION_ENV: 'ubuntu-latest'
-    steps:
-      - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          persist-credentials: false
-      - name: Install
-        uses: ./.github/actions/prepare-install
-        with:
-          node-version: ${{ env.PRIMARY_NODE_VERSION }}
+      - name: Run knip
+        if: ${{ !cancelled() }}
+        run: pnpm knip
 
-      - name: Run Check
-        run: pnpm attw-check
+      - name: Typecheck
+        if: ${{ !cancelled() }}
+        run: pnpm typecheck:tsrs
 
   # Note -- intentionally use the same name as lint_with_build just so everything looks uniform in the checks section
   lint_with_build_eslint:
@@ -219,43 +255,6 @@ jobs:
     # because we lint with our own tooling, we need to build
     needs: [build]
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - shard: '1/4'
-            args: '--concurrency=auto'
-            projects:
-              - eslint-plugin
-
-          - shard: '2/4'
-            args: ''
-            projects:
-              - ast-spec
-              - utils
-              - scope-manager
-              - eslint-plugin-internal
-
-          - shard: '3/4'
-            args: ''
-            projects:
-              - typescript-estree
-              - types
-              - website
-              - rule-tester
-              - visitor-keys
-
-          - shard: '4/4'
-            args: ''
-            projects:
-              - parser
-              - type-utils
-              - rule-schema-to-typescript-types
-              - typescript-eslint
-              - repo
-              - website-eslint
-              - integration-tests
-              - project-service
     env:
       NX_CI_EXECUTION_ENV: 'ubuntu-latest'
     steps:
@@ -265,89 +264,7 @@ jobs:
       - uses: ./.github/actions/prepare-install
         with:
           node-version: ${{ env.PRIMARY_NODE_VERSION }}
-      - run: pnpm lint --projects=${{ join(matrix.projects, ',') }} ${{ matrix.args }}
-
-  integration_tests:
-    name: Run integration tests on primary Node.js version
-    environment: ${{ (github.repository == 'typescript-eslint/typescript-eslint' && github.ref == 'refs/heads/main') && 'main' || '' }} # Have to specify per job
-    needs: [build]
-    runs-on: ubuntu-latest
-    env:
-      NX_CI_EXECUTION_ENV: 'ubuntu-latest'
-    steps:
-      - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          persist-credentials: false
-      - name: Install
-        uses: ./.github/actions/prepare-install
-        with:
-          node-version: ${{ env.PRIMARY_NODE_VERSION }}
-
-      - name: Run integration tests
-        run: pnpm run test-integration
-        env:
-          CI: true
-
-  snapshots_clean:
-    name: Verify snapshots are clean
-    environment: ${{ (github.repository == 'typescript-eslint/typescript-eslint' && github.ref == 'refs/heads/main') && 'main' || '' }} # Have to specify per job
-    needs: [build]
-    if: ${{ needs.build.outputs.snapshot_packages != '[]' && needs.build.outputs.snapshot_packages != '' }}
-    runs-on: ubuntu-latest
-    env:
-      NX_CI_EXECUTION_ENV: 'ubuntu-latest'
-    steps:
-      - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          persist-credentials: false
-      - name: Install
-        uses: ./.github/actions/prepare-install
-        with:
-          node-version: ${{ env.PRIMARY_NODE_VERSION }}
-
-      - name: Delete all ast-spec fixture snapshots
-        id: ast_spec_clean
-        if: ${{ contains(fromJson(needs.build.outputs.snapshot_packages), 'ast-spec') }}
-        run: pnpm exec nx run ast-spec:clean-fixtures
-
-      - name: Regenerate ast-spec fixture snapshots
-        if: ${{ steps.ast_spec_clean.outcome == 'success' }}
-        run: pnpm exec nx test ast-spec -u
-        env:
-          CI: true
-
-      - name: Fail if regenerating ast-spec snapshots produced a diff
-        if: ${{ steps.ast_spec_clean.outcome == 'success' }}
-        run: |
-          changes="$(git status --porcelain -- packages/ast-spec/src)"
-          if [ -n "$changes" ]; then
-            echo "$changes"
-            echo "::error::Regenerating ast-spec fixture snapshots from scratch produced a different set of files than what is committed. This means some snapshot files are stale/orphaned/missing in git. Run 'pnpm exec nx run ast-spec:clean-fixtures && pnpm exec nx test ast-spec' locally and commit the resulting changes."
-            exit 1
-          fi
-
-      - name: Delete all scope-manager fixture snapshots
-        id: scope_manager_clean
-        if: ${{ !cancelled() && contains(fromJson(needs.build.outputs.snapshot_packages), 'scope-manager') }}
-        run: pnpm exec nx run scope-manager:clean-fixtures
-
-      - name: Regenerate scope-manager fixture snapshots
-        if: ${{ !cancelled() && steps.scope_manager_clean.outcome == 'success' }}
-        run: pnpm exec nx test scope-manager -u
-        env:
-          CI: true
-
-      - name: Fail if regenerating scope-manager snapshots produced a diff
-        if: ${{ !cancelled() && steps.scope_manager_clean.outcome == 'success' }}
-        run: |
-          changes="$(git status --porcelain -- packages/scope-manager/tests/fixtures)"
-          if [ -n "$changes" ]; then
-            echo "$changes"
-            echo "::error::Regenerating scope-manager fixture snapshots from scratch produced a different set of files than what is committed. This means some snapshot files are stale/orphaned/missing in git. Run 'pnpm exec nx run scope-manager:clean-fixtures && pnpm exec nx test scope-manager' locally and commit the resulting changes."
-            exit 1
-          fi
+      - run: pnpm lint --projects=eslint-plugin --concurrency=auto
 
   plugin_unit_tests:
     # Note -- intentionally use the same name as unit_tests just so everything looks uniform in the checks section
@@ -412,7 +329,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ['1/4', '2/4', '3/4', '4/4']
+        shard: ['1/2', '2/2']
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -530,36 +447,65 @@ jobs:
       - name: Install
         uses: ./.github/actions/prepare-install
         with:
-          node-version: ${{ matrix.backend == 'tsgo' && 22 || 18 }}
+          node-version: ${{ matrix.backend != 'classic' && 22 || 18 }}
       - name: Run unit tests
-        if: join(matrix.projects, ',') != ''
-        run: pnpm exec nx run-many -t test --projects="$PROJECTS" --coverage=false
+        run: pnpm exec nx run-many -t test --projects="$PROJECTS" --coverage=$COVERAGE
         env:
           CI: true
+          COVERAGE: ${{ matrix.backend == 'tsrs' }}
           TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND: ${{ matrix.backend }}
           TYPESCRIPT_ESLINT_PROJECT_SERVICE: true
           PROJECTS: ${{ join(matrix.projects, ',') }}
 
+      - name: Upload tsrs backend coverage to Codecov
+        if: matrix.backend == 'tsrs'
+        uses: codecov/codecov-action@671740ac38dd9b0130fbe1cec585b89eea48d3de # v5.5.2
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: packages/*/coverage/lcov.info
+          flags: tsrs-backend
+          name: tsrs-backend
+
+  plugin_unit_tests_tsgo:
+    name: Run Unit Tests with Project Service (eslint-plugin, tsgo, ${{ matrix.shard }})
+    environment: ${{ (github.repository == 'typescript-eslint/typescript-eslint' && github.ref == 'refs/heads/main') && 'main' || '' }} # Have to specify per job
+    needs: [build]
+    if: ${{ needs.build.outputs.is_plugin_affected == 'true' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['1/4', '2/4', '3/4', '4/4']
+    env:
+      NX_CI_EXECUTION_ENV: 'ubuntu-latest - tsgo'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Install
+        uses: ./.github/actions/prepare-install
+        with:
+          node-version: 22
+
       - name: Run eslint-plugin unit tests with tsgo backend coverage
-        if: matrix.plugin
-        run: pnpm exec nx test eslint-plugin --coverage --coverage.allowExternal "--coverage.include=**/packages/typescript-estree/dist/**" --coverage.reporter=lcov --testTimeout=30000
+        run: pnpm exec nx test eslint-plugin -- --shard=${{ matrix.shard }} --coverage --coverage.provider=v8 --coverage.allowExternal "--coverage.include=**/packages/typescript-estree/dist/**" --coverage.reporter=lcov --testTimeout=30000
         env:
           CI: true
           TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND: tsgo
           TYPESCRIPT_ESLINT_PROJECT_SERVICE: true
 
       - name: Make tsgo backend coverage paths repository-relative
-        if: matrix.plugin
         run: sed -i 's#^SF:\.\./#SF:packages/#' packages/eslint-plugin/coverage/lcov.info
 
       - name: Upload tsgo backend coverage to Codecov
-        if: matrix.plugin
         uses: codecov/codecov-action@671740ac38dd9b0130fbe1cec585b89eea48d3de # v5.5.2
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: packages/eslint-plugin/coverage/lcov.info
           flags: tsgo-backend
-          name: tsgo-backend
+          name: tsgo-backend-${{ strategy.job-index }}
 
   # Some test jobs are created dynamically and conditionally skipped (see the affected projects step in the build job),
   # so they can't be marked in the branch ruleset as required.
@@ -569,15 +515,13 @@ jobs:
     if: ${{ always() }}
     needs:
       - install
-      - attw
       - build
-      - generate_configs
+      - post_build_checks
       - lint_without_build
       - lint_with_build
       - lint_with_build_eslint
-      - integration_tests
-      - snapshots_clean
       - plugin_unit_tests
+      - plugin_unit_tests_tsgo
       - unit_tests
       - unit_tests_project_service
     runs-on: ubuntu-latest

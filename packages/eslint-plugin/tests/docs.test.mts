@@ -1,7 +1,4 @@
-import type {
-  JSONSchema4,
-  JSONSchema4ObjectSchema,
-} from '@typescript-eslint/utils/json-schema';
+import type { JSONSchema4 } from '@typescript-eslint/utils/json-schema';
 import type { Token, Tokens, TokensList } from 'marked';
 import type * as mdast from 'mdast';
 
@@ -108,6 +105,10 @@ const eslintOutputSnapshotFolder = path.join(
   import.meta.dirname,
   'docs-eslint-output-snapshots',
 );
+
+afterAll(() => {
+  tseslintParser.clearCaches();
+});
 
 describe('Validating rule docs', () => {
   beforeAll(async () => {
@@ -236,7 +237,7 @@ describe('Validating rule docs', () => {
         text: [
           `🛑 This file is source code, not the primary documentation location! 🛑`,
           ``,
-          `See **https://typescript-eslint.io/rules/${ruleName}** for documentation.`,
+          `See **https://typescript-eslint.io/rules/${ruleName}/** for documentation.`,
         ].join('\n'),
         type: 'blockquote',
       });
@@ -311,9 +312,7 @@ describe('Validating rule docs', () => {
       ) {
         const objectSchemaPropertyKeys = schema
           .filter((schemaItem: JSONSchema4) => schemaItem.type === 'object')
-          .flatMap((schemaItem: JSONSchema4ObjectSchema) =>
-            Object.keys(schemaItem.properties as object),
-          );
+          .flatMap(schemaItem => Object.keys(schemaItem.properties as object));
 
         return objectSchemaPropertyKeys;
       }
@@ -587,7 +586,7 @@ describe('Validating rule metadata', () => {
       // validate if rule name is same as url
       // there is no way to access this field but it's used only in generation of docs url
       expect(rule.meta.docs.url).toBe(
-        `https://typescript-eslint.io/rules/${ruleName}`,
+        `https://typescript-eslint.io/rules/${ruleName}/`,
       );
     });
 

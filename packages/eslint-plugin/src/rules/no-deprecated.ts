@@ -14,6 +14,7 @@ import {
   typeOrValueSpecifiersSchema,
   typeMatchesSomeSpecifier,
   valueMatchesSomeSpecifier,
+  defineRuleListener,
 } from '../util';
 
 type IdentifierLike =
@@ -22,9 +23,9 @@ type IdentifierLike =
   | TSESTree.PrivateIdentifier
   | TSESTree.Super;
 
-type MessageIds = 'deprecated' | 'deprecatedWithReason';
+export type MessageIds = 'deprecated' | 'deprecatedWithReason';
 
-type Options = [
+export type Options = [
   {
     allow?: TypeOrValueSpecifier[];
   },
@@ -205,6 +206,59 @@ export default createRule<Options, MessageIds>({
     }
 
     function getJsDocDeprecation(
+      symbol: ts.Symbol | undefined,
+    ): string | undefined {
+      if (!symbol) {
+        return undefined;
+      }
+
+      /**
+       * A reference to a function or method that isn't a call doesn't pick an
+       * overload, so it's deprecated only when every overload is deprecated:
+       *
+       * ```ts
+       * declare function f(a: number): void;
+       * declare function f(): void; // marked as deprecated
+       * declare namespace f { const g: number }
+       *
+       * f.g; // <- not deprecated, therefore not reported.
+       * ```
+       *
+       * This is how TS decides whether to strike it through. It mirrors the
+       * logic in the checker's internal `isUncalledFunctionReference`.
+       *
+       * @see https://github.dev/microsoft/TypeScript/blob/v6.0.3/src/compiler/checker.ts#L19219-L19228
+       */
+      if (isFunctionOrMethod(symbol) && !areAllOverloadsDeprecated(symbol)) {
+        return undefined;
+      }
+
+      return getDeprecationTagText(symbol);
+    }
+
+    function isFunctionOrMethod(symbol: ts.Symbol): boolean {
+      return tsutils.isSymbolFlagSet(
+        symbol,
+        ts.SymbolFlags.Function | ts.SymbolFlags.Method,
+      );
+    }
+
+    function areAllOverloadsDeprecated(symbol: ts.Symbol): boolean {
+      const declarations = nullThrows(
+        symbol.getDeclarations(),
+        'Expected function or method symbol to have declarations',
+      );
+
+      return declarations.every(
+        declaration =>
+          !ts.isFunctionLike(declaration) ||
+          getDeprecationTagText(
+            checker.getSignatureFromDeclaration(declaration),
+          ) != null,
+      );
+    }
+
+    function getDeprecationTagText(
       symbol: ts.Signature | ts.Symbol | undefined,
     ): string | undefined {
       let jsDocTags: ts.JSDocTagInfo[] | undefined;
@@ -228,8 +282,16 @@ export default createRule<Options, MessageIds>({
     function getPropertyDeprecation(
       type: ts.Type,
       propertyName: string,
+      skipNonObjectTypes = false,
     ): { reason: string; type: ts.Type } | undefined {
-      for (const constituent of tsutils.unionConstituents(type)) {
+      const constituents = skipNonObjectTypes
+        ? tsutils
+            .unionConstituents(checker.getBaseConstraintOfType(type) ?? type)
+            .flatMap(t => tsutils.intersectionConstituents(t))
+            .filter(t => tsutils.isObjectType(t))
+        : tsutils.unionConstituents(type);
+
+      for (const constituent of constituents) {
         const reason = getJsDocDeprecation(
           constituent.getProperty(propertyName),
         );
@@ -308,7 +370,7 @@ export default createRule<Options, MessageIds>({
       ) {
         return (
           searchForDeprecationInAliasesChain(symbol, true) ??
-          getJsDocDeprecation(signature) ??
+          getDeprecationTagText(signature) ??
           getJsDocDeprecation(aliasedSymbol)
         );
       }
@@ -337,9 +399,9 @@ export default createRule<Options, MessageIds>({
           // declaration is deprecated or not.
           //
           // So, in case of function and method declarations, we don't check original
-          // aliased symbol, but rely on the getJsDocDeprecation(signature) call below.
+          // aliased symbol, but rely on the getDeprecationTagText(signature) call below.
           false,
-        ) ?? getJsDocDeprecation(signature)
+        ) ?? getDeprecationTagText(signature)
       );
     }
 
@@ -354,7 +416,7 @@ export default createRule<Options, MessageIds>({
         'Expected JSX opening element name to have contextualType',
       );
 
-      return getPropertyDeprecation(contextualType, propertyName)?.reason;
+      return getPropertyDeprecation(contextualType, propertyName, true)?.reason;
     }
 
     function getDeprecationReason(node: IdentifierLike): string | undefined {
@@ -470,7 +532,11 @@ export default createRule<Options, MessageIds>({
         return;
       }
 
-      const deprecation = getPropertyDeprecation(contextualType, propertyName);
+      const deprecation = getPropertyDeprecation(
+        contextualType,
+        propertyName,
+        true,
+      );
       if (!deprecation) {
         return;
       }
@@ -534,7 +600,7 @@ export default createRule<Options, MessageIds>({
       }
     }
 
-    return {
+    return defineRuleListener({
       Identifier(node): void {
         const { parent } = node;
 
@@ -580,7 +646,7 @@ export default createRule<Options, MessageIds>({
       PrivateIdentifier: checkIdentifier,
       Property: checkObjectLiteralProperty,
       Super: checkIdentifier,
-    };
+    });
   },
 });
 

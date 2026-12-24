@@ -121,6 +121,8 @@ export default defineConfig(
       ],
       '@typescript-eslint/explicit-module-boundary-types': 'error',
       '@typescript-eslint/no-explicit-any': 'error',
+      // conflicts with isolatedDeclarations, which requires these annotations on exports
+      '@typescript-eslint/no-inferrable-types': 'off',
       '@typescript-eslint/no-require-imports': [
         'error',
         {
@@ -163,6 +165,7 @@ export default defineConfig(
           allowSingleElementEquality: 'always',
         },
       ],
+      '@typescript-eslint/require-types-exports': 'error',
       '@typescript-eslint/restrict-template-expressions': [
         'error',
         {
@@ -751,6 +754,31 @@ export default defineConfig(
             },
           ],
           groups: ['first', 'second'],
+        },
+      ],
+    },
+  },
+  {
+    name: 'typescript-estree/native-backend-imports',
+    files: ['packages/typescript-estree/src/**/*.ts'],
+    ignores: ['packages/typescript-estree/src/native/backends/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              allowTypeImports: true,
+              group: [
+                '@typescript/native',
+                '@typescript/native/*',
+                'tsrs',
+                'tsrs/*',
+              ],
+              message:
+                'Only native backend entry points may load a native package at runtime. Use getNativeModules() instead.',
+            },
+          ],
         },
       ],
     },
