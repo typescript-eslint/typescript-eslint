@@ -8,7 +8,6 @@ import type {
 } from '@typescript-eslint/types';
 import type * as ts from 'typescript';
 
-import type { EXPERIMENTAL_NativeModules } from './native/publicNativeModules';
 import type { TSESTree, TSESTreeToTSNode, TSNode, TSToken } from './ts-estree';
 
 //////////////////////////////////////////////////////////
@@ -280,6 +279,19 @@ export interface ParserServicesWithTypeInformation
     node: TSESTree.Node,
   ) => ts.Type;
   program: ts.Program;
+}
+
+/**
+ * The selected native backend's modules. Typed loosely, since
+ * `@typescript/native` is an optional dependency.
+ *
+ * @experimental This is not part of the public API. It may change or be
+ * removed in any release, including a patch.
+ */
+export interface EXPERIMENTAL_NativeModules {
+  ast: unknown;
+  fs: unknown;
+  sync: unknown;
 }
 
 /**

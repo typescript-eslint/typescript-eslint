@@ -1,10 +1,6 @@
 export * from './clear-caches';
 export * from './create-program/getScriptKind';
 export { getCanonicalFileName } from './create-program/shared';
-export {
-  EXPERIMENTAL_getNativeModules,
-  type EXPERIMENTAL_NativeModules,
-} from './native/publicNativeModules';
 export { createProgramFromConfigFile as createProgram } from './create-program/useProvidedPrograms';
 export * from './getModifiers';
 export { TSError } from './node-utils';
@@ -15,6 +11,7 @@ export {
   type ParseAndGenerateServicesResult,
 } from './parser';
 export type {
+  EXPERIMENTAL_NativeModules,
   ParserServices,
   EXPERIMENTAL_ParserServicesWithNativeTypeInformation,
   ParserServicesWithoutTypeInformation,
