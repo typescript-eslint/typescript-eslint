@@ -87,7 +87,7 @@ export default createRule<[], MessageId>({
         // istanbul ignore next
         default:
           operator satisfies never;
-          throw new Error(`Unexpected operator ${operator as string}`);
+          throw new Error(`Unexpected operator ${String(operator)}`);
       }
     }
 

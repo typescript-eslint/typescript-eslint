@@ -519,7 +519,7 @@ declare module 'eslint/lib/rules/prefer-destructuring' {
     array?: boolean;
     object?: boolean;
   }
-  type Option0 =
+  export type Option0 =
     | DestructuringTypeConfig
     | {
         AssignmentExpression?: DestructuringTypeConfig;

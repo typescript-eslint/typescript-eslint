@@ -28,7 +28,7 @@ export interface ReadonlynessOptions {
   readonly treatMethodsAsReadonly?: boolean;
 }
 
-interface ReadonlynessOptionsSchema {
+export interface ReadonlynessOptionsSchema {
   additionalProperties: false;
   properties: {
     allow: typeof typeOrValueSpecifiersSchema;
@@ -37,7 +37,7 @@ interface ReadonlynessOptionsSchema {
   type: 'object';
 }
 
-type ReadonlynessOptionsDefaults = {
+export type ReadonlynessOptionsDefaults = {
   readonly [Key in keyof ReadonlynessOptions]-?: Exclude<
     ReadonlynessOptions[Key],
     undefined

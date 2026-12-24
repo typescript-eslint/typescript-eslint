@@ -160,9 +160,10 @@ function isOnlyUsedForTruthiness(node: TSESTree.Expression): boolean {
 
 // #endregion
 
-type LegacyAllowConstantLoopConditions = boolean;
+export type LegacyAllowConstantLoopConditions = boolean;
 
-type AllowConstantLoopConditions = 'always' | 'never' | 'only-allowed-literals';
+export type AllowConstantLoopConditions =
+  'always' | 'never' | 'only-allowed-literals';
 
 const constantLoopConditionsAllowedLiterals = new Set<unknown>([
   true,
