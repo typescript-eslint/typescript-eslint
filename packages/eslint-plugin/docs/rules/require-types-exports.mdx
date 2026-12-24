@@ -1,0 +1,183 @@
+---
+description: 'Require exporting types that are used in exports.'
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+> 🛑 This file is source code, not the primary documentation location! 🛑
+>
+> See **https://typescript-eslint.io/rules/require-types-exports/** for documentation.
+
+When a file exports something whose type refers to another type from that file, it's useful to export that other type as well.
+Otherwise, other files that need to write the type have to extract it, such as with [`Parameters`](https://www.typescriptlang.org/docs/handbook/utility-types.html#parameterstype) or [`ReturnType`](https://www.typescriptlang.org/docs/handbook/utility-types.html#returntypetype).
+
+This rule reports types that are visible in a file's exports but can't be imported from that file:
+
+- Type aliases, interfaces, classes, enums, and namespaces that aren't exported
+- Values that aren't exported, when an export refers to them with `typeof`
+- Object type literals anywhere in a parameter type or return type, since they don't have a name to export
+
+Other types written inline, such as arrays, tuples, and unions, aren't reported themselves, but the names inside them are checked.
+
+:::warning Early Stage
+This rule was recently added to typescript-eslint and is still considered experimental.
+It might change significantly between minor versions.
+Please try it out and give us feedback!
+:::
+
+## Examples
+
+<Tabs>
+<TabItem value="❌ Incorrect">
+
+```ts
+interface Fruit {
+  name: string;
+  color: string;
+}
+
+export function getFruitName(fruit: Fruit) {
+  return fruit.name;
+}
+```
+
+```ts
+enum Color {
+  Red = 'red',
+  Green = 'green',
+}
+
+export const favorites: Color[] = [Color.Red];
+```
+
+```ts
+const fruits = {
+  apple: '🍏',
+  banana: '🍌',
+};
+
+export function getFruit(key: keyof typeof fruits) {
+  return fruits[key];
+}
+```
+
+```ts
+export declare function getFruit(name: string): { name: string; color: string };
+```
+
+</TabItem>
+<TabItem value="✅ Correct">
+
+```ts
+export interface Fruit {
+  name: string;
+  color: string;
+}
+
+export function getFruitName(fruit: Fruit) {
+  return fruit.name;
+}
+```
+
+```ts
+export enum Color {
+  Red = 'red',
+  Green = 'green',
+}
+
+export const favorites: Color[] = [Color.Red];
+```
+
+```ts
+const fruits = {
+  apple: '🍏',
+  banana: '🍌',
+};
+
+export type Fruits = typeof fruits;
+
+export function getFruit(key: keyof Fruits) {
+  return fruits[key];
+}
+```
+
+```ts
+export interface Fruit {
+  name: string;
+  color: string;
+}
+
+export declare function getFruit(name: string): Fruit;
+```
+
+</TabItem>
+</Tabs>
+
+## What Counts as Visible
+
+The rule checks the parts of an export that other files can see.
+It ignores function bodies (except for the signatures of functions that they directly return), `private` and `#private` class members, and the implementations of overloaded functions.
+
+In definition files, `declare module`, and `declare namespace`, TypeScript exports every declaration unless there's also an `export {}`, `export * from`, `export =`, or `export default` of an expression.
+The rule treats those declarations as exported too.
+It also ignores declarations in files without any imports or exports, since those are global.
+
+Each type is reported where it's declared, and only if an export uses it directly.
+Exporting a type might cause new reports for the types that it uses.
+
+Some uses are allowed because naming the type wouldn't help:
+
+- `typeof` inside an exported type alias or interface, such as `export type Config = z.infer<typeof schema>`, because the declaration already names the type
+- The empty object type `{}`, such as in `'small' | 'large' | (string & {})`
+- Object type literals in the `extends` clause of a conditional type, because they're patterns to match
+
+## Limitations
+
+This rule only looks at types that are written in the file.
+It doesn't use type information, so it can't report types that TypeScript infers, such as from a `return` statement or a function call:
+
+```ts showPlaygroundButton
+interface Fruit {
+  name: string;
+}
+
+// Not reported, even though this returns a `Fruit`
+export function createFruit(name: string) {
+  const fruit: Fruit = { name };
+  return fruit;
+}
+```
+
+You can use [`explicit-module-boundary-types`](./explicit-module-boundary-types.mdx) to require writing the types of exported functions.
+
+This rule also only looks at one file at a time.
+It doesn't report types that are imported from other files, and it can't tell whether an exported type is also exported from your package's entry point.
+Tools that check a whole package, such as [API Extractor](https://api-extractor.com/pages/messages/ae-forgotten-export), are better suited to that.
+
+If you use [Knip](https://knip.dev) to find unused exports, its [`ignoreExportsUsedInFile`](https://knip.dev/reference/configuration#ignoreexportsusedinfile) option can keep it from reporting types that are only exported for this rule.
+
+Files that use `export =` need a different fix, because TypeScript 6 and earlier don't allow any other exports next to it.
+You can move the types into a namespace with the same name as the exported value instead:
+
+```ts
+const createFruit = (): createFruit.Fruit => ({ name: 'apple' });
+
+declare namespace createFruit {
+  interface Fruit {
+    name: string;
+  }
+}
+
+export = createFruit;
+```
+
+## When Not To Use It
+
+If other files don't need to refer to the types of your exports, such as in an application rather than a library, you might not need this rule.
+
+If some types are intentionally kept private, you might consider using [ESLint disable comments](https://eslint.org/docs/latest/use/configure/rules#using-configuration-comments-1) for those specific types instead of completely disabling this rule.
+
+## Related To
+
+- [`explicit-module-boundary-types`](./explicit-module-boundary-types.mdx)

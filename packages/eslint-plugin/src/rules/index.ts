@@ -116,6 +116,7 @@ const rules = lazyRules({
   'no-unsafe-enum-comparison': () => require('./no-unsafe-enum-comparison'),
   'no-unsafe-function-type': () => require('./no-unsafe-function-type'),
   'no-unsafe-member-access': () => require('./no-unsafe-member-access'),
+  'no-unsafe-never': () => require('./no-unsafe-never'),
   'no-unsafe-operand': () => require('./no-unsafe-operand'),
   'no-unsafe-return': () => require('./no-unsafe-return'),
   'no-unsafe-type-assertion': () => require('./no-unsafe-type-assertion'),
@@ -165,6 +166,7 @@ const rules = lazyRules({
   'related-getter-setter-pairs': () => require('./related-getter-setter-pairs'),
   'require-array-sort-compare': () => require('./require-array-sort-compare'),
   'require-await': () => require('./require-await'),
+  'require-types-exports': () => require('./require-types-exports'),
   'restrict-plus-operands': () => require('./restrict-plus-operands'),
   'restrict-template-expressions': () =>
     require('./restrict-template-expressions'),

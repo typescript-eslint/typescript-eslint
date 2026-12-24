@@ -71,10 +71,15 @@ function findInObject(
   return null;
 }
 
+export interface SelectionPath {
+  node: object | null;
+  path: string[];
+}
+
 export function findSelectionPath(
   node: object,
   cursorPosition: number,
-): { node: object | null; path: string[] } {
+): SelectionPath {
   const nodePath = ['ast'];
   const visited = new Set<unknown>();
   let currentNode: unknown = node;

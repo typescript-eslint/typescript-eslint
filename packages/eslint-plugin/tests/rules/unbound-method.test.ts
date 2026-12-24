@@ -1,6 +1,9 @@
-import rule from '../../src/rules/unbound-method';
-import { createRuleTesterWithTypes } from '../RuleTester';
+import * as path from 'node:path';
 
+import rule from '../../src/rules/unbound-method';
+import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
+
+const rootDir = getFixturesRootDir();
 const ruleTester = createRuleTesterWithTypes();
 
 ruleTester.run('unbound-method', rule, {
@@ -3387,6 +3390,2253 @@ const m = foo.m;
           messageId: 'unboundWithoutThisAnnotation',
         },
       ],
+    },
+  ],
+});
+
+ruleTester.run('unbound-method', rule, {
+  assertionOptions: {
+    requireData: true,
+  },
+  valid: [
+    // checkImplementations is off by default
+    `
+interface Foo {
+  bound: () => number;
+}
+class Example implements Foo {
+  x = 3;
+  bound() {
+    return this.x;
+  }
+}
+    `,
+    {
+      code: `
+interface Foo {
+  bound: () => number;
+}
+class Example implements Foo {
+  bound() {
+    return 3;
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => unknown;
+}
+class Example implements Foo {
+  x = 3;
+  bound() {
+    return function (this: unknown) {
+      return this;
+    };
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => unknown;
+}
+class Example implements Foo {
+  bound() {
+    return class {
+      y = this;
+      z() {
+        return this;
+      }
+      static {
+        this;
+      }
+    };
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => number;
+}
+class Example implements Foo {
+  x = 3;
+  bound = () => this.x;
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  unbound(): number;
+}
+class Example implements Foo {
+  x = 3;
+  unbound() {
+    return this.x;
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  unknownValue: unknown;
+  anyValue: any;
+}
+class Example implements Foo {
+  x = 3;
+  unknownValue() {
+    return this.x;
+  }
+  anyValue() {
+    return this.x;
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  explicitThis: (this: Foo) => number;
+}
+class Example implements Foo {
+  x = 3;
+  explicitThis() {
+    return this.x;
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => number;
+}
+class Example implements Foo {
+  x = 3;
+  get bound() {
+    return () => this.x;
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: (value?: number) => number;
+}
+class Example implements Foo {
+  x = 3;
+  bound(): number;
+  bound(value: number): number;
+  bound(value?: number) {
+    return value ?? 3;
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => number;
+}
+declare class Example implements Foo {
+  bound(): number;
+}
+abstract class Abstract implements Foo {
+  abstract bound(): number;
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  [key: string]: () => number;
+}
+class Example implements Foo {
+  [key: string]: () => number;
+  x = 3;
+  bound() {
+    return this.x;
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => number;
+}
+class Example implements Foo {
+  x = 3;
+  bound() {
+    const y: typeof this.x = 3;
+    return y;
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+class Base {
+  static bound = () => 1;
+}
+class Derived extends Base {
+  static bound() {
+    return this.name.length;
+  }
+}
+      `,
+      options: [{ checkImplementations: true, ignoreStatic: true }],
+    },
+    {
+      code: `
+interface Instance {
+  bound: () => number;
+}
+class Base {}
+class Derived extends Base implements Instance {
+  bound = () => 1;
+  static bound() {
+    return this.name.length;
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => number;
+}
+class Example implements Foo {
+  #x = 3;
+  bound = () => this.#x;
+  #bound() {
+    return this.#x;
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+const key = 'bound' as string;
+interface Foo {
+  bound: () => number;
+}
+class Example implements Foo {
+  x = 3;
+  bound = () => 3;
+  [key]() {
+    return this.x;
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+declare function getKey(): string;
+interface Foo {
+  bound: () => number;
+}
+class Example implements Foo {
+  x = 3;
+  bound = () => 3;
+  [getKey()]() {
+    return this.x;
+  }
+}
+const value: Foo = {
+  bound: () => 3,
+  [getKey()]() {
+    return this;
+  },
+};
+class Base {
+  [getKey()] = () => 1;
+}
+class Derived extends Base {
+  [getKey()]() {
+    return this;
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+class Example {
+  x = 3;
+  bound() {
+    return this.x;
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+const value = {
+  x: 3,
+  bound() {
+    return this.x;
+  },
+};
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => number;
+}
+declare function create(options: Foo & ThisType<{ x: number }>): void;
+create({
+  bound() {
+    return this.x;
+  },
+});
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Options {
+  computed: { [key: string]: () => number };
+}
+declare function create(options: Options & ThisType<{ x: number }>): void;
+create({
+  computed: {
+    value() {
+      return this.x;
+    },
+  },
+});
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => number;
+}
+const value: Foo = {
+  bound() {
+    return 3;
+  },
+  get other() {
+    return this;
+  },
+};
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+declare const element: {
+  onclick: ((this: { id: string }, event: Event) => unknown) | null;
+};
+element.onclick = function () {
+  return this.id;
+};
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Plugins {
+  plugin: () => unknown;
+}
+declare const plugins: Plugins;
+plugins.plugin = function () {
+  return this;
+};
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+declare const anything: any;
+anything.bound = function () {
+  return this;
+};
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+class Example {
+  unbound() {}
+  bound = () => {};
+  constructor() {
+    this.unbound = function () {
+      return this;
+    };
+    this.bound = () => this;
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+class Example {
+  bound?: () => void;
+  other?: () => void;
+  constructor() {
+    this.other = this.bound;
+    this.other += function () {
+      return this;
+    };
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+type Discriminated =
+  { kind: 'bound'; method: () => void } | { kind: 'unbound'; method(): void };
+const value: Discriminated = {
+  kind: 'unbound',
+  method() {
+    return this;
+  },
+};
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+type Either = { method: () => void } | { method: (this: { x: 1 }) => void };
+const value: Either = {
+  method() {
+    return this;
+  },
+};
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => unknown;
+}
+class Example implements Foo {
+  bound(this: undefined) {
+    return this;
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+class Example {
+  static bound?: () => void;
+}
+Example.bound = function () {
+  return this;
+};
+      `,
+      options: [{ checkImplementations: true, ignoreStatic: true }],
+    },
+    {
+      code: `
+class Example {
+  bound?: () => void;
+}
+declare const example: Example;
+declare const key: 'bound';
+example[key] = function () {
+  return this;
+};
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => unknown;
+}
+class Example implements Foo {
+  bound(this: void) {
+    return this;
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => void;
+}
+class Example implements Foo {
+  bound() {
+    function inner(this: unknown) {
+      return this;
+    }
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => unknown;
+}
+class Example implements Foo {
+  bound() {
+    return class {
+      accessor y = this;
+    };
+  }
+}
+      `,
+      dependencyConstraints: { typescript: '4.9' },
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+type Foo = {
+  unbound(): number;
+};
+class Example implements Foo {
+  x = 3;
+  unbound() {
+    return this.x;
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  unbound(): number;
+}
+interface Bar {
+  other?: string;
+}
+type Both = Foo & Bar;
+class Example implements Both {
+  x = 3;
+  unbound() {
+    return this.x;
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => number;
+}
+class Example implements Foo {
+  bound(this: Example) {
+    return 3;
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => unknown;
+}
+class Example implements Foo {
+  bound(this: unknown) {
+    return this;
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => unknown;
+}
+class Example implements Foo {
+  bound(this: Example | void) {
+    return this;
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+declare const Untyped: any;
+class Example extends Untyped {
+  bound() {
+    return this;
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => unknown;
+}
+class Example implements Foo {
+  bound() {
+    let self: typeof this | undefined;
+    return self;
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => number;
+}
+declare function create(
+  options: (Foo & ThisType<{ x: number }>) | undefined,
+): void;
+create({
+  bound() {
+    return this.x;
+  },
+});
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Options {
+  computed: { value: () => number };
+}
+declare function create(options: Options & ThisType<{ x: number }>): void;
+create({
+  computed: {
+    value() {
+      return this.x;
+    },
+  },
+});
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+const value: object = {
+  method() {
+    return this;
+  },
+};
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  x: number;
+  bound: () => number;
+}
+const value: Foo = {
+  x: 3,
+  get bound() {
+    const { x } = this;
+    return () => x;
+  },
+};
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+class Base {
+  x = 3;
+  unbound = function () {
+    return 1;
+  };
+}
+class Derived extends Base {
+  override unbound = function (this: Derived) {
+    return this.x;
+  };
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Methods {
+  unbound(): number;
+}
+class Example implements Readonly<Methods> {
+  x = 3;
+  unbound() {
+    return this.x;
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Methods {
+  unbound(): number;
+}
+type WithThis<T> = { [K in keyof T]: (this: T) => number };
+class Example implements WithThis<Methods> {
+  x = 3;
+  unbound(this: Example) {
+    return this.x;
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Methods {
+  bound(): number;
+}
+type WithFunctions<T> = { [K in keyof T]: T[K] | (() => number) };
+class Example implements WithFunctions<Methods> {
+  x = 3;
+  bound() {
+    return this.x;
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+class Base {
+  unbound(): number;
+  unbound(value: number): number;
+  unbound(value?: number) {
+    return value ?? 3;
+  }
+}
+class Derived extends Base {
+  x = 3;
+  override unbound() {
+    return this.x;
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+declare const key: unique symbol;
+const value: Record<string, () => unknown> = {
+  [key]() {
+    return this;
+  },
+};
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+declare function getKey(): symbol;
+const value: Record<string, () => unknown> = {
+  [getKey()]() {
+    return this;
+  },
+};
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+const value: Record<string, unknown> = {
+  method() {
+    return this;
+  },
+};
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  [key: string]: () => unknown;
+  unbound(): unknown;
+}
+const value: Foo = {
+  unbound() {
+    return this;
+  },
+};
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+class Base {}
+class Derived extends Base {
+  static constructor() {
+    return this;
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+  ],
+  invalid: [
+    {
+      // https://github.com/typescript-eslint/typescript-eslint/issues/3503
+      code: `
+interface Foo {
+  unbound(): number;
+  unboundOk(this: void): number;
+}
+class Example implements Foo {
+  x = 3;
+  unbound() {
+    return this.x;
+  }
+  unboundOk() {
+    return this.x;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'unboundOk', typeName: 'Foo' },
+          endColumn: 12,
+          endLine: 11,
+          line: 11,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      // https://github.com/typescript-eslint/typescript-eslint/issues/3503
+      code: `
+interface Foo {
+  unbound(): number;
+  bound: () => number;
+}
+class Example implements Foo {
+  x = 3;
+  unbound() {
+    return this.x;
+  }
+  bound() {
+    return this.x;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Foo' },
+          endColumn: 8,
+          endLine: 11,
+          line: 11,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+type Foo = {
+  bound: () => number;
+};
+class Example implements Foo {
+  x = 3;
+  bound = function (this: Example) {
+    return this.x;
+  };
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Foo' },
+          endColumn: 8,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+type Foo = {
+  bound: (this: void) => number;
+};
+class Example implements Foo {
+  x = 3;
+  accessor bound = function () {
+    return this.x;
+  };
+}
+      `,
+      dependencyConstraints: { typescript: '4.9' },
+      errors: [
+        {
+          column: 12,
+          data: { name: 'bound', typeName: 'Foo' },
+          endColumn: 17,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+type Foo = {
+  bound?: () => Promise<number>;
+};
+class Example implements Foo {
+  x = 3;
+  async bound() {
+    return this.x;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 9,
+          data: { name: 'bound', typeName: 'Foo' },
+          endColumn: 14,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+type Foo = {
+  bound: (() => Iterator<number>) | undefined;
+};
+class Example implements Foo {
+  x = 3;
+  *bound() {
+    yield this.x;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 4,
+          data: { name: 'bound', typeName: 'Foo' },
+          endColumn: 9,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => number;
+}
+class Example implements Foo {
+  x = 3;
+  bound() {
+    return [1].map(() => this.x)[0];
+  }
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Foo' },
+          endColumn: 8,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+class Base {
+  method() {
+    return 1;
+  }
+}
+interface Foo {
+  bound: () => number;
+}
+class Example extends Base implements Foo {
+  bound() {
+    return super.method();
+  }
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Foo' },
+          endColumn: 8,
+          endLine: 11,
+          line: 11,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+class Base {
+  x = 3;
+  method(this: void) {
+    return 1;
+  }
+}
+class Derived extends Base {
+  override method() {
+    return this.x;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 12,
+          data: { name: 'method', typeName: 'Base' },
+          endColumn: 18,
+          endLine: 9,
+          line: 9,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+class Base {
+  bound = () => 1;
+}
+class Implementer implements Base {
+  x = 3;
+  bound() {
+    return this.x;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Base' },
+          endColumn: 8,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+class Base {
+  x = 3;
+  bound = function (this: void) {
+    return 1;
+  };
+}
+class Derived extends Base {
+  override bound = function (this: Derived) {
+    return this.x;
+  };
+}
+      `,
+      errors: [
+        {
+          column: 12,
+          data: { name: 'bound', typeName: 'Base' },
+          endColumn: 17,
+          endLine: 9,
+          line: 9,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => number;
+}
+class Implementer implements Foo {
+  bound() {
+    return 1;
+  }
+}
+class Subclass extends Implementer {
+  x = 3;
+  override bound() {
+    return this.x;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 12,
+          data: { name: 'bound', typeName: 'Foo' },
+          endColumn: 17,
+          endLine: 12,
+          line: 12,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => number;
+}
+abstract class Abstract implements Foo {
+  abstract bound(): number;
+}
+class Concrete extends Abstract {
+  x = 3;
+  bound() {
+    return this.x;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Foo' },
+          endColumn: 8,
+          endLine: 10,
+          line: 10,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo<T> {
+  bound: () => T;
+}
+class Example implements Foo<number> {
+  x = 3;
+  bound() {
+    return this.x;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Foo<number>' },
+          endColumn: 8,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => number;
+}
+class Example implements Readonly<Foo> {
+  x = 3;
+  bound() {
+    return this.x;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Readonly<Foo>' },
+          endColumn: 8,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => number;
+}
+interface Redeclared extends Foo {
+  bound(): number;
+}
+class Example implements Redeclared {
+  x = 3;
+  bound() {
+    return this.x;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Foo' },
+          endColumn: 8,
+          endLine: 10,
+          line: 10,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => number;
+}
+const Example = class implements Foo {
+  x = 3;
+  bound() {
+    return this.x;
+  }
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Foo' },
+          endColumn: 8,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+import { BoundStyle } from './class';
+class Example implements BoundStyle {
+  x = 3;
+  bound() {
+    return this.x;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'BoundStyle' },
+          endColumn: 8,
+          endLine: 5,
+          line: 5,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => number;
+}
+function mixin(Base: new () => object) {
+  return class extends Base implements Foo {
+    bound = () => 1;
+  };
+}
+class Example extends mixin(Object) {
+  x = 3;
+  bound() {
+    return this.x;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: {
+            name: 'bound',
+            typeName: '(Anonymous class)',
+          },
+          endColumn: 8,
+          endLine: 12,
+          line: 12,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  'quoted-bound': () => number;
+}
+class Example implements Foo {
+  x = 3;
+  'quoted-bound'() {
+    return this.x;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'quoted-bound', typeName: 'Foo' },
+          endColumn: 17,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => number;
+}
+class Example implements Foo {
+  x = 3;
+  ['bound']() {
+    return this.x;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 4,
+          data: { name: 'bound', typeName: 'Foo' },
+          endColumn: 11,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  [Symbol.iterator]: () => Iterator<number>;
+}
+class Example implements Foo {
+  x = 3;
+  *[Symbol.iterator]() {
+    yield this.x;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { name: '[Symbol.iterator]', typeName: 'Foo' },
+          endColumn: 20,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Instance {
+  bound: () => number;
+}
+class Base {
+  static bound = () => 1;
+}
+class Derived extends Base implements Instance {
+  bound = () => 1;
+  static bound() {
+    return this.name.length;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { name: 'bound', typeName: 'typeof Base' },
+          endColumn: 15,
+          endLine: 10,
+          line: 10,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  x: number;
+  bound: () => number;
+}
+const value: Foo = {
+  x: 3,
+  bound() {
+    return this.x;
+  },
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Foo' },
+          endColumn: 8,
+          endLine: 8,
+          line: 8,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  x: number;
+  bound: () => number;
+}
+const value = {
+  x: 3,
+  bound: function () {
+    return this.x;
+  },
+} satisfies Foo;
+      `,
+      dependencyConstraints: { typescript: '4.9' },
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Foo' },
+          endColumn: 8,
+          endLine: 8,
+          line: 8,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  x: number;
+  bound: () => number;
+}
+const value = {
+  x: 3,
+  bound() {
+    return this.x;
+  },
+} as Foo;
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Foo' },
+          endColumn: 8,
+          endLine: 8,
+          line: 8,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  x: number;
+  bound: () => number;
+}
+const value: Foo | undefined = {
+  x: 3,
+  bound() {
+    return this.x;
+  },
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Foo' },
+          endColumn: 8,
+          endLine: 8,
+          line: 8,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  x: number;
+  bound: () => number;
+}
+declare function takesFoo(foo: Foo): void;
+takesFoo({
+  x: 3,
+  bound() {
+    return this.x;
+  },
+});
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Foo' },
+          endColumn: 8,
+          endLine: 9,
+          line: 9,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      // https://github.com/typescript-eslint/typescript-eslint/issues/3503#issuecomment-3369321736
+      code: `
+class Base {
+  bound?: () => void;
+  constructor() {
+    this.bound = function () {
+      console.log(this.bound);
+    };
+  }
+}
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { name: 'bound', typeName: 'Base' },
+          endColumn: 15,
+          endLine: 5,
+          line: 5,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+class Base {
+  constructor(public parameter: () => void) {
+    this.parameter = function () {
+      console.log(this);
+    };
+  }
+}
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { name: 'parameter', typeName: 'Base' },
+          endColumn: 19,
+          endLine: 4,
+          line: 4,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+class Base {
+  bound?: () => void;
+}
+declare const base: Base;
+base.bound = function () {
+  console.log(this);
+};
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { name: 'bound', typeName: 'Base' },
+          endColumn: 11,
+          endLine: 6,
+          line: 6,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => number;
+}
+class Example implements Foo {
+  x = 3;
+  bound() {
+    return class {
+      [this.x] = 1;
+    };
+  }
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Foo' },
+          endColumn: 8,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound?: () => number;
+}
+class Example implements Foo {
+  x = 3;
+  bound() {
+    return this.x;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Foo' },
+          endColumn: 8,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(rootDir, 'unstrict'),
+        },
+      },
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+const value: Record<'bound', () => number> = {
+  bound() {
+    return this.bound();
+  },
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Record<"bound", () => number>' },
+          endColumn: 8,
+          endLine: 3,
+          line: 3,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => number;
+}
+declare const condition: boolean;
+const value: Foo = {
+  bound: condition
+    ? function () {
+        return this.bound();
+      }
+    : () => 1,
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Foo' },
+          endColumn: 8,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+class Example {
+  bound = (): unknown => 1;
+}
+class Derived extends Example {
+  override bound = function () {
+    return this;
+  } as () => unknown;
+}
+      `,
+      errors: [
+        {
+          column: 12,
+          data: { name: 'bound', typeName: 'Example' },
+          endColumn: 17,
+          endLine: 6,
+          line: 6,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+class Example {
+  bound?: () => void;
+  constructor() {
+    this.bound ||= function () {
+      console.log(this);
+    };
+  }
+}
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { name: 'bound', typeName: 'Example' },
+          endColumn: 15,
+          endLine: 5,
+          line: 5,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+class Example {
+  static bound?: () => void;
+}
+Example.bound = function () {
+  return this;
+};
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { name: 'bound', typeName: 'Example' },
+          endColumn: 14,
+          endLine: 5,
+          line: 5,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+class Example {
+  bound?: () => void;
+}
+declare const example: Example;
+example['bound'] = function () {
+  return this;
+};
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { name: 'bound', typeName: 'Example' },
+          endColumn: 17,
+          endLine: 6,
+          line: 6,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => unknown;
+}
+declare const other: (() => unknown) | undefined;
+const value: Foo = {
+  bound:
+    other ??
+    function () {
+      return this;
+    },
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Foo' },
+          endColumn: 8,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => unknown;
+}
+class Example implements Foo {
+  bound(this: any) {
+    return this;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Foo' },
+          endColumn: 8,
+          endLine: 6,
+          line: 6,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => number;
+}
+class Implementer implements Foo {
+  bound() {
+    return 1;
+  }
+}
+declare const Mixed: new () => Implementer & { x: number };
+class Example extends Mixed {
+  bound() {
+    return this.x;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Foo' },
+          endColumn: 8,
+          endLine: 12,
+          line: 12,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound(this: undefined): number;
+}
+class Example implements Foo {
+  x = 3;
+  bound() {
+    return this.x;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Foo' },
+          endColumn: 8,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound(this: unknown): number;
+}
+class Example implements Foo {
+  x = 3;
+  bound() {
+    return this.x;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Foo' },
+          endColumn: 8,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: (this: unknown) => number;
+}
+class Example implements Foo {
+  x = 3;
+  bound() {
+    return this.x;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Foo' },
+          endColumn: 8,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound(this: Foo | void): number;
+}
+class Example implements Foo {
+  x = 3;
+  bound() {
+    return this.x;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Foo' },
+          endColumn: 8,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Methods {
+  bound(): number;
+}
+type FunctionProperties<T> = { [K in keyof T]: () => number };
+class Example implements FunctionProperties<Methods> {
+  x = 3;
+  bound() {
+    return this.x;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'FunctionProperties<Methods>' },
+          endColumn: 8,
+          endLine: 8,
+          line: 8,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Methods {
+  bound(): unknown;
+}
+type VoidThis<T> = { [K in keyof T]: (this: void) => unknown };
+const value: VoidThis<Methods> = {
+  bound() {
+    return this;
+  },
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'VoidThis<Methods>' },
+          endColumn: 8,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+const value: Record<string, () => number> = {
+  bound() {
+    return this.other();
+  },
+  other: () => 1,
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Record<string, () => number>' },
+          endColumn: 8,
+          endLine: 3,
+          line: 3,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+const base = { bound: () => 1 };
+type Base = typeof base;
+class Example implements Base {
+  x = 3;
+  bound() {
+    return this.x;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: '{ bound: () => number; }' },
+          endColumn: 8,
+          endLine: 6,
+          line: 6,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+const bound = () => 1;
+const base = { bound };
+type Base = typeof base;
+class Example implements Base {
+  x = 3;
+  bound() {
+    return this.x;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: '{ bound: () => number; }' },
+          endColumn: 8,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+class Example {
+  bound?: () => void;
+  constructor() {
+    this.bound &&= function () {
+      console.log(this);
+    };
+  }
+}
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { name: 'bound', typeName: 'Example' },
+          endColumn: 15,
+          endLine: 5,
+          line: 5,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => unknown;
+}
+const value: Foo = {
+  bound: function (this: Foo) {
+    return this;
+  }!,
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Foo' },
+          endColumn: 8,
+          endLine: 6,
+          line: 6,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => unknown;
+}
+const value: Foo = {
+  bound: function (this: Foo) {
+    return this;
+  } satisfies () => unknown,
+};
+      `,
+      dependencyConstraints: { typescript: '4.9' },
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Foo' },
+          endColumn: 8,
+          endLine: 6,
+          line: 6,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Foo {
+  bound: () => unknown;
+}
+const value: Foo = {
+  bound: <() => unknown>function (this: Foo) {
+    return this;
+  },
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Foo' },
+          endColumn: 8,
+          endLine: 6,
+          line: 6,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+class Methods {
+  bound() {
+    return 1;
+  }
+}
+type FunctionProperties<T> = { [K in keyof T]: () => number };
+class Example implements FunctionProperties<Methods> {
+  x = 3;
+  bound() {
+    return this.x;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'FunctionProperties<Methods>' },
+          endColumn: 8,
+          endLine: 10,
+          line: 10,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+interface Methods {
+  method(): unknown;
+}
+const value: Record<'bound', Methods['method']> = {
+  bound() {
+    return this;
+  },
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'bound', typeName: 'Record<"bound", () => unknown>' },
+          endColumn: 8,
+          endLine: 6,
+          line: 6,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
+const value: Record<string, () => unknown> = {
+  __bound() {
+    return this;
+  },
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: '__bound', typeName: 'Record<string, () => unknown>' },
+          endColumn: 10,
+          endLine: 3,
+          line: 3,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      options: [{ checkImplementations: true }],
     },
   ],
 });
