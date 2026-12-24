@@ -4038,6 +4038,21 @@ class Example implements WithThis<Methods> {
     },
     {
       code: `
+interface Methods {
+  bound(): number;
+}
+type WithFunctions<T> = { [K in keyof T]: T[K] | (() => number) };
+class Example implements WithFunctions<Methods> {
+  x = 3;
+  bound() {
+    return this.x;
+  }
+}
+      `,
+      options: [{ checkImplementations: true }],
+    },
+    {
+      code: `
 class Base {
   unbound(): number;
   unbound(value: number): number;
