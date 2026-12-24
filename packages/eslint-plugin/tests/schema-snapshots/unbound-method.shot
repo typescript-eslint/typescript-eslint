@@ -5,6 +5,10 @@
   {
     "additionalProperties": false,
     "properties": {
+      "checkImplementations": {
+        "description": "Whether to report functions that use `this` when implementing members that are allowed to be called unbound.",
+        "type": "boolean"
+      },
       "ignoreStatic": {
         "description": "Whether to skip checking whether `static` methods are correctly bound.",
         "type": "boolean"
@@ -19,6 +23,8 @@
 
 type Options = [
   {
+    /** Whether to report functions that use `this` when implementing members that are allowed to be called unbound. */
+    checkImplementations?: boolean;
     /** Whether to skip checking whether `static` methods are correctly bound. */
     ignoreStatic?: boolean;
   },

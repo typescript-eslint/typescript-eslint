@@ -6,7 +6,7 @@ import type { ESLintPluginDocs } from '../../rules';
 import type { BrandedRuleListener } from './defineRuleListener';
 
 // Ensure all rules use the `defineRuleListener` helper.
-interface Rule<
+export interface Rule<
   Options extends readonly unknown[],
   MessageIds extends string,
 > extends ESLintUtils.RuleWithMetaAndName<
@@ -20,12 +20,15 @@ interface Rule<
   ) => BrandedRuleListener | Record<string, never>;
 }
 
+export type CreatedRule<
+  Options extends readonly unknown[],
+  MessageIds extends string,
+> = ReturnType<typeof _createRule<Options, MessageIds>>;
+
 export function createRule<
   Options extends readonly unknown[],
   MessageIds extends string,
->(
-  rule: Readonly<Rule<Options, MessageIds>>,
-): ReturnType<typeof _createRule<Options, MessageIds>> {
+>(rule: Readonly<Rule<Options, MessageIds>>): CreatedRule<Options, MessageIds> {
   return _createRule(rule);
 }
 

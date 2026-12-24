@@ -13,7 +13,7 @@ import type { NativeNodeAdapter } from './nativeNodeAdapter';
 import { toClassicDiagnostic } from './nativeNodeAdapter';
 import { throwOnUnsupportedMembers } from './throwOnUnsupportedMembers';
 
-interface NativeProgramAdapterContext {
+export interface NativeProgramAdapterContext {
   checker: ts.TypeChecker;
   nodeAdapter: NativeNodeAdapter;
   project: NativeProject;

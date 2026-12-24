@@ -33,15 +33,29 @@ declare global {
   }
 }
 
+interface TypesOptions {
+  senderStr: string;
+  receiverStr: string;
+  declarationIndex?: number;
+  passSenderNode?: boolean;
+  pathStr?: string;
+  checkNested?: boolean;
+}
+
+interface ContainsAllTypesByNameOptions {
+  allowAny?: boolean;
+  allowedNames?: Set<string>;
+  matchAnyInstead?: boolean;
+}
+
+interface SafeAssignmentOptions {
+  checkNested?: boolean;
+  declarationIndex?: number;
+  passSenderNode?: boolean;
+}
+
 interface CustomMatchers<ActualType = unknown> {
-  toHaveTypes(additionalOptions: {
-    senderStr: string;
-    receiverStr: string;
-    declarationIndex?: number;
-    passSenderNode?: boolean;
-    pathStr?: string;
-    checkNested?: boolean;
-  }): ActualType;
+  toHaveTypes(additionalOptions: TypesOptions): ActualType;
 
   toBeValidSpecifier(): ActualType;
 
@@ -53,17 +67,11 @@ interface CustomMatchers<ActualType = unknown> {
     readOnlyNessOptions: ReadonlynessOptions | undefined,
   ): ActualType;
 
-  toContainsAllTypesByName(additionalOptions?: {
-    allowAny?: boolean;
-    allowedNames?: Set<string>;
-    matchAnyInstead?: boolean;
-  }): ActualType;
+  toContainsAllTypesByName(
+    additionalOptions?: ContainsAllTypesByNameOptions,
+  ): ActualType;
 
-  toBeSafeAssignment(additionalOptions?: {
-    checkNested?: boolean;
-    declarationIndex?: number;
-    passSenderNode?: boolean;
-  }): ActualType;
+  toBeSafeAssignment(additionalOptions?: SafeAssignmentOptions): ActualType;
 }
 
 declare module 'vitest' {

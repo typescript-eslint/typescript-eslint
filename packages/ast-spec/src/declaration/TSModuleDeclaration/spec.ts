@@ -8,7 +8,7 @@ import type { Literal } from '../../unions/Literal';
 
 export type TSModuleDeclarationKind = 'global' | 'module' | 'namespace';
 
-interface TSModuleDeclarationBase extends BaseNode {
+export interface TSModuleDeclarationBase extends BaseNode {
   type: AST_NODE_TYPES.TSModuleDeclaration;
   /**
    * The body of the module.
@@ -76,7 +76,7 @@ export interface TSModuleDeclarationGlobal extends TSModuleDeclarationBase {
   kind: 'global';
 }
 
-interface TSModuleDeclarationModuleBase extends TSModuleDeclarationBase {
+export interface TSModuleDeclarationModuleBase extends TSModuleDeclarationBase {
   kind: 'module';
 }
 

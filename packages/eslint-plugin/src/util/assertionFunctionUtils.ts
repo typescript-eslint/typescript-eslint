@@ -52,6 +52,12 @@ export function findTruthinessAssertedArgument(
   return checkableArguments.at(parameterIndex);
 }
 
+export interface TypeGuardAssertedArgument {
+  argument: TSESTree.Expression;
+  asserts: boolean;
+  type: ts.Type;
+}
+
 /**
  * Inspect a call expression to see if it's a call to an assertion function.
  * If it is, return the node of the argument that is asserted and other useful info.
@@ -59,13 +65,7 @@ export function findTruthinessAssertedArgument(
 export function findTypeGuardAssertedArgument(
   services: ParserServicesWithTypeInformation,
   node: TSESTree.CallExpression,
-):
-  | {
-      argument: TSESTree.Expression;
-      asserts: boolean;
-      type: ts.Type;
-    }
-  | undefined {
+): TypeGuardAssertedArgument | undefined {
   // If the call looks like `assert(expr1, expr2, ...c, d, e, f)`, then we can
   // only care if `expr1` or `expr2` is asserted, since anything that happens
   // within or after a spread argument is out of scope to reason about.
