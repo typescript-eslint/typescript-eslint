@@ -8,10 +8,12 @@ import {
   isValidAssignmentTarget,
   createError,
   hasModifier,
+  isAssignmentOperator,
   getDeclarationKind,
   getTextForTokenKind,
   isEntityNameExpression,
   declarationNameToString,
+  unwrapAssignmentTarget,
 } from './node-utils';
 
 const SyntaxKind = ts.SyntaxKind;
@@ -340,6 +342,15 @@ export function checkSyntaxError(
 
     case SyntaxKind.BinaryExpression:
       if (
+        isAssignmentOperator(node.operatorToken) &&
+        unwrapAssignmentTarget(node.left).kind ===
+          SyntaxKind.ExpressionWithTypeArguments
+      ) {
+        throw createError(
+          node.left,
+          'The left-hand side of an assignment expression must be a variable or a property access.',
+        );
+      } else if (
         node.operatorToken.kind !== SyntaxKind.InKeyword &&
         node.left.kind === SyntaxKind.PrivateIdentifier
       ) {
@@ -751,6 +762,7 @@ export function checkSyntaxError(
 
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Fixme: confirm if it's possible
       if (node.name.kind !== ts.SyntaxKind.Identifier) {
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-never -- Fixme: same as the unreachable check above
         throw createError(node.name, '`namespace`s must have an Identifier id');
       }
 
