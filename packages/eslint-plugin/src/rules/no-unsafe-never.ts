@@ -553,7 +553,13 @@ export default createRule<[], MessageIds>({
       'ObjectExpression > Property'(node: TSESTree.ObjectExpressionProperty) {
         checkValue(node.value);
       },
-      'Property[computed = true]'(node) {
+      ':matches(AccessorProperty, MethodDefinition, Property, PropertyDefinition)[computed = true]'(
+        node:
+          | TSESTree.AccessorProperty
+          | TSESTree.MethodDefinition
+          | TSESTree.Property
+          | TSESTree.PropertyDefinition,
+      ) {
         checkComputedKey(node.key);
       },
       'PropertyDefinition, AccessorProperty'(node) {
