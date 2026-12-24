@@ -878,8 +878,8 @@ export default createRule<Options, MessageId>({
     ): boolean {
       let inner =
         node.type === AST_NODE_TYPES.CallExpression ? node.callee : node.object;
-      if (node.optional && canComeFrom(inner, '??', isSource)) {
-        return true;
+      if (node.optional) {
+        return canComeFrom(inner, '??', isSource);
       }
       while (inner.type === AST_NODE_TYPES.TSNonNullExpression) {
         inner = inner.expression;

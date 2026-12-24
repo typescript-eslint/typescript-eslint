@@ -1621,6 +1621,15 @@ const x = o.a ?? null;
         parserOptions: optionsWithExactOptionalPropertyTypes,
       },
     },
+    {
+      code: `
+declare const o: { a?: boolean };
+o.a! ||= false;
+      `,
+      languageOptions: {
+        parserOptions: optionsWithExactOptionalPropertyTypes,
+      },
+    },
     `
 declare const arr: string[];
 const x = arr[0] || arr[1] || '';
@@ -1665,6 +1674,10 @@ const x = (arr[0] && s) ?? null;
 declare const a: string | undefined;
 declare function f(): void;
 const x = a ?? void f();
+    `,
+    `
+declare const a: boolean;
+const x = a || !1;
     `,
     `
 declare const fns: (() => string | null)[];
@@ -7596,6 +7609,58 @@ function f<T extends object>(a: () => T) {
 function f<T extends object>(a: () => T) {
   return (a() as { b?: string }).b;
 }
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: boolean;
+const x = (a as boolean) || false;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '||', right: 'false' },
+          endColumn: 34,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '||' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: boolean;
+const x = (a as boolean);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: false | undefined;
+const x = a ?? undefined;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 25,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: false | undefined;
+const x = a;
       `,
             },
           ],
