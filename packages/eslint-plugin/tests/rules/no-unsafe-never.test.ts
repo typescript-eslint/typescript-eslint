@@ -1294,6 +1294,7 @@ class Box {
   accessor [value] = 1;
 }
       `,
+      dependencyConstraints: { typescript: '4.9' },
       errors: [
         {
           column: 13,
