@@ -3,7 +3,7 @@ import * as path from 'node:path';
 
 const repositoryRoot = path.join(import.meta.dirname, '..', '..');
 
-it('documents the pinned @typescript/native preview as the minimum', () => {
+it('documents the pinned @typescript/native version as the minimum', () => {
   const workspace = fs.readFileSync(
     path.join(repositoryRoot, 'pnpm-workspace.yaml'),
     'utf8',
@@ -27,7 +27,7 @@ it('documents the pinned @typescript/native preview as the minimum', () => {
     ),
     'utf8',
   );
-  expect(backend).toContain(`'>=${version} || >=7.1.0-beta <7.1.0-dev'`);
+  expect(backend).toContain(`'>=${version}'`);
 
   const { peerDependencies } = JSON.parse(
     fs.readFileSync(
@@ -36,6 +36,6 @@ it('documents the pinned @typescript/native preview as the minimum', () => {
     ),
   ) as { peerDependencies: Record<string, string> };
   expect(peerDependencies['@typescript/native']).toBe(
-    `npm:typescript@>=${version} || >=7.1.0-beta <7.1.0-dev`,
+    `npm:typescript@>=${version}`,
   );
 });
