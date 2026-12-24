@@ -762,6 +762,7 @@ export default defineConfig(
     files: [
       'packages/eslint-plugin/src/**/*.ts',
       'packages/typescript-estree/src/**/*.ts',
+      'packages/utils/src/**/*.ts',
     ],
     ignores: ['packages/typescript-estree/src/native/backends/**/*.ts'],
     rules: {
