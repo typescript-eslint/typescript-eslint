@@ -1041,7 +1041,41 @@ export const f = Math.random() ? (a: Arg) => {} : undefined;
       code: `
 type Arg = number;
 
+export const f = Math.random() ? undefined : (a: Arg) => {};
+      `,
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Arg' },
+          endColumn: 9,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+type Arg = number;
+
 export const f = undeclared || ((a: Arg) => {});
+      `,
+      errors: [
+        {
+          column: 6,
+          data: { name: 'Arg' },
+          endColumn: 9,
+          endLine: 2,
+          line: 2,
+          messageId: 'requireTypeExport',
+        },
+      ],
+    },
+    {
+      code: `
+type Arg = number;
+
+export const f = ((a: Arg) => {}) || undefined;
       `,
       errors: [
         {
