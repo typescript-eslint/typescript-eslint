@@ -157,6 +157,7 @@ export default createRule<Options, MessageIds>({
         case AST_NODE_TYPES.ArrowFunctionExpression:
         case AST_NODE_TYPES.FunctionDeclaration:
         case AST_NODE_TYPES.FunctionExpression:
+        case AST_NODE_TYPES.ImportAttribute:
         case AST_NODE_TYPES.TSDeclareFunction:
         case AST_NODE_TYPES.TSEmptyBodyFunctionExpression:
         case AST_NODE_TYPES.TSEnumDeclaration:

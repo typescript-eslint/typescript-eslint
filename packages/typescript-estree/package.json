@@ -75,8 +75,8 @@
     "yaml": "catalog:"
   },
   "peerDependencies": {
-    "@typescript/native": "npm:typescript@>=7.1.0-dev.20261009.1 || >=7.1.0-beta <7.1.0-dev",
-    "tsrs": ">=7.1.0-beta.tsrs2",
+    "@typescript/native": "npm:typescript@>=7.1.2",
+    "tsrs": ">=7.1.0",
     "typescript": ">=4.8.4 <6.1.0"
   },
   "peerDependenciesMeta": {

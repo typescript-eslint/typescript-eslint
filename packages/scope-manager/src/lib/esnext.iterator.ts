@@ -6,9 +6,12 @@
 import type { LibDefinition } from '../variable';
 
 import { TYPE } from './base-config';
-import { es2025_iterator } from './es2025.iterator';
+import { es2026_iterator } from './es2026.iterator';
 
 export const esnext_iterator: LibDefinition = {
-  libs: [es2025_iterator],
-  variables: [['IteratorConstructor', TYPE]],
+  libs: [es2026_iterator],
+  variables: [
+    ['IteratorObject', TYPE],
+    ['IteratorConstructor', TYPE],
+  ],
 };

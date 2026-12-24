@@ -10,6 +10,7 @@ const PLUGINS: NonNullable<ParserOptions['plugins']> = [
   'decoratorAutoAccessors',
   'decorators-legacy',
   'deferredImportEvaluation',
+  'sourcePhaseImports',
   'typescript',
 ];
 

@@ -148,6 +148,7 @@ describe('native node adapter', () => {
   it.each([
     ['import type { value } from "./dependency";', 'type'],
     ['import defer * as dependency from "./dependency";', 'defer'],
+    ['import source dependency from "./dependency";', 'source'],
   ])('translates the phase modifier of %s', (code, phase) => {
     withNativeSourceFile(
       code,

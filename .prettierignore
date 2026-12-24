@@ -26,6 +26,9 @@ packages/ast-spec/src/statement/ForStatement/fixtures/using/fixture.ts
 packages/scope-manager/tests/fixtures/import/defer.ts
 packages/ast-spec/src/declaration/ImportDeclaration/fixtures/defer/fixture.ts
 
+# TODO - remove this once prettier supports source phase imports
+packages/ast-spec/src/expression/ImportExpression/fixtures/source/fixture.ts
+
 # Ignore CHANGELOG.md files to avoid issues with automated release job
 CHANGELOG.md
 
