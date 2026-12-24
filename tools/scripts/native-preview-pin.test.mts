@@ -11,7 +11,8 @@ it('documents the minimum supported @typescript/native version', () => {
     ),
     'utf8',
   );
-  const version = /'>=(\S+) \|\|/.exec(backend)?.[1];
+  const range = /SUPPORTED_VERSIONS = '([^']+)'/.exec(backend)?.[1];
+  const version = range && /^>=(\S+)/.exec(range)?.[1];
   expect(version).toBeDefined();
 
   const docs = fs.readFileSync(
@@ -21,10 +22,6 @@ it('documents the minimum supported @typescript/native version', () => {
   expect(docs).toContain(`at least \`${version}\``);
   expect(docs).toContain(`@typescript/native@npm:typescript@${version}`);
 
-  expect(backend).toContain(
-    `'>=${version} || >=7.1.0-beta <7.1.0-dev || >=7.1.1-rc'`,
-  );
-
   const { peerDependencies } = JSON.parse(
     fs.readFileSync(
       path.join(repositoryRoot, 'packages/typescript-estree/package.json'),
@@ -32,6 +29,6 @@ it('documents the minimum supported @typescript/native version', () => {
     ),
   ) as { peerDependencies: Record<string, string> };
   expect(peerDependencies['@typescript/native']).toBe(
-    `npm:typescript@>=${version} || >=7.1.0-beta <7.1.0-dev || >=7.1.1-rc`,
+    `npm:typescript@${range}`,
   );
 });
