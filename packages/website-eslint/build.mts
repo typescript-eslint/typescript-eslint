@@ -104,8 +104,8 @@ async function buildPackage(name: string, file: string): Promise<void> {
               return { contents, loader: 'js' };
             },
           );
-          // The rules' native implementations only run on tsgo, and import
-          // `@typescript/native`, which needs Node.
+          // The rules' native implementations only run on the native backends,
+          // which need Node.
           //
           // TODO: Check if/how we can use the wasm version of `@typescript/native` in the browser.
           build.onLoad({ filter: /[\\/]rules[\\/]native[\\/]/ }, async args => {
