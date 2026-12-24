@@ -17,10 +17,13 @@ import {
   getDeclaration,
   getModifiers,
   getParserServices,
+  getStaticMemberAccessValue,
   isNullableType,
   isPropertyReadonlyInType,
+  isRestParameterDeclaration,
   isStartOfArrowFunctionBodyNeedingParentheses,
   isStartOfExpressionStatementNeedingParentheses,
+  isTypeAnyType,
   isTypeFlagSet,
   isTypeLiteralType,
   nullThrows,
@@ -207,10 +210,7 @@ export default createRule<Options, MessageIds>({
       );
     }
 
-    /**
-     * Whether a literal only meets a declared type, so removing its const
-     * assertion can't change any type.
-     */
+    /** Whether removing a literal's const assertion can't change any type */
     function isLiteralUnaffectedByConstAssertion(
       node: TSESTree.TSAsExpression | TSESTree.TSTypeAssertion,
     ): boolean {
@@ -218,17 +218,19 @@ export default createRule<Options, MessageIds>({
         return false;
       }
 
+      const path: (number | string | symbol | undefined)[] = [];
       let literal: TSESTree.Expression = node;
       let { parent } = literal;
       for (;;) {
         if (parent.type === AST_NODE_TYPES.ArrayExpression) {
+          path.unshift(parent.elements.indexOf(literal));
           literal = parent;
         } else if (
           parent.type === AST_NODE_TYPES.Property &&
           parent.value === literal &&
-          !parent.computed &&
           parent.parent.type === AST_NODE_TYPES.ObjectExpression
         ) {
+          path.unshift(getStaticMemberAccessValue(parent, context));
           literal = parent.parent;
         } else {
           break;
@@ -239,7 +241,6 @@ export default createRule<Options, MessageIds>({
       if (parent.type === AST_NODE_TYPES.VariableDeclarator) {
         // Assigning a fresh boolean literal narrows the variable to a type that a later `let` widens
         return (
-          parent.init === literal &&
           parent.id.typeAnnotation != null &&
           !(
             literal === node &&
@@ -260,7 +261,6 @@ export default createRule<Options, MessageIds>({
         argument => argument === literal,
       );
       if (
-        argumentIndex === -1 ||
         parent.arguments
           .slice(0, argumentIndex)
           .some(argument => argument.type === AST_NODE_TYPES.SpreadElement) ||
@@ -275,7 +275,9 @@ export default createRule<Options, MessageIds>({
         return true;
       }
 
-      const calleeType = services.getTypeAtLocation(parent.callee);
+      const calleeType = checker.getNonNullableType(
+        services.getTypeAtLocation(parent.callee),
+      );
       const signatures =
         parent.type === AST_NODE_TYPES.CallExpression
           ? calleeType.getCallSignatures()
@@ -284,55 +286,161 @@ export default createRule<Options, MessageIds>({
         return false;
       }
 
+      const parameter = signatures[0].getParameters().at(argumentIndex);
       if (
-        signatures[0]
-          .getTypeParameters()
-          ?.every(isLiteralPreservingTypeParameter) ??
-        true
+        parameter?.valueDeclaration &&
+        isRestParameterDeclaration(parameter.valueDeclaration)
+      ) {
+        path.unshift(0);
+      }
+      const declaredTypes = path.reduce<(ts.Type | undefined)[]>(
+        (types, key) =>
+          types.flatMap(type => type && getDeclaredTypes(type, key)),
+        parameter ? [checker.getTypeOfSymbol(parameter)] : [],
+      );
+
+      // Inference left the literal's position alone, so nothing was inferred from it
+      const contextualType = services.getContextualType(node);
+      if (
+        declaredTypes.length !== 0 &&
+        declaredTypes.every(type => type === contextualType)
       ) {
         return true;
       }
 
-      // Inference left the parameter's type alone, so nothing was inferred from the argument
-      const parameter = signatures[0].getParameters().at(argumentIndex);
+      // A type expected of the call's result can widen the literals nested in its arguments
+      const typeParameters = signatures[0].getTypeParameters() ?? [];
+      const resultType = services.getContextualType(parent);
+      if (
+        literal !== node &&
+        resultType &&
+        !isTypeAnyType(resultType) &&
+        !typeParameters.every(isConstTypeParameter)
+      ) {
+        return false;
+      }
+
+      if (
+        typeParameters.every(type =>
+          isLiteralPreservingTypeParameter(type, literal === node),
+        )
+      ) {
+        return true;
+      }
+
+      // TypeScript also keeps a literal if every type declared for its position allows it
+      const baseType = checker.getBaseTypeOfLiteralType(
+        services.getTypeAtLocation(node),
+      );
       return (
-        parameter != null &&
-        services.getContextualType(literal) ===
-          checker.getTypeOfSymbol(parameter)
+        declaredTypes.length !== 0 &&
+        declaredTypes.every(
+          type =>
+            type != null &&
+            tsutils
+              .typeConstituents(type)
+              .some(
+                part =>
+                  isConstTypeParameter(part) ||
+                  (part !== baseType &&
+                    getConstraintParts(part).some(
+                      constraint =>
+                        checker.getBaseTypeOfLiteralType(constraint) ===
+                        baseType,
+                    )),
+              ),
+        )
       );
     }
 
+    function getConstraintParts(type: ts.Type): ts.Type[] {
+      return isConstTypeParameter(type)
+        ? [type]
+        : tsutils.unionConstituents(
+            checker.getBaseConstraintOfType(type) ?? type,
+          );
+    }
+
+    /** What each part of a container's type declares for a key, or `undefined` if it doesn't */
+    function getDeclaredTypes(
+      container: ts.Type,
+      key: number | string | symbol | undefined,
+    ): (ts.Type | undefined)[] {
+      return tsutils
+        .unionConstituents(container)
+        .flatMap(getConstraintParts)
+        .flatMap(part => {
+          if (isConstTypeParameter(part)) {
+            return part;
+          }
+          if (isPrimitiveType(part)) {
+            return [];
+          }
+
+          const property = part.getProperty(String(key));
+          if (property) {
+            return checker.getTypeOfSymbol(property);
+          }
+
+          const elementType =
+            typeof key === 'number' && !checker.isTupleType(part)
+              ? part.getNumberIndexType()
+              : undefined;
+          const declaredType = elementType ?? part.getStringIndexType();
+          // This part could be the only one TypeScript uses, unless it's a bare `object` or `{}`
+          return declaredType || part.getProperties().length !== 0
+            ? declaredType
+            : [];
+        });
+    }
+
     /** Mirrors when TypeScript keeps a type parameter's inferred literals */
-    function isLiteralPreservingTypeParameter(type: ts.TypeParameter): boolean {
+    function isLiteralPreservingTypeParameter(
+      type: ts.TypeParameter,
+      isWholeArgument: boolean,
+    ): boolean {
+      if (isConstTypeParameter(type)) {
+        return true;
+      }
+
       const constraint = checker.getBaseConstraintOfType(type);
-      return (
-        !!type.symbol
-          .getDeclarations()
-          ?.some(
-            declaration =>
-              ts.isTypeParameterDeclaration(declaration) &&
-              tsutils.includesModifier(
-                declaration.modifiers,
-                ts.SyntaxKind.ConstKeyword,
-              ),
-          ) ||
-        (constraint != null &&
-          tsutils
-            .typeConstituents(constraint)
-            .some(part =>
-              isTypeFlagSet(
-                part,
-                ts.TypeFlags.StringLike |
-                  ts.TypeFlags.NumberLike |
-                  ts.TypeFlags.BigIntLike |
-                  ts.TypeFlags.BooleanLike |
-                  ts.TypeFlags.EnumLike |
-                  ts.TypeFlags.ESSymbolLike |
-                  ts.TypeFlags.VoidLike |
-                  ts.TypeFlags.Null |
-                  ts.TypeFlags.Index,
-              ),
-            ))
+      if (constraint == null) {
+        return false;
+      }
+
+      const parts = tsutils.typeConstituents(constraint);
+      // A nested literal widens if the constraint also allows the object or array around it
+      return isWholeArgument
+        ? parts.some(isPrimitiveType)
+        : parts.every(isPrimitiveType);
+    }
+
+    function isConstTypeParameter(type: ts.Type): boolean {
+      return !!type
+        .getSymbol()
+        ?.getDeclarations()
+        ?.some(
+          declaration =>
+            ts.isTypeParameterDeclaration(declaration) &&
+            tsutils.includesModifier(
+              declaration.modifiers,
+              ts.SyntaxKind.ConstKeyword,
+            ),
+        );
+    }
+
+    function isPrimitiveType(type: ts.Type): boolean {
+      return isTypeFlagSet(
+        type,
+        ts.TypeFlags.StringLike |
+          ts.TypeFlags.NumberLike |
+          ts.TypeFlags.BigIntLike |
+          ts.TypeFlags.BooleanLike |
+          ts.TypeFlags.EnumLike |
+          ts.TypeFlags.ESSymbolLike |
+          ts.TypeFlags.VoidLike |
+          ts.TypeFlags.Null |
+          ts.TypeFlags.Index,
       );
     }
 
