@@ -700,6 +700,11 @@ describe('checker methods added in TypeScript 7.1', () => {
     "const value = { a: 'é' } as const;",
     "const value = { a: ['é', { b: 'é' }] } as const;",
     "declare const value: { a: 'é' };",
+    "function value({ [('x' as 'é')]: b }: any) {}",
+    "declare const value: { f: ({ 'é-b': b }: any) => void };",
+    "declare const value: { f: new ({ 'a-b': b }: any) => void };",
+    "const value = { c: { 'a-d': 1 } };",
+    "const value = () => ({ 'a-d': 1 }) as const;",
   ])('prints non-ASCII text and quotes in %s the same as classic', source => {
     const { classic, native } = onBothBackends(source, context => {
       const { checker, print, sourceFile, typeOf } = createQueries(context);

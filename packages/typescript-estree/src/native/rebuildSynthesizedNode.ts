@@ -12,6 +12,7 @@ export function rebuildSynthesizedNode(
   node: ts.Node,
   flags: ts.NodeBuilderFlags | undefined,
   inBindingName = false,
+  isParentSynthesized = true,
 ): ts.Node {
   const { factory } = ts;
   const useSingleQuotes = !!(
@@ -33,7 +34,7 @@ export function rebuildSynthesizedNode(
   if (ts.isStringLiteral(node)) {
     return factory.createStringLiteral(
       node.text,
-      node.pos < 0
+      node.pos < 0 || isParentSynthesized
         ? !!(
             ((node as { tokenFlags?: number }).tokenFlags ?? 0) &
             TokenFlags.SingleQuote
@@ -95,7 +96,9 @@ export function rebuildSynthesizedNode(
     rebuildSynthesizedNode(
       child,
       flags,
-      inBindingName || (ts.isBindingName(child) && !ts.isIdentifier(child)),
+      inBindingName ||
+        (node.pos < 0 && ts.isBindingName(child) && !ts.isIdentifier(child)),
+      node.pos < 0,
     );
 
   // Native leaves out the return type where classic writes an empty name.
