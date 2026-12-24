@@ -1396,6 +1396,14 @@ interface Derived extends Base {
   [key: symbol | \`async\${string}\`]: () => Promise<void>;
 }
     `,
+    `
+interface Base {
+  [key: string]: () => void;
+}
+interface Derived extends Base {
+  [key: symbol]: () => Promise<void>;
+}
+    `,
   ],
 
   invalid: [
@@ -3899,6 +3907,50 @@ class AsyncHandlers implements Handlers {
           endColumn: 38,
           endLine: 4,
           line: 4,
+          messageId: 'voidReturnInheritedMethod',
+        },
+      ],
+    },
+    {
+      code: `
+interface EventHandlers {
+  [key: \`fetch\${string}\`]: () => Promise<void>;
+  [key: \`on\${string}\`]: () => void;
+}
+class AsyncHandlers implements EventHandlers {
+  [key: string]: () => Promise<void>;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { heritageTypeName: 'EventHandlers' },
+          endColumn: 38,
+          endLine: 7,
+          line: 7,
+          messageId: 'voidReturnInheritedMethod',
+        },
+      ],
+    },
+    {
+      code: `
+interface Handlers {
+  [key: string]: () => void;
+}
+type Constructor = new (...args: any[]) => Handlers;
+function Mixin<TBase extends Constructor>(Base: TBase) {
+  return class extends Base {
+    [key: string]: () => Promise<void>;
+  };
+}
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { heritageTypeName: 'Handlers' },
+          endColumn: 40,
+          endLine: 8,
+          line: 8,
           messageId: 'voidReturnInheritedMethod',
         },
       ],

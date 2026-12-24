@@ -734,36 +734,34 @@ export default createRule<Options, MessageId>({
         return;
       }
       // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-      const nodeSymbol = checker.getTypeAtLocation(tsNode).getSymbol()!;
+      const nodeSymbol = tsutils
+        .intersectionConstituents(checker.getTypeAtLocation(tsNode))
+        .map(type => type.getSymbol())
+        .find(symbol => symbol?.declarations?.includes(tsNode))!;
       const nodeIndexInfos = checker.getIndexInfosOfType(
         checker.getDeclaredTypeOfSymbol(nodeSymbol),
-      );
-      const memberIndexInfos = nodeIndexInfos.filter(
-        indexInfo => indexInfo.declaration === nodeMember,
       );
 
       for (const heritageType of heritageTypes) {
         const heritageIndexInfos = checker.getIndexInfosOfType(heritageType);
-        const isVoidReturning = (indexInfo: ts.IndexInfo): boolean =>
-          isVoidReturningFunctionType(checker, nodeMember, indexInfo.type);
 
-        const overridesVoidReturn =
-          memberIndexInfos.some(memberIndexInfo =>
-            getApplicableIndexInfos(
-              checker,
-              heritageIndexInfos,
-              memberIndexInfo.keyType,
-            ).some(isVoidReturning),
-          ) ||
-          heritageIndexInfos.some(
-            heritageIndexInfo =>
-              isVoidReturning(heritageIndexInfo) &&
-              getApplicableIndexInfos(
-                checker,
-                nodeIndexInfos,
-                heritageIndexInfo.keyType,
-              ).some(indexInfo => indexInfo.declaration === nodeMember),
-          );
+        const overridesVoidReturn = [
+          ...nodeIndexInfos,
+          ...heritageIndexInfos,
+        ].some(
+          ({ keyType }) =>
+            getApplicableIndexInfos(checker, nodeIndexInfos, keyType).some(
+              indexInfo => indexInfo.declaration === nodeMember,
+            ) &&
+            getApplicableIndexInfos(checker, heritageIndexInfos, keyType).some(
+              indexInfo =>
+                isVoidReturningFunctionType(
+                  checker,
+                  nodeMember,
+                  indexInfo.type,
+                ),
+            ),
+        );
 
         if (overridesVoidReturn) {
           context.report({
