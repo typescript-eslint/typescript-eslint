@@ -358,13 +358,18 @@ export function parseAndGenerateServices<
    * parseAndGenerateServices() multiple times for the same file in a single lint pass, which would
    * incorrectly trigger this fallback.
    */
-  if (parseSettings.singleRun && tsestreeOptions.filePath) {
+  if (
+    parseSettings.singleRun &&
+    hasFullTypeInformation &&
+    tsestreeOptions.filePath
+  ) {
     parseAndGenerateServicesCalls[tsestreeOptions.filePath] =
       (parseAndGenerateServicesCalls[tsestreeOptions.filePath] || 0) + 1;
   }
 
   const { ast, program } =
     parseSettings.singleRun &&
+    hasFullTypeInformation &&
     tsestreeOptions.filePath &&
     parseAndGenerateServicesCalls[tsestreeOptions.filePath] > 1 &&
     !parseSettings.projectService
