@@ -3,6 +3,10 @@ import type { SyntaxKind as NativeSyntaxKind } from '@typescript/native/ast';
 import type { APIRequestGenerator, Type } from '@typescript/native/sync';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
+import {
+  EXPERIMENTAL_getNativeModules,
+  EXPERIMENTAL_getNativeParserServices,
+} from '@typescript-eslint/utils/native';
 
 import type { MessageIds, Options } from '../unbound-method';
 
@@ -12,10 +16,6 @@ import {
   getUnionConstituents,
 } from './utils/constituents';
 import { deferListeners } from './utils/deferListeners';
-import {
-  EXPERIMENTAL_getNativeModules,
-  EXPERIMENTAL_getNativeParserServices,
-} from './utils/nativeServices';
 
 const { SyntaxKind } = EXPERIMENTAL_getNativeModules().ast;
 const { all } = EXPERIMENTAL_getNativeModules().sync;

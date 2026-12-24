@@ -386,26 +386,28 @@ export default createRule({
 });
 ```
 
-Inside it, `ESLintUtils.EXPERIMENTAL_getNativeParserServices(context).native` provides:
+Import the native helpers from `@typescript-eslint/utils/native`.
+Its types need `@typescript/native` installed.
+Inside the native implementation, `EXPERIMENTAL_getNativeParserServices(context).native` provides:
 
 - `api`: the native API connection, whose `api.batch()` runs several checker requests in one IPC call.
 - `checker`: the native type checker.
 - `getTypesAtLocations(nodes)`: the types of several ESTree nodes in one IPC call, sharing a cache with the classic `getTypeAtLocation`.
 
 These are native objects, not the classic `ts.*` ones, and their flag enums have different values.
-Read the enums from `EXPERIMENTAL_getNativeModules().sync`, which works on either backend, or import them from the native package you have installed, such as `@typescript/native/sync`.
-Plugins should use `EXPERIMENTAL_getNativeModules()`, since their users may have only one of the backends installed.
+Read the enums from `EXPERIMENTAL_getNativeModules().sync`, which works on either backend.
+Don't import them from `@typescript/native/sync` directly, since your users may have only tsrs installed.
 
 On a native backend, the classic `no-any-member-access` above makes an IPC call for every member access.
 To save those IPC calls, a native implementation can instead get all the objects' types in one IPC call at the end of the file, and run the classic listener only for the `any` ones:
 
 ```ts title="rules/native/no-any-member-access.ts"
-import type { TSESTree } from '@typescript-eslint/utils';
+import type { ESLintUtils, TSESTree } from '@typescript-eslint/utils';
 
 import {
-  ESLintUtils,
   EXPERIMENTAL_getNativeModules,
-} from '@typescript-eslint/utils';
+  EXPERIMENTAL_getNativeParserServices,
+} from '@typescript-eslint/utils/native';
 
 import type { MessageIds, Options } from '../no-any-member-access';
 
@@ -416,7 +418,7 @@ type Create = ESLintUtils.RuleCreateAndOptions<Options, MessageIds>['create'];
 export function createNative(createDefault: Create): Create {
   return (context, options) => {
     const listeners = createDefault(context, options);
-    const services = ESLintUtils.EXPERIMENTAL_getNativeParserServices(context);
+    const services = EXPERIMENTAL_getNativeParserServices(context);
     const memberExpressions: TSESTree.MemberExpression[] = [];
 
     return {

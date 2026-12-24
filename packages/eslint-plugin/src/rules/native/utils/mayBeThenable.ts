@@ -4,8 +4,9 @@ import type {
   Type,
 } from '@typescript/native/sync';
 
+import { EXPERIMENTAL_getNativeModules } from '@typescript-eslint/utils/native';
+
 import { getUnionConstituents } from './constituents';
-import { EXPERIMENTAL_getNativeModules } from './nativeServices';
 import { getApparentType, getThenProperty } from './typeGetters';
 
 const { all } = EXPERIMENTAL_getNativeModules().sync;

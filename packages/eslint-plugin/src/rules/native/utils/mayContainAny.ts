@@ -5,7 +5,8 @@ import type {
   TypeReference,
 } from '@typescript/native/sync';
 
-import { EXPERIMENTAL_getNativeModules } from './nativeServices';
+import { EXPERIMENTAL_getNativeModules } from '@typescript-eslint/utils/native';
+
 import { getReferenceTypeArguments } from './typeGetters';
 import { isTypeAnyType } from './typePredicates';
 

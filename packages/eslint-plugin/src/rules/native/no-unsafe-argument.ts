@@ -1,12 +1,12 @@
 import type { TSESTree, ESLintUtils } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
+import { EXPERIMENTAL_getNativeParserServices } from '@typescript-eslint/utils/native';
 
 import type { MessageIds } from '../no-unsafe-argument';
 
 import { deferListenersByType } from './utils/deferListenersByType';
 import { mayContainAny } from './utils/mayContainAny';
-import { EXPERIMENTAL_getNativeParserServices } from './utils/nativeServices';
 
 type Create = ESLintUtils.RuleCreateAndOptions<[], MessageIds>['create'];
 

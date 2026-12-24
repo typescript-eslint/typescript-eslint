@@ -1,7 +1,8 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
+import { EXPERIMENTAL_getNativeParserServices } from '@typescript-eslint/utils/native';
+
 import { deferListeners } from './deferListeners';
-import { EXPERIMENTAL_getNativeParserServices } from './nativeServices';
 
 /**
  * {@link deferListeners} that still runs every listener call, but first gets

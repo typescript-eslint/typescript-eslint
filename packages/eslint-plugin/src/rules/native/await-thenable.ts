@@ -7,6 +7,7 @@ import type {
 } from '@typescript/native/sync';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
+import { EXPERIMENTAL_getNativeParserServices } from '@typescript-eslint/utils/native';
 
 import type { MessageId, Options } from '../await-thenable';
 
@@ -15,7 +16,6 @@ import { getStaticMemberAccessValue } from '../../util/misc';
 import { deferListenersByType } from './utils/deferListenersByType';
 import { getTypeArguments } from './utils/getTypeArguments';
 import { isGlobalArray, isGlobalPromise } from './utils/globalReferences';
-import { EXPERIMENTAL_getNativeParserServices } from './utils/nativeServices';
 import { isTypeAnyOrUnknownType } from './utils/typePredicates';
 
 type Create = ESLintUtils.RuleCreateAndOptions<Options, MessageId>['create'];

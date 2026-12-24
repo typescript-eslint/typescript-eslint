@@ -7,6 +7,10 @@ import type {
 } from '@typescript/native/sync';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
+import {
+  EXPERIMENTAL_getNativeModules,
+  EXPERIMENTAL_getNativeParserServices,
+} from '@typescript-eslint/utils/native';
 
 import type { MessageId, Options } from '../no-misused-promises';
 
@@ -15,10 +19,6 @@ import { getStaticMemberAccessValue } from '../../util/misc';
 import { getUnionConstituents } from './utils/constituents';
 import { deferListeners } from './utils/deferListeners';
 import { mayBeThenable } from './utils/mayBeThenable';
-import {
-  EXPERIMENTAL_getNativeModules,
-  EXPERIMENTAL_getNativeParserServices,
-} from './utils/nativeServices';
 import { getApparentType } from './utils/typeGetters';
 
 const { all } = EXPERIMENTAL_getNativeModules().sync;

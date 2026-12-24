@@ -1,6 +1,7 @@
 import type { TSESTree, ESLintUtils } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
+import { EXPERIMENTAL_getNativeParserServices } from '@typescript-eslint/utils/native';
 
 import type { MessageIds } from '../no-unsafe-return';
 
@@ -9,7 +10,6 @@ import { getTypeArguments } from './utils/getTypeArguments';
 import { isGlobalPromise } from './utils/globalReferences';
 import { mayBeThenable } from './utils/mayBeThenable';
 import { mayContainAny } from './utils/mayContainAny';
-import { EXPERIMENTAL_getNativeParserServices } from './utils/nativeServices';
 
 type Create = ESLintUtils.RuleCreateAndOptions<[], MessageIds>['create'];
 
