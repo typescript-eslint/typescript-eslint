@@ -874,7 +874,7 @@ function isMethod(node: ts.Node): boolean {
  * may change a method to a function property while keeping its declarations.
  */
 function isMethodType(type: ts.Type): boolean {
-  return getCallSignatures(type).every(signature =>
+  return getCallSignatures(type).some(signature =>
     isMethod(signature.getDeclaration()),
   );
 }
