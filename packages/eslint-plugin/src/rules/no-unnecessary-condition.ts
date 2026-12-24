@@ -10,6 +10,7 @@ import {
   getConstraintInfo,
   getLiteralPropertyNames,
   getParserServices,
+  getStaticValue,
   getTypeName,
   getTypeOfPropertyOfName,
   getValueOfLiteralType,
@@ -22,6 +23,7 @@ import {
   isTypeFlagSet,
   isTypeLiteralType,
   isTypeUnknownType,
+  isUndefinedIdentifier,
   nullThrows,
   NullThrowsReasons,
   defineRuleListener,
@@ -83,6 +85,116 @@ function toStaticValue(
   }
 
   return undefined;
+}
+
+/**
+ * Like {@link toStaticValue}, but also gives the only falsy value of `string`
+ * and `bigint`.
+ */
+function toFalsyStaticValue(type: ts.Type): ReturnType<typeof toStaticValue> {
+  if (type.flags === ts.TypeFlags.String) {
+    return { value: '' };
+  }
+  if (type.flags === ts.TypeFlags.BigInt) {
+    return { value: BigInt(0) };
+  }
+  return toStaticValue(type);
+}
+
+/**
+ * Returns the values that an expression of the given type can have when
+ * `isPossibly` holds for it, or `undefined` if that can't be determined.
+ */
+function getPossibleValues(
+  type: ts.Type,
+  isPossibly: (type: ts.Type) => boolean,
+  toValue = toStaticValue,
+): Set<unknown> | undefined {
+  const values = new Set<unknown>();
+  for (const part of tsutils.unionConstituents(type)) {
+    if (!isPossibly(part)) {
+      continue;
+    }
+    const staticValue = toValue(part);
+    // An expression of type `0` can still be `NaN`, e.g. `(count && 1)`.
+    if (staticValue == null || staticValue.value === 0) {
+      return undefined;
+    }
+    values.add(staticValue.value);
+  }
+  return values;
+}
+
+/**
+ * Returns the values of the given type for which `a {operator} b` uses `b`, or
+ * `undefined` if that can't be determined.
+ */
+function getReplacedValues(
+  type: ts.Type,
+  operator: '&&' | '??' | '||',
+): Set<unknown> | undefined {
+  switch (operator) {
+    case '&&':
+      return getPossibleValues(type, isPossiblyTruthy);
+    case '??':
+      return getPossibleValues(type, isPossiblyNullish);
+    case '||':
+      return getPossibleValues(type, isPossiblyFalsy, toFalsyStaticValue);
+  }
+}
+
+/**
+ * Whether the type is `{}` or an object type without any members, which `0`,
+ * `''` and `false` are assignable to.
+ */
+function isEmptyObjectType(type: ts.Type, checker: ts.TypeChecker): boolean {
+  return (
+    isTypeFlagSet(type, ts.TypeFlags.Object) &&
+    type.getProperties().length === 0 &&
+    type.getCallSignatures().length === 0 &&
+    type.getConstructSignatures().length === 0 &&
+    checker.getIndexInfosOfType(type).length === 0
+  );
+}
+
+/**
+ * Whether a value of the type can be falsy without TypeScript considering it,
+ * e.g. for a type parameter, a branded primitive or `{}`.
+ */
+function canHideFalsyValue(type: ts.Type, checker: ts.TypeChecker): boolean {
+  return tsutils.unionConstituents(type).some(part => {
+    const parts = tsutils.intersectionConstituents(part);
+    return (
+      (parts.length > 1 && isPossiblyFalsy(part)) ||
+      parts.every(t => isEmptyObjectType(t, checker)) ||
+      parts.some(t =>
+        isTypeFlagSet(t, ts.TypeFlags.Instantiable | ts.TypeFlags.Enum),
+      )
+    );
+  });
+}
+
+/**
+ * Whether `a` in `a {innerOperator} b` can be a value for which
+ * `(a {innerOperator} b) {operator} c` uses `c`.
+ */
+function canUseLeftHandSide(
+  innerOperator: string,
+  operator: '&&' | '??' | '||',
+): boolean {
+  switch (innerOperator) {
+    case '&&':
+    case '&&=':
+      return operator !== '&&';
+    case '??':
+    case '??=':
+      return operator !== '??';
+    case '||':
+    case '||=':
+      return operator === '&&';
+    default:
+      return false;
+  }
 }
 
 const BOOL_OPERATORS = new Set([
@@ -192,7 +304,9 @@ export type MessageId =
   | 'neverOptionalChain'
   | 'noOverlapBooleanExpression'
   | 'noStrictNullCheck'
+  | 'redundantRightHandSide'
   | 'suggestRemoveOptionalChain'
+  | 'suggestRemoveRightHandSide'
   | 'typeGuardAlreadyIsType';
 
 export default createRule<Options, MessageId>({
@@ -225,7 +339,11 @@ export default createRule<Options, MessageId>({
         'Unnecessary conditional, the types have no overlap.',
       noStrictNullCheck:
         'This rule requires the `strictNullChecks` compiler option to be turned on to function correctly.',
+      redundantRightHandSide:
+        'Unnecessary `{{operator}} {{right}}`, the left-hand side is already `{{right}}` whenever the right-hand side would be used.',
       suggestRemoveOptionalChain: 'Remove unnecessary optional chain',
+      suggestRemoveRightHandSide:
+        'Remove the `{{operator}}` operator and its right-hand side',
       typeGuardAlreadyIsType:
         'Unnecessary conditional, expression already has the type being checked by the {{typeGuardOrAssertionFunction}}.',
     },
@@ -446,6 +564,11 @@ export default createRule<Options, MessageId>({
       return propertyTypes.some(isPossiblyNonNullish);
     }
 
+    // Logical expressions whose right-hand side `checkNode` has already checked.
+    // `checkNode` runs from listeners on their ancestors, so before their own.
+    const logicalExpressionsCheckedAsConditions =
+      new WeakSet<TSESTree.LogicalExpression>();
+
     /**
      * Checks if a conditional node is necessary:
      * if the type of the node is always true or always false, it's not necessary.
@@ -483,6 +606,7 @@ export default createRule<Options, MessageId>({
         expression.operator !== '??'
       ) {
         if (isOnlyUsedForTruthiness(expression)) {
+          logicalExpressionsCheckedAsConditions.add(expression);
           checkNode(expression.right);
         }
         return;
@@ -647,11 +771,369 @@ export default createRule<Options, MessageId>({
     ): void {
       if (node.operator === '??') {
         checkNodeForNullish(node.left);
+        checkRedundantRightHandSide(node, '??');
         return;
       }
       // Only checks the left side, since the right side might not be "conditional" at all.
       // The right side will be checked if the LogicalExpression is used in a conditional context
       checkNode(node.left);
+      if (!logicalExpressionsCheckedAsConditions.has(node)) {
+        checkRedundantRightHandSide(node, node.operator);
+      }
+    }
+
+    function getStaticValueOfRightHandSide(
+      node: TSESTree.Expression,
+    ): { value: unknown } | null {
+      // Only literal-like values, e.g. `null`, `undefined`, `void 0`, `false`, `''`, `0n`.
+      const isLiteralLike =
+        node.type === AST_NODE_TYPES.Literal ||
+        node.type === AST_NODE_TYPES.TemplateLiteral ||
+        isUndefinedIdentifier(node) ||
+        (node.type === AST_NODE_TYPES.UnaryExpression &&
+          node.operator === 'void' &&
+          node.argument.type === AST_NODE_TYPES.Literal);
+      return isLiteralLike
+        ? getStaticValue(node, context.sourceCode.getScope(node))
+        : null;
+    }
+
+    /**
+     * Whether a member expression reads through an index signature, e.g.
+     * `array[i]` or `record.key` for a `Record<string, T>`.
+     */
+    function isIndexSignatureAccess(node: TSESTree.MemberExpression): boolean {
+      if (node.property.type === AST_NODE_TYPES.PrivateIdentifier) {
+        return false;
+      }
+      const propertyNames = node.computed
+        ? getLiteralPropertyNames(
+            getConstrainedTypeAtLocation(services, node.property),
+          )
+        : [node.property.name];
+      return tsutils
+        .unionConstituents(getConstrainedTypeAtLocation(services, node.object))
+        .some(
+          part =>
+            checker.getIndexInfosOfType(part).length > 0 &&
+            (propertyNames == null ||
+              propertyNames.some(name => part.getProperty(name) == null)),
+        );
+    }
+
+    /**
+     * Whether `isSource` holds for an expression that `node` can get a value
+     * from for which `node {operator} b` uses `b`.
+     */
+    function canComeFrom(
+      node: TSESTree.Node,
+      operator: '&&' | '??' | '||',
+      isSource: (node: TSESTree.Node) => boolean,
+    ): boolean {
+      if (isSource(node)) {
+        return true;
+      }
+      switch (node.type) {
+        case AST_NODE_TYPES.ChainExpression:
+        case AST_NODE_TYPES.TSAsExpression:
+        case AST_NODE_TYPES.TSNonNullExpression:
+        case AST_NODE_TYPES.TSSatisfiesExpression:
+        case AST_NODE_TYPES.TSTypeAssertion:
+          return canComeFrom(node.expression, operator, isSource);
+        case AST_NODE_TYPES.AssignmentExpression:
+        case AST_NODE_TYPES.LogicalExpression:
+          return (
+            canComeFrom(node.right, operator, isSource) ||
+            (canUseLeftHandSide(node.operator, operator) &&
+              canComeFrom(node.left, operator, isSource))
+          );
+        case AST_NODE_TYPES.AwaitExpression:
+          return canComeFrom(node.argument, operator, isSource);
+        case AST_NODE_TYPES.CallExpression:
+        case AST_NODE_TYPES.MemberExpression:
+          return optionalChainCanComeFrom(node, isSource);
+        case AST_NODE_TYPES.ConditionalExpression:
+          return (
+            canComeFrom(node.consequent, operator, isSource) ||
+            canComeFrom(node.alternate, operator, isSource)
+          );
+        case AST_NODE_TYPES.SequenceExpression:
+          return canComeFrom(
+            node.expressions[node.expressions.length - 1],
+            operator,
+            isSource,
+          );
+        default:
+          return false;
+      }
+    }
+
+    /**
+     * In `a[i]?.b`, an `undefined` from `a[i]` goes through the `?.`. Without a
+     * `?.`, as in `a[i].b`, it would throw instead.
+     */
+    function optionalChainCanComeFrom(
+      node: TSESTree.CallExpression | TSESTree.MemberExpression,
+      isSource: (node: TSESTree.Node) => boolean,
+    ): boolean {
+      let inner =
+        node.type === AST_NODE_TYPES.CallExpression ? node.callee : node.object;
+      if (node.optional) {
+        return canComeFrom(inner, '??', isSource);
+      }
+      while (inner.type === AST_NODE_TYPES.TSNonNullExpression) {
+        inner = inner.expression;
+      }
+      return (
+        (inner.type === AST_NODE_TYPES.CallExpression ||
+          inner.type === AST_NODE_TYPES.MemberExpression) &&
+        optionalChainCanComeFrom(inner, isSource)
+      );
+    }
+
+    /**
+     * Whether the value of an expression can come from a read through an index
+     * signature. Without `noUncheckedIndexedAccess`, the type of such a read
+     * doesn't include `undefined`, although the value can be `undefined`.
+     */
+    function hasIndexSignatureRead(node: TSESTree.Node): boolean {
+      return canComeFrom(
+        node,
+        '??',
+        source =>
+          source.type === AST_NODE_TYPES.MemberExpression &&
+          isIndexSignatureAccess(source),
+      );
+    }
+
+    /**
+     * Whether the value of an expression can be a falsy `a` from `a && b` that
+     * the type of `a && b` doesn't include.
+     */
+    function hasHiddenFalsyOperand(
+      node: TSESTree.Node,
+      operator: '??' | '||',
+    ): boolean {
+      return canComeFrom(
+        node,
+        operator,
+        source =>
+          (source.type === AST_NODE_TYPES.LogicalExpression ||
+            source.type === AST_NODE_TYPES.AssignmentExpression) &&
+          (source.operator === '&&' || source.operator === '&&=') &&
+          canHideFalsyValue(services.getTypeAtLocation(source.left), checker),
+      );
+    }
+
+    /**
+     * Whether an expression reads from a type assertion on an `any` or `unknown`
+     * value, e.g. `(a as B).b` or `(a as B).b.c()`.
+     */
+    function isReadFromAssertedAny(
+      node: TSESTree.CallExpression | TSESTree.MemberExpression,
+    ): boolean {
+      let object: TSESTree.Node = node;
+      while (true) {
+        switch (object.type) {
+          case AST_NODE_TYPES.CallExpression:
+            object = object.callee;
+            break;
+          case AST_NODE_TYPES.MemberExpression:
+            object = object.object;
+            break;
+          case AST_NODE_TYPES.ChainExpression:
+          case AST_NODE_TYPES.TSNonNullExpression:
+            object = object.expression;
+            break;
+          case AST_NODE_TYPES.TSAsExpression:
+          case AST_NODE_TYPES.TSTypeAssertion:
+            object = object.expression;
+            if (
+              isConditionalAlwaysNecessary(
+                getConstrainedTypeAtLocation(services, object),
+              )
+            ) {
+              return true;
+            }
+            break;
+          default:
+            return false;
+        }
+      }
+    }
+
+    /**
+     * Whether the value of an expression can come from a type assertion, such as
+     * `a as B` or `a!`, where the type of `a` includes a value other than `value`
+     * that `operator` would replace.
+     */
+    function hasOtherValueBeforeAssertion(
+      node: TSESTree.Node,
+      operator: '&&' | '??' | '||',
+      value: unknown,
+      isAwaited = false,
+    ): boolean {
+      return canComeFrom(node, operator, source => {
+        switch (source.type) {
+          case AST_NODE_TYPES.AwaitExpression:
+            return hasOtherValueBeforeAssertion(
+              source.argument,
+              operator,
+              value,
+              true,
+            );
+          case AST_NODE_TYPES.TSAsExpression:
+          case AST_NODE_TYPES.TSNonNullExpression:
+          case AST_NODE_TYPES.TSTypeAssertion: {
+            let type = getConstrainedTypeAtLocation(
+              services,
+              source.expression,
+            );
+            if (isAwaited) {
+              type = checker.getAwaitedType(type) ?? type;
+            }
+            if (
+              isConditionalAlwaysNecessary(type) ||
+              (operator === '||' && canHideFalsyValue(type, checker))
+            ) {
+              return true;
+            }
+            const values = getReplacedValues(type, operator);
+            return values == null || [...values].some(v => v !== value);
+          }
+          case AST_NODE_TYPES.CallExpression:
+          case AST_NODE_TYPES.MemberExpression:
+            return isReadFromAssertedAny(source);
+          default:
+            return false;
+        }
+      });
+    }
+
+    /**
+     * Reports `a ?? b`, `a || b` and `a && b` (and their assignment forms) when
+     * `b` is the only value that `a` can have whenever `b` is used, so the
+     * expression always has the value of `a`.
+     */
+    function checkRedundantRightHandSide(
+      node: TSESTree.AssignmentExpression | TSESTree.LogicalExpression,
+      operator: '&&' | '??' | '||',
+    ): void {
+      if (!isStrictNullChecks) {
+        return;
+      }
+      const rightValue = getStaticValueOfRightHandSide(node.right);
+      if (rightValue == null) {
+        return;
+      }
+
+      const left = node.left;
+      const leftType = getConstrainedTypeAtLocation(services, left);
+      let target: TSESTree.Node = left;
+      while (
+        target.type === AST_NODE_TYPES.TSAsExpression ||
+        target.type === AST_NODE_TYPES.TSNonNullExpression ||
+        target.type === AST_NODE_TYPES.TSSatisfiesExpression ||
+        target.type === AST_NODE_TYPES.TSTypeAssertion
+      ) {
+        target = target.expression;
+      }
+      if (
+        isConditionalAlwaysNecessary(leftType) ||
+        // As an assignment target, the type of an optional property (with
+        // `exactOptionalPropertyTypes`) or of an index signature read (even with
+        // `noUncheckedIndexedAccess`) doesn't include `undefined`.
+        (node.type === AST_NODE_TYPES.AssignmentExpression &&
+          target.type === AST_NODE_TYPES.MemberExpression &&
+          (isNullableMemberExpression(target) ||
+            isIndexSignatureAccess(target)))
+      ) {
+        return;
+      }
+
+      if (
+        operator !== '&&' &&
+        (hasHiddenFalsyOperand(left, operator) ||
+          (operator === '||' && canHideFalsyValue(leftType, checker)))
+      ) {
+        return;
+      }
+
+      if (
+        operator !== '??' &&
+        (!isPossiblyTruthy(leftType) || !isPossiblyFalsy(leftType))
+      ) {
+        // Already reported as an unnecessary conditional on the left-hand side.
+        return;
+      }
+
+      const replacedValues = getReplacedValues(leftType, operator);
+      if (
+        operator !== '&&' &&
+        replacedValues?.size &&
+        hasIndexSignatureRead(left)
+      ) {
+        replacedValues.add(undefined);
+      }
+
+      if (
+        replacedValues?.size !== 1 ||
+        !replacedValues.has(rightValue.value) ||
+        !isPossiblyNonNullish(leftType) ||
+        hasOtherValueBeforeAssertion(left, operator, rightValue.value)
+      ) {
+        return;
+      }
+
+      const data = {
+        operator: node.operator,
+        right: context.sourceCode.getText(node.right),
+      };
+
+      if (node.type === AST_NODE_TYPES.AssignmentExpression) {
+        context.report({ node, messageId: 'redundantRightHandSide', data });
+        return;
+      }
+
+      const { sourceCode } = context;
+      const operatorToken = nullThrows(
+        sourceCode.getTokenAfter(
+          node.left,
+          token => token.value === node.operator,
+        ),
+        NullThrowsReasons.MissingToken('operator', node.type),
+      );
+      const tokenBeforeOperator = nullThrows(
+        sourceCode.getTokenBefore(operatorToken),
+        NullThrowsReasons.MissingToken('left-hand side', node.type),
+      );
+      const lastToken = nullThrows(
+        sourceCode.getLastToken(node),
+        NullThrowsReasons.MissingToken('right-hand side', node.type),
+      );
+      // Keep a comment before the operator (it may be a line comment), and don't
+      // offer to remove a comment after it.
+      const removeFrom = sourceCode.commentsExistBetween(
+        tokenBeforeOperator,
+        operatorToken,
+      )
+        ? operatorToken.range[0]
+        : tokenBeforeOperator.range[1];
+
+      context.report({
+        node,
+        messageId: 'redundantRightHandSide',
+        data,
+        suggest: sourceCode.commentsExistBetween(operatorToken, lastToken)
+          ? []
+          : [
+              {
+                messageId: 'suggestRemoveRightHandSide',
+                data: { operator: node.operator },
+                fix: fixer => fixer.removeRange([removeFrom, node.range[1]]),
+              },
+            ],
+      });
     }
 
     /**
@@ -1024,10 +1506,15 @@ export default createRule<Options, MessageId>({
     ): void {
       // Similar to checkLogicalExpressionForUnnecessaryConditionals, since
       // a ||= b is equivalent to a || (a = b)
-      if (['&&=', '||='].includes(node.operator)) {
+      if (node.operator === '&&=' || node.operator === '||=') {
         checkNode(node.left);
+        checkRedundantRightHandSide(
+          node,
+          node.operator === '&&=' ? '&&' : '||',
+        );
       } else if (node.operator === '??=') {
         checkNodeForNullish(node.left);
+        checkRedundantRightHandSide(node, '??');
       }
     }
 

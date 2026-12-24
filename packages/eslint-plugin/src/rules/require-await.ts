@@ -63,7 +63,7 @@ export default createRule({
         hasAsync: node.async,
         hasAwait: false,
         isAsyncYield: false,
-        isGen: node.generator || false,
+        isGen: node.generator,
         upper: scopeInfo,
       };
     }
