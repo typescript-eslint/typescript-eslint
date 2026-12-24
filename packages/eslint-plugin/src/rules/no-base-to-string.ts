@@ -1143,7 +1143,9 @@ export default createRule<Options, MessageIds>({
         checkAssignmentSite(node.consequent);
         checkAssignmentSite(node.alternate);
       },
-      'JSXExpressionContainer > :not(JSXEmptyExpression)'(node): void {
+      'JSXExpressionContainer > :not(JSXEmptyExpression)'(
+        node: TSESTree.Expression,
+      ): void {
         checkAssignmentSite(node);
       },
       LogicalExpression(node): void {
