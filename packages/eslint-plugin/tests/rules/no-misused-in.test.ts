@@ -1,7 +1,5 @@
-import * as path from 'node:path';
-
 import rule from '../../src/rules/no-misused-in';
-import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
+import { createRuleTesterWithTypes } from '../RuleTester';
 
 const ruleTester = createRuleTesterWithTypes();
 
@@ -344,23 +342,21 @@ declare const value: Record<'a', string>;
     },
     {
       code: `
-declare const value: CSSStyleDeclaration;
+interface Names extends Iterable<string> {
+  [index: number]: string;
+}
+declare const value: Names;
 'key' in value;
       `,
       errors: [
         {
           column: 1,
           endColumn: 15,
-          endLine: 3,
-          line: 3,
+          endLine: 6,
+          line: 6,
           messageId: 'misusedObject',
         },
       ],
-      languageOptions: {
-        parserOptions: {
-          tsconfigRootDir: path.join(getFixturesRootDir(), 'lib-dom'),
-        },
-      },
     },
     {
       code: `
