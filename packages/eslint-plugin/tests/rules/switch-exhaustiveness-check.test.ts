@@ -15,6 +15,7 @@ const ruleTester = createRuleTesterWithTypes(
     'noUncheckedIndexedAccess/tsconfig.json': createTSConfig({
       noUncheckedIndexedAccess: true,
     }),
+
     'switch-exhaustiveness-check.ts': `
 export namespace A {
   export enum B {

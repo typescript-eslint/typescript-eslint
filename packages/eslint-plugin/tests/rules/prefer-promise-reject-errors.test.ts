@@ -13,6 +13,7 @@ declare module 'errors' {
   export function createError(): ErrorLike;
 }
     `,
+
     'tsconfig.json': createTSConfig({}, ['errors.d.ts']),
   },
 );

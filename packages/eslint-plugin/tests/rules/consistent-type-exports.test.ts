@@ -11,6 +11,7 @@ declare module 'ambient-module' {
   export type TypeFoo = 1;
 }
   `,
+
     'consistent-type-exports/index.ts': `
 export type Type1 = 1;
 export type Type2 = 1;
@@ -22,14 +23,17 @@ export class Class1 {}
 export type NAME = 'name';
 export const NAME = 'name';
   `,
+
     'consistent-type-exports/reexport-1.ts': `
 export type A = 1;
   `,
+
     'consistent-type-exports/reexport-2-named.ts': `
 import { A } from './reexport-1';
 const A = 1;
 export { A };
   `,
+
     'consistent-type-exports/reexport-2-namespace.ts': `
 import { A } from './reexport-1';
 namespace A {
@@ -37,6 +41,7 @@ namespace A {
 }
 export { A };
   `,
+
     'consistent-type-exports/type-only-exports.ts': `
 export type TypeFoo = 1;
 
@@ -48,6 +53,7 @@ class LocalClass {}
 
 export type { LocalClass };
   `,
+
     'consistent-type-exports/type-only-reexport.ts': `
 export * from './type-only-exports';
 
@@ -63,9 +69,11 @@ import { Class1 } from './index';
 
 export { type Class1 as AliasedClass1 };
   `,
+
     'consistent-type-exports/value-reexport.ts': `
 export * from './index';
   `,
+
     'tsconfig.json': createTSConfig({}, ['ambient.d.ts']),
   },
 );

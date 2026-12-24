@@ -14,6 +14,7 @@ const ruleTester = createRuleTesterWithTypes(
     'noUncheckedIndexedAccess/tsconfig.json': createTSConfig({
       noUncheckedIndexedAccess: true,
     }),
+
     'unstrict/tsconfig.json': createTSConfig({ strict: false }),
   },
 );

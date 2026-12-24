@@ -15,9 +15,11 @@ const ruleTester = createRuleTesterWithTypes(
     'exactOptionalPropertyTypes/tsconfig.json': createTSConfig({
       exactOptionalPropertyTypes: true,
     }),
+
     'noUncheckedIndexedAccess/tsconfig.json': createTSConfig({
       noUncheckedIndexedAccess: true,
     }),
+
     'unstrict/tsconfig.json': createTSConfig({ strict: false }),
   },
 );

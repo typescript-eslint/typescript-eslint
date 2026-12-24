@@ -16,10 +16,13 @@ const ruleTester = createRuleTesterWithTypes(
     'exactOptionalPropertyTypes/tsconfig.json': createTSConfig({
       exactOptionalPropertyTypes: true,
     }),
+
     'noUncheckedIndexedAccess/tsconfig.json': createTSConfig({
       noUncheckedIndexedAccess: true,
     }),
+
     'tsconfig.json': createTSConfig({}, ['var-declaration.ts']),
+
     'var-declaration.ts': `
 var varDeclarationFromFixture = 1;
     `,

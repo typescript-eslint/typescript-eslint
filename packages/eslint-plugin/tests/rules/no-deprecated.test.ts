@@ -65,6 +65,7 @@ export default {
   foo: 1,
 };
     `,
+
     'moduleResolution-node16/tsconfig.json': createTSConfig({
       module: 'node16',
       moduleResolution: 'node16',

@@ -9,6 +9,7 @@ const ruleTester = createRuleTesterWithTypes(
     'foo.ts': `
 export type T = number;
     `,
+
     'tsconfig.json': createTSConfig({ noImplicitThis: false }),
   },
 );
