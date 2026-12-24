@@ -11,3 +11,8 @@ export class Reducable {
 
 // used by no-implied-eval test function imports
 export class Function {}
+
+// used by unbound-method checkImplementations test to test imported base types
+export interface BoundStyle {
+  bound: () => number;
+}

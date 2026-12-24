@@ -210,6 +210,11 @@ for (let i = 0; i < arr.length; i++) {
 }
     `,
     `
+for (let i = 0; i < arr.length; i++) {
+  ({ foo: arr[i] } = { foo: 0 });
+}
+    `,
+    `
 for (let i = 0; i < arr1?.length; i++) {
   const x = arr1[i] === arr2[i];
 }

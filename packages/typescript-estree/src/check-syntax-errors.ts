@@ -762,6 +762,7 @@ export function checkSyntaxError(
 
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Fixme: confirm if it's possible
       if (node.name.kind !== ts.SyntaxKind.Identifier) {
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-never -- Fixme: same as the unreachable check above
         throw createError(node.name, '`namespace`s must have an Identifier id');
       }
 
