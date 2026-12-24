@@ -1230,6 +1230,25 @@ declare function accept(text: string, ...rest: [Stringable]): void;
 declare const values: [string, object];
 accept(...values);
     `,
+    `
+interface Stringable {
+  toString(): string;
+}
+class Good {
+  toString() {
+    return '';
+  }
+}
+declare function accept(first: Stringable, second: unknown): void;
+declare const goods: [Good];
+declare const values: [object];
+accept(...goods, ...values);
+    `,
+    `
+type Target = { kind: 'a'; toString(): string } | { kind: 'b' };
+declare const value: { kind: 'a' | 'b' };
+const target: Target = value;
+    `,
   ],
   invalid: [
     {
@@ -4331,6 +4350,80 @@ namespace Container {
           endLine: 6,
           line: 6,
           messageId: 'baseToStringImplements',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+class Good {
+  toString() {
+    return '';
+  }
+}
+function* generate(): Generator<Stringable> {
+  yield Promise.resolve(new Good());
+}
+      `,
+      errors: [
+        {
+          column: 9,
+          data: {
+            certainty: 'will',
+            name: 'Promise.resolve(new Good())',
+            type: 'Stringable',
+          },
+          endColumn: 36,
+          endLine: 11,
+          line: 11,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare function accept(...values: [Stringable, Stringable]): void;
+declare const values: [object, object];
+accept(...values);
+      `,
+      errors: [
+        {
+          column: 11,
+          data: {
+            certainty: 'will',
+            name: 'values',
+            type: '[Stringable, Stringable]',
+          },
+          endColumn: 17,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare function accept(first: Stringable, ...rest: Stringable[]): void;
+declare const stringable: Stringable;
+declare const values: object[];
+accept(stringable, stringable, ...values);
+      `,
+      errors: [
+        {
+          column: 35,
+          data: { certainty: 'will', name: 'values', type: 'Stringable[]' },
+          endColumn: 41,
+          endLine: 8,
+          line: 8,
+          messageId: 'baseToStringAssignment',
         },
       ],
     },
