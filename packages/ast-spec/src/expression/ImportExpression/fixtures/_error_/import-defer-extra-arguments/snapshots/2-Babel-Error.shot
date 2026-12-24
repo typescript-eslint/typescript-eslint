@@ -1,0 +1,8 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`AST Fixtures > expression > ImportExpression > _error_ > import-defer-extra-arguments > Babel - Error`]
+BabelError
+> 1 | import.defer('mod', {}, 1);
+    | ^ `import.defer()` requires exactly one or two arguments. (1:0)
+  2 |
+  

@@ -3,7 +3,7 @@ import type { TSESTree } from '@typescript-eslint/types';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 import * as ts from 'typescript';
 
-import { parseAndGenerateServices } from '../../src/index.js';
+import { parseAndGenerateServices, simpleTraverse } from '../../src/index.js';
 import { nativeBackendName } from '../test-utils/nativeBackend.js';
 import {
   isolateNativeBackend,
@@ -21,7 +21,7 @@ function parse(code: string, allowInvalidAST = false) {
   });
   const { attributes } = ast
     .body[0] as TSESTree.TSModuleDeclarationModuleWithStringId;
-  return { attributes, services };
+  return { ast, attributes, services };
 }
 
 describe('ambient module import attributes', () => {
@@ -48,6 +48,29 @@ describe('ambient module import attributes', () => {
     const tsNode = services.esTreeNodeToTSNodeMap.get(attributes[0]);
     expect(tsNode.kind).toBe(ts.SyntaxKind.PropertySignature);
     expect(services.tsNodeToESTreeNodeMap.get(tsNode)).toBe(attributes[0]);
+  });
+
+  it('traverses the attributes', () => {
+    const visited: string[] = [];
+
+    simpleTraverse(
+      parse('declare module "*.css" with { type: "css" } {}').ast,
+      {
+        enter: node => {
+          visited.push(node.type);
+        },
+      },
+    );
+
+    expect(visited).toEqual([
+      AST_NODE_TYPES.Program,
+      AST_NODE_TYPES.TSModuleDeclaration,
+      AST_NODE_TYPES.Literal,
+      AST_NODE_TYPES.ImportAttribute,
+      AST_NODE_TYPES.Identifier,
+      AST_NODE_TYPES.Literal,
+      AST_NODE_TYPES.TSModuleBlock,
+    ]);
   });
 
   it.each([

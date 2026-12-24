@@ -67,6 +67,10 @@ describe('source phase imports', () => {
     });
   });
 
+  it('allows optionally calling import.defer', () => {
+    expect(() => parse('import.defer?.("mod");')).not.toThrow();
+  });
+
   it.each([
     [
       'import source { x } from "mod";',

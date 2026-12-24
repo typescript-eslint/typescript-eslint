@@ -1,0 +1,8 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`AST Fixtures > expression > ImportExpression > _error_ > import-defer-as-argument > Babel - Error`]
+BabelError
+> 1 | call(import.defer);
+    |                   ^ Unexpected token (1:18)
+  2 |
+  
