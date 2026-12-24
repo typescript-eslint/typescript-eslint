@@ -86,7 +86,15 @@ type IntersectionObjectLiteral = { a: 'foo' };
 
 ## Limitations
 
-This rule plays it safe and works with bottom types, top types, comparing literal types to primitive types, comparing tuple types to array types, and comparing anonymous object types with the same shape.
+This rule plays it safe and only compares:
+
+- bottom types and top types with any other type
+- literal types with primitive types
+- tuple types with array types
+- object types that have the same properties
+
+Object types are only reported if they're written inline, such as `{ a: 1 }`, and not if they're referred to by name, such as an interface.
+They're only compared if [`strictNullChecks`](https://www.typescriptlang.org/tsconfig#strictNullChecks) is enabled.
 
 ## When Not To Use It
 
