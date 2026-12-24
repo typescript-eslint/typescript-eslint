@@ -38,47 +38,6 @@ function typeDeclaredInDeclareModule(
   });
 }
 
-function resolveExportedSymbol(
-  exportedSymbol: ts.Symbol,
-  checker: ts.TypeChecker,
-): ts.Symbol {
-  return tsutils.isSymbolFlagSet(exportedSymbol, ts.SymbolFlags.Alias)
-    ? checker.getAliasedSymbol(exportedSymbol)
-    : exportedSymbol;
-}
-
-function typeExportedFromDeclareModule(
-  packageName: Pattern,
-  symbol: ts.Symbol | undefined,
-  program: ts.Program,
-): boolean {
-  // TODO: match regexes too, using `checker.getAmbientModules()`.
-  // tsgo added it only in >= 7.1.1-rc.
-  if (!symbol || typeof packageName !== 'string') {
-    return false;
-  }
-
-  const checker = program.getTypeChecker();
-
-  const moduleSymbol = checker.resolveName(
-    `"${packageName}"`,
-    undefined,
-    ts.SymbolFlags.ValueModule,
-    false,
-  );
-
-  if (!moduleSymbol) {
-    return false;
-  }
-
-  return checker
-    .getExportsOfModule(moduleSymbol)
-    .some(
-      exportedSymbol =>
-        resolveExportedSymbol(exportedSymbol, checker) === symbol,
-    );
-}
-
 /**
  * Whether `packagePath` is `packageName` itself or something inside it, comparing
  * whole path components: `semver` covers `semver` and `semver/classes/semver.d.ts`,
@@ -87,18 +46,6 @@ function typeExportedFromDeclareModule(
 function pathIsInPackage(packagePath: string, packageName: string): boolean {
   return (
     packagePath === packageName || packagePath.startsWith(`${packageName}/`)
-  );
-}
-
-function packageIdMatchesSpecifier(
-  packageIdName: string,
-  packageName: string,
-): boolean {
-  const typesPackageName = packageName.replace(/^@([^/]+)\//, '$1__');
-
-  return (
-    pathIsInPackage(packageIdName, packageName) ||
-    pathIsInPackage(packageIdName.replace(/^@types\//, ''), typesPackageName)
   );
 }
 
@@ -128,7 +75,13 @@ function typeDeclaredInDeclarationFile(
       );
     }
 
-    return packageIdMatchesSpecifier(packageIdName, packageName);
+    // Handle scoped packages: if the name starts with @, remove it and replace / with __
+    const typesPackageName = packageName.replace(/^@([^/]+)\//, '$1__');
+
+    return (
+      pathIsInPackage(packageIdName, packageName) ||
+      pathIsInPackage(packageIdName.replace(/^@types\//, ''), typesPackageName)
+    );
   });
 }
 
@@ -214,173 +167,103 @@ function getPackageNamesFromPath(packageIdName: string): string[] {
   return [packageName, typedPackageName];
 }
 
-const packageExportSymbolsCache = new WeakMap<
+const packageExportsCache = new WeakMap<
   ts.Program,
-  Map<string, ReadonlySet<ts.Symbol>>
+  Map<string, Set<ts.Symbol>>
 >();
 
-const RESOLUTION_MODES: ts.ResolutionMode[] = [
-  ts.ModuleKind.ESNext,
-  ts.ModuleKind.CommonJS,
-];
-
-const EMPTY_SYMBOL_SET: ReadonlySet<ts.Symbol> = new Set();
-
-function collectResolvedExports(
-  moduleSymbols: readonly ts.Symbol[],
-  checker: ts.TypeChecker,
-): Set<ts.Symbol> {
-  const exports = new Set<ts.Symbol>();
-
-  for (const moduleSymbol of moduleSymbols) {
-    for (const exportedSymbol of checker.getExportsOfModule(moduleSymbol)) {
-      exports.add(resolveExportedSymbol(exportedSymbol, checker));
-    }
-  }
-
-  return exports;
-}
-
-function getExternalSourceFilesForPackage(
-  packageName: string,
-  program: ts.Program,
-): ts.SourceFile[] {
-  return program.getSourceFiles().filter(sourceFile => {
-    if (!program.isSourceFileFromExternalLibrary(sourceFile)) {
-      return false;
-    }
-
-    const packageIdName =
-      program.sourceFileToPackageName.get(sourceFile.path) ??
-      resolvePackageIdName(sourceFile.fileName);
-    return (
-      packageIdName != null &&
-      packageIdMatchesSpecifier(packageIdName, packageName)
-    );
-  });
-}
-
-interface PackageEntryResolution {
-  moduleSymbols: readonly ts.Symbol[];
-  /**
-   * True when `resolveModuleName` found an external library entry for the
-   * package, even if that file is not loaded into the program.
-   */
-  resolved: boolean;
-}
-
-function getPackageEntryResolution(
-  packageName: string,
-  program: ts.Program,
-): PackageEntryResolution {
-  // typescript doesn't provide a ts.sys implementation for browser environments
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-  if (ts.sys == null) {
-    return { moduleSymbols: [], resolved: false };
-  }
-
-  const rootFileNames = program.getRootFileNames();
-  if (rootFileNames.length === 0) {
-    return { moduleSymbols: [], resolved: false };
-  }
-
-  const checker = program.getTypeChecker();
-  const compilerOptions = program.getCompilerOptions();
-  const moduleSymbols: ts.Symbol[] = [];
-  const seen = new Set<ts.Symbol>();
-  let resolved = false;
-
-  for (const containingFile of rootFileNames) {
-    for (const mode of RESOLUTION_MODES) {
-      const { resolvedModule } = ts.resolveModuleName(
-        packageName,
-        containingFile,
-        compilerOptions,
-        ts.sys,
-        undefined,
-        undefined,
-        mode,
-      );
-
-      if (!resolvedModule?.isExternalLibraryImport) {
-        continue;
-      }
-
-      resolved = true;
-
-      const entryFile = program.getSourceFile(resolvedModule.resolvedFileName);
-      const moduleSymbol =
-        entryFile != null ? checker.getSymbolAtLocation(entryFile) : undefined;
-
-      if (moduleSymbol != null && !seen.has(moduleSymbol)) {
-        seen.add(moduleSymbol);
-        moduleSymbols.push(moduleSymbol);
-      }
-    }
-  }
-
-  return { moduleSymbols, resolved };
-}
-
-/**
- * Public exports of `packageName`: prefer the resolved package entry
- * (including `exports`-mapped subpaths). Only if resolution fails entirely,
- * fall back to package files already in the program.
- */
-function getPackageExportSymbols(
-  packageName: string,
-  program: ts.Program,
-): ReadonlySet<ts.Symbol> {
-  let packageCache = packageExportSymbolsCache.get(program);
-  if (packageCache == null) {
-    packageCache = new Map();
-    packageExportSymbolsCache.set(program, packageCache);
-  }
-
-  const cached = packageCache.get(packageName);
-  if (cached != null) {
-    return cached;
-  }
-
-  const checker = program.getTypeChecker();
-  const { moduleSymbols, resolved } = getPackageEntryResolution(
-    packageName,
-    program,
-  );
-
-  let exports: ReadonlySet<ts.Symbol>;
-  if (moduleSymbols.length > 0) {
-    exports = collectResolvedExports(moduleSymbols, checker);
-  } else if (resolved) {
-    // Entry resolved but isn't in the program — don't treat internal package
-    // files as the public API.
-    exports = EMPTY_SYMBOL_SET;
-  } else {
-    const fallbackModuleSymbols = getExternalSourceFilesForPackage(
-      packageName,
-      program,
-    )
-      .map(sourceFile => checker.getSymbolAtLocation(sourceFile))
-      .filter(symbol => symbol != null);
-
-    exports = collectResolvedExports(fallbackModuleSymbols, checker);
-  }
-
-  packageCache.set(packageName, exports);
-  return exports;
-}
-
-function typeReExportedFromPackage(
+function typeExportedFromPackage(
   packageName: Pattern,
   symbol: ts.Symbol | undefined,
   program: ts.Program,
 ): boolean {
-  // A regex can't be resolved to a package entry, so only strings are supported.
-  return (
-    symbol != null &&
-    typeof packageName === 'string' &&
-    getPackageExportSymbols(packageName, program).has(symbol)
+  // TODO: match regexes too, using `checker.getAmbientModules()`.
+  // tsgo added it only in >= 7.1.1-rc.
+  if (!symbol || typeof packageName !== 'string') {
+    return false;
+  }
+
+  let programCache = packageExportsCache.get(program);
+  if (!programCache) {
+    programCache = new Map();
+    packageExportsCache.set(program, programCache);
+  }
+
+  let packageExports = programCache.get(packageName);
+  if (!packageExports) {
+    packageExports = getPackageExports(packageName, program);
+    programCache.set(packageName, packageExports);
+  }
+
+  return packageExports.has(symbol);
+}
+
+function getPackageExports(
+  packageName: string,
+  program: ts.Program,
+): Set<ts.Symbol> {
+  const checker = program.getTypeChecker();
+  const moduleSymbols = new Set([
+    checker.resolveName(
+      `"${packageName}"`,
+      undefined,
+      ts.SymbolFlags.ValueModule,
+      false,
+    ),
+    ...getPackageEntryFiles(packageName, program).map(entryFile =>
+      checker.getSymbolAtLocation(entryFile),
+    ),
+  ]);
+
+  return new Set(
+    [...moduleSymbols]
+      .filter(moduleSymbol => moduleSymbol != null)
+      .flatMap(moduleSymbol => checker.getExportsOfModule(moduleSymbol))
+      .map(exportedSymbol =>
+        tsutils.isSymbolFlagSet(exportedSymbol, ts.SymbolFlags.Alias)
+          ? checker.getAliasedSymbol(exportedSymbol)
+          : exportedSymbol,
+      ),
   );
+}
+
+function getPackageEntryFiles(
+  packageName: string,
+  program: ts.Program,
+): ts.SourceFile[] {
+  // typescript doesn't provide a ts.sys implementation for browser environments
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+  if (ts.sys == null) {
+    return [];
+  }
+
+  const containingFiles = new Map(
+    program
+      .getRootFileNames()
+      .map(fileName => [path.dirname(fileName), fileName]),
+  );
+
+  return [...containingFiles.values()]
+    .flatMap(containingFile =>
+      ([ts.ModuleKind.ESNext, ts.ModuleKind.CommonJS] as const).map(
+        mode =>
+          ts.resolveModuleName(
+            packageName,
+            containingFile,
+            program.getCompilerOptions(),
+            ts.sys,
+            undefined,
+            undefined,
+            mode,
+          ).resolvedModule,
+      ),
+    )
+    .map(resolvedModule =>
+      resolvedModule?.isExternalLibraryImport
+        ? program.getSourceFile(resolvedModule.resolvedFileName)
+        : undefined,
+    )
+    .filter(entryFile => entryFile != null);
 }
 
 export function typeDeclaredInPackageDeclarationFile(
@@ -395,7 +278,6 @@ export function typeDeclaredInPackageDeclarationFile(
   return (
     typeDeclaredInDeclareModule(packageName, declarations) ||
     typeDeclaredInDeclarationFile(packageName, declarationFiles, program) ||
-    typeExportedFromDeclareModule(packageName, symbol, program) ||
-    typeReExportedFromPackage(packageName, symbol, program)
+    typeExportedFromPackage(packageName, symbol, program)
   );
 }
