@@ -1,0 +1,93 @@
+Incorrect
+
+const fruits = ['apple', 'banana'];
+const hasApple = 'apple' in fruits;
+                 ~~~~~~~~~~~~~~~~~ Using `in` on an array checks for an index or property name, not an element. Did you mean to use a method such as `.includes()`?
+
+Incorrect
+
+const visitors = new Set(['Ada', 'Grace']);
+const hasAda = 'Ada' in visitors;
+               ~~~~~~~~~~~~~~~~~ Using `in` on a Map or Set checks for a property name, not an entry. Did you mean to use `.has()`?
+
+Incorrect
+
+interface Circle {
+  radius: number;
+}
+
+interface Square {
+  sideLength: number;
+}
+
+function getArea(shape: Circle | Square) {
+  return 'radius' in shape
+         ~~~~~~~~~~~~~~~~~ Avoid using `in` on a type that doesn't allow arbitrary keys. TypeScript doesn't check that the key is one of the type's properties.
+    ? Math.PI * shape.radius ** 2
+    : shape.sideLength ** 2;
+}
+
+Correct
+
+const fruits = ['apple', 'banana'];
+const hasApple = fruits.includes('apple');
+
+Correct
+
+const visitors = new Set(['Ada', 'Grace']);
+const hasAda = visitors.has('Ada');
+
+Correct
+
+interface Circle {
+  kind: 'circle';
+  radius: number;
+}
+
+interface Square {
+  kind: 'square';
+  sideLength: number;
+}
+
+function getArea(shape: Circle | Square) {
+  return shape.kind === 'circle'
+    ? Math.PI * shape.radius ** 2
+    : shape.sideLength ** 2;
+}
+
+Correct
+
+declare const prices: Record<string, number>;
+const hasPrice = 'apple' in prices;
+
+declare const response: object;
+const hasData = 'data' in response;
+
+Incorrect
+Options: { "allowKnownKeys": true }
+
+interface Circle {
+  radius: number;
+}
+
+interface Square {
+  sideLength: number;
+}
+
+declare const shape: Circle | Square;
+const isCircle = 'diameter' in shape;
+                 ~~~~~~~~~~~~~~~~~~~ Avoid using `in` on a type that doesn't allow arbitrary keys. TypeScript doesn't check that the key is one of the type's properties.
+
+Correct
+Options: { "allowKnownKeys": true }
+
+interface Circle {
+  radius: number;
+}
+
+interface Square {
+  sideLength: number;
+}
+
+declare const shape: Circle | Square;
+const isCircle = 'radius' in shape;

@@ -1,0 +1,31 @@
+Incorrect
+
+declare const response: any;
+
+if ('data' in response) {
+              ~~~~~~~~ Unsafe `any` typed value on the right of an `in` operator. This throws an error if the value is not an object.
+  console.log('Received data');
+}
+
+Incorrect
+
+declare const key: any;
+declare const settings: Record<string, string>;
+
+const isConfigured = key in settings;
+                     ~~~ Unsafe `any` typed key on the left of an `in` operator.
+
+Correct
+
+declare const response: unknown;
+
+if (typeof response === 'object' && response !== null && 'data' in response) {
+  console.log('Received data');
+}
+
+Correct
+
+declare const key: string;
+declare const settings: Record<string, string>;
+
+const isConfigured = key in settings;

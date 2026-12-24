@@ -66,6 +66,7 @@ const rules = lazyRules({
   'no-magic-numbers': () => require('./no-magic-numbers'),
   'no-meaningless-void-operator': () =>
     require('./no-meaningless-void-operator'),
+  'no-misused-in': () => require('./no-misused-in'),
   'no-misused-new': () => require('./no-misused-new'),
   'no-misused-promises': () => require('./no-misused-promises'),
   'no-misused-spread': () => require('./no-misused-spread'),
@@ -115,6 +116,7 @@ const rules = lazyRules({
   'no-unsafe-enum-assignment': () => require('./no-unsafe-enum-assignment'),
   'no-unsafe-enum-comparison': () => require('./no-unsafe-enum-comparison'),
   'no-unsafe-function-type': () => require('./no-unsafe-function-type'),
+  'no-unsafe-in': () => require('./no-unsafe-in'),
   'no-unsafe-member-access': () => require('./no-unsafe-member-access'),
   'no-unsafe-never': () => require('./no-unsafe-never'),
   'no-unsafe-operand': () => require('./no-unsafe-operand'),

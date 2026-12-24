@@ -1,0 +1,78 @@
+---
+description: 'Disallow using the `in` operator with a value of type `any`.'
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+> 🛑 This file is source code, not the primary documentation location! 🛑
+>
+> See **https://typescript-eslint.io/rules/no-unsafe-in/** for documentation.
+
+The `any` type in TypeScript is a dangerous "escape hatch" from the type system.
+Using `any` disables many type checking rules and is generally best used only as a last resort or when prototyping code.
+
+Despite your best intentions, the `any` type can sometimes leak into your codebase.
+The [`in` operator](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/in) throws a `TypeError` when the value on its right is not an object.
+TypeScript reports many values that might not be objects, but it can't do so for values typed as `any`.
+It also can't check that an `any`-typed key on the left is a string, number, or symbol.
+
+This rule disallows `any`-typed values on either side of the `in` operator.
+
+## Examples
+
+<Tabs>
+<TabItem value="❌ Incorrect">
+
+```ts
+declare const response: any;
+
+if ('data' in response) {
+  console.log('Received data');
+}
+```
+
+```ts
+declare const key: any;
+declare const settings: Record<string, string>;
+
+const isConfigured = key in settings;
+```
+
+</TabItem>
+<TabItem value="✅ Correct">
+
+```ts
+declare const response: unknown;
+
+if (typeof response === 'object' && response !== null && 'data' in response) {
+  console.log('Received data');
+}
+```
+
+```ts
+declare const key: string;
+declare const settings: Record<string, string>;
+
+const isConfigured = key in settings;
+```
+
+</TabItem>
+</Tabs>
+
+TypeScript doesn't narrow `any` in a `typeof value === 'object'` check, so this rule still reports `any`-typed values after one.
+Type the value as `unknown` instead.
+
+## When Not To Use It
+
+If your codebase has many existing `any`s or areas of unsafe code, it may be difficult to enable this rule.
+It may be easier to skip the `no-unsafe-*` rules pending increasing type safety in unsafe areas of your project.
+You might consider using [ESLint disable comments](https://eslint.org/docs/latest/use/configure/rules#use-configuration-comments) for those specific situations instead of completely disabling this rule.
+
+## Related To
+
+- [Avoiding `any`s with Linting and TypeScript](/blog/avoiding-anys)
+- [`no-explicit-any`](./no-explicit-any.mdx)
+- [`no-misused-in`](./no-misused-in.mdx)
+- [`no-unsafe-member-access`](./no-unsafe-member-access.mdx)
+- [`no-unsafe-operand`](./no-unsafe-operand.mdx)
