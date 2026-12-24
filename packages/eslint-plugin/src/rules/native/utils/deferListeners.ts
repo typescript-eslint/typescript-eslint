@@ -28,22 +28,24 @@ export function deferListeners(
 
   const exit = listeners['Program:exit'];
 
-  const visited: { listener: (node: TSESTree.Node) => void; node: never }[] =
-    [];
+  const visited: {
+    listener: (node: TSESTree.Node) => void;
+    node: TSESTree.Node;
+  }[] = [];
 
   return {
     ...listeners,
     ...Object.fromEntries(
       [...original].map(([selector, listener]) => [
         selector,
-        (node: never) => {
+        (node: TSESTree.Node) => {
           visited.push({ listener, node });
         },
       ]),
     ),
     'Program:exit'(program): void {
       const shouldRun = visited.length
-        ? mayReport(visited.map(({ node }) => node))
+        ? mayReport(visited.map(({ node }) => node) as never[])
         : [];
 
       visited.forEach(({ listener, node }, index) => {
