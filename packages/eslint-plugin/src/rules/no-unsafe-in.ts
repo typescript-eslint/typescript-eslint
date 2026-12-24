@@ -18,6 +18,7 @@ export default createRule({
     docs: {
       description:
         'Disallow using the `in` operator with a value of type `any`',
+      recommended: 'strict',
       requiresTypeChecking: true,
     },
     messages: {

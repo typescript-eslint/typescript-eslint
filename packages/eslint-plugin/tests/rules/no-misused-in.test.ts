@@ -84,7 +84,7 @@ declare const value: string;
     `,
     `
 declare const value: { a: string; [key: string]: unknown };
-'a' in value;
+'key' in value;
     `,
     `
 declare const value: Record<string, number>;
@@ -138,81 +138,54 @@ class Box {
   }
 }
     `,
-    {
-      code: `
+    `
 declare const value: { a: string };
 'a' in value;
-      `,
-      options: [{ allowKnownKeys: true }],
-    },
-    {
-      code: `
+    `,
+    `
 declare const value: { a: string } | { b: string };
 'a' in value;
-      `,
-      options: [{ allowKnownKeys: true }],
-    },
-    {
-      code: `
+    `,
+    `
 declare const value: { a?: string };
 'a' in value;
-      `,
-      options: [{ allowKnownKeys: true }],
-    },
-    {
-      code: `
+    `,
+    `
 declare const key: 'a' | 'b';
 declare const value: { a: string } | { b: string };
 key in value;
-      `,
-      options: [{ allowKnownKeys: true }],
-    },
-    {
-      code: `
+    `,
+    `
 declare const value: { 1: string };
 1 in value;
-      `,
-      options: [{ allowKnownKeys: true }],
-    },
-    {
-      code: `
+    `,
+    `
 declare const value: { __typename: string };
 '__typename' in value;
-      `,
-      options: [{ allowKnownKeys: true }],
-    },
-    {
-      code: `
+    `,
+    `
 declare const key: unique symbol;
 declare const value: { [key]: string };
 key in value;
-      `,
-      options: [{ allowKnownKeys: true }],
-    },
-    {
-      code: `
+    `,
+    `
 enum Key {
   A = 'a',
 }
 declare const value: { a: string };
 Key.A in value;
-      `,
-      options: [{ allowKnownKeys: true }],
-    },
-    {
-      code: `
+    `,
+    `
 function check<K extends 'a' | 'b'>(key: K, value: Record<'a' | 'b', string>) {
   return key in value;
 }
-      `,
-      options: [{ allowKnownKeys: true }],
-    },
+    `,
     {
       code: `
-declare const value: object;
-'key' in value;
+declare const value: { a: string; [key: string]: unknown };
+'a' in value;
       `,
-      options: [{ allowKnownKeys: true }],
+      options: [{ disallowKnownKeys: true }],
     },
   ],
   invalid: [
@@ -403,7 +376,6 @@ declare const value: { a: string };
           messageId: 'misusedObject',
         },
       ],
-      options: [{ allowKnownKeys: true }],
     },
     {
       code: `
@@ -419,7 +391,6 @@ Symbol('key') in value;
           messageId: 'misusedObject',
         },
       ],
-      options: [{ allowKnownKeys: true }],
     },
     {
       code: `
@@ -464,6 +435,7 @@ declare const value: readonly [string, number];
           messageId: 'misusedArray',
         },
       ],
+      options: [{ disallowKnownKeys: true }],
     },
     {
       code: `
@@ -615,6 +587,7 @@ declare const value: { a: string };
           messageId: 'misusedObject',
         },
       ],
+      options: [{ disallowKnownKeys: true }],
     },
     {
       code: `
@@ -630,6 +603,7 @@ declare const value: { a: string } | { b: string };
           messageId: 'misusedObject',
         },
       ],
+      options: [{ disallowKnownKeys: true }],
     },
     {
       code: `
@@ -645,6 +619,7 @@ declare const value: { a: string } | Record<string, unknown>;
           messageId: 'misusedObject',
         },
       ],
+      options: [{ disallowKnownKeys: true }],
     },
     {
       code: `
@@ -660,6 +635,7 @@ declare const value: { a: string } & { b: string };
           messageId: 'misusedObject',
         },
       ],
+      options: [{ disallowKnownKeys: true }],
     },
     {
       code: `
@@ -721,6 +697,7 @@ function check<T extends { a: string }>(value: T) {
           messageId: 'misusedObject',
         },
       ],
+      options: [{ disallowKnownKeys: true }],
     },
     {
       code: `
@@ -752,7 +729,6 @@ declare const value: { a: string };
           messageId: 'misusedObject',
         },
       ],
-      options: [{ allowKnownKeys: true }],
     },
     {
       code: `
@@ -769,7 +745,6 @@ key in value;
           messageId: 'misusedObject',
         },
       ],
-      options: [{ allowKnownKeys: true }],
     },
     {
       code: `
@@ -786,23 +761,6 @@ key in value;
           messageId: 'misusedObject',
         },
       ],
-      options: [{ allowKnownKeys: true }],
-    },
-    {
-      code: `
-declare const value: string[];
-'key' in value;
-      `,
-      errors: [
-        {
-          column: 1,
-          endColumn: 15,
-          endLine: 3,
-          line: 3,
-          messageId: 'misusedArray',
-        },
-      ],
-      options: [{ allowKnownKeys: true }],
     },
   ],
 });

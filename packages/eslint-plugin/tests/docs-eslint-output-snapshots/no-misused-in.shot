@@ -20,12 +20,9 @@ interface Square {
   sideLength: number;
 }
 
-function getArea(shape: Circle | Square) {
-  return 'radius' in shape
-         ~~~~~~~~~~~~~~~~~ Avoid using `in` on a type that doesn't allow arbitrary keys. TypeScript doesn't check that the key is one of the type's properties.
-    ? Math.PI * shape.radius ** 2
-    : shape.sideLength ** 2;
-}
+declare const shape: Circle | Square;
+const isCircle = 'diameter' in shape;
+                 ~~~~~~~~~~~~~~~~~~~ Avoid using `in` on a type that doesn't allow arbitrary keys. TypeScript doesn't check that the key is one of the type's properties.
 
 Correct
 
@@ -40,20 +37,15 @@ const hasAda = visitors.has('Ada');
 Correct
 
 interface Circle {
-  kind: 'circle';
   radius: number;
 }
 
 interface Square {
-  kind: 'square';
   sideLength: number;
 }
 
-function getArea(shape: Circle | Square) {
-  return shape.kind === 'circle'
-    ? Math.PI * shape.radius ** 2
-    : shape.sideLength ** 2;
-}
+declare const shape: Circle | Square;
+const isCircle = 'radius' in shape;
 
 Correct
 
@@ -64,22 +56,7 @@ declare const response: object;
 const hasData = 'data' in response;
 
 Incorrect
-Options: { "allowKnownKeys": true }
-
-interface Circle {
-  radius: number;
-}
-
-interface Square {
-  sideLength: number;
-}
-
-declare const shape: Circle | Square;
-const isCircle = 'diameter' in shape;
-                 ~~~~~~~~~~~~~~~~~~~ Avoid using `in` on a type that doesn't allow arbitrary keys. TypeScript doesn't check that the key is one of the type's properties.
-
-Correct
-Options: { "allowKnownKeys": true }
+Options: { "disallowKnownKeys": true }
 
 interface Circle {
   radius: number;
@@ -91,3 +68,20 @@ interface Square {
 
 declare const shape: Circle | Square;
 const isCircle = 'radius' in shape;
+                 ~~~~~~~~~~~~~~~~~ Avoid using `in` on a type that doesn't allow arbitrary keys. TypeScript doesn't check that the key is one of the type's properties.
+
+Correct
+Options: { "disallowKnownKeys": true }
+
+interface Circle {
+  kind: 'circle';
+  radius: number;
+}
+
+interface Square {
+  kind: 'square';
+  sideLength: number;
+}
+
+declare const shape: Circle | Square;
+const isCircle = shape.kind === 'circle';

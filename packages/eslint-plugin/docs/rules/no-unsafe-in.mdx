@@ -12,10 +12,9 @@ import TabItem from '@theme/TabItem';
 The `any` type in TypeScript is a dangerous "escape hatch" from the type system.
 Using `any` disables many type checking rules and is generally best used only as a last resort or when prototyping code.
 
-Despite your best intentions, the `any` type can sometimes leak into your codebase.
-The [`in` operator](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/in) throws a `TypeError` when the value on its right is not an object.
-TypeScript reports many values that might not be objects, but it can't do so for values typed as `any`.
-It also can't check that an `any`-typed key on the left is a string, number, or symbol.
+TypeScript does not report using the [`in` operator](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/in) on values that are `any`-typed.
+However, `in` throws a `TypeError` at runtime when the value on its right is not an object.
+TypeScript also can't check that an `any`-typed key on the left is a string, number, or symbol.
 
 This rule disallows `any`-typed values on either side of the `in` operator.
 

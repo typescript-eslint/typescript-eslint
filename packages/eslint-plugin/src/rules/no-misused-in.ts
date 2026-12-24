@@ -16,7 +16,7 @@ import {
 
 export type Options = [
   {
-    allowKnownKeys?: boolean;
+    disallowKnownKeys?: boolean;
   },
 ];
 
@@ -53,10 +53,10 @@ export default createRule<Options, MessageIds>({
         type: 'object',
         additionalProperties: false,
         properties: {
-          allowKnownKeys: {
+          disallowKnownKeys: {
             type: 'boolean',
             description:
-              'Whether to allow checking for keys that are declared on the type, or on at least one type in a union.',
+              'Whether to also report checking for keys that are declared on the type, or on at least one type in a union.',
           },
         },
       },
@@ -65,10 +65,10 @@ export default createRule<Options, MessageIds>({
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [
     {
-      allowKnownKeys: false,
+      disallowKnownKeys: false,
     },
   ],
-  create(context, [{ allowKnownKeys }]) {
+  create(context, [{ disallowKnownKeys }]) {
     const services = getParserServices(context);
     const checker = services.program.getTypeChecker();
 
@@ -185,7 +185,7 @@ export default createRule<Options, MessageIds>({
         }
 
         if (
-          allowKnownKeys &&
+          !disallowKnownKeys &&
           tsutils
             .unionConstituents(
               getConstrainedTypeAtLocation(services, node.left),

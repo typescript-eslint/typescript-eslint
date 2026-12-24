@@ -5,8 +5,8 @@
   {
     "additionalProperties": false,
     "properties": {
-      "allowKnownKeys": {
-        "description": "Whether to allow checking for keys that are declared on the type, or on at least one type in a union.",
+      "disallowKnownKeys": {
+        "description": "Whether to also report checking for keys that are declared on the type, or on at least one type in a union.",
         "type": "boolean"
       }
     },
@@ -19,7 +19,7 @@
 
 type Options = [
   {
-    /** Whether to allow checking for keys that are declared on the type, or on at least one type in a union. */
-    allowKnownKeys?: boolean;
+    /** Whether to also report checking for keys that are declared on the type, or on at least one type in a union. */
+    disallowKnownKeys?: boolean;
   },
 ];
