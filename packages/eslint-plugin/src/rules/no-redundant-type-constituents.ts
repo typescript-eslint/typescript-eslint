@@ -210,6 +210,22 @@ function flattenUnionTypeNodes(
     : [typeNode];
 }
 
+function isLiteralOfPrimitive(literal: ts.Type, primitive: ts.Type): boolean {
+  return (
+    (tsutils.isTypeFlagSet(primitive, ts.TypeFlags.BigInt) &&
+      tsutils.isTypeFlagSet(literal, ts.TypeFlags.BigIntLiteral)) ||
+    (tsutils.isTypeFlagSet(primitive, ts.TypeFlags.Number) &&
+      tsutils.isTypeFlagSet(literal, ts.TypeFlags.NumberLiteral)) ||
+    (tsutils.isTypeFlagSet(primitive, ts.TypeFlags.String) &&
+      tsutils.isTypeFlagSet(
+        literal,
+        ts.TypeFlags.StringLiteral |
+          ts.TypeFlags.TemplateLiteral |
+          ts.TypeFlags.StringMapping,
+      ))
+  );
+}
+
 /**
  * @remarks TypeScript stores boolean types as the union false | true, always.
  */
@@ -619,25 +635,19 @@ export default createRule({
           typePart: ts.Type,
           memberTypeNode: TSESTree.TypeNode,
         ): boolean {
-          const isRemainingOtherMember = (other: TSESTree.TypeNode): boolean =>
-            other !== memberTypeNode && !removedMemberTypeNodes.has(other);
-
-          return (
-            seenPrimitiveTypes
-              .get(
-                literalToPrimitiveTypeFlags[
-                  typePart.flags as keyof typeof literalToPrimitiveTypeFlags
-                ],
-              )
-              ?.some(isRemainingOtherMember) ||
-            typeNodesWithMembers.some(
-              other =>
-                isRemainingOtherMember(other.memberTypeNode) &&
-                checker.isTypeAssignableTo(
-                  typePart,
+          return typeNodesWithMembers.some(
+            other =>
+              other.memberTypeNode !== memberTypeNode &&
+              !removedMemberTypeNodes.has(other.memberTypeNode) &&
+              tsutils
+                .unionConstituents(
                   services.getTypeAtLocation(other.memberTypeNode),
+                )
+                .some(
+                  otherPart =>
+                    otherPart === typePart ||
+                    isLiteralOfPrimitive(typePart, otherPart),
                 ),
-            )
           );
         }
 

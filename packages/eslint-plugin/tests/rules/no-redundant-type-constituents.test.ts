@@ -236,6 +236,22 @@ type T = B | string;
 type B = 'a' | null;
 type T = B | string;
     `,
+    `
+enum E {
+  X,
+  Y,
+}
+type A = 'a' | number;
+type T = A | string | E;
+    `,
+    `
+type A = 'auto' | { height: number; width: number };
+type T = A | string | { width: number };
+    `,
+    `
+type A = 'a' | (() => string);
+type T = A | string | (() => void);
+    `,
   ],
 
   invalid: [
@@ -932,6 +948,22 @@ type T = A | string | string[];
           column: 10,
           data: { literal: '"a"', primitive: 'string' },
           endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'literalOverridden',
+        },
+      ],
+    },
+    {
+      code: `
+type A = 'a' | string[];
+type T = string[] | A | string;
+      `,
+      errors: [
+        {
+          column: 21,
+          data: { literal: '"a"', primitive: 'string' },
+          endColumn: 22,
           endLine: 3,
           line: 3,
           messageId: 'literalOverridden',
