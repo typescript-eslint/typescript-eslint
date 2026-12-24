@@ -1811,5 +1811,191 @@ for (const value of s) {
         },
       ],
     },
+    // The call keeps `this` through a parenthesized chain or type arguments.
+    {
+      code: `
+for (let i = 0; i < callbacks.length; i++) {
+  (callbacks?.[i])();
+}
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 2,
+          endLine: 4,
+          line: 2,
+          messageId: 'preferForOf',
+          suggestions: null,
+        },
+      ],
+    },
+    {
+      code: `
+for (let i = 0; i < callbacks.length; i++) {
+  (callbacks[i]<string>)();
+}
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 2,
+          endLine: 4,
+          line: 2,
+          messageId: 'preferForOf',
+          suggestions: null,
+        },
+      ],
+    },
+    // Writes to other elements may change one that's still to be read.
+    {
+      code: `
+for (let i = 0; i < arr.length; i++) {
+  arr[0] = 0;
+  total += arr[i];
+}
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 2,
+          endLine: 5,
+          line: 2,
+          messageId: 'preferForOf',
+          suggestions: null,
+        },
+      ],
+    },
+    {
+      code: `
+for (let i = 0; i < arr.length; i++) {
+  arr[j] = arr[i];
+}
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 2,
+          endLine: 4,
+          line: 2,
+          messageId: 'preferForOf',
+          suggestions: null,
+        },
+      ],
+    },
+    {
+      code: `
+for (let i = 0; i < obj.arr.length; i++) {
+  obj.arr[0] = obj.arr[i];
+}
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 2,
+          endLine: 4,
+          line: 2,
+          messageId: 'preferForOf',
+          suggestions: null,
+        },
+      ],
+    },
+    {
+      code: `
+for (let i = 0; i < arr.length; i++) {
+  delete arr[0];
+  console.log(arr[i]);
+}
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 2,
+          endLine: 5,
+          line: 2,
+          messageId: 'preferForOf',
+          suggestions: null,
+        },
+      ],
+    },
+    {
+      code: `
+for (let i = 0; i < obj[key].length; i++) {
+  console.log(obj[key][i]);
+  key = 'other';
+}
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 2,
+          endLine: 5,
+          line: 2,
+          messageId: 'preferForOf',
+          suggestions: null,
+        },
+      ],
+    },
+    {
+      code: `
+for (let i = 0; i < arr.length; i++) {
+  fns.push((arr: string) => {
+    arr = '';
+  });
+  console.log(arr[i]);
+}
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 2,
+          endLine: 7,
+          line: 2,
+          messageId: 'preferForOf',
+          suggestions: [
+            {
+              messageId: 'suggestForOf',
+              output: `
+for (const value of arr) {
+  fns.push((arr: string) => {
+    arr = '';
+  });
+  console.log(value);
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+for (let i = 0; i < arr.length; i++) {
+  fns.push(function () {
+    return arr[i];
+  });
+}
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 2,
+          endLine: 6,
+          line: 2,
+          messageId: 'preferForOf',
+          suggestions: [
+            {
+              messageId: 'suggestForOf',
+              output: `
+for (const value of arr) {
+  fns.push(function () {
+    return value;
+  });
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
   ],
 });

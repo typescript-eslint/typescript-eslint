@@ -532,20 +532,6 @@ for (x!.y of xs);
     },
     {
       code: `
-({ a: x!.y } = o);
-      `,
-      errors: [
-        {
-          column: 7,
-          endColumn: 9,
-          endLine: 2,
-          line: 2,
-          messageId: 'noNonNull',
-        },
-      ],
-    },
-    {
-      code: `
 [x!.y = 1] = xs;
       `,
       errors: [

@@ -184,7 +184,9 @@ export default createRule({
     function isCalled(node: TSESTree.Expression): boolean {
       const parent = node.parent;
       switch (parent.type) {
+        case AST_NODE_TYPES.ChainExpression:
         case AST_NODE_TYPES.TSAsExpression:
+        case AST_NODE_TYPES.TSInstantiationExpression:
         case AST_NODE_TYPES.TSNonNullExpression:
         case AST_NODE_TYPES.TSSatisfiesExpression:
         case AST_NODE_TYPES.TSTypeAssertion:
@@ -307,9 +309,11 @@ export default createRule({
     }
 
     // `for...of` reads the array once, the loop reads it on every access, so
-    // the loop body must not assign to any link of the chain or to a name in it.
+    // the loop body must not assign to any link of the chain, to a name in it
+    // or to a property of the array.
     function isArrayAssignedInBody(
       node: TSESTree.ForStatement,
+      arrayExpression: TSESTree.Expression,
       chain: { links: Set<string>; root: TSESTree.Node },
       arrayReferences: TSESLint.Scope.Reference[],
     ): boolean {
@@ -355,9 +359,9 @@ export default createRule({
           ) {
             const key = getLinkKey(current.parent);
             if (
-              key != null &&
-              chain.links.has(key) &&
-              isAssignee(current.parent)
+              isAssignee(current.parent) &&
+              ((key != null && chain.links.has(key)) ||
+                getLinkKey(current) === getLinkKey(arrayExpression))
             ) {
               return true;
             }
@@ -426,7 +430,9 @@ export default createRule({
         context.sourceCode.getScope(node),
         arrayExpression,
       );
-      if (isArrayAssignedInBody(node, chain, arrayReferences)) {
+      if (
+        isArrayAssignedInBody(node, arrayExpression, chain, arrayReferences)
+      ) {
         return false;
       }
 
