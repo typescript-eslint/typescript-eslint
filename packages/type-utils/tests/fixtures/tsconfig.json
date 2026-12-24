@@ -2,8 +2,7 @@
   "compilerOptions": {
     "jsx": "preserve",
     "target": "es2015",
-    "module": "commonjs",
-    "moduleResolution": "node16",
+    "module": "preserve",
     "strict": true,
     "types": ["node"],
     "experimentalDecorators": true

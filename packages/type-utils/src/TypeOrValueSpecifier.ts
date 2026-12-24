@@ -195,6 +195,7 @@ export function typeMatchesSpecifier(
       specifier,
       type.getSymbol() ?? type.aliasSymbol,
       program,
+      type.aliasSymbol,
     );
   })();
 
@@ -264,7 +265,7 @@ export function valueMatchesSpecifier(
     );
     return typeDeclaredInPackageDeclarationFile(
       specifier.package,
-      symbol,
+      [symbol, type.aliasSymbol],
       declarations,
       declarationFiles,
       program,

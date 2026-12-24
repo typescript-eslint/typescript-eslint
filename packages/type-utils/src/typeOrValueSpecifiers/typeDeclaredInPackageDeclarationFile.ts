@@ -174,12 +174,12 @@ const packageExportsCache = new WeakMap<
 
 function typeExportedFromPackage(
   packageName: Pattern,
-  symbol: ts.Symbol | undefined,
+  symbols: (ts.Symbol | undefined)[],
   program: ts.Program,
 ): boolean {
   // TODO: match regexes too, using `checker.getAmbientModules()`.
   // tsgo added it only in >= 7.1.1-rc.
-  if (!symbol || typeof packageName !== 'string') {
+  if (typeof packageName !== 'string') {
     return false;
   }
 
@@ -195,7 +195,7 @@ function typeExportedFromPackage(
     programCache.set(packageName, packageExports);
   }
 
-  return packageExports.has(symbol);
+  return symbols.some(symbol => symbol != null && packageExports.has(symbol));
 }
 
 function getPackageExports(
@@ -237,6 +237,16 @@ function getPackageEntryFiles(
     return [];
   }
 
+  const compilerOptions = program.getCompilerOptions();
+
+  // Directories share most of their lookups, such as parent `node_modules`.
+  const resolutionCache = ts.createModuleResolutionCache(
+    program.getCurrentDirectory(),
+    fileName =>
+      ts.sys.useCaseSensitiveFileNames ? fileName : fileName.toLowerCase(),
+    compilerOptions,
+  );
+
   const containingFiles = new Map(
     program
       .getRootFileNames()
@@ -250,9 +260,9 @@ function getPackageEntryFiles(
           ts.resolveModuleName(
             packageName,
             containingFile,
-            program.getCompilerOptions(),
+            compilerOptions,
             ts.sys,
-            undefined,
+            resolutionCache,
             undefined,
             mode,
           ).resolvedModule,
@@ -266,9 +276,14 @@ function getPackageEntryFiles(
     .filter(entryFile => entryFile != null);
 }
 
+/**
+ * @param symbols The type's symbol, and its alias symbol if it has one. Packages
+ * export a type alias by its alias symbol, while the type's own symbol can be
+ * anonymous (`__type`) or from elsewhere (`Array`).
+ */
 export function typeDeclaredInPackageDeclarationFile(
   packageName: Pattern,
-  symbol: ts.Symbol | undefined,
+  symbols: (ts.Symbol | undefined)[],
   declarations: ts.Node[],
   declarationFiles: ts.SourceFile[],
   program: ts.Program,
@@ -278,6 +293,6 @@ export function typeDeclaredInPackageDeclarationFile(
   return (
     typeDeclaredInDeclareModule(packageName, declarations) ||
     typeDeclaredInDeclarationFile(packageName, declarationFiles, program) ||
-    typeExportedFromPackage(packageName, symbol, program)
+    typeExportedFromPackage(packageName, symbols, program)
   );
 }
