@@ -573,6 +573,46 @@ class ListStore<T> extends Store<T[]> {
 }
     `,
     `
+class Container<T> {
+  constructor(private value: T) {}
+  get(): T {
+    return this.value;
+  }
+}
+    `,
+    `
+abstract class Container<T> {
+  constructor(value: T) {}
+  abstract get(): T;
+}
+    `,
+    `
+abstract class Handler<T> {
+  abstract other(): void;
+  handle(value: T): void {}
+}
+    `,
+    `
+declare class Emitter<T> {
+  on(cb: (inner: (v: T) => void) => void): void;
+}
+    `,
+    `
+declare class BoxConsumer<T> {
+  take(box: { value: (x: T) => void }): void;
+}
+    `,
+    `
+type Boxed<O> = { [K in keyof O]: { value: O[K] } };
+type ReadonlyBoxed<O> = { readonly [K in keyof O]: Boxed<O>[K] };
+declare function f<K extends string, V>(k: K): ReadonlyBoxed<{ [P in K]: V }>;
+    `,
+    `
+type ReadonlyRemap<O> = { readonly [K in keyof O as string]: O[K] };
+declare function f<T>(): ReadonlyRemap<{ a: T }>;
+    `,
+    'declare function f<K extends string, V>(k: K): { -readonly [P in K]: V };',
+    `
 interface Store<S> {
   readonly state: S;
 }
@@ -3577,6 +3617,50 @@ class CustomSub extends Ns.Base {
             {
               messageId: 'replaceUsagesWithConstraint',
               output: 'declare function roCallable(): Readonly<() => unknown>;',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+type RO<O> = { readonly [K in keyof O]: O[K] };
+declare function g<T>(): RO<{ a: T }>;
+      `,
+      errors: [
+        {
+          column: 20,
+          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 21,
+          endLine: 3,
+          line: 3,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+type RO<O> = { readonly [K in keyof O]: O[K] };
+declare function g(): RO<{ a: unknown }>;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: 'declare function f<T>(): { get(): T };',
+      errors: [
+        {
+          column: 20,
+          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 21,
+          endLine: 1,
+          line: 1,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: 'declare function f(): { get(): unknown };',
             },
           ],
         },

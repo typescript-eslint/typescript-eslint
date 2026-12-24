@@ -705,6 +705,8 @@ function collectTypeParameterUsageCounts(
         symbol.getDeclarations()?.forEach(declaration => {
           if (ts.isSetAccessorDeclaration(declaration)) {
             for (const parameter of declaration.parameters) {
+              // TODO: this is the declared setter type, not the instantiated one,
+              // when the getter and setter types differ.
               const declaredSetterType = checker.getTypeAtLocation(parameter);
               visitType(
                 declaredSetterType === declaredGetterType
@@ -777,22 +779,49 @@ function collectTypeParameterUsageCounts(
     );
   }
 
+  function isTypeParameterRef(node: ts.TypeNode, name: string): boolean {
+    return (
+      ts.isTypeReferenceNode(node) &&
+      ts.isIdentifier(node.typeName) &&
+      node.typeName.text === name
+    );
+  }
+
   function isReadonlyUtilityAlias(type: ts.Type): type is MappedType & {
     aliasTypeArguments: readonly [ts.Type];
   } {
     if (
       !isMappedType(type) ||
       type.aliasTypeArguments?.length !== 1 ||
-      !isReadonlyMappedType(type) ||
-      type.aliasSymbol?.getName() !== 'Readonly'
+      !isReadonlyMappedType(type)
     ) {
       return false;
     }
-    const mappedType = type
-      .getSymbol()
+    const aliasDecl = type.aliasSymbol
       ?.getDeclarations()
-      ?.find(ts.isMappedTypeNode)?.type;
-    return mappedType != null && ts.isIndexedAccessTypeNode(mappedType);
+      ?.find(ts.isTypeAliasDeclaration);
+    if (
+      aliasDecl?.typeParameters?.length !== 1 ||
+      !ts.isMappedTypeNode(aliasDecl.type) ||
+      aliasDecl.type.nameType != null
+    ) {
+      return false;
+    }
+    const aliasParamName = aliasDecl.typeParameters[0].name.text;
+    const { constraint } = aliasDecl.type.typeParameter;
+    return (
+      constraint != null &&
+      ts.isTypeOperatorNode(constraint) &&
+      constraint.operator === ts.SyntaxKind.KeyOfKeyword &&
+      isTypeParameterRef(constraint.type, aliasParamName) &&
+      aliasDecl.type.type != null &&
+      ts.isIndexedAccessTypeNode(aliasDecl.type.type) &&
+      isTypeParameterRef(aliasDecl.type.type.objectType, aliasParamName) &&
+      isTypeParameterRef(
+        aliasDecl.type.type.indexType,
+        aliasDecl.type.typeParameter.name.text,
+      )
+    );
   }
 
   function isUnwrappableReadonlyAlias(type: ts.Type): boolean {
@@ -897,8 +926,7 @@ function collectClassTypeParameterUsageCounts(
     }
   }
 
-  const hasOwnConstructor = node.members.some(ts.isConstructorDeclaration);
-  if (hasGenericExtends && !hasOwnConstructor) {
+  if (hasGenericExtends && !node.members.some(ts.isConstructorDeclaration)) {
     const resolvedClassSymbol = nullThrows(
       classSymbol ?? checker.getTypeAtLocation(node).getSymbol(),
       NullThrowsReasons.MissingToken('symbol', 'class'),
