@@ -734,6 +734,7 @@ export function createNativeChecker({
           .getDeclarations()
           ?.some(
             declaration =>
+              !ts.isFunctionLike(declaration) &&
               ts.getEffectiveTypeParameterDeclarations(
                 declaration as ts.DeclarationWithTypeParameters,
               ).length,

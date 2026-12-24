@@ -7,6 +7,7 @@ import {
   nativeFixtures,
   nativePath,
   onBothBackends,
+  parseOnBackend,
 } from './nativeTestUtils';
 
 isolateNativeBackend();
@@ -619,6 +620,129 @@ describe('checker methods added in TypeScript 7.1', () => {
     expect(native).toEqual(classic);
   });
 
+  it('prints no unrelated comments after non-ASCII text', () => {
+    const { classic, native } = onBothBackends(
+      '// ééé\ndeclare let value: { a: Array<string>; b: [], c: () => void }; // unrelated\n// unrelated',
+      context => {
+        const { checker, sourceFile, typeOf } = createQueries(context);
+        return ts
+          .createPrinter()
+          .printNode(
+            ts.EmitHint.Unspecified,
+            checker.typeToTypeNode(typeOf('value'), sourceFile, undefined)!,
+            sourceFile,
+          );
+      },
+    );
+
+    expect(native).toBe(classic);
+  });
+
+  it('clears the positions of synthesized nodes and node arrays', () => {
+    const { checker, sourceFile, typeOf } = createQueries(
+      parseOnBackend(
+        'declare let value: { a: Array<string>; b: []; c: (d: {}) => void };',
+        true,
+      ),
+    );
+    const positions = new Set<number>();
+    (function visit(node: ts.Node) {
+      positions.add(node.pos).add(node.end);
+      ts.forEachChild(node, visit, nodes => {
+        positions.add(nodes.pos).add(nodes.end);
+        nodes.forEach(visit);
+      });
+    })(checker.typeToTypeNode(typeOf('value'), sourceFile, undefined)!);
+
+    expect([...positions]).toEqual([-1]);
+  });
+
+  it.each([
+    [undefined],
+    [ts.NodeBuilderFlags.UseSingleQuotesForStringLiteralType],
+  ])('prints quotes from source with flags %s the same as classic', flags => {
+    const { classic, native } = onBothBackends(
+      "declare function value<T extends 'a' | 'b' = 'a'>(p: { x: 'q'; 'é b': 'é' }): 'r';",
+      context => {
+        const { checker, print, sourceFile, typeOf } = createQueries(context);
+        return [undefined, sourceFile].map(enclosing =>
+          print(checker.typeToTypeNode(typeOf('value'), enclosing, flags)),
+        );
+      },
+    );
+
+    expect(native).toEqual(classic);
+  });
+
+  it.each(['/x/g.source', '(() => { return; })()', '(() => {})()'])(
+    'prints a binding name computed from %s the same as classic',
+    expression => {
+      const { classic, native } = onBothBackends(
+        `function value({ [${expression}]: a }: any) {}`,
+        context => {
+          const { checker, print, typeOf } = createQueries(context);
+          return print(
+            checker.typeToTypeNode(typeOf('value'), undefined, undefined),
+          )?.map(text => text.replaceAll(/\s+/g, ' '));
+        },
+      );
+
+      expect(native).toEqual(classic);
+    },
+  );
+
+  it('prints a binding name computed from JSX the same as classic', () => {
+    const { classic, native } = onBothBackends(
+      'export function value({ [<a>text</a> as never]: a }: any) {}',
+      context => {
+        const { checker, print, typeOf } = createQueries(context);
+        return print(
+          checker.typeToTypeNode(typeOf('value'), undefined, undefined),
+        );
+      },
+      nativePath(nativeFixtures, 'component.tsx'),
+    );
+
+    expect(native).toEqual(classic);
+  });
+
+  it.each([
+    'interface Merged { x: 1 }',
+    'type Merged = 1;',
+    'namespace Merged { export const a = 1; } interface Merged {}',
+  ])('finds no type parameters for %s merged with a generic function', type => {
+    const { classic, native } = onBothBackends(
+      `${type}\nfunction Merged<T>(a: T): T { return a; }`,
+      context => {
+        const { checker, find } = createQueries(context);
+        return checker
+          .symbolToTypeParameterDeclarations(
+            checker.getSymbolAtLocation(find(ts.isFunctionDeclaration).name!)!,
+            undefined,
+            undefined,
+          )
+          ?.map(() => true);
+      },
+    );
+
+    expect(native).toEqual(classic);
+    expect(native).toEqual([]);
+  });
+
+  it('prints import types with double quotes the same as classic', () => {
+    const { classic, native } = onBothBackends(
+      "declare const value: { a: import('./dependency').Foo };",
+      context => {
+        const { checker, print, sourceFile, typeOf } = createQueries(context);
+        return print(
+          checker.typeToTypeNode(typeOf('value'), sourceFile, undefined),
+        );
+      },
+    );
+
+    expect(native).toEqual(classic);
+  });
+
   it('prints template literals from source the same as classic', () => {
     const { classic, native } = onBothBackends(
       'declare const value: { a: `a\\n${string}\\t${number}é` };',
@@ -841,6 +965,61 @@ export function withProperties(options) {}
       expect(native).toEqual(classic);
     },
   );
+
+  it.each<[string, (queries: Queries) => ts.Node | undefined]>([
+    [
+      'indexInfoToIndexSignatureDeclaration',
+      ({ checker, typeOf }) =>
+        checker.indexInfoToIndexSignatureDeclaration(
+          checker.getIndexInfosOfType(typeOf('indexed'))[0],
+          undefined,
+          undefined,
+        ),
+    ],
+    [
+      'symbolToEntityName',
+      ({ checker, symbolOf }) =>
+        checker.symbolToEntityName(
+          symbolOf('text'),
+          ts.SymbolFlags.Value,
+          undefined,
+          undefined,
+        ),
+    ],
+    [
+      'typeToTypeNode',
+      ({ checker, typeOf }) =>
+        checker.typeToTypeNode(typeOf('mapped'), undefined, undefined),
+    ],
+  ])('returns a new node from every call to %s', (_name, query) => {
+    const queries = createQueries(parseOnBackend(code, true));
+    const node = query(queries);
+
+    expect(node).toBeDefined();
+    expect(query(queries)).not.toBe(node);
+  });
+
+  it('writes a type predicate with an enclosing declaration and flags the same as classic', () => {
+    const { classic, native } = onBothBackends(
+      "namespace Space { export class Item<T> {} export declare function isItem(value: unknown): value is Item<'a'>; }",
+      context => {
+        const { checker, find, sourceFile } = createQueries(context);
+        const predicate = checker.getTypePredicateOfSignature(
+          checker.getSignatureFromDeclaration(find(ts.isFunctionDeclaration))!,
+        )!;
+        return [sourceFile, find(ts.isModuleBlock)].map(enclosing =>
+          checker.typePredicateToString(
+            predicate,
+            enclosing,
+            ts.TypeFormatFlags.UseSingleQuotesForStringLiteralType,
+          ),
+        );
+      },
+    );
+
+    expect(native).toEqual(classic);
+    expect(native).toEqual(["value is Space.Item<'a'>", "value is Item<'a'>"]);
+  });
 
   it('synthesizes a new node without a source file for every call', () => {
     const { classic, native } = onBothBackends(code, context => {

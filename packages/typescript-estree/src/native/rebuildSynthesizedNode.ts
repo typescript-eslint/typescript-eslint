@@ -13,6 +13,9 @@ export function rebuildSynthesizedNode(
   flags: ts.NodeBuilderFlags | undefined,
 ): ts.Node {
   const { factory } = ts;
+  const useSingleQuotes = !!(
+    (flags ?? 0) & ts.NodeBuilderFlags.UseSingleQuotesForStringLiteralType
+  );
 
   if (ts.isIdentifier(node)) {
     return factory.createIdentifier(node.text);
@@ -21,16 +24,25 @@ export function rebuildSynthesizedNode(
     return factory.createPrivateIdentifier(node.text);
   }
   if (ts.isStringLiteral(node)) {
-    return ts.setEmitFlags(
-      factory.createStringLiteral(
-        node.text,
-        // Classic writes the literals it reuses from source with double quotes.
-        node.pos < 0 &&
-          (((node as { tokenFlags?: number }).tokenFlags ?? 0) &
-            TokenFlags.SingleQuote) !==
-            0,
-      ),
-      ts.EmitFlags.NoAsciiEscaping,
+    return factory.createStringLiteral(
+      node.text,
+      node.pos < 0
+        ? !!(
+            ((node as { tokenFlags?: number }).tokenFlags ?? 0) &
+            TokenFlags.SingleQuote
+          )
+        : useSingleQuotes,
+    );
+  }
+  if (ts.isLiteralTypeNode(node) && ts.isStringLiteral(node.literal)) {
+    const literal = factory.createStringLiteral(
+      node.literal.text,
+      useSingleQuotes,
+    );
+    return factory.createLiteralTypeNode(
+      node.literal.pos < 0
+        ? ts.setEmitFlags(literal, ts.EmitFlags.NoAsciiEscaping)
+        : literal,
     );
   }
   if (ts.isNumericLiteral(node)) {
@@ -50,6 +62,12 @@ export function rebuildSynthesizedNode(
   }
   if (ts.isTemplateTail(node)) {
     return factory.createTemplateTail(node.text, node.rawText || undefined);
+  }
+  if (ts.isRegularExpressionLiteral(node)) {
+    return factory.createRegularExpressionLiteral(node.text);
+  }
+  if (ts.isJsxText(node)) {
+    return factory.createJsxText(node.text);
   }
   if (ts.isToken(node)) {
     return factory.createToken(node.kind as ts.KeywordSyntaxKind);
@@ -95,7 +113,8 @@ export function rebuildSynthesizedNode(
     visitor,
   );
   const rebuilt =
-    !visited || visited === node ? createChildless(node) : visited;
+    !visited || visited === node ? createChildless(node, visitor) : visited;
+  clearPositions(rebuilt);
 
   // Classic marks these to be printed on one line.
   return ts.isMappedTypeNode(rebuilt) ||
@@ -106,15 +125,33 @@ export function rebuildSynthesizedNode(
     : rebuilt;
 }
 
+/**
+ * Native's positions count UTF-8 bytes and can be from other files, so classic's
+ * printer would look for comments in the wrong places.
+ */
+function clearPositions(node: ts.Node): void {
+  const range = { end: -1, pos: -1 };
+  ts.setTextRange(node, range);
+  ts.forEachChild(
+    node,
+    () => undefined,
+    nodes => {
+      ts.setTextRange(nodes, range);
+    },
+  );
+}
+
 /** `visitEachChild` returns the node itself when it has no children to rebuild. */
-function createChildless(node: ts.Node): ts.Node {
+function createChildless(node: ts.Node, visitor: ts.Visitor): ts.Node {
   const { factory } = ts;
 
   switch (node.kind) {
     case ts.SyntaxKind.ArrayBindingPattern:
       return factory.createArrayBindingPattern([]);
     case ts.SyntaxKind.Block:
-      return factory.createBlock([]);
+      return factory.createBlock(
+        ts.visitNodes((node as ts.Block).statements, visitor, ts.isStatement),
+      );
     case ts.SyntaxKind.CallSignature:
       return factory.createCallSignature(undefined, [], undefined);
     case ts.SyntaxKind.Constructor:
