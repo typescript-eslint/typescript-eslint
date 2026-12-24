@@ -36,6 +36,12 @@ const PREFETCH_TYPES_AFTER_MISSES = 0.1;
  */
 const MINIMUM_PREFETCH_USAGE_RATE = 0.5;
 
+/**
+ * How much the prefetch bar can be raised when prefetched types go unused.
+ * E.g. 2 raises it from 10% of a file's types to 20% at most.
+ */
+const MAXIMUM_PREFETCH_DELAY = 2;
+
 interface NativeCheckerAdapterContext {
   api: API;
   checker: NativeChecker;
@@ -285,12 +291,17 @@ export function createNativeChecker({
     const pending = pendingTypes.get(sourceFile);
 
     // Prefetching only pays off if rules end up using the types we prefetched.
-    // If they've used less than half so far, wait longer before prefetching.
-    // E.g. in a file with 300 types, we normally prefetch once rules have used
-    // 30 uncached types. But if they used only 10% of the prefetched types, we
-    // prefetch only once they've used 150.
+    // A file prefetches its types once rules have asked for 10% of them. If
+    // they've used less than half of the prefetched types so far, we raise
+    // that bar, up to 20%.
+    // E.g. if they used only 10% of the prefetched types, a file with 300 types
+    // prefetches once rules have asked for 60 of them, instead of 30.
     const usageRate = (prefetchUsage.used + 1) / (prefetchUsage.fetched + 1);
-    const delay = Math.max(1, MINIMUM_PREFETCH_USAGE_RATE / usageRate);
+
+    const delay = Math.min(
+      MAXIMUM_PREFETCH_DELAY,
+      Math.max(1, MINIMUM_PREFETCH_USAGE_RATE / usageRate),
+    );
 
     if (
       !pending ||
