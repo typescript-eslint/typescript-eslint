@@ -9,11 +9,16 @@ import { convertComments } from './convert-comments';
 import { convertTokens } from './node-utils';
 import { simpleTraverse } from './simple-traverse';
 
+export interface ASTConverterResult {
+  astMaps: ASTMaps;
+  estree: TSESTree.Program;
+}
+
 export function astConverter(
   ast: SourceFile,
   parseSettings: ParseSettings,
   shouldPreserveNodeMaps: boolean,
-): { astMaps: ASTMaps; estree: TSESTree.Program } {
+): ASTConverterResult {
   /**
    * The TypeScript compiler produced fundamental parse errors when parsing the
    * source.

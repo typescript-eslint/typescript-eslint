@@ -28,7 +28,7 @@ const versions = [
   '6.0',
   '6.1',
 ] as const;
-type Versions = typeof versions extends ArrayLike<infer U> ? U : never;
+export type Versions = typeof versions extends ArrayLike<infer U> ? U : never;
 
 export const typescriptVersionIsAtLeast = {} as Record<Versions, boolean>;
 for (const version of versions) {

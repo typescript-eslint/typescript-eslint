@@ -70,7 +70,7 @@ export namespace ClassicConfig {
   export type SeverityString = SharedConfig.SeverityString;
 
   // https://github.com/eslint/eslintrc/blob/v2.1.0/conf/config-schema.js
-  interface BaseConfig {
+  export interface BaseConfig {
     $schema?: string;
     /**
      * The environment settings.
