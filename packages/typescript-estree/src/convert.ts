@@ -568,7 +568,7 @@ export class Converter {
   ): TSESTree.ImportAttribute[] {
     return (
       attributes?.members.flatMap(member => {
-        // Unless `allowInvalidAST` is set, check-syntax-errors.ts rejects other members
+        // These invalid members are possible only with `allowInvalidAST`. Skip them in that case.
         if (
           !ts.isPropertySignature(member) ||
           !member.type ||
