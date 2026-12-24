@@ -154,6 +154,9 @@ This option allows you to provide one or more additional file extensions which s
 The default extensions are `['.js', '.mjs', '.cjs', '.jsx', '.ts', '.mts', '.cts', '.tsx']`.
 Add extensions starting with `.`, followed by the file extension. E.g. for a `.vue` file use `"extraFileExtensions": [".vue"]`.
 
+With [typed linting](../getting-started/Typed_Linting.mdx), files with these extensions are treated as modules even if they don't have any imports or exports.
+If your files with these extensions are scripts that share global variables, set [`moduleDetection`](https://www.typescriptlang.org/tsconfig/#moduleDetection) to `"legacy"` in your TSConfig to keep TypeScript's own module detection.
+
 :::note
 See [Changes to `extraFileExtensions` with `projectService`](../troubleshooting/typed-linting/Performance.mdx#changes-to-extrafileextensions-with-projectservice) to avoid performance issues.
 :::
