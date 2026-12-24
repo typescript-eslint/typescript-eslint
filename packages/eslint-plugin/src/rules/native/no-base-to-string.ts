@@ -39,7 +39,13 @@ export function createNative(createDefault: Create): Create {
       listeners,
 
       /* selectorsToDefer */
-      Object.keys(listeners),
+      [
+        'AssignmentExpression[operator = "+="], BinaryExpression[operator = "+"]',
+        AST_NODE_TYPES.CallExpression,
+        'CallExpression > MemberExpression.callee > Identifier[name = "join"].property',
+        'CallExpression > MemberExpression.callee > Identifier[name = /^(toLocaleString|toString)$/].property',
+        AST_NODE_TYPES.TemplateLiteral,
+      ],
 
       /* getCandidateNodes */
       (
@@ -56,18 +62,13 @@ export function createNative(createDefault: Create): Create {
           case AST_NODE_TYPES.BinaryExpression:
             return [node.left, node.right];
 
-          // `String(value)`
-          case AST_NODE_TYPES.CallExpression: {
-            const argument = node.arguments.at(0);
-
-            const isStringCall =
-              node.callee.type === AST_NODE_TYPES.Identifier &&
-              node.callee.name === 'String' && // eslint-disable-line @typescript-eslint/internal/prefer-ast-types-enum
-              argument != null &&
-              argument.type !== AST_NODE_TYPES.SpreadElement;
-
-            return isStringCall ? [argument] : false;
-          }
+          // `String(value)`, `log(value)` where `log` takes a custom `toString`
+          case AST_NODE_TYPES.CallExpression:
+            return node.arguments.map(argument =>
+              argument.type === AST_NODE_TYPES.SpreadElement
+                ? argument.argument
+                : argument,
+            );
 
           // `value.join()`, `value.toString()`, `value.toLocaleString()`
           case AST_NODE_TYPES.Identifier:
