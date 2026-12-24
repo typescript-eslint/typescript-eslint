@@ -9,11 +9,11 @@ import {
   isTokenOfTypeWithConditions,
 } from './helpers';
 
-type NodePredicate<Node extends TSESTree.Node> = (
+export type NodePredicate<Node extends TSESTree.Node> = (
   node: TSESTree.Node | null | undefined,
 ) => node is Node;
 
-type TokenPredicate<Token extends TSESTree.Token> = (
+export type TokenPredicate<Token extends TSESTree.Token> = (
   token: TSESTree.Token | null | undefined,
 ) => token is Token;
 

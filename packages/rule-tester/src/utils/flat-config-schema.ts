@@ -532,7 +532,7 @@ const eslintrcKeys = [
   'root',
 ];
 
-type FlatConfigSchema = Record<string, unknown> & {
+export type FlatConfigSchema = Record<string, unknown> & {
   settings: typeof deepObjectAssignSchema;
 };
 
