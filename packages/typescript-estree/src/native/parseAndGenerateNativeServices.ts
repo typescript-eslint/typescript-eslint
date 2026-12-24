@@ -235,6 +235,7 @@ export function parseAndGenerateNativeServices<
             getTypesAtLocations(
               nodes.map(node => astMaps.esTreeNodeToTSNodeMap.get(node)),
             ),
+          modules: getNativeModules(),
         },
       },
     ),

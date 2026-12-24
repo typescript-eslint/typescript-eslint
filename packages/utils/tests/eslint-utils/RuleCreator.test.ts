@@ -1,4 +1,5 @@
 import { ESLintUtils } from '../../src';
+import { EXPERIMENTAL_getNativeModules } from '../../src/native';
 
 describe(ESLintUtils.RuleCreator, () => {
   interface TestDocs {
@@ -141,10 +142,17 @@ describe(ESLintUtils.RuleCreator, () => {
       return { create, createNative, loadNative, rule };
     }
 
+    const nativeModules = { sync: {} };
+
     function contextFor(backend: string | undefined) {
       return {
         options: [],
-        sourceCode: { parserServices: { EXPERIMENTAL_backend: backend } },
+        sourceCode: {
+          parserServices: {
+            EXPERIMENTAL_backend: backend,
+            native: { modules: nativeModules },
+          },
+        },
       } as never;
     }
 
@@ -169,6 +177,28 @@ describe(ESLintUtils.RuleCreator, () => {
       expect(loadNative).toHaveBeenCalledExactlyOnceWith(create);
       expect(createNative).toHaveBeenCalledTimes(2);
       expect(create).not.toHaveBeenCalled();
+    });
+
+    it("gives the native implementation the parser's native modules", () => {
+      const { createNative, loadNative, rule } = createRule();
+      let modules: unknown;
+      loadNative.mockImplementationOnce(() => {
+        modules = EXPERIMENTAL_getNativeModules();
+        return createNative;
+      });
+
+      rule.create(contextFor('tsgo'));
+
+      expect(modules).toBe(nativeModules);
+    });
+
+    it('throws when native modules are read outside a native implementation', async () => {
+      vi.resetModules();
+      const native = await import('../../src/native.js');
+
+      expect(() => native.EXPERIMENTAL_getNativeModules()).toThrow(
+        "Native modules are only available in a rule's EXPERIMENTAL_createNative implementation.",
+      );
     });
   });
 });

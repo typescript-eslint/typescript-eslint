@@ -5,8 +5,10 @@ import type {
   RuleMetaDataDocs,
   RuleModule,
 } from '../ts-eslint/Rule';
+import type { EXPERIMENTAL_ParserServicesWithNativeTypeInformation } from '../ts-estree';
 
 import { applyDefault } from './applyDefault';
+import { setNativeModules } from './nativeModules';
 
 // we automatically add the url
 export type NamedCreateRuleMetaDocs = Omit<RuleMetaDataDocs, 'url'>;
@@ -165,13 +167,21 @@ function createBackendSelector<
   return context => {
     // Accessing `parserServices` directly and not using `getParserServices`
     // here because it throws for files without type information.
-    const backend = context.sourceCode.parserServices?.EXPERIMENTAL_backend;
+    const services = context.sourceCode.parserServices;
+    const backend = services?.EXPERIMENTAL_backend;
 
     if (!backend || backend === 'classic') {
       return create;
     }
 
-    createNative ??= loadNative(create);
+    if (!createNative) {
+      setNativeModules(
+        (services as EXPERIMENTAL_ParserServicesWithNativeTypeInformation)
+          .native.modules,
+      );
+
+      createNative = loadNative(create);
+    }
 
     return createNative;
   };

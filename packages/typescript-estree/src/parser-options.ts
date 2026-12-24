@@ -8,6 +8,7 @@ import type {
 } from '@typescript-eslint/types';
 import type * as ts from 'typescript';
 
+import type { EXPERIMENTAL_NativeModules } from './native/publicNativeModules';
 import type { TSESTree, TSESTreeToTSNode, TSNode, TSToken } from './ts-estree';
 
 //////////////////////////////////////////////////////////
@@ -295,6 +296,8 @@ export interface NativeParserServices {
   checker: unknown;
   /** The nodes' native types in one IPC call, sharing `getTypeAtLocation`'s cache. */
   getTypesAtLocations: (nodes: readonly TSESTree.Node[]) => unknown[];
+  /** The native backend's modules, such as `sync` for its flag enums. */
+  modules: EXPERIMENTAL_NativeModules;
 }
 
 /**

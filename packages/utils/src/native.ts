@@ -1,4 +1,3 @@
-import type * as TSESTreeModule from '@typescript-eslint/typescript-estree';
 import type * as NativeAst from '@typescript/native/ast';
 import type * as NativeFs from '@typescript/native/fs';
 import type * as NativeSync from '@typescript/native/sync';
@@ -10,6 +9,7 @@ import type {
 } from './ts-estree';
 
 import { getParserServices } from './eslint-utils/getParserServices';
+import { getSavedNativeModules } from './eslint-utils/nativeModules';
 
 /**
  * The selected native backend's modules.
@@ -34,22 +34,28 @@ export interface EXPERIMENTAL_NativeParserServices extends EXPERIMENTAL_ParserSe
     api: NativeSync.API;
     checker: NativeSync.Checker;
     getTypesAtLocations: (nodes: readonly TSESTree.Node[]) => NativeSync.Type[];
+    modules: EXPERIMENTAL_NativeModules;
   };
 }
 
 /**
- * The selected native backend's modules. Throws if none was selected.
+ * The native backend's modules. Only works in a rule's
+ * `EXPERIMENTAL_createNative` implementation, including at the top of the
+ * module it loads, and throws anywhere else.
  *
  * @experimental This is not part of the public API. It may change or be
  * removed in any release, including a patch.
  */
 export function EXPERIMENTAL_getNativeModules(): EXPERIMENTAL_NativeModules {
-  // Required lazily so importing `utils` doesn't load TypeScript.
-  const tsestree =
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    require('@typescript-eslint/typescript-estree') as typeof TSESTreeModule;
+  const modules = getSavedNativeModules();
 
-  return tsestree.EXPERIMENTAL_getNativeModules() as EXPERIMENTAL_NativeModules;
+  if (!modules) {
+    throw new Error(
+      "Native modules are only available in a rule's EXPERIMENTAL_createNative implementation.",
+    );
+  }
+
+  return modules as EXPERIMENTAL_NativeModules;
 }
 
 /**

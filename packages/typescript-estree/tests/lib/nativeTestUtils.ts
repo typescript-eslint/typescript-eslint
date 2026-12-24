@@ -8,6 +8,7 @@ import type {
   EXPERIMENTAL_ParserServicesWithNativeTypeInformation,
   ParserServicesWithTypeInformation,
 } from '../../src/index.js';
+import type { NativeModules } from '../../src/native/nativeModules.js';
 
 import { clearCaches, parseAndGenerateServices } from '../../src/index.js';
 import { toCompilerPath } from '../../src/native/createNativeProjectService.js';
@@ -47,6 +48,7 @@ interface NativeServices extends EXPERIMENTAL_ParserServicesWithNativeTypeInform
     api: API;
     checker: Checker;
     getTypesAtLocations: (nodes: readonly TSESTree.Node[]) => Type[];
+    modules: NativeModules;
   };
 }
 
