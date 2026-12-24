@@ -15,7 +15,6 @@ type Create = ESLintUtils.RuleCreateAndOptions<Options, MessageIds>['create'];
 /** Types whose `toString` is always useful to the rule. */
 const PRIMITIVE =
   TypeFlags.Any |
-  TypeFlags.BigIntLike |
   TypeFlags.BooleanLike |
   TypeFlags.ESSymbolLike |
   TypeFlags.Never |

@@ -2603,5 +2603,26 @@ declare const x: Mapped;
         },
       ],
     },
+    {
+      code: `
+declare const b: bigint;
+\`\${b}\`;
+      `,
+      errors: [
+        {
+          column: 4,
+          data: { certainty: 'will', name: 'b' },
+          endColumn: 5,
+          endLine: 3,
+          line: 3,
+          messageId: 'baseToString',
+        },
+      ],
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(rootDir, 'lib-es2018'),
+        },
+      },
+    },
   ],
 });
