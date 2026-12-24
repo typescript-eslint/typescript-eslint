@@ -321,6 +321,31 @@ foo?.</* a */ string>('/* a */');
       `,
     },
     {
+      code: `
+declare const foo: Record<string, () => void> | undefined;
+declare const key: string;
+if (foo) {
+  foo[key /* a */ + '']();
+}
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 2,
+          endLine: 6,
+          line: 4,
+          messageId: 'preferOptionalChain',
+          suggestions: null,
+        },
+      ],
+      options: [{ checkIfStatements: true }],
+      output: `
+declare const foo: Record<string, () => void> | undefined;
+declare const key: string;
+foo?.[key /* a */ + '']();
+      `,
+    },
+    {
       code: noFormat`
 declare const foo: (() => void) | undefined;
 const other = 1
