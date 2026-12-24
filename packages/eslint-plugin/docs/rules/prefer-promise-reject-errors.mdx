@@ -66,15 +66,18 @@ interface Options {
   allow?: (
     | {
         from: 'file';
+        includeSubclasses?: boolean;
         name: string[] | string;
         path?: string;
       }
     | {
         from: 'lib';
+        includeSubclasses?: boolean;
         name: string[] | string;
       }
     | {
         from: 'package';
+        includeSubclasses?: boolean;
         name: string[] | string;
         package: string;
       }

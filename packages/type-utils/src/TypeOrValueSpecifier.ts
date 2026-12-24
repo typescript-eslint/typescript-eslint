@@ -4,6 +4,7 @@ import type * as ts from 'typescript';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 import * as tsutils from 'ts-api-utils';
 
+import { isBuiltinSymbolLikeRecurser } from './builtinSymbolLikes';
 import { patternMatches } from './typeOrValueSpecifiers/patternMatches';
 import { specifierNameMatches } from './typeOrValueSpecifiers/specifierNameMatches';
 import { specifierSourceMatches } from './typeOrValueSpecifiers/specifierSourceMatches';
@@ -15,6 +16,11 @@ import { typeDeclaredInPackageDeclarationFile } from './typeOrValueSpecifiers/ty
  */
 export interface FileSpecifier {
   from: 'file';
+
+  /**
+   * Whether to also match types that extend a matched class or interface.
+   */
+  includeSubclasses?: boolean;
 
   /**
    * Type or value name(s) to match on, as exact strings or regex literal strings such as `"/^Foo/u"`.
@@ -35,6 +41,11 @@ export interface LibSpecifier {
   from: 'lib';
 
   /**
+   * Whether to also match types that extend a matched class or interface.
+   */
+  includeSubclasses?: boolean;
+
+  /**
    * Type or value name(s) to match on, as exact strings or regex literal strings such as `"/^Foo/u"`.
    */
   name: string | string[];
@@ -46,6 +57,11 @@ export interface LibSpecifier {
  */
 export interface PackageSpecifier {
   from: 'package';
+
+  /**
+   * Whether to also match types that extend a matched class or interface.
+   */
+  includeSubclasses?: boolean;
 
   /**
    * Type or value name(s) to match on, as exact strings or regex literal strings such as `"/^Foo/u"`.
@@ -78,6 +94,9 @@ const schema = {
             enum: ['file'],
             type: 'string',
           },
+          includeSubclasses: {
+            type: 'boolean',
+          },
           name: {
             oneOf: [
               {
@@ -107,6 +126,9 @@ const schema = {
             enum: ['lib'],
             type: 'string',
           },
+          includeSubclasses: {
+            type: 'boolean',
+          },
           name: {
             oneOf: [
               {
@@ -132,6 +154,9 @@ const schema = {
           from: {
             enum: ['package'],
             type: 'string',
+          },
+          includeSubclasses: {
+            type: 'boolean',
           },
           name: {
             oneOf: [
@@ -209,6 +234,16 @@ export function typeMatchesSpecifier(
       .some(part => typeMatchesSpecifier(part, specifier, program))
   ) {
     return true;
+  }
+
+  if (typeof specifier !== 'string' && specifier.includeSubclasses) {
+    const exactSpecifier = { ...specifier, includeSubclasses: false };
+
+    return isBuiltinSymbolLikeRecurser(
+      program,
+      type,
+      subType => typeMatchesSpecifier(subType, exactSpecifier, program) || null,
+    );
   }
 
   return false;

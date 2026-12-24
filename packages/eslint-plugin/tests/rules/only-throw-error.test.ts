@@ -160,6 +160,31 @@ throw new CustomError();
     },
     {
       code: `
+class BaseError {}
+class CustomError extends BaseError {}
+throw new CustomError();
+      `,
+      options: [
+        {
+          allow: [{ from: 'file', includeSubclasses: true, name: 'BaseError' }],
+        },
+      ],
+    },
+    {
+      code: `
+class BaseError {}
+function fun<T extends BaseError>(t: T): void {
+  throw t;
+}
+      `,
+      options: [
+        {
+          allow: [{ from: 'file', includeSubclasses: true, name: 'BaseError' }],
+        },
+      ],
+    },
+    {
+      code: `
 throw new Map();
       `,
       options: [
@@ -785,6 +810,23 @@ function func<T1, T2>() {
         },
       ],
       options: [{ allow: ['Promise'] }],
+    },
+    {
+      code: `
+class BaseError {}
+class CustomError extends BaseError {}
+throw new CustomError();
+      `,
+      errors: [
+        {
+          column: 7,
+          endColumn: 24,
+          endLine: 4,
+          line: 4,
+          messageId: 'object',
+        },
+      ],
+      options: [{ allow: [{ from: 'file', name: 'BaseError' }] }],
     },
     {
       code: `
