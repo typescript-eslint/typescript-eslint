@@ -691,6 +691,31 @@ describe('checker methods added in TypeScript 7.1', () => {
     },
   );
 
+  it.each([
+    'function value({ "b-é": b }: any) {}',
+    "function value({ 'b-c': b }: any) {}",
+    "function value({ ['é']: b }: any) {}",
+    "function value([{ ['é'.concat('é')]: b }]: any) {}",
+    "function value({ 'é-a': b }: { 'é-a': 'é' }) {}",
+    "const value = { a: 'é' } as const;",
+    "const value = { a: ['é', { b: 'é' }] } as const;",
+    "declare const value: { a: 'é' };",
+  ])('prints non-ASCII text and quotes in %s the same as classic', source => {
+    const { classic, native } = onBothBackends(source, context => {
+      const { checker, print, sourceFile, typeOf } = createQueries(context);
+      return [undefined, sourceFile].map(enclosing =>
+        [
+          undefined,
+          ts.NodeBuilderFlags.UseSingleQuotesForStringLiteralType,
+        ].map(flags =>
+          print(checker.typeToTypeNode(typeOf('value'), enclosing, flags)),
+        ),
+      );
+    });
+
+    expect(native).toEqual(classic);
+  });
+
   it('prints a binding name computed from JSX the same as classic', () => {
     const { classic, native } = onBothBackends(
       'export function value({ [<a>text</a> as never]: a }: any) {}',

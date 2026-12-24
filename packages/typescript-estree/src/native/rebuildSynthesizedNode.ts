@@ -11,6 +11,7 @@ const { TokenFlags } = getNativeModules().ast;
 export function rebuildSynthesizedNode(
   node: ts.Node,
   flags: ts.NodeBuilderFlags | undefined,
+  inBindingName = false,
 ): ts.Node {
   const { factory } = ts;
   const useSingleQuotes = !!(
@@ -23,6 +24,12 @@ export function rebuildSynthesizedNode(
   if (ts.isPrivateIdentifier(node)) {
     return factory.createPrivateIdentifier(node.text);
   }
+  if (inBindingName && ts.isStringLiteral(node)) {
+    return ts.setEmitFlags(
+      factory.createStringLiteral(node.text),
+      ts.EmitFlags.NoAsciiEscaping,
+    );
+  }
   if (ts.isStringLiteral(node)) {
     return factory.createStringLiteral(
       node.text,
@@ -34,13 +41,17 @@ export function rebuildSynthesizedNode(
         : useSingleQuotes,
     );
   }
-  if (ts.isLiteralTypeNode(node) && ts.isStringLiteral(node.literal)) {
+  if (
+    !inBindingName &&
+    ts.isLiteralTypeNode(node) &&
+    ts.isStringLiteral(node.literal)
+  ) {
     const literal = factory.createStringLiteral(
       node.literal.text,
       useSingleQuotes,
     );
     return factory.createLiteralTypeNode(
-      node.literal.pos < 0
+      node.pos < 0
         ? ts.setEmitFlags(literal, ts.EmitFlags.NoAsciiEscaping)
         : literal,
     );
@@ -80,7 +91,12 @@ export function rebuildSynthesizedNode(
     return factory.createOmittedExpression();
   }
 
-  const visitor = (child: ts.Node) => rebuildSynthesizedNode(child, flags);
+  const visitor = (child: ts.Node) =>
+    rebuildSynthesizedNode(
+      child,
+      flags,
+      inBindingName || (ts.isBindingName(child) && !ts.isIdentifier(child)),
+    );
 
   // Native leaves out the return type where classic writes an empty name.
   if (
