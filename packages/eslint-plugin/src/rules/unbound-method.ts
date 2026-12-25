@@ -759,16 +759,21 @@ interface CheckMethodResult {
  * Methods from the default library are skipped, because some of them are safe to
  * unbind and the mapped type no longer tells which type they came from.
  */
-function getMappedMethodDeclaration(symbol: ts.Symbol, program: ts.Program) {
+function getMappedMethod(
+  symbol: ts.Symbol,
+  program: ts.Program,
+): MethodLike | undefined {
   if (isSymbolFromDefaultLibrary(program, symbol)) {
     return undefined;
   }
-  const declarations = symbol.getDeclarations() ?? [];
-  return tsutils
-    .unionConstituents(program.getTypeChecker().getTypeOfSymbol(symbol))
-    .flatMap(type => type.getCallSignatures())
-    .map(signature => signature.getDeclaration())
-    .find(declaration => declarations.includes(declaration));
+  const signatureDeclarations = getCallSignatures(
+    program.getTypeChecker().getTypeOfSymbol(symbol),
+  ).map((signature): ts.Node => signature.getDeclaration());
+
+  return symbol
+    .getDeclarations()
+    ?.map(getDeclaredMethod)
+    .find(method => method && signatureDeclarations.includes(method));
 }
 
 function checkIfMethod(
@@ -777,9 +782,9 @@ function checkIfMethod(
   ignoreStatic: boolean | undefined,
 ): CheckMethodResult {
   // valueDeclaration may be missing: https://github.com/microsoft/TypeScript/issues/31294
-  const declaration =
-    symbol.valueDeclaration ?? getMappedMethodDeclaration(symbol, program);
-  const method = declaration && getDeclaredMethod(declaration);
+  const method = symbol.valueDeclaration
+    ? getDeclaredMethod(symbol.valueDeclaration)
+    : getMappedMethod(symbol, program);
   return method ? checkMethod(method, ignoreStatic) : { dangerous: false };
 }
 

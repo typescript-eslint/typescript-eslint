@@ -1881,6 +1881,24 @@ declare const flags: Flags<Service>;
 const canFetch = flags.fetch;
     `,
     `
+class Foo {
+  arrow = () => {};
+  bound = function (this: void) {};
+}
+declare const foo: Readonly<Foo>;
+const { arrow, bound } = foo;
+    `,
+    {
+      code: `
+class Foo {
+  static m() {}
+}
+declare const foo: Readonly<typeof Foo>;
+const m = foo.m;
+      `,
+      options: [{ ignoreStatic: true }],
+    },
+    `
 declare const math: Pick<Math, 'floor'>;
 const floor = math.floor;
     `,
@@ -3421,6 +3439,76 @@ const { m } = foo;
           endColumn: 10,
           endLine: 6,
           line: 6,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+class Foo {
+  m = function () {};
+}
+declare const foo: Readonly<Foo>;
+const m = foo.m;
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 16,
+          endLine: 6,
+          line: 6,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+const foo = Object.freeze({ m: function () {} });
+const { m } = foo;
+      `,
+      errors: [
+        {
+          column: 9,
+          endColumn: 10,
+          endLine: 3,
+          line: 3,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+class Foo {
+  static m() {}
+}
+declare const foo: Readonly<typeof Foo>;
+const m = foo.m;
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 16,
+          endLine: 6,
+          line: 6,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  m(): void;
+  m(value: string): void;
+}
+declare const foo: Partial<Foo> | null;
+const m = foo?.m;
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 17,
+          endLine: 7,
+          line: 7,
           messageId: 'unboundWithoutThisAnnotation',
         },
       ],
