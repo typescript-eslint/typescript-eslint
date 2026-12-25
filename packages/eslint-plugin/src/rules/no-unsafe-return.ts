@@ -53,7 +53,7 @@ export default createRule({
 
     function checkReturn(
       returnNode: TSESTree.Node,
-      reportingNode: TSESTree.Node = returnNode,
+      reportingNode = returnNode,
     ): void {
       const functionNode = getParentFunctionNode(returnNode);
       /* istanbul ignore if */ if (!functionNode) {

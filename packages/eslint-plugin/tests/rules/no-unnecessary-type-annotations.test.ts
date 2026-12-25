@@ -1369,6 +1369,439 @@ const value: string = maybe ?? create();
 declare function create<T>(): T;
 const value: string = create() ?? 'a';
     `,
+    `
+interface Options {
+  size?: number;
+}
+declare const config: any;
+declare const options: Options;
+const { size = config.size }: Options = options;
+    `,
+    `
+interface Style {
+  color?: string;
+  size: number;
+}
+interface Options {
+  style?: Style;
+}
+const fallback = { size: 1 };
+declare const options: Options;
+let { style = fallback }: Options = options;
+    `,
+    `
+interface Style {
+  color?: string;
+  size: number;
+}
+interface Options {
+  style?: Style;
+}
+const fallback = { size: 1 };
+declare function render(callback: (options: Options) => void): void;
+render(({ style = fallback }: Options) => {});
+    `,
+    `
+declare const config: any;
+declare const sizes: number[];
+const [first = config.size]: number[] = sizes;
+    `,
+    `
+interface Options {
+  tags?: string[];
+}
+declare const fallback: any[];
+declare const options: Options;
+const { tags = fallback }: Options = options;
+    `,
+    `
+interface Options {
+  value?: unknown;
+}
+declare const config: any;
+declare const options: Options;
+const { value = config.value }: Options = options;
+    `,
+    `
+interface Options {
+  values?: Record<string, any>;
+}
+declare const options: Options;
+const { values = [] }: Options = options;
+    `,
+    `
+enum Size {
+  Small,
+  Large,
+}
+interface Options {
+  size?: Size;
+}
+declare const options: Options;
+const { size = 0 }: Options = options;
+    `,
+    `
+interface Animal {
+  name: string;
+}
+interface Dog extends Animal {
+  breed: string;
+}
+interface Options {
+  pet?: Animal | Dog;
+}
+declare const dog: Dog;
+declare const options: Options;
+const { pet = dog }: Options = options;
+    `,
+    `
+const pair: [number, string] = (() => [1, 'a'])();
+    `,
+    `
+async function run() {
+  const pair: [number, string] = await (async () => [1, 'a'])();
+}
+    `,
+    `
+declare function each(
+  callback: <T extends string | number>(item: T) => void,
+): void;
+each(item => {
+  const value: string | number = item;
+});
+    `,
+    `
+declare const runner: {
+  run(callback: { on<T extends string | number>(item: T): void }): void;
+};
+runner.run({
+  on(item) {
+    const value: string | number = item;
+  },
+});
+    `,
+    `
+declare const runner: {
+  run(callback: { on<T extends string | number>(item: T): void }): void;
+};
+runner.run({
+  on(item) {
+    function read(value: string | number = item) {}
+  },
+});
+    `,
+    `
+interface Animal {
+  name: string;
+}
+interface Dog extends Animal {
+  breed: string;
+}
+interface Options {
+  pet?: Animal | Dog | null;
+}
+declare const options: Options;
+const { pet = null }: Options = options;
+    `,
+    `
+declare const defaults: { limit: number; tags: string[] };
+const parse = (limit: number | string = defaults.limit) => limit;
+    `,
+    `
+const toggle = (state: 0 | 1 = 0) => state;
+    `,
+    `
+const join = (tags: string[] = []) => tags.join();
+    `,
+    `
+const format = (toText: (value: number) => string = value => value.toFixed()) =>
+  toText(1);
+    `,
+    `
+declare function create<T = number>(): T;
+function run(value: string = create()) {}
+    `,
+    `
+type Limit = number;
+declare function getLimit(): number;
+function run(limit: Limit = getLimit()) {}
+    `,
+    `
+interface Options {
+  size?: number;
+}
+declare const config: any;
+declare const defaults: Options;
+function run({ size = config.size }: Options = defaults) {}
+    `,
+    `
+declare function wrap<Args extends unknown[]>(
+  callback: (...args: Args) => void,
+): void;
+wrap((value: number = 5) => {});
+    `,
+    `
+declare function getLimit(): number;
+const run: (limit?: any) => void = (limit: number = getLimit()) => {};
+    `,
+    `
+declare function getLimit(): number;
+const runner: { run: (limit?: any) => void } = {
+  run: (limit: number = getLimit()) => {},
+};
+    `,
+    `
+declare function getLimit(): number;
+const runner: { run(limit?: any): void } = {
+  run(limit: number = getLimit()) {},
+};
+    `,
+    `
+declare function getLimit(): number;
+function createRun(): (limit?: any) => void {
+  return (limit: number = getLimit()) => {};
+}
+    `,
+    `
+declare const input: string | number;
+const result = ((value: string | number = input) => value)(5);
+    `,
+    `
+type Assert = (condition: unknown) => asserts condition;
+declare function getAssert(): Assert;
+function run(assert: Assert = getAssert()) {
+  assert(true);
+}
+    `,
+    `
+interface Api {
+  process: { exit(): never };
+}
+declare const defaultApi: Api;
+class Service {
+  constructor(private api: Api = defaultApi) {}
+  read(input: string | undefined) {
+    if (!input) {
+      this.api.process.exit();
+    }
+    return input;
+  }
+}
+    `,
+    `
+function run(value: number = load()) {
+  return value;
+}
+function load() {
+  return run();
+}
+    `,
+    `
+const run = (value: number = load()) => value;
+const load = () => run();
+    `,
+    `
+class Loader {
+  limit(limit: number = this.load()): number {
+    return limit;
+  }
+  load() {
+    return this.limit(5);
+  }
+}
+    `,
+    `
+function load(load: number = getLoaded()): number {
+  return load;
+}
+function getLoaded() {
+  return load(5);
+}
+    `,
+    `
+declare function load(): NonNullable<Parameters<typeof run>[0]>;
+function run(value: number = load()): void {}
+    `,
+    `
+class Sizes {
+  options = { width: this.size(1) };
+  size(value: number = this.options.width): number {
+    return value;
+  }
+}
+    `,
+    `
+class Sizes {
+  static size = (value: number = Sizes.options.size): number => value;
+  static options = { size: Sizes.size(1) };
+}
+    `,
+    `
+declare function later(callback: (value?: number) => void): number;
+let first: number | undefined = load();
+function run(value: number = load()): void {}
+function load() {
+  return later(run);
+}
+    `,
+    `
+function Table() {}
+Table.getWidth = (columns: number = getColumns()): number => 10;
+function getColumns() {
+  return Math.round(Table.getWidth(1));
+}
+    `,
+    {
+      code: `
+class Sizes {
+  accessor size = (value: number = this.options.width): number => 10;
+  options = { width: this.size(1) };
+}
+      `,
+      dependencyConstraints: { typescript: '4.9' },
+    },
+    `
+enum Key {
+  Load = 'load',
+}
+class Loader {
+  load(value: number = this.reload()): number {
+    return 1;
+  }
+  reload() {
+    return this[Key.Load](2);
+  }
+}
+    `,
+    `
+class Loader {
+  'load\\n'(value: number = this.reload()): number {
+    return 1;
+  }
+  reload() {
+    return this[\`load\\n\`](2);
+  }
+}
+    `,
+    `
+class Loader {
+  constructor(public value: number = load().value) {}
+}
+declare function load(): Loader;
+    `,
+    `
+class Loader {
+  load(value: number = first): void {}
+}
+declare function getFirst(key: Parameters<Loader[keyof Loader]>): number;
+declare const parameters: Parameters<Loader[keyof Loader]>;
+const first = parameters[0] ?? 0;
+    `,
+    {
+      code: `
+declare function getLimit(): number;
+export function run(limit: number = getLimit()): void {}
+      `,
+      dependencyConstraints: { typescript: '5.5' },
+      languageOptions: {
+        parserOptions: {
+          project: './tsconfig.json',
+          projectService: false,
+          tsconfigRootDir: path.join(
+            getFixturesRootDir(),
+            'isolatedDeclarations',
+          ),
+        },
+      },
+    },
+    {
+      code: `
+declare function getLimit(): number;
+export const createRun =
+  () =>
+  (limit: number = getLimit()): void => {};
+      `,
+      dependencyConstraints: { typescript: '5.5' },
+      languageOptions: {
+        parserOptions: {
+          project: './tsconfig.json',
+          projectService: false,
+          tsconfigRootDir: path.join(
+            getFixturesRootDir(),
+            'isolatedDeclarations',
+          ),
+        },
+      },
+    },
+    {
+      code: `
+declare function getLimit(): number;
+export function createRun() {
+  return (limit: number = getLimit()): void => {};
+}
+      `,
+      dependencyConstraints: { typescript: '5.5' },
+      languageOptions: {
+        parserOptions: {
+          project: './tsconfig.json',
+          projectService: false,
+          tsconfigRootDir: path.join(
+            getFixturesRootDir(),
+            'isolatedDeclarations',
+          ),
+        },
+      },
+    },
+    {
+      code: `
+declare function decorate(...args: unknown[]): void;
+class Logger {}
+class Service {
+  constructor(@decorate private logger: Logger = new Logger()) {}
+}
+      `,
+      languageOptions: {
+        parserOptions: {
+          project: './tsconfig.json',
+          projectService: false,
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'withmeta'),
+        },
+      },
+    },
+    {
+      code: `
+declare function decorate(...args: unknown[]): void;
+class Logger {}
+@decorate
+class Service {
+  constructor(private logger: Logger = new Logger()) {}
+}
+      `,
+      languageOptions: {
+        parserOptions: {
+          project: './tsconfig.json',
+          projectService: false,
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'withmeta'),
+        },
+      },
+    },
+    {
+      code: `
+declare function decorate(...args: unknown[]): void;
+class Logger {}
+class Service {
+  @decorate
+  log(logger: Logger = new Logger()) {}
+}
+      `,
+      languageOptions: {
+        parserOptions: {
+          project: './tsconfig.json',
+          projectService: false,
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'withmeta'),
+        },
+      },
+    },
   ],
 
   invalid: [
@@ -3426,6 +3859,623 @@ declare function load(): string;
 {
   const value = load();
 }
+      `,
+    },
+    {
+      code: `
+declare const defaults: { limit: number; tags: string[] };
+function fetchPage(limit: number = defaults.limit) {
+  return limit;
+}
+      `,
+      errors: [
+        {
+          column: 25,
+          endColumn: 33,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryDefaultValueTypeAnnotation',
+        },
+      ],
+      output: `
+declare const defaults: { limit: number; tags: string[] };
+function fetchPage(limit = defaults.limit) {
+  return limit;
+}
+      `,
+    },
+    {
+      code: `
+declare function getLimit(): number;
+const fetchAll = (limit: number = getLimit()) => limit;
+      `,
+      errors: [
+        {
+          column: 24,
+          endColumn: 32,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryDefaultValueTypeAnnotation',
+        },
+      ],
+      output: `
+declare function getLimit(): number;
+const fetchAll = (limit = getLimit()) => limit;
+      `,
+    },
+    {
+      code: `
+declare const defaults: { limit: number; tags: string[] };
+class Search {
+  run(tags: string[] = defaults.tags) {
+    return tags;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 21,
+          endLine: 4,
+          line: 4,
+          messageId: 'unnecessaryDefaultValueTypeAnnotation',
+        },
+      ],
+      output: `
+declare const defaults: { limit: number; tags: string[] };
+class Search {
+  run(tags = defaults.tags) {
+    return tags;
+  }
+}
+      `,
+    },
+    {
+      code: `
+function run(count: number = 0, isOpen: boolean = true, text: string = 'abc') {}
+      `,
+      errors: [
+        {
+          column: 19,
+          endColumn: 27,
+          endLine: 2,
+          line: 2,
+          messageId: 'unnecessaryDefaultValueTypeAnnotation',
+        },
+        {
+          column: 39,
+          endColumn: 48,
+          endLine: 2,
+          line: 2,
+          messageId: 'unnecessaryDefaultValueTypeAnnotation',
+        },
+        {
+          column: 61,
+          endColumn: 69,
+          endLine: 2,
+          line: 2,
+          messageId: 'unnecessaryDefaultValueTypeAnnotation',
+        },
+      ],
+      output: `
+function run(count = 0, isOpen = true, text = 'abc') {}
+      `,
+    },
+    {
+      code: `
+declare const maybe: string | undefined;
+function run(text: string | undefined = maybe) {}
+      `,
+      errors: [
+        {
+          column: 18,
+          endColumn: 38,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryDefaultValueTypeAnnotation',
+        },
+      ],
+      output: `
+declare const maybe: string | undefined;
+function run(text = maybe) {}
+      `,
+    },
+    {
+      code: `
+class Logger {}
+class Service {
+  constructor(private readonly logger: Logger = new Logger()) {}
+}
+      `,
+      errors: [
+        {
+          column: 38,
+          endColumn: 46,
+          endLine: 4,
+          line: 4,
+          messageId: 'unnecessaryDefaultValueTypeAnnotation',
+        },
+      ],
+      output: `
+class Logger {}
+class Service {
+  constructor(private readonly logger = new Logger()) {}
+}
+      `,
+    },
+    {
+      code: `
+declare function getLimit(): number;
+const runner = {
+  run(limit: number = getLimit()) {},
+};
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 20,
+          endLine: 4,
+          line: 4,
+          messageId: 'unnecessaryDefaultValueTypeAnnotation',
+        },
+      ],
+      output: `
+declare function getLimit(): number;
+const runner = {
+  run(limit = getLimit()) {},
+};
+      `,
+    },
+    {
+      code: `
+declare function getLimit(): number;
+const runner = {
+  run: (limit: number = getLimit()) => {},
+};
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 22,
+          endLine: 4,
+          line: 4,
+          messageId: 'unnecessaryDefaultValueTypeAnnotation',
+        },
+      ],
+      output: `
+declare function getLimit(): number;
+const runner = {
+  run: (limit = getLimit()) => {},
+};
+      `,
+    },
+    {
+      code: `
+function pick<T>(first: T, second: T = first) {
+  return second;
+}
+      `,
+      errors: [
+        {
+          column: 34,
+          endColumn: 37,
+          endLine: 2,
+          line: 2,
+          messageId: 'unnecessaryDefaultValueTypeAnnotation',
+        },
+      ],
+      output: `
+function pick<T>(first: T, second = first) {
+  return second;
+}
+      `,
+    },
+    {
+      code: `
+interface Options {
+  mode?: 'a' | 'b';
+}
+declare const defaults: Options;
+function run({ mode = 'a' }: Options = defaults) {
+  return mode;
+}
+      `,
+      errors: [
+        {
+          column: 28,
+          endColumn: 37,
+          endLine: 6,
+          line: 6,
+          messageId: 'unnecessaryDefaultValueTypeAnnotation',
+        },
+      ],
+      output: `
+interface Options {
+  mode?: 'a' | 'b';
+}
+declare const defaults: Options;
+function run({ mode = 'a' } = defaults) {
+  return mode;
+}
+      `,
+    },
+    {
+      code: `
+function run(value: number = load()): number {
+  return value;
+}
+function load(): number {
+  return run();
+}
+      `,
+      errors: [
+        {
+          column: 19,
+          endColumn: 27,
+          endLine: 2,
+          line: 2,
+          messageId: 'unnecessaryDefaultValueTypeAnnotation',
+        },
+      ],
+      output: `
+function run(value = load()): number {
+  return value;
+}
+function load(): number {
+  return run();
+}
+      `,
+    },
+    {
+      code: `
+interface Api {
+  process: { exit(): never };
+}
+declare const defaultApi: Api;
+declare const other: { local: Api };
+class Service {
+  constructor(private api: Api = defaultApi) {}
+  read() {
+    other.local.process.exit();
+  }
+}
+      `,
+      errors: [
+        {
+          column: 26,
+          endColumn: 31,
+          endLine: 8,
+          line: 8,
+          messageId: 'unnecessaryDefaultValueTypeAnnotation',
+        },
+      ],
+      output: `
+interface Api {
+  process: { exit(): never };
+}
+declare const defaultApi: Api;
+declare const other: { local: Api };
+class Service {
+  constructor(private api = defaultApi) {}
+  read() {
+    other.local.process.exit();
+  }
+}
+      `,
+    },
+    {
+      code: `
+interface Api {
+  process: { exit(): never };
+}
+declare const defaultApi: Api;
+declare const other: { api: Api };
+function run(api: Api = defaultApi) {
+  other.api.process.exit();
+}
+      `,
+      errors: [
+        {
+          column: 17,
+          endColumn: 22,
+          endLine: 7,
+          line: 7,
+          messageId: 'unnecessaryDefaultValueTypeAnnotation',
+        },
+      ],
+      output: `
+interface Api {
+  process: { exit(): never };
+}
+declare const defaultApi: Api;
+declare const other: { api: Api };
+function run(api = defaultApi) {
+  other.api.process.exit();
+}
+      `,
+    },
+    {
+      code: `
+declare function getLimit(): number;
+export function run() {
+  function inner(limit: number = getLimit()) {}
+}
+      `,
+      dependencyConstraints: { typescript: '5.5' },
+      errors: [
+        {
+          column: 23,
+          endColumn: 31,
+          endLine: 4,
+          line: 4,
+          messageId: 'unnecessaryDefaultValueTypeAnnotation',
+        },
+      ],
+      languageOptions: {
+        parserOptions: {
+          project: './tsconfig.json',
+          projectService: false,
+          tsconfigRootDir: path.join(
+            getFixturesRootDir(),
+            'isolatedDeclarations',
+          ),
+        },
+      },
+      output: `
+declare function getLimit(): number;
+export function run() {
+  function inner(limit = getLimit()) {}
+}
+      `,
+    },
+    {
+      code: `
+declare function decorate(...args: unknown[]): void;
+class Logger {}
+class Service {
+  constructor(private logger: Logger = new Logger()) {}
+  @decorate
+  log() {}
+}
+      `,
+      errors: [
+        {
+          column: 29,
+          endColumn: 37,
+          endLine: 5,
+          line: 5,
+          messageId: 'unnecessaryDefaultValueTypeAnnotation',
+        },
+      ],
+      languageOptions: {
+        parserOptions: {
+          project: './tsconfig.json',
+          projectService: false,
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'withmeta'),
+        },
+      },
+      output: `
+declare function decorate(...args: unknown[]): void;
+class Logger {}
+class Service {
+  constructor(private logger = new Logger()) {}
+  @decorate
+  log() {}
+}
+      `,
+    },
+    {
+      code: `
+declare function decorate(...args: unknown[]): void;
+class Logger {}
+@decorate
+class Service {
+  constructor(private logger: Logger = new Logger()) {}
+}
+      `,
+      errors: [
+        {
+          column: 29,
+          endColumn: 37,
+          endLine: 6,
+          line: 6,
+          messageId: 'unnecessaryDefaultValueTypeAnnotation',
+        },
+      ],
+      output: `
+declare function decorate(...args: unknown[]): void;
+class Logger {}
+@decorate
+class Service {
+  constructor(private logger = new Logger()) {}
+}
+      `,
+    },
+    {
+      code: `
+interface Options {
+  mode?: 'a' | 'b';
+  size?: number;
+}
+declare const options: Options;
+const { mode = 'a', size = 1 }: Options = options;
+      `,
+      errors: [
+        {
+          column: 31,
+          endColumn: 40,
+          endLine: 7,
+          line: 7,
+          messageId: 'unnecessaryTypeAnnotation',
+        },
+      ],
+      output: `
+interface Options {
+  mode?: 'a' | 'b';
+  size?: number;
+}
+declare const options: Options;
+const { mode = 'a', size = 1 } = options;
+      `,
+    },
+    {
+      code: `
+interface Style {
+  size: number;
+}
+interface Options {
+  style?: Style;
+}
+declare const fallback: Style;
+declare const options: Options;
+const { style = fallback }: Options = options;
+      `,
+      errors: [
+        {
+          column: 27,
+          endColumn: 36,
+          endLine: 10,
+          line: 10,
+          messageId: 'unnecessaryTypeAnnotation',
+        },
+      ],
+      output: `
+interface Style {
+  size: number;
+}
+interface Options {
+  style?: Style;
+}
+declare const fallback: Style;
+declare const options: Options;
+const { style = fallback } = options;
+      `,
+    },
+    {
+      code: `
+interface User {
+  name: string;
+}
+interface Options {
+  tags?: string[];
+  user?: User | null;
+}
+declare function render(callback: (options: Options) => void): void;
+render(({ tags = [], user = null }: Options) => {});
+      `,
+      errors: [
+        {
+          column: 35,
+          endColumn: 44,
+          endLine: 10,
+          line: 10,
+          messageId: 'unnecessaryParameterTypeAnnotation',
+        },
+      ],
+      output: `
+interface User {
+  name: string;
+}
+interface Options {
+  tags?: string[];
+  user?: User | null;
+}
+declare function render(callback: (options: Options) => void): void;
+render(({ tags = [], user = null }) => {});
+      `,
+    },
+    {
+      code: `
+interface Options {
+  other?: any;
+  size?: number;
+  value?: unknown;
+}
+declare const options: Options;
+declare function fail(): never;
+const { other = 1, size = fail(), value = 1 }: Options = options;
+      `,
+      errors: [
+        {
+          column: 46,
+          endColumn: 55,
+          endLine: 9,
+          line: 9,
+          messageId: 'unnecessaryTypeAnnotation',
+        },
+      ],
+      output: `
+interface Options {
+  other?: any;
+  size?: number;
+  value?: unknown;
+}
+declare const options: Options;
+declare function fail(): never;
+const { other = 1, size = fail(), value = 1 } = options;
+      `,
+    },
+    {
+      code: `
+declare function getLimit(): number;
+function Table() {}
+Table.getWidth = (columns: number = getLimit()) => columns;
+      `,
+      errors: [
+        {
+          column: 26,
+          endColumn: 34,
+          endLine: 4,
+          line: 4,
+          messageId: 'unnecessaryDefaultValueTypeAnnotation',
+        },
+      ],
+      output: `
+declare function getLimit(): number;
+function Table() {}
+Table.getWidth = (columns = getLimit()) => columns;
+      `,
+    },
+    {
+      code: `
+const value: number = ((): number => 1)();
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 20,
+          endLine: 2,
+          line: 2,
+          messageId: 'unnecessaryTypeAnnotation',
+        },
+      ],
+      output: `
+const value = ((): number => 1)();
+      `,
+    },
+    {
+      code: `
+declare function each(callback: <T extends string>(item: T) => void): void;
+declare const text: string;
+each(item => {
+  const value: string = text;
+});
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 22,
+          endLine: 5,
+          line: 5,
+          messageId: 'unnecessaryTypeAnnotation',
+        },
+      ],
+      output: `
+declare function each(callback: <T extends string>(item: T) => void): void;
+declare const text: string;
+each(item => {
+  const value = text;
+});
       `,
     },
   ],
