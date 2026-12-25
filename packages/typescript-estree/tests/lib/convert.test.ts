@@ -544,4 +544,71 @@ describe('convert', () => {
       expect(templateElement.value.cooked).toBe(`\\uXXXX`);
     });
   });
+
+  describe('decorated exported class ranges', () => {
+    it('should include leading decorators in ExportNamedDeclaration and ClassDeclaration ranges', () => {
+      const code = `@foo({\n  name: 1,\n})\nexport class Foo {}`;
+      const program = new Converter(convertCode(code)).convertProgram();
+      const exportNode = program.body[0];
+
+      expect(exportNode.type).toBe(AST_NODE_TYPES.ExportNamedDeclaration);
+      if (exportNode.type !== AST_NODE_TYPES.ExportNamedDeclaration) {
+        throw new Error('Expected ExportNamedDeclaration');
+      }
+      expect(exportNode.declaration?.type).toBe(
+        AST_NODE_TYPES.ClassDeclaration,
+      );
+      if (exportNode.declaration?.type !== AST_NODE_TYPES.ClassDeclaration) {
+        throw new Error('Expected ClassDeclaration');
+      }
+
+      const decoratorStart = exportNode.declaration.decorators[0].range[0];
+      expect(exportNode.range[0]).toBe(decoratorStart);
+      expect(exportNode.loc.start.line).toBe(1);
+      expect(exportNode.declaration.range[0]).toBe(decoratorStart);
+      expect(exportNode.declaration.loc.start.line).toBe(1);
+    });
+
+    it('should include leading decorators in ExportDefaultDeclaration and ClassDeclaration ranges', () => {
+      const code = `@foo()\nexport default class Foo {}`;
+      const program = new Converter(convertCode(code)).convertProgram();
+      const exportNode = program.body[0];
+
+      expect(exportNode.type).toBe(AST_NODE_TYPES.ExportDefaultDeclaration);
+      if (exportNode.type !== AST_NODE_TYPES.ExportDefaultDeclaration) {
+        throw new Error('Expected ExportDefaultDeclaration');
+      }
+      expect(exportNode.declaration.type).toBe(AST_NODE_TYPES.ClassDeclaration);
+      if (exportNode.declaration.type !== AST_NODE_TYPES.ClassDeclaration) {
+        throw new Error('Expected ClassDeclaration');
+      }
+
+      const decoratorStart = exportNode.declaration.decorators[0].range[0];
+      expect(exportNode.range[0]).toBe(decoratorStart);
+      expect(exportNode.loc.start.line).toBe(1);
+      expect(exportNode.declaration.range[0]).toBe(decoratorStart);
+      expect(exportNode.declaration.loc.start.line).toBe(1);
+    });
+
+    it('should keep export range starting at export keyword when decorator follows export', () => {
+      const code = `export\n@foo()\nclass Foo {}`;
+      const program = new Converter(convertCode(code)).convertProgram();
+      const exportNode = program.body[0];
+
+      expect(exportNode.type).toBe(AST_NODE_TYPES.ExportNamedDeclaration);
+      if (exportNode.type !== AST_NODE_TYPES.ExportNamedDeclaration) {
+        throw new Error('Expected ExportNamedDeclaration');
+      }
+      expect(exportNode.declaration?.type).toBe(
+        AST_NODE_TYPES.ClassDeclaration,
+      );
+      if (exportNode.declaration?.type !== AST_NODE_TYPES.ClassDeclaration) {
+        throw new Error('Expected ClassDeclaration');
+      }
+
+      const decoratorStart = exportNode.declaration.decorators[0].range[0];
+      expect(exportNode.range[0]).toBe(0);
+      expect(exportNode.declaration.range[0]).toBe(decoratorStart);
+    });
+  });
 });

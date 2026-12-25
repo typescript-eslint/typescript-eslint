@@ -3072,13 +3072,26 @@ export class Converter {
         ? findNextToken(nextModifier, this.ast, this.ast)
         : findNextToken(exportKeyword, this.ast, this.ast);
 
-      result.range[0] = varToken!.getStart(this.ast);
+      const firstDecoratorStart =
+        'decorators' in result && result.decorators.length > 0
+          ? result.decorators[0].range[0]
+          : undefined;
+      const declarationStart = varToken!.getStart(this.ast);
+      result.range[0] =
+        firstDecoratorStart !== undefined
+          ? Math.min(firstDecoratorStart, declarationStart)
+          : declarationStart;
       result.loc = getLocFor(result.range, this.ast);
+
+      const exportStart =
+        firstDecoratorStart !== undefined
+          ? Math.min(firstDecoratorStart, exportKeyword.getStart(this.ast))
+          : exportKeyword.getStart(this.ast);
 
       if (declarationIsDefault) {
         return this.createNode<TSESTree.ExportDefaultDeclaration>(node, {
           type: AST_NODE_TYPES.ExportDefaultDeclaration,
-          range: [exportKeyword.getStart(this.ast), result.range[1]],
+          range: [exportStart, result.range[1]],
           declaration: result as TSESTree.DefaultExportDeclarations,
           exportKind: 'value',
         });
@@ -3093,7 +3106,7 @@ export class Converter {
         this.#withDeprecatedAliasGetter(
           {
             type: AST_NODE_TYPES.ExportNamedDeclaration,
-            range: [exportKeyword.getStart(this.ast), result.range[1]],
+            range: [exportStart, result.range[1]],
             attributes: [],
             declaration: result,
             exportKind: isType || isDeclare ? 'type' : 'value',
