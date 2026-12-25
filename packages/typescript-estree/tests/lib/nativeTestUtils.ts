@@ -1,9 +1,14 @@
 import type { TSESTree } from '@typescript-eslint/types';
+import type { API, Checker, Type } from '@typescript/native/sync';
 import type * as ts from 'typescript';
 
 import path from 'node:path';
 
-import type { ParserServicesWithTypeInformation } from '../../src/index.js';
+import type {
+  EXPERIMENTAL_ParserServicesWithNativeTypeInformation,
+  ParserServicesWithTypeInformation,
+} from '../../src/index.js';
+import type { NativeModules } from '../../src/native/nativeModules.js';
 
 import { clearCaches, parseAndGenerateServices } from '../../src/index.js';
 import { toCompilerPath } from '../../src/native/createNativeProjectService.js';
@@ -26,14 +31,38 @@ export function isolateNativeBackend(): void {
   afterEach(clearCaches);
 }
 
-export interface NativeQueryContext {
+export interface NativeQueryContext<
+  Services extends ParserServicesWithTypeInformation =
+    ParserServicesWithTypeInformation,
+> {
   ast: TSESTree.Program;
   checker: ts.TypeChecker;
   program: ts.Program;
-  services: ParserServicesWithTypeInformation;
+  services: Services;
   sourceFile: ts.SourceFile;
   tsNode: (node: TSESTree.Node) => ts.Node;
 }
+
+export interface NativeServices extends EXPERIMENTAL_ParserServicesWithNativeTypeInformation {
+  native: {
+    api: API;
+    checker: Checker;
+    getTypesAtLocations: (nodes: readonly TSESTree.Node[]) => Type[];
+    modules: NativeModules;
+  };
+}
+
+export function parseOnBackend(
+  code: string,
+  native: true,
+  filePath?: string,
+): NativeQueryContext<NativeServices>;
+
+export function parseOnBackend(
+  code: string,
+  native: boolean,
+  filePath?: string,
+): NativeQueryContext;
 
 export function parseOnBackend(
   code: string,

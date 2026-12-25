@@ -760,7 +760,11 @@ export default defineConfig(
   },
   {
     name: 'typescript-estree/native-backend-imports',
-    files: ['packages/typescript-estree/src/**/*.ts'],
+    files: [
+      'packages/eslint-plugin/src/**/*.ts',
+      'packages/typescript-estree/src/**/*.ts',
+      'packages/utils/src/**/*.ts',
+    ],
     ignores: ['packages/typescript-estree/src/native/backends/**/*.ts'],
     rules: {
       '@typescript-eslint/no-restricted-imports': [

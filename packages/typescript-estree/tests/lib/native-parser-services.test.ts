@@ -1,5 +1,6 @@
 import type { TSESTree } from '@typescript-eslint/types';
 
+import fs from 'node:fs';
 import v8 from 'node:v8';
 import vm from 'node:vm';
 import * as ts from 'typescript';
@@ -323,6 +324,31 @@ describe('native parser services', () => {
     expect(services.tsNodeToESTreeNodeMap.get(tsNode)).toBe(estreeNode);
   });
 
+  it('gets any for a node without a TypeScript node', () => {
+    const { ast, services } = parse('declare const value: string;');
+    const declaration = ast.body[0] as TSESTree.VariableDeclaration;
+    const typeAnnotation = declaration.declarations[0].id.typeAnnotation!;
+
+    const [type] = services.native.getTypesAtLocations([typeAnnotation]);
+
+    expect(type).toBe(services.native.checker.getAnyType());
+  });
+
+  it('counts prefetched types used through getTypeAtLocation', () => {
+    // Each file prefetches the rest once rules asked for 10% of its types.
+    expect(countTypeIPCCalls('fiftyTypes.ts')).toBe(5);
+    expect(countTypeIPCCalls('hundredTypes.ts')).toBe(10);
+  });
+
+  it('keeps prefetching after a file used none of its prefetched types', () => {
+    // Gets 5 of its 50 types, which prefetches the other 45, then never uses
+    // them. That raises the prefetch bar for the next file to 20%.
+    expect(countTypeIPCCalls('fiftyTypes.ts', 5)).toBe(5);
+
+    // Prefetches the rest once rules asked for 20% of its types.
+    expect(countTypeIPCCalls('hundredTypes.ts')).toBe(20);
+  });
+
   it('locates diagnostics in the source file they came from', () => {
     const { ast, services } = parse('function test(...values,) {}');
     const sourceFile = services.esTreeNodeToTSNodeMap
@@ -400,3 +426,37 @@ describe('native parser services', () => {
     },
   );
 });
+
+function countTypeIPCCalls(fileName: string, typesToGet = Infinity) {
+  const filePath = nativePath(nativeFixtures, 'prefetch', fileName);
+
+  const { ast, services } = parseOnBackend(
+    fs.readFileSync(filePath, 'utf8'),
+    true,
+    filePath,
+  );
+
+  const { checker } = services.native;
+
+  // `getTypeAtLocation` is a lazy getter, reading it so it'll be available for `vi.spyOn`.
+  const { getTypeAtLocation: _ } = checker;
+
+  const getTypeAtLocation = vi.spyOn(checker, 'getTypeAtLocation');
+
+  const statements = ast.body.slice(
+    0,
+    typesToGet,
+  ) as TSESTree.ExportNamedDeclaration[];
+
+  for (const statement of statements) {
+    const declaration = statement.declaration as TSESTree.VariableDeclaration;
+
+    services.getTypeAtLocation(declaration.declarations[0].id);
+  }
+
+  const calls = getTypeAtLocation.mock.calls.length;
+
+  getTypeAtLocation.mockRestore();
+
+  return calls;
+}
