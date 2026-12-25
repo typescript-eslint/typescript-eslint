@@ -8,6 +8,7 @@ import {
   nativePath,
   onBothBackends,
   parseOnBackend,
+  withTemporaryProject,
 } from './nativeTestUtils';
 
 isolateNativeBackend();
@@ -22,25 +23,21 @@ function getParseDiagnosticCodes(sourceFile: ts.SourceFile): number[] {
 
 describe('native parse diagnostics', () => {
   it('stay with their file after a file of another project is parsed', () => {
-    const invalidPath = nativePath(nativeFixtures, 'invalid.ts');
-    fs.writeFileSync(invalidPath, 'const = 1;');
-    try {
-      const { program } = parseOnBackend('export {};', true);
+    withTemporaryProject(directory => {
+      const invalidPath = nativePath(directory, 'invalid.ts');
+      const validPath = nativePath(directory, 'valid.ts');
+      fs.writeFileSync(invalidPath, 'const = 1;');
+      fs.writeFileSync(validPath, 'export {};');
+      const { program } = parseOnBackend('export {};', true, validPath);
       const invalid = program.getSourceFile(invalidPath)!;
       const syntacticCodes = program
         .getSyntacticDiagnostics(invalid)
         .map(({ code }) => code);
-      parseOnBackend(
-        'export {};',
-        true,
-        nativePath(nativeFixtures, 'second/file.ts'),
-      );
+      parseOnBackend('export {};', true);
 
       expect(syntacticCodes).not.toEqual([]);
       expect(getParseDiagnosticCodes(invalid)).toEqual(syntacticCodes);
-    } finally {
-      fs.rmSync(invalidPath);
-    }
+    });
   });
 
   it.each([
