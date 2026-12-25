@@ -27,17 +27,19 @@ export function clearGlobCache(): void {
   RESOLUTION_CACHE?.clear();
 }
 
+export interface ResolveProjectListOptions {
+  cacheLifetime?: TSESTreeOptions['cacheLifetime'];
+  project: string[] | null;
+  projectFolderIgnoreList: TSESTreeOptions['projectFolderIgnoreList'];
+  singleRun: boolean;
+  tsconfigRootDir: string;
+}
+
 /**
  * Normalizes, sanitizes, resolves and filters the provided project paths
  */
 export function resolveProjectList(
-  options: Readonly<{
-    cacheLifetime?: TSESTreeOptions['cacheLifetime'];
-    project: string[] | null;
-    projectFolderIgnoreList: TSESTreeOptions['projectFolderIgnoreList'];
-    singleRun: boolean;
-    tsconfigRootDir: string;
-  }>,
+  options: Readonly<ResolveProjectListOptions>,
 ): ReadonlyMap<CanonicalPath, string> {
   const sanitizedProjects: string[] = [];
 

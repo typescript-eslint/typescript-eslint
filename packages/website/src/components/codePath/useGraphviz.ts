@@ -3,11 +3,13 @@ import type React from 'react';
 
 import { useEffect, useRef, useState } from 'react';
 
-// Renders Graphviz DOT into the returned ref's element
-export function useGraphviz(dot: string | undefined): {
+export interface GraphvizResult {
   error: Error | undefined;
   ref: React.RefObject<HTMLDivElement>;
-} {
+}
+
+// Renders Graphviz DOT into the returned ref's element
+export function useGraphviz(dot: string | undefined): GraphvizResult {
   const [error, setError] = useState<Error>();
   const ref = useRef<HTMLDivElement>(null);
 
