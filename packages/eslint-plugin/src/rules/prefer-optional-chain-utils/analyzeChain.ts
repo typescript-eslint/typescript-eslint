@@ -26,6 +26,7 @@ import {
   isClosingParenToken,
   isOpeningParenToken,
   isTypeFlagSet,
+  needsPrecedingSemicolon,
   nullThrows,
   NullThrowsReasons,
   OperatorPrecedence,
@@ -401,6 +402,34 @@ function getReportRange(
   return [leftMost.range[0], rightMost.range[1]];
 }
 
+/**
+ * Gets the code to replace an `if` statement with, given the code for its chain.
+ * Comments inside `chainRanges` are already in that code. Any others go before it.
+ */
+function getIfStatementReplacement(
+  sourceCode: SourceCode,
+  node: TSESTree.IfStatement,
+  chainCode: string,
+  chainRanges: TSESTree.Range[],
+): string {
+  const comments = sourceCode
+    .getCommentsInside(node)
+    .filter(
+      comment =>
+        !chainRanges.some(
+          ([start, end]) =>
+            start <= comment.range[0] && comment.range[1] <= end,
+        ),
+    )
+    .map(comment => sourceCode.getText(comment));
+  const semicolon =
+    chainCode.startsWith('(') && needsPrecedingSemicolon(sourceCode, node)
+      ? ';'
+      : '';
+
+  return [...comments, `${semicolon}${chainCode};`].join('\n');
+}
+
 function getReportDescriptor(
   sourceCode: SourceCode,
   parserServices: ParserServicesWithTypeInformation,
@@ -462,76 +491,11 @@ function getReportDescriptor(
     //        broken code.
   }
 
-  // In its most naive form we could just slap `?.` for every single part of the
-  // chain. However this would be undesirable because it'd create unnecessary
-  // conditions in the user's code where there were none before - and it would
-  // cause errors with rules like our `no-unnecessary-condition`.
-  //
-  // Instead we want to include the minimum number of `?.` required to correctly
-  // unify the code into a single chain. Naively you might think that we can
-  // just take the final operand add `?.` after the locations from the previous
-  // operands - however this won't be correct either because earlier operands
-  // can include a necessary `?.` that's not needed or included in a later
-  // operand.
-  //
-  // So instead what we need to do is to start at the first operand and
-  // iteratively diff it against the next operand, and add the difference to the
-  // first operand.
-  //
-  // eg
-  // `foo && foo.bar && foo.bar.baz?.bam && foo.bar.baz.bam()`
-  // 1) `foo`
-  // 2) diff(`foo`, `foo.bar`) = `.bar`
-  // 3) result = `foo?.bar`
-  // 4) diff(`foo.bar`, `foo.bar.baz?.bam`) = `.baz?.bam`
-  // 5) result = `foo?.bar?.baz?.bam`
-  // 6) diff(`foo.bar.baz?.bam`, `foo.bar.baz.bam()`) = `()`
-  // 7) result = `foo?.bar?.baz?.bam?.()`
-
-  const parts = [];
-  for (const current of chain) {
-    const nextOperand = flattenChainExpression(
-      sourceCode,
-      current.comparedName,
-    );
-    const diff = nextOperand.slice(parts.length);
-    if (diff.length > 0) {
-      if (parts.length > 0) {
-        // we need to make the first operand of the diff optional so it matches the
-        // logic before merging
-        // foo.bar && foo.bar.baz
-        // diff = .baz
-        // result = foo.bar?.baz
-        diff[0].optional = true;
-      }
-      parts.push(...diff);
-    }
-  }
-
-  let newCode = parts
-    .map(part => {
-      let str = '';
-      if (part.optional) {
-        str += '?.';
-      } else {
-        if (part.nonNull) {
-          str += '!';
-        }
-        if (part.requiresDot) {
-          str += '.';
-        }
-      }
-      if (
-        part.precedence !== OperatorPrecedence.Invalid &&
-        part.precedence < OperatorPrecedence.Member
-      ) {
-        str += `(${part.text})`;
-      } else {
-        str += part.text;
-      }
-      return str;
-    })
-    .join('');
+  const optionalChain = getOptionalChain(
+    sourceCode,
+    chain.map(operand => operand.comparedName),
+  );
+  let newCode = optionalChain.text;
 
   if (lastOperand.node.type === AST_NODE_TYPES.BinaryExpression) {
     // retain the ending comparison for cases like
@@ -565,9 +529,24 @@ function getReportDescriptor(
     newCode = `!${newCode}`;
   }
 
-  const reportRange = getReportRange(chain, node.range, sourceCode);
+  const reportRange =
+    node.type === AST_NODE_TYPES.IfStatement
+      ? node.range
+      : getReportRange(chain, node.range, sourceCode);
 
   const fix: ReportFixFunction = fixer => {
+    if (node.type === AST_NODE_TYPES.IfStatement) {
+      return fixer.replaceText(
+        node,
+        getIfStatementReplacement(
+          sourceCode,
+          node,
+          newCode,
+          optionalChain.ranges,
+        ),
+      );
+    }
+
     const isReplaced = (token: TSESTree.Token) =>
       token.range[0] >= reportRange[0] && token.range[1] <= reportRange[1];
 
@@ -614,97 +593,191 @@ function getReportDescriptor(
       },
     }),
   };
+}
 
-  interface FlattenedChain {
-    nonNull: boolean;
-    optional: boolean;
-    precedence: OperatorPrecedence;
-    requiresDot: boolean;
-    text: string;
-  }
-  function flattenChainExpression(
-    sourceCode: SourceCode,
-    node: TSESTree.Node,
-  ): FlattenedChain[] {
-    switch (node.type) {
-      case AST_NODE_TYPES.ChainExpression:
-        return flattenChainExpression(sourceCode, node.expression);
+/**
+ * Merges nodes that each extend the previous one into a single optional chain,
+ * e.g. `foo` and `foo.bar` into `foo?.bar`.
+ */
+export function getOptionalChain(
+  sourceCode: SourceCode,
+  nodes: readonly TSESTree.Node[],
+): OptionalChain {
+  // In its most naive form we could just slap `?.` for every single part of the
+  // chain. However this would be undesirable because it'd create unnecessary
+  // conditions in the user's code where there were none before - and it would
+  // cause errors with rules like our `no-unnecessary-condition`.
+  //
+  // Instead we want to include the minimum number of `?.` required to correctly
+  // unify the code into a single chain. Naively you might think that we can
+  // just take the final operand add `?.` after the locations from the previous
+  // operands - however this won't be correct either because earlier operands
+  // can include a necessary `?.` that's not needed or included in a later
+  // operand.
+  //
+  // So instead what we need to do is to start at the first operand and
+  // iteratively diff it against the next operand, and add the difference to the
+  // first operand.
+  //
+  // eg
+  // `foo && foo.bar && foo.bar.baz?.bam && foo.bar.baz.bam()`
+  // 1) `foo`
+  // 2) diff(`foo`, `foo.bar`) = `.bar`
+  // 3) result = `foo?.bar`
+  // 4) diff(`foo.bar`, `foo.bar.baz?.bam`) = `.baz?.bam`
+  // 5) result = `foo?.bar?.baz?.bam`
+  // 6) diff(`foo.bar.baz?.bam`, `foo.bar.baz.bam()`) = `()`
+  // 7) result = `foo?.bar?.baz?.bam?.()`
 
-      case AST_NODE_TYPES.CallExpression: {
-        const argumentsText = (() => {
-          const closingParenToken = nullThrows(
-            sourceCode.getLastToken(node),
-            NullThrowsReasons.MissingToken('closing parenthesis', node.type),
-          );
-          const openingParenToken = nullThrows(
-            sourceCode.getFirstTokenBetween(
-              node.typeArguments ?? node.callee,
-              closingParenToken,
-              isOpeningParenToken,
-            ),
-            NullThrowsReasons.MissingToken('opening parenthesis', node.type),
-          );
-          return sourceCode.text.substring(
-            openingParenToken.range[0],
-            closingParenToken.range[1],
-          );
-        })();
-
-        const typeArgumentsText = (() => {
-          if (node.typeArguments == null) {
-            return '';
-          }
-
-          return sourceCode.getText(node.typeArguments);
-        })();
-
-        return [
-          ...flattenChainExpression(sourceCode, node.callee),
-          {
-            nonNull: false,
-            optional: node.optional,
-            // no precedence for this
-            precedence: OperatorPrecedence.Invalid,
-            requiresDot: false,
-            text: typeArgumentsText + argumentsText,
-          },
-        ];
+  const parts: FlattenedChain[] = [];
+  for (const node of nodes) {
+    const nextOperand = flattenChainExpression(sourceCode, node);
+    const diff = nextOperand.slice(parts.length);
+    if (diff.length > 0) {
+      if (parts.length > 0) {
+        // we need to make the first operand of the diff optional so it matches the
+        // logic before merging
+        // foo.bar && foo.bar.baz
+        // diff = .baz
+        // result = foo.bar?.baz
+        diff[0].optional = true;
       }
-
-      case AST_NODE_TYPES.MemberExpression: {
-        const propertyText = sourceCode.getText(node.property);
-        return [
-          ...flattenChainExpression(sourceCode, node.object),
-          {
-            nonNull: node.object.type === AST_NODE_TYPES.TSNonNullExpression,
-            optional: node.optional,
-            precedence: node.computed
-              ? // computed is already wrapped in [] so no need to wrap in () as well
-                OperatorPrecedence.Invalid
-              : getOperatorPrecedenceForNode(node.property),
-            requiresDot: !node.computed,
-            text: node.computed ? `[${propertyText}]` : propertyText,
-          },
-        ];
-      }
-
-      case AST_NODE_TYPES.TSNonNullExpression:
-        return flattenChainExpression(sourceCode, node.expression);
-
-      default:
-        return [
-          {
-            nonNull: false,
-            optional: false,
-            precedence: getOperatorPrecedenceForNode(node),
-            requiresDot: false,
-            text: sourceCode.getText(node),
-          },
-        ];
+      parts.push(...diff);
     }
+  }
+
+  const text = parts
+    .map(part => {
+      let str = '';
+      if (part.optional) {
+        str += '?.';
+      } else {
+        if (part.nonNull) {
+          str += '!';
+        }
+        if (part.requiresDot) {
+          str += '.';
+        }
+      }
+      if (
+        part.precedence !== OperatorPrecedence.Invalid &&
+        part.precedence < OperatorPrecedence.Member
+      ) {
+        str += `(${part.text})`;
+      } else {
+        str += part.text;
+      }
+      return str;
+    })
+    .join('');
+
+  return { ranges: parts.flatMap(part => part.ranges), text };
+}
+
+export interface OptionalChain {
+  /** The ranges of source code that `text` was copied from. */
+  ranges: TSESTree.Range[];
+  text: string;
+}
+
+interface FlattenedChain {
+  nonNull: boolean;
+  optional: boolean;
+  precedence: OperatorPrecedence;
+  /** The ranges of source code that `text` was copied from. */
+  ranges: TSESTree.Range[];
+  requiresDot: boolean;
+  text: string;
+}
+
+function flattenChainExpression(
+  sourceCode: SourceCode,
+  node: TSESTree.Node,
+): FlattenedChain[] {
+  switch (node.type) {
+    case AST_NODE_TYPES.ChainExpression:
+      return flattenChainExpression(sourceCode, node.expression);
+
+    case AST_NODE_TYPES.CallExpression: {
+      const argumentsRange = ((): TSESTree.Range => {
+        const closingParenToken = nullThrows(
+          sourceCode.getLastToken(node),
+          NullThrowsReasons.MissingToken('closing parenthesis', node.type),
+        );
+        const openingParenToken = nullThrows(
+          sourceCode.getFirstTokenBetween(
+            node.typeArguments ?? node.callee,
+            closingParenToken,
+            isOpeningParenToken,
+          ),
+          NullThrowsReasons.MissingToken('opening parenthesis', node.type),
+        );
+        return [openingParenToken.range[0], closingParenToken.range[1]];
+      })();
+      const argumentsText = sourceCode.text.slice(...argumentsRange);
+
+      const typeArgumentsText = (() => {
+        if (node.typeArguments == null) {
+          return '';
+        }
+
+        return sourceCode.getText(node.typeArguments);
+      })();
+
+      return [
+        ...flattenChainExpression(sourceCode, node.callee),
+        {
+          nonNull: node.callee.type === AST_NODE_TYPES.TSNonNullExpression,
+          optional: node.optional,
+          // no precedence for this
+          precedence: OperatorPrecedence.Invalid,
+          ranges: node.typeArguments
+            ? [node.typeArguments.range, argumentsRange]
+            : [argumentsRange],
+          requiresDot: false,
+          text: typeArgumentsText + argumentsText,
+        },
+      ];
+    }
+
+    case AST_NODE_TYPES.MemberExpression: {
+      const propertyText = sourceCode.getText(node.property);
+      return [
+        ...flattenChainExpression(sourceCode, node.object),
+        {
+          nonNull: node.object.type === AST_NODE_TYPES.TSNonNullExpression,
+          optional: node.optional,
+          precedence: node.computed
+            ? // computed is already wrapped in [] so no need to wrap in () as well
+              OperatorPrecedence.Invalid
+            : getOperatorPrecedenceForNode(node.property),
+          ranges: [node.property.range],
+          requiresDot: !node.computed,
+          text: node.computed ? `[${propertyText}]` : propertyText,
+        },
+      ];
+    }
+
+    case AST_NODE_TYPES.TSNonNullExpression:
+      return flattenChainExpression(sourceCode, node.expression);
+
+    default:
+      return [
+        {
+          nonNull: false,
+          optional: false,
+          precedence: getOperatorPrecedenceForNode(node),
+          ranges: [node.range],
+          requiresDot: false,
+          text: sourceCode.getText(node),
+        },
+      ];
   }
 }
 
+/**
+ * @returns Whether a chain was found.
+ */
 export function analyzeChain(
   context: RuleContext<
     PreferOptionalChainMessageIds,
@@ -716,14 +789,14 @@ export function analyzeChain(
   operator: TSESTree.LogicalExpression['operator'],
   chain: ValidOperand[],
   lastChainOperand?: LastChainOperand,
-): void {
+): boolean {
   // need at least 2 operands in a chain for it to be a chain
   if (
     chain.length + (lastChainOperand ? 1 : 0) <= 1 ||
     /* istanbul ignore next -- previous checks make this unreachable, but keep it for exhaustiveness check */
     operator === '??'
   ) {
-    return;
+    return false;
   }
 
   const analyzeOperand = (() => {
@@ -741,6 +814,7 @@ export function analyzeChain(
   let subChain: (readonly ValidOperand[])[] = [];
   let lastChain: LastChainOperandForReport | ValidOperand | undefined =
     undefined;
+  let foundChain = false;
 
   const maybeReportThenReset = (
     newChainSeed?: readonly [ValidOperand, ...ValidOperand[]],
@@ -762,8 +836,14 @@ export function analyzeChain(
         }
       }
     }
-    if (subChain.length + (lastChain ? 1 : 0) > 1) {
-      const subChainFlat = subChain.flat();
+    const subChainFlat = subChain.flat();
+    const isChain = subChain.length + (lastChain ? 1 : 0) > 1;
+    // an `if` can only be replaced if its whole test and body are one chain
+    const canReplaceNode =
+      node.type !== AST_NODE_TYPES.IfStatement ||
+      subChainFlat.length === chain.length;
+    if (isChain && canReplaceNode) {
+      foundChain = true;
       const maybeNullishNodes = lastChain
         ? subChainFlat.map(({ node }) => node)
         : subChainFlat.slice(0, -1).map(({ node }) => node);
@@ -885,4 +965,6 @@ export function analyzeChain(
   }
   // check the leftovers
   maybeReportThenReset();
+
+  return foundChain;
 }

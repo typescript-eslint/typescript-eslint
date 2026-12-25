@@ -4,7 +4,7 @@ import * as eslintUtils from '@eslint-community/eslint-utils';
 import type * as TSESLint from '../../ts-eslint';
 import type { TSESTree } from '../../ts-estree';
 
-interface ReferenceTracker {
+export interface ReferenceTracker {
   /**
    * Iterate the references that the given `traceMap` determined.
    * This method starts to search from `require()` expression.
@@ -35,31 +35,32 @@ interface ReferenceTracker {
     traceMap: ReferenceTracker.TraceMap<T>,
   ): IterableIterator<ReferenceTracker.FoundReference<T>>;
 }
-interface ReferenceTrackerStatic {
+export interface ReferenceTrackerOptions {
+  /**
+   * The name list of Global Object. Optional. Default is `["global", "globalThis", "self", "window"]`.
+   */
+  globalObjectNames?: readonly string[];
+  /**
+   * The mode which determines how the `tracker.iterateEsmReferences()` method scans CommonJS modules.
+   * If this is `"strict"`, the method binds CommonJS modules to the default export. Otherwise, the method binds
+   * CommonJS modules to both the default export and named exports. Optional. Default is `"strict"`.
+   */
+  mode?: 'legacy' | 'strict';
+}
+export interface ReferenceTrackerStatic {
   readonly CALL: typeof eslintUtils.ReferenceTracker.CALL;
   readonly CONSTRUCT: typeof eslintUtils.ReferenceTracker.CONSTRUCT;
   readonly ESM: typeof eslintUtils.ReferenceTracker.ESM;
 
   new (
     globalScope: TSESLint.Scope.Scope,
-    options?: {
-      /**
-       * The name list of Global Object. Optional. Default is `["global", "globalThis", "self", "window"]`.
-       */
-      globalObjectNames?: readonly string[];
-      /**
-       * The mode which determines how the `tracker.iterateEsmReferences()` method scans CommonJS modules.
-       * If this is `"strict"`, the method binds CommonJS modules to the default export. Otherwise, the method binds
-       * CommonJS modules to both the default export and named exports. Optional. Default is `"strict"`.
-       */
-      mode?: 'legacy' | 'strict';
-    },
+    options?: ReferenceTrackerOptions,
   ): ReferenceTracker;
 
   readonly READ: typeof eslintUtils.ReferenceTracker.READ;
 }
 
-namespace ReferenceTracker {
+export namespace ReferenceTracker {
   export type READ = ReferenceTrackerStatic['READ'];
   export type CALL = ReferenceTrackerStatic['CALL'];
   export type CONSTRUCT = ReferenceTrackerStatic['CONSTRUCT'];

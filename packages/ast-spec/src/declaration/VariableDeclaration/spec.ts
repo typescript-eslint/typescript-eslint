@@ -9,7 +9,7 @@ import type {
   VariableDeclaratorNoInit,
 } from '../../special/VariableDeclarator/spec';
 
-interface LetOrConstOrVarDeclarationBase extends BaseNode {
+export interface LetOrConstOrVarDeclarationBase extends BaseNode {
   type: AST_NODE_TYPES.VariableDeclaration;
   /**
    * The variables declared by this declaration.
@@ -87,7 +87,7 @@ export type LetOrConstOrVarDeclaration =
   | LetOrVarDeclaredDeclaration
   | LetOrVarNonDeclaredDeclaration;
 
-interface UsingDeclarationBase extends BaseNode {
+export interface UsingDeclarationBase extends BaseNode {
   type: AST_NODE_TYPES.VariableDeclaration;
   /**
    * This value will always be `false`
