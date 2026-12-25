@@ -2,6 +2,7 @@ import type {
   API,
   APIRequestGenerator,
   Checker as NativeChecker,
+  Project as NativeProject,
   Signature as NativeSignature,
   Symbol as NativeSymbol,
   SymbolFlags as NativeSymbolFlags,
@@ -13,10 +14,10 @@ import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
 import type { NativeNodeAdapter } from './nativeNodeAdapter';
-import type { NativeTypeAdapter } from './nativeTypeAdapter';
 
 import { getNativeModules } from './nativeModules';
 import { toNativeKind } from './nativeNodeAdapter';
+import { createNativeTypeAdapter } from './nativeTypeAdapter';
 import { throwOnUnsupportedMembers } from './throwOnUnsupportedMembers';
 
 const {
@@ -46,7 +47,7 @@ export interface NativeCheckerAdapterContext {
   api: API;
   checker: NativeChecker;
   nodeAdapter: NativeNodeAdapter;
-  typeAdapter: NativeTypeAdapter;
+  project: NativeProject;
 }
 
 const UNSUPPORTED_CHECKER_MEMBERS = new Set([
@@ -132,21 +133,8 @@ export function createNativeChecker({
   api,
   checker,
   nodeAdapter,
-  typeAdapter,
+  project,
 }: NativeCheckerAdapterContext): NativeCheckerAdapter {
-  const {
-    toSignature,
-    toSymbol,
-    toType,
-    unwrapSignature,
-    unwrapSymbol,
-    unwrapType,
-    wrapIndexInfo,
-    wrapSignature,
-    wrapSymbol,
-    wrapType,
-    wrapTypePredicate,
-  } = typeAdapter;
   const { unwrapNode } = nodeAdapter;
   const apparentTypesByKind = new Map<number, ts.Type>();
   const arrayTargets = new Map<number, boolean>();
@@ -691,12 +679,33 @@ export function createNativeChecker({
         : memoize(method as CheckerMethod, root);
   }
 
+  const checkerAdapter = throwOnUnsupportedMembers(
+    'TypeChecker',
+    UNSUPPORTED_CHECKER_MEMBERS,
+    memoized,
+  ) as unknown as ts.TypeChecker;
+
+  const {
+    toSignature,
+    toSymbol,
+    toType,
+    unwrapSignature,
+    unwrapSymbol,
+    unwrapType,
+    wrapIndexInfo,
+    wrapSignature,
+    wrapSymbol,
+    wrapType,
+    wrapTypePredicate,
+  } = createNativeTypeAdapter({
+    checker,
+    checkerAdapter,
+    nodeAdapter,
+    project,
+  });
+
   return {
-    checker: throwOnUnsupportedMembers(
-      'TypeChecker',
-      UNSUPPORTED_CHECKER_MEMBERS,
-      memoized,
-    ) as unknown as ts.TypeChecker,
+    checker: checkerAdapter,
     // Used by native rule implementations to get many types in one IPC call.
     // It shares the cache with `getTypeAtLocation`, so a type fetched by
     // either one is free for the other.

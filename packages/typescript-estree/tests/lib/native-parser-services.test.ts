@@ -8,6 +8,7 @@ import * as ts from 'typescript';
 import type { NativeQueryContext } from './nativeTestUtils';
 
 import { parseAndGenerateServices } from '../../src/index.js';
+import { getNativeProjectService } from '../../src/native/createNativeProjectService.js';
 import { nativeBackendName } from '../test-utils/nativeBackend.js';
 import {
   isolateNativeBackend,
@@ -156,6 +157,66 @@ describe('native parser services', () => {
         jsFilePath,
       );
 
+      expect(native).toEqual(classic);
+    });
+
+    it('looks up a base type once for all inherited tags', () => {
+      const code = `
+        interface Base {
+          /** @deprecated */
+          a(): void;
+          /** @deprecated */
+          b(): void;
+          /** @deprecated */
+          c(): void;
+        }
+
+        export interface Derived extends Base {
+          a(): void;
+          b(): void;
+          c(): void;
+          own(): void;
+        }
+      `;
+
+      const { ast, checker, tsNode } = parse(code);
+
+      const declaration = ast.body[1] as TSESTree.ExportNamedDeclaration;
+
+      const members = checker
+        .getTypeAtLocation(tsNode(declaration.declaration!))
+        .getProperties();
+
+      const getTypeAtLocation = vi.spyOn(
+        getNativeProjectService().openFile(filePath, code).project.checker,
+        'getTypeAtLocation',
+      );
+
+      members.forEach(member => member.getJsDocTags(checker));
+
+      expect(getTypeAtLocation).toHaveBeenCalledOnce();
+    });
+
+    it('skips inherited tags of a member that is also a @typedef', () => {
+      const { classic, native } = onBothBackends(
+        `
+          type Lib = typeof import('./deprecated.js');
+
+          export interface Extended extends Lib {
+            Mode: { A: 'a'; B: 'b' };
+          }
+        `,
+        ({ ast, checker, tsNode }) => {
+          const declaration = ast.body[1] as TSESTree.ExportNamedDeclaration;
+
+          return checker
+            .getTypeAtLocation(tsNode(declaration.declaration!))
+            .getProperty('Mode')
+            ?.getJsDocTags(checker);
+        },
+      );
+
+      expect(native).toEqual([]);
       expect(native).toEqual(classic);
     });
 
