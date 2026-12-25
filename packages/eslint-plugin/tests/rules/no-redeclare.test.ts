@@ -113,6 +113,22 @@ class A {}
     },
     {
       code: `
+namespace A {}
+namespace A.B {}
+namespace A.B.C {}
+      `,
+      options: [{ ignoreDeclarationMerge: true }],
+    },
+    {
+      code: `
+class A {}
+namespace A.B {}
+namespace A.B.C {}
+      `,
+      options: [{ ignoreDeclarationMerge: true }],
+    },
+    {
+      code: `
 class A {}
 namespace A {}
       `,
