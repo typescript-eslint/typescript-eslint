@@ -419,6 +419,7 @@ The native backends also differ from classic TypeScript in a few known ways:
 - A file that a project only includes through a symlinked path is not found by its real path.
 - Boolean literal types have a `value` property.
 - JavaScript constructor functions are not treated as classes.
+- TSConfigs created, edited, or deleted while a long-running process such as an editor is open may go unnoticed until it restarts.
 
 #### `ProjectServiceOptions`
 

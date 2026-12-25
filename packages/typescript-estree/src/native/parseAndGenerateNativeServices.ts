@@ -15,10 +15,11 @@ import { collectPrefetchNodes } from './nativePrefetch';
 import { createNativeProgram } from './nativeProgramAdapter';
 import { createNativeTypeAdapter } from './nativeTypeAdapter';
 
-// Everything the native adapters cache has one of three lifetimes:
-// - Node views, and what they cache, live as long as their native nodes. They
-//   depend on nothing else, so one adapter lets every program share them;
-//   native nodes of unchanged files outlive snapshots.
+// The native adapters' caches have these lifetimes:
+// - Node views, and the properties they cache, live as long as their native
+//   nodes. They depend on nothing else, so one adapter lets every program share
+//   them; native nodes of unchanged files outlive snapshots.
+// - Nodes' children are dropped once their file is converted.
 // - Type, symbol and signature views, checker answers and pending prefetches
 //   live as long as their program: see `adaptersByProgram`.
 // - Files' projects and nearest configs live as long as their project service.
