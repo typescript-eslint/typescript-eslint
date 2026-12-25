@@ -1874,6 +1874,61 @@ declare const readonly: Readonly<Foo>;
 readonly.arrow;
 readonly.safe;
     `,
+    `
+interface Service {
+  fetch(): void;
+}
+declare const original: { callback: Service['fetch'] };
+
+original.callback;
+    `,
+    `
+interface Service {
+  fetch(): void;
+}
+declare const original: { callback: Service['fetch'] };
+declare const readonly: Readonly<typeof original>;
+
+readonly.callback;
+    `,
+    `
+type EventHandler = {
+  bivarianceHack(event: Event): void;
+}['bivarianceHack'];
+interface Props {
+  onClick?: EventHandler;
+  type: string;
+}
+
+function getHandler({ onClick }: Props) {
+  return onClick;
+}
+    `,
+    `
+type EventHandler = {
+  bivarianceHack(event: Event): void;
+}['bivarianceHack'];
+interface Props {
+  onClick?: EventHandler;
+  type: string;
+}
+
+function getHandler({ onClick }: Omit<Props, 'type'>) {
+  return onClick;
+}
+    `,
+    `
+const callback = function () {};
+const object = { callback };
+
+object.callback;
+    `,
+    `
+const callback = function () {};
+const frozen = Object.freeze({ callback });
+
+frozen.callback;
+    `,
   ],
   invalid: [
     {
