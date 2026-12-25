@@ -167,9 +167,6 @@ const disjointDomainFlags = (ts.TypeFlags.BigIntLike |
   ts.TypeFlags.Undefined |
   ts.TypeFlags.Void) as ts.TypeFlags;
 
-const patternStringFlags = (ts.TypeFlags.StringMapping |
-  ts.TypeFlags.TemplateLiteral) as ts.TypeFlags;
-
 function isDiscriminantType(type: ts.Type): boolean {
   return tsutils
     .unionConstituents(type)
@@ -201,8 +198,8 @@ function areAtomicTypesDisjoint(
   }
 
   if (
-    isTypeFlagSet(a, patternStringFlags) &&
-    isTypeFlagSet(b, patternStringFlags)
+    isTypeFlagSet(a, ts.TypeFlags.TemplateLiteral) &&
+    isTypeFlagSet(b, ts.TypeFlags.TemplateLiteral)
   ) {
     return false;
   }

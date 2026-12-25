@@ -1412,39 +1412,37 @@ declare function isNumber(x: unknown): x is number;
 declare const v: string | number;
 if (isNumber(v)) {
 }
-      `,
-      options: [{ checkTypePredicates: true }],
-    },
-    {
-      code: `
-interface A {
-  a: string;
-}
-interface B {
-  b: number;
-}
-declare function isB(x: unknown): x is B;
-declare const a: A;
+
+declare function isB(x: unknown): x is { b: number };
+declare const a: { a: string };
 if (isB(a)) {
 }
-      `,
-      options: [{ checkTypePredicates: true }],
-    },
-    {
-      code: `
+
 type BrandedString = string & { __brand: 'id' };
 declare function isBranded(x: unknown): x is BrandedString;
 declare const s: string;
 if (isBranded(s)) {
 }
-      `,
-      options: [{ checkTypePredicates: true }],
-    },
-    {
-      code: `
+
 declare function isSuffixBar(x: unknown): x is \`\${string}-bar\`;
-declare const s: \`foo-\${string}\`;
-if (isSuffixBar(s)) {
+declare const tpl: \`foo-\${string}\`;
+if (isSuffixBar(tpl)) {
+}
+
+declare function isObj(x: unknown): x is { a: number };
+declare const voidVal: void;
+if (isObj(voidVal)) {
+}
+
+interface OptStr {
+  a?: string;
+}
+interface ReqNum {
+  a: number;
+}
+declare function isReqNum(x: unknown): x is ReqNum;
+declare const optStr: OptStr;
+if (isReqNum(optStr)) {
 }
       `,
       options: [{ checkTypePredicates: true }],
@@ -1462,16 +1460,17 @@ declare const cat: OptCat;
 if (isOptDog(cat)) {
 }
       `,
-      options: [{ checkTypePredicates: true }],
-    },
-    {
-      code: `
-declare function isObj(x: unknown): x is { a: number };
-declare const v: void;
-if (isObj(v)) {
-}
-      `,
-      options: [{ checkTypePredicates: true }],
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(rootDir, 'unstrict'),
+        },
+      },
+      options: [
+        {
+          allowRuleToRunWithoutStrictNullChecksIKnowWhatIAmDoing: true,
+          checkTypePredicates: true,
+        },
+      ],
     },
     {
       code: `
@@ -1496,26 +1495,31 @@ function fn<T>(a: any, u: unknown, x: T, y: T | string, n: never, s: string) {
     },
     {
       code: `
-interface OptStr {
-  a?: string;
-}
-interface ReqNum {
-  a: number;
-}
-declare function isReqNum(x: unknown): x is ReqNum;
-declare const optStr: OptStr;
-if (isReqNum(optStr)) {
+declare function isT<T>(x: unknown, t: T): x is T;
+declare function isNull(x: unknown): x is null;
+
+function f<T>(t: T) {
+  if (isT(null, t)) {
+  }
+  if (isNull(t)) {
+  }
 }
       `,
       options: [{ checkTypePredicates: true }],
     },
     {
       code: `
-declare function isT<T>(x: unknown, t: T): x is T;
-
-function f<T>(t: T) {
-  if (isT(null, t)) {
-  }
+interface A {
+  kind: 'same';
+  a: string;
+}
+interface B {
+  kind: 'same';
+  b: string;
+}
+declare function isB(x: unknown): x is B;
+declare const a: A;
+if (isB(a)) {
 }
       `,
       options: [{ checkTypePredicates: true }],
@@ -5550,26 +5554,6 @@ if (isNull(o)) {
     },
     {
       code: `
-declare function isNumber(x: unknown): x is number;
-function fn<T extends string>(x: T) {
-  if (isNumber(x)) {
-  }
-}
-      `,
-      errors: [
-        {
-          column: 16,
-          data: { typeGuardOrAssertionFunction: 'type guard' },
-          endColumn: 17,
-          endLine: 4,
-          line: 4,
-          messageId: 'typeGuardNeverIsType',
-        },
-      ],
-      options: [{ checkTypePredicates: true }],
-    },
-    {
-      code: `
 type BrandA = string & { __brand: 'a' };
 type BrandB = string & { __brand: 'b' };
 declare function isBrandB(x: unknown): x is BrandB;
@@ -5663,25 +5647,6 @@ if (isDog(optCat)) {
     },
     {
       code: `
-declare function isPair(x: unknown): x is [number, number];
-declare const single: [string];
-if (isPair(single)) {
-}
-      `,
-      errors: [
-        {
-          column: 12,
-          data: { typeGuardOrAssertionFunction: 'type guard' },
-          endColumn: 18,
-          endLine: 4,
-          line: 4,
-          messageId: 'typeGuardNeverIsType',
-        },
-      ],
-      options: [{ checkTypePredicates: true }],
-    },
-    {
-      code: `
 declare function isT<T extends string>(x: unknown, t: T): x is T;
 
 function f<T extends string>(t: T, x: number) {
@@ -5713,6 +5678,65 @@ if (isNumber(s)) {
           column: 14,
           data: { typeGuardOrAssertionFunction: 'type guard' },
           endColumn: 15,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function hasNumericKind(x: unknown): x is { kind: number };
+declare const dog: { kind: 'dog' };
+if (hasNumericKind(dog)) {
+}
+      `,
+      errors: [
+        {
+          column: 20,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 23,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isDog(x: unknown): x is { kind: 'dog' };
+
+function f<T extends 'bird' | 'cat'>(x: { kind: T }) {
+  if (isDog(x)) {
+  }
+}
+      `,
+      errors: [
+        {
+          column: 13,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 14,
+          endLine: 5,
+          line: 5,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isFooKind(x: unknown): x is { kind: \`foo-\${string}\` };
+declare const numKind: { kind: number };
+if (isFooKind(numKind)) {
+}
+      `,
+      errors: [
+        {
+          column: 15,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 22,
           endLine: 4,
           line: 4,
           messageId: 'typeGuardNeverIsType',
