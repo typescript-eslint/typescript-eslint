@@ -1,6 +1,9 @@
-import rule from '../../src/rules/no-unsafe-class-instance-assignment';
-import { createRuleTesterWithTypes } from '../RuleTester';
+import * as path from 'node:path';
 
+import rule from '../../src/rules/no-unsafe-class-instance-assignment';
+import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
+
+const rootDir = getFixturesRootDir();
 const ruleTester = createRuleTesterWithTypes();
 
 ruleTester.run('no-unsafe-class-instance-assignment', rule, {
@@ -728,6 +731,98 @@ interface Logger<T> {
 }
 declare const plain: Logger<{ name: string }>;
 const logger: Logger<User> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Logger<T> {
+  log(entry: [string, T]): void;
+}
+declare const plain: Logger<{ name: string }>;
+const logger: Logger<User> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+class Admin extends User {}
+interface Store<T, U extends T> {
+  get(): U;
+  set(value: T): void;
+}
+declare const plain: Store<{ name: string }, Admin>;
+const users: Store<User, Admin> = plain;
+    `,
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Picker<T> extends HTMLElement {
+  select(value: T): void;
+}
+declare const plain: Picker<{ name: string }>;
+const users: Picker<User> = plain;
+      `,
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(rootDir, 'lib-dom'),
+        },
+      },
+    },
+    `
+class User {
+  name = '';
+}
+interface Queue<T> {
+  push(value: Promise<T>): void;
+  load(fn: () => Promise<T>): void;
+  stream(items: AsyncIterable<T>): void;
+}
+declare const plain: Queue<{ name: string }>;
+const users: Queue<User> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Callback<T> {
+  (value: T): void;
+}
+interface Task<T> {
+  run(done: T): void;
+}
+declare const plain: Task<Callback<{ name: string }> | Callback<User>>;
+const users: Task<Callback<User>> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+interface MutableBox<T> {
+  get(): T;
+  set(value: T): void;
+}
+interface Callback<T> {
+  (value: T): void;
+}
+declare const plain: MutableBox<Callback<{ name: string }> | Callback<User>>;
+const users: MutableBox<Callback<User>> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+class Admin extends User {
+  role = '';
+}
+interface MutableBox<T> {
+  get(): T;
+  set(value: T): void;
+}
+declare const admin: MutableBox<MutableBox<Admin>>;
+const users: MutableBox<MutableBox<User>> = admin;
     `,
   ],
   invalid: [
@@ -3192,6 +3287,317 @@ const node: Node1<User> = plain;
           endColumn: 32,
           endLine: 28,
           line: 28,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Callback<T> {
+  (value: T): void;
+}
+interface Task<T> {
+  run(done: T): void;
+}
+declare const plain: Task<Callback<{ name: string }>>;
+const users: Task<Callback<User>> = plain;
+      `,
+      errors: [
+        {
+          column: 37,
+          data: { type: 'User' },
+          endColumn: 42,
+          endLine: 12,
+          line: 12,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface MutableBox<T> {
+  get(): T;
+  set(value: T): void;
+}
+interface Task<T> {
+  run(box: T): void;
+}
+declare const plain: Task<MutableBox<{ name: string }>>;
+const users: Task<MutableBox<User>> = plain;
+      `,
+      errors: [
+        {
+          column: 39,
+          data: { type: 'User' },
+          endColumn: 44,
+          endLine: 13,
+          line: 13,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Box<T> {
+  get value(): T;
+  set value(value: T);
+}
+declare const plain: Box<{ name: string }>;
+const users: Box<User> = plain;
+      `,
+      errors: [
+        {
+          column: 26,
+          data: { type: 'User' },
+          endColumn: 31,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Box<T> {
+  get value(): T;
+  set value(value: T);
+}
+interface Task<T> {
+  run(box: T): void;
+}
+declare const plain: Task<Box<{ name: string }>>;
+const users: Task<Box<User>> = plain;
+      `,
+      errors: [
+        {
+          column: 32,
+          data: { type: 'User' },
+          endColumn: 37,
+          endLine: 13,
+          line: 13,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Callback<T> {
+  (value: T): void;
+}
+interface Task<T> {
+  run(done: T): void;
+}
+declare const plain: Set<Task<Callback<{ name: string }>>>;
+const users: Set<Task<Callback<User>>> = plain;
+      `,
+      errors: [
+        {
+          column: 42,
+          data: { type: 'User' },
+          endColumn: 47,
+          endLine: 12,
+          line: 12,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+  greet() {
+    return this.name;
+  }
+}
+interface MutableBox<T> {
+  get(): T;
+  set(value: T): void;
+}
+interface Callback<T> {
+  (value: T): void;
+}
+declare const plain: MutableBox<Callback<{ name: string }>>;
+const users: MutableBox<Callback<User>> = plain;
+      `,
+      errors: [
+        {
+          column: 43,
+          data: { type: 'User' },
+          endColumn: 48,
+          endLine: 16,
+          line: 16,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+  greet() {
+    return this.name;
+  }
+}
+interface Callback<T> {
+  (value: T): void;
+}
+interface Task<T> {
+  run(done: T): void;
+}
+declare const plain: Task<Callback<{ name: string }>>;
+const users: Task<Callback<User> | Callback<{ name: string }>> = plain;
+      `,
+      errors: [
+        {
+          column: 66,
+          data: { type: 'User' },
+          endColumn: 71,
+          endLine: 15,
+          line: 15,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+  greet() {
+    return this.name;
+  }
+}
+interface Callback<T> {
+  (value: T): void;
+}
+interface Task<T> {
+  run: (done: T) => void;
+}
+declare const plain: Task<
+  Callback<{ name: string; greet(): string; role: string }> | undefined
+>;
+const users: Task<Callback<User> | undefined> = plain;
+      `,
+      errors: [
+        {
+          column: 49,
+          data: { type: 'User' },
+          endColumn: 54,
+          endLine: 17,
+          line: 17,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+  greet() {
+    return this.name;
+  }
+}
+interface Callback<T> {
+  (value: T): void;
+}
+interface Task<T> {
+  run(done: T): void;
+}
+declare const plain: Task<Callback<{ name: string }> | undefined>;
+const users: Task<Callback<User> | undefined> = plain;
+      `,
+      errors: [
+        {
+          column: 49,
+          data: { type: 'User' },
+          endColumn: 54,
+          endLine: 15,
+          line: 15,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Deferred<T> extends Promise<T> {
+  resolve(value: T): void;
+}
+interface Task<T> {
+  run(deferred: T): void;
+}
+declare const plain: Task<Deferred<{ name: string }>>;
+const users: Task<Deferred<User>> = plain;
+      `,
+      errors: [
+        {
+          column: 37,
+          data: { type: 'User' },
+          endColumn: 42,
+          endLine: 12,
+          line: 12,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Reader<T> {
+  get<K extends keyof T>(k: K): T[K];
+  accept(x: T): void;
+}
+declare const plain: Reader<{ name: string }>;
+const users: Reader<User> = plain;
+      `,
+      errors: [
+        {
+          column: 29,
+          data: { type: 'User' },
+          endColumn: 34,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Lookup<T> {
+  get(): { a: number; b: string }[T extends string ? 'a' : 'b'];
+  accept(x: T): void;
+}
+declare const plain: Lookup<{ name: string }>;
+const users: Lookup<User> = plain;
+      `,
+      errors: [
+        {
+          column: 29,
+          data: { type: 'User' },
+          endColumn: 34,
+          endLine: 10,
+          line: 10,
           messageId: 'nonInstance',
         },
       ],
