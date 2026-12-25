@@ -23,12 +23,8 @@ export function getModifiers(
     return undefined;
   }
 
-  return (
-    // @ts-expect-error intentional fallback for older TS versions
-    (node.modifiers as ts.Modifier[] | undefined)?.filter(
-      (m): m is ts.Modifier => !ts.isDecorator(m),
-    )
-  );
+  // @ts-expect-error intentional fallback for older TS versions
+  return node.modifiers as ts.Modifier[] | undefined;
 }
 
 export function getDecorators(
