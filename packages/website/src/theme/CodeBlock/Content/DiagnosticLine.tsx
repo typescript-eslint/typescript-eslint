@@ -8,7 +8,7 @@ import type { LineDiagnosticRange } from '../diagnosticRanges';
 import { DiagnosticMarker } from './DiagnosticMarker';
 import styles from './styles.module.css';
 
-interface DiagnosticLineProps {
+export interface DiagnosticLineProps {
   classNames?: string[] | undefined;
   firstVisibleDiagnosticIndices: ReadonlySet<number>;
   getLineProps: RenderProps['getLineProps'];

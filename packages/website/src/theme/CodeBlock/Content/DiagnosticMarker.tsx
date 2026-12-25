@@ -11,7 +11,7 @@ export const DiagnosticPopoverContext = createContext<
   readonly [string | null, (id: string) => void] | null
 >(null);
 
-interface DiagnosticMarkerProps {
+export interface DiagnosticMarkerProps {
   children: ReactNode;
   focusable: boolean;
   diagnostics: readonly CodeDiagnostic[];
