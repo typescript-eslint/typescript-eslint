@@ -32,11 +32,14 @@ Each object format requires at least:
 - `from`: which specifier to use, as `'file' | 'lib' | 'package'`
 - `name`: a `string` or `string[]` for type or value name(s) to match on
 
+Each object format also accepts [`includeSubclasses`](#subclasses).
+
 ## FileSpecifier
 
 ```ts
 interface FileSpecifier {
   from: 'file';
+  includeSubclasses?: boolean;
   name: string[] | string;
   path?: string;
 }
@@ -67,6 +70,7 @@ Matching all types and values named `Props` in `file.tsx`:
 ```ts
 interface LibSpecifier {
   from: 'lib';
+  includeSubclasses?: boolean;
   name: string[] | string;
 }
 ```
@@ -100,6 +104,7 @@ Matching all `Promise` and `PromiseLike`-typed values:
 ```ts
 interface PackageSpecifier {
   from: 'package';
+  includeSubclasses?: boolean;
   name: string[] | string;
   package: string;
 }
@@ -122,6 +127,20 @@ Matching the `describe`, `it`, and `test` values from `vitest`:
 ```json
 { "from": "package", "name": ["describe", "it", "test"], "package": "vitest" }
 ```
+
+## Subclasses
+
+Set `includeSubclasses` to `true` to also match classes, interfaces, and type parameters that `extend` a matching type, directly or indirectly.
+It defaults to `false`.
+
+For example, matching `BaseError` and all of its subclasses:
+
+```json
+{ "from": "file", "includeSubclasses": true, "name": "BaseError" }
+```
+
+`includeSubclasses` only applies when matching types, and has no effect when matching values.
+[`@typescript-eslint/restrict-template-expressions` > `allow`](/rules/restrict-template-expressions/#allow) always matches subclasses, even without it.
 
 ## Regular Expressions
 
