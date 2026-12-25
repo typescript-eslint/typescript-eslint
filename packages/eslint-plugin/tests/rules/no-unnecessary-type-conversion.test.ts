@@ -29,6 +29,10 @@ str += '';
     '!!0;',
     'BigInt(3);',
 
+    'const f = <T,>(x: T) => !!x;',
+    "const f = <T extends string | number>(x: T) => x + '';",
+    'const f = <T extends number>(x: T) => ~~x;',
+
     // things that are not type conversion idioms (but look similar) are valid
     "new String('asdf');",
     'new Number(2);',
@@ -627,6 +631,143 @@ function f<T extends bigint>(x: T) {
   return x satisfies bigint;
 }
       `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: 'const f = <T extends boolean>(x: T) => !!x;',
+      // Suggestion output uses `satisfies`, which requires TS 4.9
+      dependencyConstraints: { typescript: '4.9' },
+      errors: [
+        {
+          column: 40,
+          data: { type: 'boolean', violation: 'Using !! on a boolean' },
+          endColumn: 42,
+          endLine: 1,
+          line: 1,
+          messageId: 'unnecessaryTypeConversion',
+          suggestions: [
+            {
+              messageId: 'suggestRemove',
+              output: 'const f = <T extends boolean>(x: T) => x;',
+            },
+            {
+              data: { type: 'boolean' },
+              messageId: 'suggestSatisfies',
+              output:
+                'const f = <T extends boolean>(x: T) => x satisfies boolean;',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: 'const f = <T extends number>(x: T) => +x;',
+      // Suggestion output uses `satisfies`, which requires TS 4.9
+      dependencyConstraints: { typescript: '4.9' },
+      errors: [
+        {
+          column: 39,
+          data: {
+            type: 'number',
+            violation: 'Using the unary + operator on a number',
+          },
+          endColumn: 40,
+          endLine: 1,
+          line: 1,
+          messageId: 'unnecessaryTypeConversion',
+          suggestions: [
+            {
+              messageId: 'suggestRemove',
+              output: 'const f = <T extends number>(x: T) => x;',
+            },
+            {
+              data: { type: 'number' },
+              messageId: 'suggestSatisfies',
+              output:
+                'const f = <T extends number>(x: T) => x satisfies number;',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: "const f = <T extends string>(x: T) => '' + x;",
+      // Suggestion output uses `satisfies`, which requires TS 4.9
+      dependencyConstraints: { typescript: '4.9' },
+      errors: [
+        {
+          column: 39,
+          data: { type: 'string', violation: "Concatenating '' with a string" },
+          endColumn: 44,
+          endLine: 1,
+          line: 1,
+          messageId: 'unnecessaryTypeConversion',
+          suggestions: [
+            {
+              messageId: 'suggestRemove',
+              output: 'const f = <T extends string>(x: T) => x;',
+            },
+            {
+              data: { type: 'string' },
+              messageId: 'suggestSatisfies',
+              output:
+                'const f = <T extends string>(x: T) => x satisfies string;',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: "const f = <T extends string>(x: T) => x + '';",
+      // Suggestion output uses `satisfies`, which requires TS 4.9
+      dependencyConstraints: { typescript: '4.9' },
+      errors: [
+        {
+          column: 40,
+          data: { type: 'string', violation: "Concatenating a string with ''" },
+          endColumn: 45,
+          endLine: 1,
+          line: 1,
+          messageId: 'unnecessaryTypeConversion',
+          suggestions: [
+            {
+              messageId: 'suggestRemove',
+              output: 'const f = <T extends string>(x: T) => x;',
+            },
+            {
+              data: { type: 'string' },
+              messageId: 'suggestSatisfies',
+              output:
+                'const f = <T extends string>(x: T) => x satisfies string;',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: 'const f = <T extends 1>(x: T) => ~~x;',
+      // Suggestion output uses `satisfies`, which requires TS 4.9
+      dependencyConstraints: { typescript: '4.9' },
+      errors: [
+        {
+          column: 34,
+          data: { type: 'number', violation: 'Using ~~ on an integer' },
+          endColumn: 36,
+          endLine: 1,
+          line: 1,
+          messageId: 'unnecessaryTypeConversion',
+          suggestions: [
+            {
+              messageId: 'suggestRemove',
+              output: 'const f = <T extends 1>(x: T) => x;',
+            },
+            {
+              data: { type: 'number' },
+              messageId: 'suggestSatisfies',
+              output: 'const f = <T extends 1>(x: T) => x satisfies number;',
             },
           ],
         },
