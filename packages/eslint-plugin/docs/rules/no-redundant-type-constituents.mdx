@@ -18,7 +18,7 @@ Within `|` unions:
 - `never` is dropped from unions in any position except when in a return type position
 - primitive types such as `string` "override" any of their literal types such as `""`
 - array types such as `string[]` "override" any tuple types of their element type such as `[string]`
-- wider object types "override" narrower anonymous object types with the same shape
+- wider object types "override" narrower inline object types with the same properties
 
 Within `&` intersections:
 
@@ -27,7 +27,7 @@ Within `&` intersections:
 - literal types "override" any primitive types in an intersection
 - literal types such as `""` "override" any of their primitive types such as `string`
 - tuple types such as `[string]` "override" any array types of their element type such as `string[]`
-- narrower object types "override" wider anonymous object types with the same shape
+- narrower object types "override" wider inline object types with the same properties
 
 ## Examples
 

@@ -219,7 +219,13 @@ const anonymousTypeNodes = new Set<AST_NODE_TYPES>([
   AST_NODE_TYPES.TSTypeLiteral,
 ]);
 
-function isObjectLikeType(type: ts.Type): boolean {
+interface ObjectIntersectionType extends ts.IntersectionType {
+  types: ts.ObjectType[];
+}
+
+type ObjectLikeType = ObjectIntersectionType | ts.ObjectType;
+
+function isObjectLikeType(type: ts.Type): type is ObjectLikeType {
   return (
     tsutils.isObjectType(type) ||
     (type.isIntersection() && type.types.every(tsutils.isObjectType))
@@ -289,12 +295,17 @@ function hasNonNullishPart(parts: readonly ts.Type[]): boolean {
 }
 
 function isUnsupportedObjectType(
-  type: ts.Type,
+  type: ObjectLikeType,
   checker: ts.TypeChecker,
 ): boolean {
   return (
     checker.isArrayType(type) ||
     checker.isTupleType(type) ||
+    (tsutils.isObjectType(type)
+      ? tsutils.isObjectFlagSet(type, ts.ObjectFlags.Mapped)
+      : type.types.some(part =>
+          tsutils.isObjectFlagSet(part, ts.ObjectFlags.Mapped),
+        )) ||
     checker.getSignaturesOfType(type, ts.SignatureKind.Call).length > 0 ||
     checker.getSignaturesOfType(type, ts.SignatureKind.Construct).length > 0
   );
@@ -326,8 +337,8 @@ function areCompatibleNonObjectParts(
 }
 
 function haveSameObjectShape(
-  rootNarrower: ts.Type,
-  rootWider: ts.Type,
+  rootNarrower: ObjectLikeType,
+  rootWider: ObjectLikeType,
   checker: ts.TypeChecker,
   container: 'intersection' | 'union',
 ): boolean {
@@ -397,16 +408,8 @@ function haveSameObjectShape(
       }
     }
 
-    if (nObjects.length === 0) {
-      return true;
-    }
-
-    if (nObjects.length === 1) {
-      return compareObjects(nObjects[0], wObjects[0], depth);
-    }
-
     const wObjectSet = new Set(wObjects);
-    const unmatchedN: ts.Type[] = [];
+    const unmatchedN: ObjectLikeType[] = [];
     for (const nObj of nObjects) {
       if (wObjectSet.has(nObj)) {
         wObjectSet.delete(nObj);
@@ -459,8 +462,8 @@ function haveSameObjectShape(
   }
 
   function compareObjects(
-    narrower: ts.Type,
-    wider: ts.Type,
+    narrower: ObjectLikeType,
+    wider: ObjectLikeType,
     depth: number,
   ): boolean {
     if (narrower === wider || seen.get(narrower)?.has(wider)) {

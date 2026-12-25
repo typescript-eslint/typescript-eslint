@@ -681,6 +681,61 @@ type T = { a: number } & { a: 1 } & { p0: 0 } & { p1: 1 } & { p2: 2 } & {
   p40: 40;
 } & { p41: 41 } & { p42: 42 } & { p43: 43 };
     `,
+    "type T = { a: 1 } | Record<'a', number>;",
+    `
+type Errors<T extends Record<string, unknown>> = {
+  [K in keyof T]: string;
+} & { [key: string]: string | undefined };
+    `,
+    `
+type Named<T extends { name?: unknown }> = {
+  [K in keyof T]?: string;
+} & { name?: string | null };
+    `,
+    `
+type NestedErrors<T extends Record<string, unknown>> =
+  | { x: { [K in keyof T]: string } & { b: 1 } }
+  | { x: { [key: string]: string | undefined; b: number } };
+    `,
+    `
+interface X {
+  p: { q: 1; r: 1 };
+}
+interface X2 {
+  p: { q: 1 };
+}
+interface Y {
+  p: { q: 1 };
+}
+interface Y2 {
+  p: { q: number; r: number };
+}
+type T = { a: X | Y; b: X } | { a: X2 | Y2; b: X2 };
+    `,
+    'type T = { a: 1 } | { a: number; b?: string };',
+    'type T = { a: 1 } | { [key: string]: number; a: number };',
+    `
+interface Sub extends Readonly<Record<'a', number>> {}
+type T = { a: 1 } | Sub;
+    `,
+    `
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+interface Sub extends Mutable<{ readonly a: number }> {}
+type T = { readonly a: 1 } | Sub;
+    `,
+    `
+interface Empty {}
+type T = { a: 1; x: {} } | { a: number; x: Empty };
+    `,
+    `
+interface A {
+  a: 1;
+}
+interface B {
+  b: 2;
+}
+type T = { p: A } | { p: A | B };
+    `,
   ],
 
   invalid: [
@@ -2035,19 +2090,6 @@ type T = { a: Shared } | { a: Shared | undefined };
           endColumn: 23,
           endLine: 5,
           line: 5,
-          messageId: 'overridden',
-        },
-      ],
-    },
-    {
-      code: "type T = { a: 1 } | Record<'a', number>;",
-      errors: [
-        {
-          column: 10,
-          data: { container: 'union', typeName: '{ a: 1; }' },
-          endColumn: 18,
-          endLine: 1,
-          line: 1,
           messageId: 'overridden',
         },
       ],
