@@ -3,7 +3,11 @@ import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 import { ScopeType } from '@typescript-eslint/scope-manager';
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule, getNameLocationInGlobalDirectiveComment } from '../util';
+import {
+  createRule,
+  getNameLocationInGlobalDirectiveComment,
+  defineRuleListener,
+} from '../util';
 
 export type MessageIds =
   'redeclared' | 'redeclaredAsBuiltin' | 'redeclaredBySyntax';
@@ -252,7 +256,7 @@ export default createRule<Options, MessageIds>({
       }
     }
 
-    return {
+    return defineRuleListener({
       ArrowFunctionExpression: checkForBlock,
 
       BlockStatement: checkForBlock,
@@ -277,6 +281,6 @@ export default createRule<Options, MessageIds>({
         }
       },
       SwitchStatement: checkForBlock,
-    };
+    });
   },
 });

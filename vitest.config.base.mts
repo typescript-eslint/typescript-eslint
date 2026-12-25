@@ -1,5 +1,6 @@
 import type { ViteUserConfig } from 'vitest/config';
 
+import * as path from 'node:path';
 import { coverageConfigDefaults } from 'vitest/config';
 
 export const vitestBaseConfig = {
@@ -7,6 +8,8 @@ export const vitestBaseConfig = {
     coverage: {
       exclude: [...coverageConfigDefaults.exclude, '**/fixtures/'],
       include: ['src/**/*.{ts,tsx,js,jsx}'],
+
+      provider: 'istanbul',
 
       reporter: process.env.GITHUB_ACTIONS
         ? [['lcov'], ['text'], ['text-summary']]
@@ -21,7 +24,7 @@ export const vitestBaseConfig = {
       ? [['default', { summary: false }], ['github-actions']]
       : [['default']],
 
-    setupFiles: ['console-fail-test/setup'],
+    setupFiles: [path.join(import.meta.dirname, 'vitest.setup.base.mts')],
 
     testTimeout: 10_000,
 

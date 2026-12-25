@@ -10,13 +10,18 @@ import type {
   InferOptionsTypeFromRule,
 } from '../util';
 
-import { createRule, getParserServices, isTypeAnyType } from '../util';
+import {
+  createRule,
+  getParserServices,
+  isTypeAnyType,
+  defineRuleListener,
+} from '../util';
 import { getESLintCoreRule } from '../util/getESLintCoreRule';
 
 const baseRule = getESLintCoreRule('prefer-destructuring');
 
-type BaseOptions = InferOptionsTypeFromRule<typeof baseRule>;
-type EnforcementOptions = {
+export type BaseOptions = InferOptionsTypeFromRule<typeof baseRule>;
+export type EnforcementOptions = {
   enforceForDeclarationWithTypeAnnotation?: boolean;
 } & BaseOptions[1];
 export type Options = [BaseOptions[0], EnforcementOptions];
@@ -108,7 +113,7 @@ export default createRule<Options, MessageIds>({
     const baseRules = baseRule.create(context);
     let baseRulesWithoutFixCache: typeof baseRules | null = null;
 
-    return {
+    return defineRuleListener({
       AssignmentExpression(node): void {
         if (node.operator !== '=') {
           return;
@@ -118,7 +123,7 @@ export default createRule<Options, MessageIds>({
       VariableDeclarator(node): void {
         performCheck(node.id, node.init, node);
       },
-    };
+    });
 
     function performCheck(
       leftNode: TSESTree.BindingName | TSESTree.Expression,
@@ -178,9 +183,9 @@ export default createRule<Options, MessageIds>({
       if ('object' in enabledTypes || 'array' in enabledTypes) {
         return enabledTypes[destructuringType];
       }
-      return enabledTypes[nodeType as keyof typeof enabledTypes][
-        destructuringType as keyof (typeof enabledTypes)[keyof typeof enabledTypes]
-      ];
+      return (
+        enabledTypes as Record<string, Record<string, boolean | undefined>>
+      )[nodeType][destructuringType];
     }
 
     function baseRulesWithoutFix(): ReturnType<typeof baseRule.create> {

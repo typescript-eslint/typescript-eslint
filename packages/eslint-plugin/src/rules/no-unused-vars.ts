@@ -20,11 +20,13 @@ import type { MakeRequired } from '../util';
 import {
   collectVariables,
   createRule,
+  getFullLinesRange,
   getNameLocationInGlobalDirectiveComment,
   isDefinitionFile,
   isFunction,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 import { isTypeOnlyReference } from '../util/isTypeOnlyReference';
 
@@ -314,7 +316,12 @@ export default createRule<Options, MessageIds>({
         node?: TSESTree.Node;
       },
     ) => {
-      reportedUnusedVariables.add(unusedVar);
+      // A used name stays out of this set. Otherwise a mixed import like
+      // `import { _foo, bar }` is treated as fully unused and the suggestion
+      // deletes the used specifier too.
+      if (opts.messageId === 'unusedVar') {
+        reportedUnusedVariables.add(unusedVar);
+      }
 
       const writeReferences = unusedVar.references.filter(
         ref =>
@@ -343,6 +350,11 @@ export default createRule<Options, MessageIds>({
           messageId?: MessageIds;
           useAutofix?: boolean;
         } => {
+          if (opts.messageId !== 'unusedVar') {
+            // The variable is used, so removing it would break the code.
+            return {};
+          }
+
           if (unusedVar.defs.length !== 1) {
             // If there's multiple definitions then we'd have to clean them all
             // up! That's complicated and messy so for now let's just ignore it.
@@ -413,9 +425,17 @@ export default createRule<Options, MessageIds>({
               return {};
 
             case VariableType.Type:
-              // TODO(bradzacher) -- this would be really easy to implement and
-              // is side-effect free!
-              return {};
+              // Type parameters and mapped type keys are part of a larger
+              // type, so they can't be removed on their own.
+              if (
+                def.node.type !== AST_NODE_TYPES.TSInterfaceDeclaration &&
+                def.node.type !== AST_NODE_TYPES.TSTypeAliasDeclaration
+              ) {
+                return {};
+              }
+              return {
+                fix: fixer => removeNodeWithTrailingNewline(fixer, def.node),
+              };
 
             case VariableType.Variable:
               // TODO(bradzacher) -- this would be really easy to implement
@@ -528,26 +548,9 @@ export default createRule<Options, MessageIds>({
       fixer: TSESLint.RuleFixer,
       node: TSESTree.Node,
     ): TSESLint.RuleFix {
-      const sourceCode = context.sourceCode;
-      const { line: startLine } = node.loc.start;
-      const { line: endLine } = node.loc.end;
-      // Expand range: start of first line to start of next line (or EOF)
-      const lineRangeStart = sourceCode.getIndexFromLoc({
-        column: 0,
-        line: startLine,
-      });
-      const lineRangeEnd =
-        endLine < sourceCode.lines.length
-          ? sourceCode.getIndexFromLoc({ column: 0, line: endLine + 1 })
-          : sourceCode.text.length;
-      // If node is the only non-whitespace on its line(s), remove full line(s)
-      if (
-        sourceCode.getText(node) ===
-        sourceCode.text.slice(lineRangeStart, lineRangeEnd).trim()
-      ) {
-        return fixer.removeRange([lineRangeStart, lineRangeEnd]);
-      }
-      return fixer.remove(node);
+      return fixer.removeRange(
+        getFullLinesRange(context.sourceCode, node.range) ?? node.range,
+      );
     }
 
     function getImportFixer(def: ImportBindingDefinition): {
@@ -1129,7 +1132,7 @@ export default createRule<Options, MessageIds>({
       return unusedVariablesReturn;
     }
 
-    return {
+    return defineRuleListener({
       // top-level declaration file handling
       [ambientDeclarationSelector(AST_NODE_TYPES.Program)](
         node: DeclarationSelectorNode,
@@ -1249,7 +1252,7 @@ export default createRule<Options, MessageIds>({
           }
         }
       },
-    };
+    });
 
     function checkForOverridingExportStatements(
       node: ModuleDeclarationWithBody | TSESTree.Program,

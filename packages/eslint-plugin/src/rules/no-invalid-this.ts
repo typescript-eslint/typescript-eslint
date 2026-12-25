@@ -7,7 +7,7 @@ import type {
   InferOptionsTypeFromRule,
 } from '../util';
 
-import { createRule } from '../util';
+import { createRule, defineRuleListener } from '../util';
 import { getESLintCoreRule } from '../util/getESLintCoreRule';
 
 const baseRule = getESLintCoreRule('no-invalid-this');
@@ -52,7 +52,7 @@ export default createRule<Options, MessageIds>({
      */
     const thisIsValidStack: boolean[] = [];
 
-    return {
+    return defineRuleListener({
       ...rules,
       AccessorProperty(): void {
         thisIsValidStack.push(true);
@@ -98,6 +98,6 @@ export default createRule<Options, MessageIds>({
         // baseRule's work
         rules.ThisExpression(node);
       },
-    };
+    });
   },
 });

@@ -5,8 +5,8 @@ import type { SponsorData } from '../FinancialContributors/types';
 
 import styles from './styles.module.css';
 
-interface SponsorProps {
-  includeName?: boolean;
+export interface SponsorProps {
+  includeName?: boolean | undefined;
   sponsor: SponsorData;
 }
 

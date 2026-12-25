@@ -1,13 +1,19 @@
-interface UnitTestsGroup {
+export interface UnitTestsGroup {
   codecovName: string;
   name: string;
   os: 'ubuntu-latest' | 'windows-latest';
   projects: string[];
 }
 
-interface TestMatrices {
+export interface ProjectServiceGroup {
+  backend: 'classic' | 'tsgo' | 'tsrs';
+  os: 'ubuntu-latest' | 'windows-latest';
+  projects: string[];
+}
+
+export interface TestMatrices {
   isPluginAffected: boolean;
-  projectServicePackages: string[];
+  projectServiceMatrix: ProjectServiceGroup[];
   snapshotPackages: string[];
   unitTestsMatrix: UnitTestsGroup[];
 }
@@ -17,6 +23,9 @@ const PROJECT_SERVICE_PACKAGES = [
   'eslint-plugin-internal',
   'typescript-estree',
 ];
+
+// Packages that should also be tested with the experimental native backends, alongside `eslint-plugin`.
+const NATIVE_PACKAGES = [...PROJECT_SERVICE_PACKAGES, 'type-utils'];
 
 // Packages whose fixture snapshots are regenerated from scratch to check that they're clean.
 const SNAPSHOT_CHECK_PACKAGES = ['ast-spec', 'scope-manager'];
@@ -82,7 +91,41 @@ const toMatrix = (
       projects,
     }));
 
-export function getTestMatrices(affected: string[]): TestMatrices {
+function toProjectServiceMatrix(affected: string[]): ProjectServiceGroup[] {
+  const nativePackages = NATIVE_PACKAGES.filter(pkg => affected.includes(pkg));
+  const groups: ProjectServiceGroup[] = [
+    {
+      backend: 'classic',
+      os: 'ubuntu-latest',
+      projects: PROJECT_SERVICE_PACKAGES.filter(pkg => affected.includes(pkg)),
+    },
+    {
+      backend: 'tsgo',
+      os: 'ubuntu-latest',
+      projects: nativePackages,
+    },
+    {
+      backend: 'tsrs',
+      os: 'ubuntu-latest',
+      projects: nativePackages,
+    },
+    {
+      backend: 'tsgo',
+      os: 'windows-latest',
+      projects: nativePackages.filter(
+        pkg => !WINDOWS_EXCLUDED_PACKAGES.includes(pkg),
+      ),
+    },
+  ];
+  return groups.filter(group => group.projects.length > 0);
+}
+
+export function getTestMatrices(affectedByNx: string[]): TestMatrices {
+  // The `ast-spec` tests run `typescript-estree`, but that dependency is excluded from the Nx graph because `typescript-estree` is built after `ast-spec`.
+  const affected = affectedByNx.includes('typescript-estree')
+    ? [...new Set([...affectedByNx, 'ast-spec'])]
+    : affectedByNx;
+
   const unitTests = affected.filter(pkg => !EXCLUDED_PACKAGES.includes(pkg));
 
   // Fail instead of silently skipping the tests of packages that aren't in any group (e.g. new packages).
@@ -108,9 +151,7 @@ export function getTestMatrices(affected: string[]): TestMatrices {
   return {
     isPluginAffected: affected.includes('eslint-plugin'),
 
-    projectServicePackages: PROJECT_SERVICE_PACKAGES.filter(pkg =>
-      affected.includes(pkg),
-    ),
+    projectServiceMatrix: toProjectServiceMatrix(affected),
 
     snapshotPackages: SNAPSHOT_CHECK_PACKAGES.filter(pkg =>
       affected.includes(pkg),
