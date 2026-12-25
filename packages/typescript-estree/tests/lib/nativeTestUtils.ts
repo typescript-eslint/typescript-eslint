@@ -1,12 +1,17 @@
 import type { TSESTree } from '@typescript-eslint/types';
 import type * as ts from 'typescript';
 
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 import type { ParserServicesWithTypeInformation } from '../../src/index.js';
 
 import { clearCaches, parseAndGenerateServices } from '../../src/index.js';
-import { toCompilerPath } from '../../src/native/createNativeProjectService.js';
+import {
+  getNativeProjectService,
+  toCompilerPath,
+} from '../../src/native/createNativeProjectService.js';
 import { nativeBackendName } from '../test-utils/nativeBackend.js';
 
 export function nativePath(...segments: string[]): string {
@@ -18,6 +23,27 @@ export const nativeFixtures = nativePath(
   '../fixtures/nativeProject',
 );
 export const nativeFilePath = nativePath(nativeFixtures, 'file.ts');
+
+/** For tests that write files, which would otherwise show up in the projects of test files running beside them. */
+export function withTemporaryProject(
+  callback: (directory: string) => void,
+): void {
+  const directory = fs.mkdtempSync(
+    path.join(fs.realpathSync.native(os.tmpdir()), 'native-project-'),
+  );
+  try {
+    fs.writeFileSync(
+      path.join(directory, 'tsconfig.json'),
+      JSON.stringify({
+        compilerOptions: { noEmit: true, strict: true, types: [] },
+        include: ['*.ts'],
+      }),
+    );
+    callback(nativePath(directory));
+  } finally {
+    fs.rmSync(directory, { force: true, recursive: true });
+  }
+}
 
 export function isolateNativeBackend(): void {
   beforeEach(() => {
@@ -69,4 +95,19 @@ export function onBothBackends<T>(
     classic: query(parseOnBackend(code, false, filePath)),
     native: query(parseOnBackend(code, true, filePath)),
   };
+}
+
+/** Counts the requests `ask` sends to the native process, for a file already parsed on it. */
+export function countNativeRequests(code: string, ask: () => void): number {
+  const { api } = getNativeProjectService().openFile(nativeFilePath, code);
+  const { client } = api as unknown as {
+    client: { apiRequest: (...args: unknown[]) => unknown };
+  };
+  const apiRequest = vi.spyOn(client, 'apiRequest');
+  try {
+    ask();
+    return apiRequest.mock.calls.length;
+  } finally {
+    apiRequest.mockRestore();
+  }
 }

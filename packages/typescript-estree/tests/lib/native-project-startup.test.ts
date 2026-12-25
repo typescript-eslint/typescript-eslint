@@ -1,8 +1,9 @@
-import type * as NativeSync from '@typescript/native/sync';
 import type { ChildProcess } from 'node:child_process';
 
 import fs from 'node:fs';
 import path from 'node:path';
+
+import type { sync } from '../../src/native/backends/tsgoModules.js';
 
 const fixtures = path.join(__dirname, '../fixtures/nativeProject');
 
@@ -65,7 +66,7 @@ it('passes runExternalCode from the backend options to the compiler process', as
   }
   vi.resetModules();
   vi.doMock('@typescript/native/sync', async importOriginal => ({
-    ...(await importOriginal<typeof NativeSync>()),
+    ...(await importOriginal<typeof sync>()),
     API,
   }));
   await import('../../src/native/backends/tsgoModules.js');
@@ -87,7 +88,7 @@ it('passes runExternalCode from the backend options to the compiler process', as
 });
 
 it('opens the next file after the native process exits between files', async () => {
-  const { API: NativeAPI } = await vi.importActual<typeof NativeSync>(
+  const { API: NativeAPI } = await vi.importActual<typeof sync>(
     '@typescript/native/sync',
   );
   const children: ChildProcess[] = [];

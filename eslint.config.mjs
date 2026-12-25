@@ -768,7 +768,6 @@ export default defineConfig(
         {
           patterns: [
             {
-              allowTypeImports: true,
               group: [
                 '@typescript/native',
                 '@typescript/native/*',
@@ -776,7 +775,7 @@ export default defineConfig(
                 'tsrs/*',
               ],
               message:
-                'Only native backend entry points may load a native package at runtime. Use getNativeModules() instead.',
+                'Only native backend entry points may import a native package. Use getNativeModules() for values and backends/tsgoModules for types instead.',
             },
           ],
         },

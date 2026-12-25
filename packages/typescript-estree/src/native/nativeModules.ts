@@ -1,13 +1,10 @@
-import type * as NativeAst from '@typescript/native/ast';
-import type * as NativeFs from '@typescript/native/fs';
-import type * as NativeSync from '@typescript/native/sync';
-
 import type { NativeBackendName } from '../nativeParserRegistry';
+import type { ast, fs, sync } from './backends/tsgoModules';
 
 export interface NativeModules {
-  ast: typeof NativeAst;
-  fs: typeof NativeFs;
-  sync: typeof NativeSync;
+  ast: typeof ast;
+  fs: typeof fs;
+  sync: typeof sync;
 }
 
 interface SelectedNativeModules {
@@ -39,4 +36,13 @@ export function getNativeModules(): NativeModules {
 
 export function getNativeBackendName(): NativeBackendName {
   return getSelected().name;
+}
+
+/**
+ * The clients cache every node's children on its source file in an undeclared
+ * property, checked against 7.1.0-dev.20261009.1 and tsrs 7.1.0-rc.1.
+ */
+export function releaseNativeChildren(sourceFile: ast.SourceFile): void {
+  (sourceFile as ast.SourceFile & { childrenCache?: unknown }).childrenCache =
+    undefined;
 }
