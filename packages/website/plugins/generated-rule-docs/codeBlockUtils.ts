@@ -28,9 +28,11 @@ export function parseRuleOptionsFromMeta(
   return JSON.parse(`[${serializedOptions}]`) as unknown[];
 }
 
+export type CodeBlockWithLang = mdast.Code & { lang: string };
+
 export function isTypeScriptCodeBlock(
   node: mdast.Code,
-): node is mdast.Code & { lang: string } {
+): node is CodeBlockWithLang {
   return /^tsx?\b/i.test(node.lang?.trim() ?? '');
 }
 

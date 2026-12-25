@@ -11,7 +11,9 @@ export {
   type ParseAndGenerateServicesResult,
 } from './parser';
 export type {
+  EXPERIMENTAL_NativeModules,
   ParserServices,
+  EXPERIMENTAL_ParserServicesWithNativeTypeInformation,
   ParserServicesWithoutTypeInformation,
   ParserServicesWithTypeInformation,
   TSESTreeOptions,

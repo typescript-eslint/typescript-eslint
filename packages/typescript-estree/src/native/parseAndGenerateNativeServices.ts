@@ -20,7 +20,7 @@ import { createParserServices } from '../createParserServices';
 import { getFirstSemanticOrSyntacticError } from '../semantic-or-syntactic-errors';
 import { getNativeProjectService } from './createNativeProjectService';
 import { createNativeChecker } from './nativeCheckerAdapter';
-import { getNativeModules } from './nativeModules';
+import { getNativeBackendName, getNativeModules } from './nativeModules';
 import { createNativeNodeAdapter } from './nativeNodeAdapter';
 import { createNativeProgram } from './nativeProgramAdapter';
 
@@ -119,7 +119,7 @@ const JS_ONLY_SYNTACTIC_CODES = new Set([
 
 function createAdapters({ api, project }: NativeProjectContext) {
   let diagnosticsByFile: Map<string, NativeDiagnostic[]> | undefined;
-  const { checker, prefetch } = createNativeChecker({
+  const { checker, getTypesAtLocations, prefetch } = createNativeChecker({
     api,
     checker: project.checker,
     nodeAdapter,
@@ -144,6 +144,7 @@ function createAdapters({ api, project }: NativeProjectContext) {
       }
       return diagnosticsByFile.get(fileName) ?? [];
     },
+    getTypesAtLocations,
     prefetch,
     prefetchedSourceFiles: new WeakSet<NativeSourceFile>(),
     program: createNativeProgram({ checker, nodeAdapter, project }),
@@ -181,7 +182,10 @@ export function parseAndGenerateNativeServices<
     parseSettings.runExternalCode,
   ).openFile(parseSettings.filePath, parseSettings.codeFullText);
   currentAdapters = getAdapters(context);
-  const { prefetch, prefetchedSourceFiles, program } = currentAdapters;
+
+  const { getTypesAtLocations, prefetch, prefetchedSourceFiles, program } =
+    currentAdapters;
+
   const sourceFile = nodeAdapter.wrapNode(context.sourceFile) as ts.SourceFile;
   const { astMaps, estree } = astConverter(
     sourceFile,
@@ -212,6 +216,23 @@ export function parseAndGenerateNativeServices<
 
   return {
     ast: estree as ParseAndGenerateServicesResult<T>['ast'],
-    services: createParserServices(astMaps, program),
+    services: createParserServices(
+      astMaps,
+      program,
+
+      /* native */
+      {
+        backend: getNativeBackendName(),
+        services: {
+          api: context.api,
+          checker: context.project.checker,
+          getTypesAtLocations: nodes =>
+            getTypesAtLocations(
+              nodes.map(node => astMaps.esTreeNodeToTSNodeMap.get(node)),
+            ),
+          modules: getNativeModules(),
+        },
+      },
+    ),
   };
 }

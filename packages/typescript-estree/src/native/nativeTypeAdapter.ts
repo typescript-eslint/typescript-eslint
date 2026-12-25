@@ -51,7 +51,7 @@ export interface NativeTypeAdapter {
   ) => ts.TypePredicate | undefined;
 }
 
-interface NativeTypeAdapterContext {
+export interface NativeTypeAdapterContext {
   checker: NativeChecker;
   /** The cached checker that rules use. */
   checkerAdapter: ts.TypeChecker;
