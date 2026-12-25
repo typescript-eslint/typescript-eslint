@@ -227,8 +227,6 @@ export function createNativeTypeAdapter({
   function propertiesFor(type: ts.Type) {
     let properties = propertiesByType.get(type);
     if (!properties) {
-      // Throws for classic types.
-      unwrapType(type);
       properties = {
         asked: new Set(),
         direct: new Map(),
@@ -271,7 +269,8 @@ export function createNativeTypeAdapter({
         .filter(listed =>
           tsutils.isSymbolFlagSet(
             listed,
-            ts.SymbolFlags.Property |
+            ts.SymbolFlags.EnumMember |
+              ts.SymbolFlags.Property |
               ts.SymbolFlags.Method |
               ts.SymbolFlags.Accessor,
           ),

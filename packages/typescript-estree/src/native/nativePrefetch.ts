@@ -137,7 +137,7 @@ export interface NativePrefetch {
   prefetch: (nodes: PrefetchNodes<ts.Node>) => void;
 }
 
-/** Answers a file's similar questions in one request once a rule asks the first of them. */
+/** Answers a file's similar questions in few requests once rules ask the first of them or, for types, enough of them. */
 export function createNativePrefetch({
   api,
   checker,

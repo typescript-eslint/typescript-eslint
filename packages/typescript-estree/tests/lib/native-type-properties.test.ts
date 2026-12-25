@@ -40,9 +40,20 @@ function askForMissingNames(type: ts.Type) {
 }
 
 describe('native type properties', () => {
-  it('answers many names of a type with few requests', () => {
+  it.each([
+    [
+      'an object type',
+      (names: string[]) =>
+        `declare const value: { ${names.map(name => `${name}: 1`).join('; ')} };`,
+    ],
+    [
+      'an enum',
+      (names: string[]) =>
+        `enum Enum { ${names.join(', ')} } const value = Enum;`,
+    ],
+  ])('answers many names of %s with few requests', (_name, getCode) => {
     const names = Array.from({ length: 20 }, (_, index) => `p${index}`);
-    const code = `declare const value: { ${names.map(name => `${name}: 1`).join('; ')} };`;
+    const code = getCode(names);
     const type = typeOf(parseOnBackend(code, true));
     const found: (string | undefined)[] = [];
 

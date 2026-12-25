@@ -2,8 +2,10 @@ import type * as ts from 'typescript';
 
 import fs from 'node:fs';
 
+import { getNativeProjectService } from '../../src/native/createNativeProjectService';
 import {
   isolateNativeBackend,
+  nativeFilePath,
   nativeFixtures,
   nativePath,
   onBothBackends,
@@ -36,19 +38,62 @@ describe('native parse diagnostics', () => {
     });
   });
 
-  it('are only built once for each file', () => {
-    withTemporaryProject(directory => {
-      const invalidPath = nativePath(directory, 'invalid.ts');
-      const validPath = nativePath(directory, 'valid.ts');
-      fs.writeFileSync(invalidPath, 'const = 1;');
-      fs.writeFileSync(validPath, 'export {};');
-      const { program } = parseOnBackend('export {};', true, validPath);
-      const { parseDiagnostics } = program.getSourceFile(invalidPath)!;
-
-      expect(parseDiagnostics).not.toEqual([]);
-      expect(program.getSourceFile(invalidPath)!.parseDiagnostics).toBe(
-        parseDiagnostics,
+  describe('requests', () => {
+    /** Runs `parse` with a stand-in for the client's `getSyntacticDiagnostics` requests. */
+    function interceptDiagnosticRequests(
+      onRequest: () => void,
+      parse: () => void,
+    ) {
+      const { api } = getNativeProjectService().openFile(
+        nativeFilePath,
+        'export {};',
       );
+      const { client } = api as unknown as {
+        client: { apiRequest: (method: string, params: unknown) => unknown };
+      };
+      const apiRequest = client.apiRequest.bind(client);
+      const spy = vi
+        .spyOn(client, 'apiRequest')
+        .mockImplementation((method, params) => {
+          if (method === 'getSyntacticDiagnostics') {
+            onRequest();
+          }
+          return apiRequest(method, params);
+        });
+      try {
+        parse();
+      } finally {
+        spy.mockRestore();
+      }
+    }
+
+    it('are not repeated for an unchanged file after another project changes', () => {
+      const secondPath = nativePath(nativeFixtures, 'second/file.ts');
+      parseOnBackend('const a = 1;\n', true, secondPath);
+      const onRequest = vi.fn();
+
+      interceptDiagnosticRequests(onRequest, () => {
+        parseOnBackend('const edited = 1;', true);
+        expect(onRequest).toHaveBeenCalledOnce();
+
+        parseOnBackend('const a = 1;\n', true, secondPath);
+        expect(onRequest).toHaveBeenCalledOnce();
+      });
+    });
+
+    it('are repeated after one fails', () => {
+      const onRequest = vi.fn().mockImplementationOnce(() => {
+        throw new Error('The request failed.');
+      });
+
+      interceptDiagnosticRequests(onRequest, () => {
+        expect(() => parseOnBackend('const = 1;', true)).toThrow(
+          'The request failed.',
+        );
+        expect(() => parseOnBackend('const = 1;', true)).toThrow(
+          'Variable declaration expected.',
+        );
+      });
     });
   });
 
