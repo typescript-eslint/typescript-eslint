@@ -63,12 +63,23 @@ describe(isTypeReadonly, () => {
             ['class Foo { readonly #readonlyPrivateField = "foo"; }'],
             ['class Foo { #privateField = "foo"; }'],
             ['class Foo { #privateMember() {}; }'],
+            ['class Foo { #privateField: string[] = []; }'],
+            ['class Foo { readonly #privateField: string[] = []; }'],
           ] as const)(
             'treat private identifier as readonly: %s',
             ([code], { expect }) => {
               expect(code).toBeReadOnly(options);
             },
           );
+
+          it('ignores the Symbol.unscopables property inherited from lib array types', () => {
+            expect(`
+type Test = Readonly<Base>;
+interface Base extends ReadonlyArray<string> {
+  readonly property: boolean;
+}
+            `).toBeReadOnly(options);
+          });
 
           it('handles deeply readonly symbol-keyed properties', () => {
             expect(`
@@ -79,6 +90,17 @@ declare const key: unique symbol;
         });
 
         describe('is not readonly', () => {
+          it('handles mutable values in a user-declared Symbol.unscopables property', () => {
+            expect(`
+type Test = Readonly<Base>;
+interface Base extends ReadonlyArray<string> {
+  readonly [Symbol.unscopables]: ReadonlyArray<string>[typeof Symbol.unscopables] & {
+    value: string;
+  };
+}
+            `).not.toBeReadOnly(options);
+          });
+
           it('handles mutable values in readonly symbol-keyed properties', () => {
             expect(`
 type Test = { readonly [key]: { value: string } };
