@@ -8,13 +8,13 @@ import * as util from '../util';
 import { defineRuleListener } from '../util';
 import { getParentFunctionNode } from '../util/getParentFunctionNode';
 
-type Options = [
+export type Options = [
   {
     allowReturnAny?: boolean;
   },
 ];
 
-type MessageId =
+export type MessageId =
   | `asyncFunc`
   | `nonVoidFunc`
   | `nonVoidReturn`

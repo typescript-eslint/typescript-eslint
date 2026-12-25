@@ -158,11 +158,117 @@ function isOnlyUsedForTruthiness(node: TSESTree.Expression): boolean {
   }
 }
 
+const disjointDomainFlags = (ts.TypeFlags.BigIntLike |
+  ts.TypeFlags.BooleanLike |
+  ts.TypeFlags.ESSymbolLike |
+  ts.TypeFlags.EnumLike |
+  ts.TypeFlags.NonPrimitive |
+  ts.TypeFlags.Null |
+  ts.TypeFlags.NumberLike |
+  ts.TypeFlags.StringLike |
+  ts.TypeFlags.Undefined |
+  ts.TypeFlags.Void) as ts.TypeFlags;
+
+function isDiscriminantType(type: ts.Type): boolean {
+  return tsutils
+    .unionConstituents(type)
+    .every(part =>
+      isTypeFlagSet(part, ts.TypeFlags.Unit | ts.TypeFlags.TemplateLiteral),
+    );
+}
+
+function areAtomicTypesDisjoint(
+  checker: ts.TypeChecker,
+  a: ts.Type,
+  b: ts.Type,
+): boolean {
+  const constrainedA = checker.getBaseConstraintOfType(a) ?? a;
+  const constrainedB = checker.getBaseConstraintOfType(b) ?? b;
+  if (constrainedA !== a || constrainedB !== b) {
+    return areTypesDisjoint(checker, constrainedA, constrainedB);
+  }
+
+  if (checker.isTypeAssignableTo(a, b) || checker.isTypeAssignableTo(b, a)) {
+    return false;
+  }
+
+  if (
+    (isNullishType(a) && isTypeFlagSet(b, ts.TypeFlags.Object)) ||
+    (isNullishType(b) && isTypeFlagSet(a, ts.TypeFlags.Object))
+  ) {
+    return true;
+  }
+
+  if (
+    isTypeFlagSet(a, ts.TypeFlags.TemplateLiteral) &&
+    isTypeFlagSet(b, ts.TypeFlags.TemplateLiteral)
+  ) {
+    return false;
+  }
+
+  if (
+    isTypeFlagSet(a, disjointDomainFlags) &&
+    isTypeFlagSet(b, disjointDomainFlags)
+  ) {
+    return true;
+  }
+
+  if (
+    isTypeFlagSet(a, ts.TypeFlags.Object) &&
+    isTypeFlagSet(b, ts.TypeFlags.Object)
+  ) {
+    for (const propA of a.getProperties()) {
+      const propB = tsutils.getPropertyOfType(b, propA.escapedName);
+      if (propB == null) {
+        continue;
+      }
+
+      if (
+        tsutils.isSymbolFlagSet(propA, ts.SymbolFlags.Optional) &&
+        tsutils.isSymbolFlagSet(propB, ts.SymbolFlags.Optional)
+      ) {
+        continue;
+      }
+
+      const typeA = checker.getTypeOfSymbol(propA);
+      const typeB = checker.getTypeOfSymbol(propB);
+
+      if (
+        (isDiscriminantType(typeA) || isDiscriminantType(typeB)) &&
+        areTypesDisjoint(checker, typeA, typeB)
+      ) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+function areTypesDisjoint(
+  checker: ts.TypeChecker,
+  argumentType: ts.Type,
+  predicateType: ts.Type,
+): boolean {
+  return tsutils.unionConstituents(argumentType).every(argUnionPart =>
+    tsutils.unionConstituents(predicateType).every(predUnionPart => {
+      const argInterParts = tsutils.intersectionConstituents(argUnionPart);
+      const predInterParts = tsutils.intersectionConstituents(predUnionPart);
+      return argInterParts.some(argInterPart =>
+        predInterParts.some(predInterPart =>
+          areAtomicTypesDisjoint(checker, argInterPart, predInterPart),
+        ),
+      );
+    }),
+  );
+}
+
 // #endregion
 
-type LegacyAllowConstantLoopConditions = boolean;
+export type LegacyAllowConstantLoopConditions = boolean;
 
-type AllowConstantLoopConditions = 'always' | 'never' | 'only-allowed-literals';
+export type AllowConstantLoopConditions =
+  'always' | 'never' | 'only-allowed-literals';
 
 const constantLoopConditionsAllowedLiterals = new Set<unknown>([
   true,
@@ -193,7 +299,8 @@ export type MessageId =
   | 'noOverlapBooleanExpression'
   | 'noStrictNullCheck'
   | 'suggestRemoveOptionalChain'
-  | 'typeGuardAlreadyIsType';
+  | 'typeGuardAlreadyIsType'
+  | 'typeGuardNeverIsType';
 
 export default createRule<Options, MessageId>({
   name: 'no-unnecessary-condition',
@@ -228,6 +335,8 @@ export default createRule<Options, MessageId>({
       suggestRemoveOptionalChain: 'Remove unnecessary optional chain',
       typeGuardAlreadyIsType:
         'Unnecessary conditional, expression already has the type being checked by the {{typeGuardOrAssertionFunction}}.',
+      typeGuardNeverIsType:
+        'Unnecessary conditional, expression can never have the type being checked by the {{typeGuardOrAssertionFunction}}.',
     },
     schema: [
       {
@@ -733,6 +842,22 @@ export default createRule<Options, MessageId>({
             context.report({
               node: typeGuardAssertedArgument.argument,
               messageId: 'typeGuardAlreadyIsType',
+              data: {
+                typeGuardOrAssertionFunction: typeGuardAssertedArgument.asserts
+                  ? 'assertion function'
+                  : 'type guard',
+              },
+            });
+          } else if (
+            areTypesDisjoint(
+              checker,
+              typeOfArgument,
+              typeGuardAssertedArgument.type,
+            )
+          ) {
+            context.report({
+              node: typeGuardAssertedArgument.argument,
+              messageId: 'typeGuardNeverIsType',
               data: {
                 typeGuardOrAssertionFunction: typeGuardAssertedArgument.asserts
                   ? 'assertion function'
