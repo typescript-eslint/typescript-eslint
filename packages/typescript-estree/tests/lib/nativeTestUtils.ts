@@ -1,6 +1,8 @@
 import type { TSESTree } from '@typescript-eslint/types';
 import type * as ts from 'typescript';
 
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 import type { ParserServicesWithTypeInformation } from '../../src/index.js';
@@ -18,6 +20,27 @@ export const nativeFixtures = nativePath(
   '../fixtures/nativeProject',
 );
 export const nativeFilePath = nativePath(nativeFixtures, 'file.ts');
+
+/** For tests that write files, which would otherwise show up in the projects of test files running beside them. */
+export function withTemporaryProject(
+  callback: (directory: string) => void,
+): void {
+  const directory = fs.mkdtempSync(
+    path.join(fs.realpathSync.native(os.tmpdir()), 'native-project-'),
+  );
+  try {
+    fs.writeFileSync(
+      path.join(directory, 'tsconfig.json'),
+      JSON.stringify({
+        compilerOptions: { noEmit: true, strict: true, types: [] },
+        include: ['*.ts'],
+      }),
+    );
+    callback(nativePath(directory));
+  } finally {
+    fs.rmSync(directory, { force: true, recursive: true });
+  }
+}
 
 export function isolateNativeBackend(): void {
   beforeEach(() => {
