@@ -84,11 +84,16 @@ export function parseOnBackend(
   };
 }
 
+export interface BothBackendsResults<T> {
+  classic: T;
+  native: T;
+}
+
 export function onBothBackends<T>(
   code: string,
   query: (context: NativeQueryContext) => T,
   filePath = nativeFilePath,
-): { classic: T; native: T } {
+): BothBackendsResults<T> {
   return {
     classic: query(parseOnBackend(code, false, filePath)),
     native: query(parseOnBackend(code, true, filePath)),

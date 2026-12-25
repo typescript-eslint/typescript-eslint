@@ -42,7 +42,7 @@ const MINIMUM_PREFETCH_USAGE_RATE = 0.5;
  */
 const MAXIMUM_PREFETCH_DELAY = 2;
 
-interface NativeCheckerAdapterContext {
+export interface NativeCheckerAdapterContext {
   api: API;
   checker: NativeChecker;
   nodeAdapter: NativeNodeAdapter;
@@ -114,22 +114,26 @@ function isTypeOfSymbolLocation(symbol: ts.Symbol, node: ts.Node) {
   );
 }
 
+export interface NativeCheckerPrefetchNodes {
+  calls: readonly ts.Node[];
+  contextual: readonly ts.Node[];
+  typed: readonly ts.Node[];
+}
+
+export interface NativeCheckerAdapter {
+  checker: ts.TypeChecker;
+  getTypesAtLocations: (
+    nodes: readonly (ts.Node | undefined)[],
+  ) => NativeType[];
+  prefetch: (nodes: NativeCheckerPrefetchNodes) => void;
+}
+
 export function createNativeChecker({
   api,
   checker,
   nodeAdapter,
   typeAdapter,
-}: NativeCheckerAdapterContext): {
-  checker: ts.TypeChecker;
-  getTypesAtLocations: (
-    nodes: readonly (ts.Node | undefined)[],
-  ) => NativeType[];
-  prefetch: (nodes: {
-    calls: readonly ts.Node[];
-    contextual: readonly ts.Node[];
-    typed: readonly ts.Node[];
-  }) => void;
-} {
+}: NativeCheckerAdapterContext): NativeCheckerAdapter {
   const {
     toSignature,
     toSymbol,

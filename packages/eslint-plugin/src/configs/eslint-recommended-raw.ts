@@ -1,16 +1,16 @@
 // NOTE: this file is isolated to be shared across legacy and flat configs.
 
+export interface RawESLintRecommendedConfig {
+  files: string[];
+  rules: Record<string, 'error' | 'off' | 'warn'>;
+}
+
 /**
  * This is a compatibility ruleset that:
  * - disables rules from eslint:recommended which are already handled by TypeScript.
  * - enables rules that make sense due to TS's typechecking / transpilation.
  */
-const config = (
-  style: 'glob' | 'minimatch',
-): {
-  files: string[];
-  rules: Record<string, 'error' | 'off' | 'warn'>;
-} => ({
+const config = (style: 'glob' | 'minimatch'): RawESLintRecommendedConfig => ({
   files:
     style === 'glob'
       ? // classic configs use glob syntax
@@ -50,4 +50,4 @@ const config = (
   },
 });
 
-export = config;
+export default config;

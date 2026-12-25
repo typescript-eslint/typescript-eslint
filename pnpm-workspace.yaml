@@ -30,6 +30,7 @@ catalog:
   '@types/natural-compare': ^1.4.3
   '@types/node': ^24.1.0
   '@types/react': ^18.3.21
+  '@types/react-dom': ^18.3.7
   '@typescript/native': 'npm:typescript@7.1.2'
   '@vitest/coverage-istanbul': ^5.0.3
   '@vitest/coverage-v8': ^5.0.3
@@ -44,6 +45,8 @@ catalog:
   mdast-util-from-markdown: ^2.0.2
   mdast-util-mdx: ^3.0.0
   prettier: 3.10.1
+  react: ^18.3.1
+  react-dom: ^18.3.1
   rimraf: ^5.0.10
   tsrs: 7.1.0
   tsx: ^4.7.2
