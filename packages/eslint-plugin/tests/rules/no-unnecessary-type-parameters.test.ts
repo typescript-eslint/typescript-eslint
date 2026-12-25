@@ -633,11 +633,9 @@ interface Merged<T> {
 }
     `,
     `
-function make<V>(initial: V) {
-  return { set value(next: V) {} };
-}
-function f<T>(x: T) {
-  return make(x);
+declare function make<V>(): { set value(next: V) };
+function f<T>() {
+  return make<T>();
 }
     `,
     `
@@ -804,7 +802,30 @@ declare function f<K extends string, V>(k: K): Readonly<{ [P in K]: V }>;
 interface Box<T> {
   readonly value: T;
 }
-declare function f<T>(): Readonly<Box<T>>;
+declare function make<V>(): Readonly<Box<V>>;
+function f<T>() {
+  return make<T>();
+}
+    `,
+    `
+class Store<S> {
+  constructor(public state: S) {}
+}
+class UserStore<T> extends Store<{ readonly data: T }> {
+  constructor() {
+    super(null!);
+  }
+}
+    `,
+    `
+class Store<S> {
+  constructor(public state: S) {}
+}
+class LazyStore<T> extends Store<() => T> {
+  constructor() {
+    super(null!);
+  }
+}
     `,
   ],
 

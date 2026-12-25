@@ -329,7 +329,7 @@ function countTypeParameterUsage(
   if (ts.isClassLike(node)) {
     collectClassTypeParameterUsageCounts(checker, node, counts);
   } else {
-    collectTypeParameterUsageCounts(checker, { node }, counts, 'root');
+    collectTypeParameterUsageCounts(checker, node, counts, 'root');
   }
 
   return counts;
@@ -342,7 +342,7 @@ function countTypeParameterUsage(
  */
 function collectTypeParameterUsageCounts(
   checker: ts.TypeChecker,
-  target: { node: ts.Node } | { type: ts.Type },
+  node: ts.Node,
   foundIdentifierUsages: Map<ts.Identifier, number>,
   initialPolarity: Polarity,
   isMutable = false,
@@ -353,25 +353,17 @@ function collectTypeParameterUsageCounts(
   const visitedDefaults = new Map<Polarity, Set<ts.TypeNode>>();
   let functionLikeType = false;
 
-  if ('type' in target) {
-    visitType(target.type, false, initialPolarity);
-  } else {
-    const { node } = target;
-    if (ts.isCallSignatureDeclaration(node) || ts.isMethodDeclaration(node)) {
-      functionLikeType = true;
-      visitSignature(
-        checker.getSignatureFromDeclaration(node),
-        initialPolarity,
-      );
-    }
+  if (ts.isCallSignatureDeclaration(node) || ts.isMethodDeclaration(node)) {
+    functionLikeType = true;
+    visitSignature(checker.getSignatureFromDeclaration(node), initialPolarity);
+  }
 
-    if (!functionLikeType) {
-      const type = checker.getTypeAtLocation(node);
-      const isTypeParamDeclaration = ts.isTypeParameterDeclaration(node);
-      visitType(type, false, initialPolarity, isTypeParamDeclaration);
-      if (isMutable) {
-        visitType(type, false, getParamPolarity(initialPolarity));
-      }
+  if (!functionLikeType) {
+    const type = checker.getTypeAtLocation(node);
+    const isTypeParamDeclaration = ts.isTypeParameterDeclaration(node);
+    visitType(type, false, initialPolarity, isTypeParamDeclaration);
+    if (isMutable) {
+      visitType(type, false, getParamPolarity(initialPolarity));
     }
   }
 
@@ -724,7 +716,6 @@ function collectTypeParameterUsageCounts(
       if (
         isOutput &&
         !hasGet &&
-        !hasSet &&
         !tsutils.isSymbolFlagSet(symbol, ts.SymbolFlags.Method) &&
         !tsutils.isPropertyReadonlyInType(
           objectType,
@@ -880,7 +871,7 @@ function collectClassTypeParameterUsageCounts(
   ): void => {
     collectTypeParameterUsageCounts(
       checker,
-      { node: target },
+      target,
       counts,
       polarity,
       isMutable,
@@ -910,37 +901,10 @@ function collectClassTypeParameterUsageCounts(
     visit(typeParameter, 'input');
   }
 
-  let hasGenericExtends = false;
   for (const clause of node.heritageClauses ?? []) {
     for (const type of clause.types) {
-      let expr = type.expression;
-      while (ts.isPropertyAccessExpression(expr)) {
-        expr = expr.expression;
-      }
-      if (type.typeArguments?.length || !ts.isIdentifier(expr)) {
-        visit(type, 'output-covariant');
-        if (clause.token === ts.SyntaxKind.ExtendsKeyword) {
-          hasGenericExtends = true;
-        }
-      }
-    }
-  }
-
-  if (hasGenericExtends && !node.members.some(ts.isConstructorDeclaration)) {
-    const resolvedClassSymbol = nullThrows(
-      classSymbol ?? checker.getTypeAtLocation(node).getSymbol(),
-      NullThrowsReasons.MissingToken('symbol', 'class'),
-    );
-    for (const signature of checker
-      .getTypeOfSymbol(resolvedClassSymbol)
-      .getConstructSignatures()) {
-      for (const parameter of signature.parameters) {
-        collectTypeParameterUsageCounts(
-          checker,
-          { type: checker.getTypeOfSymbol(parameter) },
-          counts,
-          'input',
-        );
+      if (type.typeArguments) {
+        visit(type, 'output-covariant', true);
       }
     }
   }
