@@ -51,7 +51,7 @@ export interface NativeTypeAdapter {
   ) => ts.TypePredicate | undefined;
 }
 
-interface NativeTypeAdapterContext {
+export interface NativeTypeAdapterContext {
   checker: NativeChecker;
   nodeAdapter: NativeNodeAdapter;
   project: NativeProject;

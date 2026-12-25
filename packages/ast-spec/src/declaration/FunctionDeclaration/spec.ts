@@ -3,7 +3,7 @@ import type { FunctionBase } from '../../base/FunctionBase';
 import type { Identifier } from '../../expression/Identifier/spec';
 import type { BlockStatement } from '../../statement/BlockStatement/spec';
 
-interface FunctionDeclarationBase extends FunctionBase {
+export interface FunctionDeclarationBase extends FunctionBase {
   type: AST_NODE_TYPES.FunctionDeclaration;
   body: BlockStatement;
   declare: false;

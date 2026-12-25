@@ -1,3 +1,43 @@
+## 8.77.0 (2026-12-21)
+
+### 🚀 Features
+
+- **eslint-plugin:** [no-redundant-type-constituents] report tuples made redundant by array types ([#13130](https://github.com/typescript-eslint/typescript-eslint/pull/13130))
+- **eslint-plugin:** [no-unused-destructure-type-properties] add rule ([#12973](https://github.com/typescript-eslint/typescript-eslint/pull/12973))
+- **eslint-plugin:** [no-unsafe-operand] add rule ([#13172](https://github.com/typescript-eslint/typescript-eslint/pull/13172))
+- **parser:** support file-level JSX pragma comments ([#13361](https://github.com/typescript-eslint/typescript-eslint/pull/13361))
+- **typescript-estree:** error on instantiation expressions as assignment targets ([#13235](https://github.com/typescript-eslint/typescript-eslint/pull/13235))
+- **website:** code path visualizer ([#13364](https://github.com/typescript-eslint/typescript-eslint/pull/13364))
+
+### 🩹 Fixes
+
+- **eslint-plugin:** [no-unnecessary-type-assertion] compare signatures when checking whether a function type changed ([#13084](https://github.com/typescript-eslint/typescript-eslint/pull/13084))
+- **eslint-plugin:** [consistent-type-definitions] preserve comments when fixing type aliases ([#13372](https://github.com/typescript-eslint/typescript-eslint/pull/13372))
+- **eslint-plugin:** [no-useless-default-assignment] handle computed keys in object destructuring ([#13365](https://github.com/typescript-eslint/typescript-eslint/pull/13365))
+- **eslint-plugin:** [strict-boolean-expressions] don't treat unions of enums and non-enum primitives as enums ([#13319](https://github.com/typescript-eslint/typescript-eslint/pull/13319))
+- **eslint-plugin:** [consistent-type-imports] handle import defer in autofix ([#13394](https://github.com/typescript-eslint/typescript-eslint/pull/13394))
+- **scope-manager:** declare nested infer types in the right conditional type ([#13377](https://github.com/typescript-eslint/typescript-eslint/pull/13377))
+- **tsconfig-utils:** resolve nested extends through symlinked packages ([#13313](https://github.com/typescript-eslint/typescript-eslint/pull/13313))
+- **typescript-estree:** wrap JSDoc nodes on native backends ([#13383](https://github.com/typescript-eslint/typescript-eslint/pull/13383))
+
+### ❤️ Thank You
+
+- Alex @alex00010
+- Andrew Kazakov @andreww2012
+- Evyatar Daud @StyleShit
+- Ibrahima Niass @Niass
+- Josh Goldberg
+- Liu Hao @lll-hhh
+- lsh4711 @lsh4711
+- Maksim @maksimgm
+- Ronen Amiel
+- sanjai balajee (e/acc) @sanjaibalajee
+- Surya Prakash Inukurthi @isuryaprakashh
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.77.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning/) and [releases](https://typescript-eslint.io/users/releases/) on our website.
+
 ## 8.76.0 (2026-12-14)
 
 ### 🚀 Features
