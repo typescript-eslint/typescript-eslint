@@ -1249,6 +1249,31 @@ type Target = { kind: 'a'; toString(): string } | { kind: 'b' };
 declare const value: { kind: 'a' | 'b' };
 const target: Target = value;
     `,
+    // https://github.com/typescript-eslint/typescript-eslint/issues/13454
+    `
+type Nest<T> = T | Nest<T[]>[];
+const value: Nest<string> = [['a']];
+    `,
+    `
+type Nest<T> = [Nest<Set<T>>, Nest<Map<T, T>>, Nest<T[]>];
+declare const source: Nest<string>;
+const target: Nest<string> = source;
+    `,
+    `
+type Nest<T> = Nest<T[]>[];
+declare const source: Nest<string>;
+const target: { toString(): string } = source;
+    `,
+    `
+type Nest<T> = Nest<T[]>[];
+declare const value: Nest<string>;
+\`\${value}\`;
+    `,
+    `
+type Nest<T> = Nest<T[]>[];
+declare const value: Nest<string>;
+value.join();
+    `,
   ],
   invalid: [
     {
@@ -4423,6 +4448,70 @@ accept(stringable, stringable, ...values);
           endColumn: 41,
           endLine: 8,
           line: 8,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+type Nest<T> = T | Nest<T[]>[];
+declare const value: Nest<object>;
+\`\${value}\`;
+      `,
+      errors: [
+        {
+          column: 4,
+          data: { certainty: 'may', name: 'value' },
+          endColumn: 9,
+          endLine: 4,
+          line: 4,
+          messageId: 'baseToString',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+type Nest<T> = T | Nest<T[]>[];
+declare const source: Nest<object>;
+const target: Nest<Stringable> = source;
+      `,
+      errors: [
+        {
+          column: 34,
+          data: {
+            certainty: 'may',
+            name: 'source',
+            type: 'Nest<Stringable>',
+          },
+          endColumn: 40,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const source: object[][][][][];
+const target: Stringable[][][][][] = source;
+      `,
+      errors: [
+        {
+          column: 38,
+          data: {
+            certainty: 'will',
+            name: 'source',
+            type: 'Stringable[][][][][]',
+          },
+          endColumn: 44,
+          endLine: 6,
+          line: 6,
           messageId: 'baseToStringAssignment',
         },
       ],

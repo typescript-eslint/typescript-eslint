@@ -37,6 +37,13 @@ export type MessageIds =
 
 const stringificationMethodNames = ['toLocaleString', 'toString', 'valueOf'];
 
+/**
+ * How many nested arrays or tuples to look through. Types such as
+ * `type Nest<T> = T | Nest<T[]>[]` have a new type at every level, so checking
+ * for already visited types isn't enough to stop.
+ */
+const maximumArrayDepth = 5;
+
 const canHaveTypeParameters = (declaration: ts.Declaration) => {
   return (
     ts.isTypeAliasDeclaration(declaration) ||
@@ -233,7 +240,7 @@ export default createRule<Options, MessageIds>({
       type: ts.Type,
       visited: Set<ts.Type>,
     ): Usefulness {
-      if (visited.has(type)) {
+      if (visited.size > maximumArrayDepth || visited.has(type)) {
         // don't report if this is a self referencing array or tuple type
         return Usefulness.Always;
       }
@@ -469,23 +476,28 @@ export default createRule<Options, MessageIds>({
     function mayRequireOwnStringification(
       type: ts.Type,
       visited: Set<ts.Type>,
+      arrayDepth = 0,
     ): boolean {
       const resolved = resolveConstraint(type);
-      if (!resolved || visited.has(resolved)) {
+      if (
+        !resolved ||
+        arrayDepth > maximumArrayDepth ||
+        visited.has(resolved)
+      ) {
         return false;
       }
       visited.add(resolved);
 
       if (resolved.isUnionOrIntersection()) {
         return resolved.types.some(part =>
-          mayRequireOwnStringification(part, visited),
+          mayRequireOwnStringification(part, visited, arrayDepth),
         );
       }
 
       const elementTypes = getArrayOrTupleElementTypes(resolved);
       if (elementTypes) {
         return elementTypes.some(elementType =>
-          mayRequireOwnStringification(elementType, visited),
+          mayRequireOwnStringification(elementType, visited, arrayDepth + 1),
         );
       }
 
@@ -510,7 +522,12 @@ export default createRule<Options, MessageIds>({
     ): Usefulness {
       const resolvedSource = resolveConstraint(source);
       const resolvedTarget = resolveConstraint(target);
-      if (!resolvedSource || !resolvedTarget || visited.has(resolvedTarget)) {
+      if (
+        !resolvedSource ||
+        !resolvedTarget ||
+        visited.size > maximumArrayDepth ||
+        visited.has(resolvedTarget)
+      ) {
         return Usefulness.Always;
       }
 
@@ -584,7 +601,11 @@ export default createRule<Options, MessageIds>({
       visited: Set<ts.Type>,
     ): boolean {
       const resolved = resolveConstraint(type);
-      if (!resolved || visited.has(resolved)) {
+      if (
+        !resolved ||
+        visited.size > maximumArrayDepth ||
+        visited.has(resolved)
+      ) {
         return false;
       }
 
