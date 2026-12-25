@@ -591,19 +591,16 @@ export default createRule({
       if (
         tsutils.isTypeReference(resolvedSource) &&
         tsutils.isTypeReference(resolvedTarget) &&
-        resolvedSource.target === resolvedTarget.target &&
-        resolvedTarget.target.typeParameters
+        resolvedSource.target === resolvedTarget.target
       ) {
         const sourceArguments = checker.getTypeArguments(resolvedSource);
         const targetArguments = checker.getTypeArguments(resolvedTarget);
-        const { typeParameters } = resolvedTarget.target;
+        const typeParameters = checker.isTupleType(resolvedTarget)
+          ? undefined
+          : resolvedTarget.target.typeParameters;
         return findFirstViolation(
-          typeParameters.slice(
-            0,
-            Math.min(sourceArguments.length, targetArguments.length),
-          ),
-          (typeParameter, i) => {
-            const sourceArgument = sourceArguments[i];
+          sourceArguments.slice(0, targetArguments.length),
+          (sourceArgument, i) => {
             const targetArgument = targetArguments[i];
             if (
               sourceArgument === targetArgument ||
@@ -611,10 +608,12 @@ export default createRule({
             ) {
               return undefined;
             }
-            const variance = getCachedTypeParameterVariance(
-              resolvedTarget.target,
-              typeParameter,
-            );
+            const variance = typeParameters
+              ? getCachedTypeParameterVariance(
+                  resolvedTarget.target,
+                  typeParameters[i],
+                )
+              : Variance.Covariant;
             if (variance === Variance.Invariant) {
               return (
                 findViolation(sourceArgument, targetArgument, false, false) ??
