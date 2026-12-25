@@ -4,11 +4,10 @@ import type {
   Checker as NativeChecker,
   Signature as NativeSignature,
   Symbol as NativeSymbol,
+  SymbolFlags as NativeSymbolFlags,
   Type as NativeType,
 } from '@typescript/native/sync';
 
-import { SyntaxKind as NativeSyntaxKind } from '@typescript/native/ast';
-import { SymbolFlags } from '@typescript/native/sync';
 import debug from 'debug';
 import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
@@ -16,8 +15,14 @@ import * as ts from 'typescript';
 import type { NativeNodeAdapter } from './nativeNodeAdapter';
 import type { NativeTypeAdapter } from './nativeTypeAdapter';
 
+import { getNativeModules } from './nativeModules';
 import { toNativeKind } from './nativeNodeAdapter';
 import { throwOnUnsupportedMembers } from './throwOnUnsupportedMembers';
+
+const {
+  ast: { SyntaxKind: NativeSyntaxKind },
+  sync: { SymbolFlags },
+} = getNativeModules();
 
 const log = debug(
   'typescript-eslint:typescript-estree:native:nativeCheckerAdapter',
@@ -26,7 +31,7 @@ const log = debug(
 const MINIMUM_PREFETCH_MISSES = 2;
 const PREFETCH_TYPES_AFTER_MISSES = 0.1;
 
-interface NativeCheckerAdapterContext {
+export interface NativeCheckerAdapterContext {
   api: API;
   checker: NativeChecker;
   nodeAdapter: NativeNodeAdapter;
@@ -98,19 +103,23 @@ function isTypeOfSymbolLocation(symbol: ts.Symbol, node: ts.Node) {
   );
 }
 
+export interface NativeCheckerPrefetchNodes {
+  calls: readonly ts.Node[];
+  contextual: readonly ts.Node[];
+  typed: readonly ts.Node[];
+}
+
+export interface NativeCheckerAdapter {
+  checker: ts.TypeChecker;
+  prefetch: (nodes: NativeCheckerPrefetchNodes) => void;
+}
+
 export function createNativeChecker({
   api,
   checker,
   nodeAdapter,
   typeAdapter,
-}: NativeCheckerAdapterContext): {
-  checker: ts.TypeChecker;
-  prefetch: (nodes: {
-    calls: readonly ts.Node[];
-    contextual: readonly ts.Node[];
-    typed: readonly ts.Node[];
-  }) => void;
-} {
+}: NativeCheckerAdapterContext): NativeCheckerAdapter {
   const {
     toSignature,
     toSymbol,
@@ -443,7 +452,7 @@ export function createNativeChecker({
       checker
         .getSymbolsInScope(
           unwrapNode(location),
-          meaning as unknown as SymbolFlags,
+          meaning as unknown as NativeSymbolFlags,
         )
         .map(toSymbol),
     getTrueType: () => getBooleanLiteralType(true),
@@ -525,7 +534,7 @@ export function createNativeChecker({
       wrapSymbol(
         checker.resolveName(
           name,
-          meaning as unknown as SymbolFlags,
+          meaning as unknown as NativeSymbolFlags,
           location && unwrapNode(location),
           excludeGlobals,
         ),

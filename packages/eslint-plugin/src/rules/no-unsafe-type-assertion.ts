@@ -9,6 +9,7 @@ import {
   isTypeAnyType,
   isTypeUnknownType,
   isUnsafeAssignment,
+  defineRuleListener,
 } from '../util';
 
 export default createRule({
@@ -175,12 +176,10 @@ export default createRule({
       });
     }
 
-    return {
-      'TSAsExpression, TSTypeAssertion'(
-        node: TSESTree.TSAsExpression | TSESTree.TSTypeAssertion,
-      ): void {
+    return defineRuleListener({
+      'TSAsExpression, TSTypeAssertion'(node): void {
         checkExpression(node);
       },
-    };
+    });
   },
 });

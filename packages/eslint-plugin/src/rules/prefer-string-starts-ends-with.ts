@@ -14,16 +14,18 @@ import {
   getStaticValue,
   getTypeName,
   isNotClosingParenToken,
+  isSameTokens,
   isStaticMemberAccessOfValue,
   nullThrows,
   NullThrowsReasons,
   skipChainExpression,
+  defineRuleListener,
 } from '../util';
 
 const EQ_OPERATORS = /^[=!]=/;
 const regexpp = new RegExpParser();
 
-type AllowedSingleElementEquality = 'always' | 'never';
+export type AllowedSingleElementEquality = 'always' | 'never';
 
 export type Options = [
   {
@@ -132,31 +134,6 @@ export default createRule<Options, MessageIds>({
     }
 
     /**
-     * Check if two given nodes are the same meaning.
-     * @param node1 A node to compare.
-     * @param node2 Another node to compare.
-     */
-    function isSameTokens(node1: TSESTree.Node, node2: TSESTree.Node): boolean {
-      const tokens1 = context.sourceCode.getTokens(node1);
-      const tokens2 = context.sourceCode.getTokens(node2);
-
-      if (tokens1.length !== tokens2.length) {
-        return false;
-      }
-
-      for (let i = 0; i < tokens1.length; ++i) {
-        const token1 = tokens1[i];
-        const token2 = tokens2[i];
-
-        if (token1.type !== token2.type || token1.value !== token2.value) {
-          return false;
-        }
-      }
-
-      return true;
-    }
-
-    /**
      * Check if a given node is the expression of the length of a string.
      *
      * - If `length` property access of `expectedObjectNode`, it's `true`.
@@ -174,7 +151,7 @@ export default createRule<Options, MessageIds>({
       if (node.type === AST_NODE_TYPES.MemberExpression) {
         return (
           getPropertyName(node, globalScope) === 'length' &&
-          isSameTokens(node.object, expectedObjectNode)
+          isSameTokens(node.object, expectedObjectNode, context.sourceCode)
         );
       }
 
@@ -389,7 +366,7 @@ export default createRule<Options, MessageIds>({
         : node.parent;
     }
 
-    return {
+    return defineRuleListener({
       // foo[0] === "a"
       // foo.charAt(0) === "a"
       // foo[foo.length - 1] === "a"
@@ -683,7 +660,7 @@ export default createRule<Options, MessageIds>({
       // /^bar/.test(foo)
       // /bar$/.test(foo)
       'CallExpression > MemberExpression.callee[property.name="test"][computed=false]'(
-        node: TSESTree.MemberExpression,
+        node,
       ): void {
         const callNode = getParent(node) as TSESTree.CallExpression;
         const parsed =
@@ -721,6 +698,6 @@ export default createRule<Options, MessageIds>({
           },
         });
       },
-    };
+    });
   },
 });

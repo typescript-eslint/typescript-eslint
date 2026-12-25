@@ -2,10 +2,11 @@ import type { ProjectServiceAndMetadata } from '@typescript-eslint/project-servi
 import type * as ts from 'typescript';
 
 import type { CanonicalPath } from '../create-program/shared';
+import type { NativeBackendName } from '../nativeParserRegistry';
 import type { TSESTree } from '../ts-estree';
 import type { CacheLike } from './ExpiringCache';
 
-type DebugModule = 'eslint' | 'typescript' | 'typescript-eslint';
+export type DebugModule = 'eslint' | 'typescript' | 'typescript-eslint';
 
 // Workaround to support new TS version features for consumers on old TS versions
 declare module 'typescript' {
@@ -28,9 +29,9 @@ export interface MutableParseSettings {
   allowInvalidAST: boolean;
 
   /**
-   * Which TypeScript implementation powers type information: classic TypeScript or the experimental tsgo.
+   * Which TypeScript implementation powers type information: classic TypeScript or an experimental native backend.
    */
-  backend: 'classic' | 'tsgo';
+  backend: 'classic' | NativeBackendName;
 
   /**
    * Code of the file being parsed, or raw source file containing it.
@@ -131,6 +132,11 @@ export interface MutableParseSettings {
    * Whether to add the `range` property to AST nodes.
    */
   range: boolean;
+
+  /**
+   * Whether the native backend may run external code configured in the TSConfig, such as `contentMappers`.
+   */
+  runExternalCode: boolean;
 
   /**
    * Whether this is part of a single run, rather than a long-running process.

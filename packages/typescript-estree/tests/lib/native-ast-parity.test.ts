@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 
 import { parseAndGenerateServices } from '../../src/index.js';
+import { nativeBackendName } from '../test-utils/nativeBackend.js';
 import {
   isolateNativeBackend,
   nativeFilePath as filePath,
@@ -22,7 +23,7 @@ function convert(code: string, native: boolean, convertedFilePath = filePath) {
     range: true,
     tokens: true,
     ...(native
-      ? { projectService: { EXPERIMENTAL_backend: 'tsgo' as const } }
+      ? { projectService: { EXPERIMENTAL_backend: nativeBackendName } }
       : { project: false }),
   });
   return structuredClone(ast);

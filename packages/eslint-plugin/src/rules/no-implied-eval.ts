@@ -9,6 +9,7 @@ import {
   getParserServices,
   isBuiltinSymbolLike,
   isReferenceToGlobalFunction,
+  defineRuleListener,
 } from '../util';
 
 const FUNCTION_CONSTRUCTOR = 'Function';
@@ -157,9 +158,9 @@ export default createRule({
       }
     }
 
-    return {
+    return defineRuleListener({
       CallExpression: checkImpliedEval,
       NewExpression: checkImpliedEval,
-    };
+    });
   },
 });

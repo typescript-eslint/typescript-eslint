@@ -6,7 +6,7 @@ import type { Expression } from '../../unions/Expression';
 
 // TODO: these declarator types can probably be refined further, especially
 // their differences when used in different contexts (e.g. for...of)
-interface VariableDeclaratorBase extends BaseNode {
+export interface VariableDeclaratorBase extends BaseNode {
   type: AST_NODE_TYPES.VariableDeclarator;
   /**
    * Whether there's definite assignment assertion (`let x!: number`).

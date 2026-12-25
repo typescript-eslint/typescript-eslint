@@ -15,10 +15,11 @@ import {
   isTypeKeyword,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 
-type Prefer = 'no-type-imports' | 'type-imports';
-type FixStyle = 'inline-type-imports' | 'separate-type-imports';
+export type Prefer = 'no-type-imports' | 'type-imports';
+export type FixStyle = 'inline-type-imports' | 'separate-type-imports';
 
 export type Options = [
   {
@@ -117,11 +118,9 @@ export default createRule<Options, MessageIds>({
     }
 
     if (prefer === 'no-type-imports') {
-      return {
+      return defineRuleListener({
         ...selectors,
-        'ImportDeclaration[importKind = "type"]'(
-          node: TSESTree.ImportDeclaration,
-        ): void {
+        'ImportDeclaration[importKind = "type"]'(node): void {
           context.report({
             node,
             messageId: 'avoidImportType',
@@ -130,9 +129,7 @@ export default createRule<Options, MessageIds>({
             },
           });
         },
-        'ImportSpecifier[importKind = "type"]'(
-          node: TSESTree.ImportSpecifier,
-        ): void {
+        'ImportSpecifier[importKind = "type"]'(node): void {
           context.report({
             node,
             messageId: 'avoidImportType',
@@ -141,7 +138,7 @@ export default createRule<Options, MessageIds>({
             },
           });
         },
-      };
+      });
     }
 
     // prefer type imports
@@ -160,7 +157,7 @@ export default createRule<Options, MessageIds>({
       };
     }
 
-    return {
+    return defineRuleListener({
       ...selectors,
 
       ImportDeclaration(node): void {
@@ -423,7 +420,7 @@ export default createRule<Options, MessageIds>({
           }
         }
       },
-    };
+    });
 
     function classifySpecifier(node: TSESTree.ImportDeclaration): {
       defaultSpecifier: TSESTree.ImportDefaultSpecifier | null;
@@ -862,7 +859,17 @@ export default createRule<Options, MessageIds>({
         context.sourceCode.getFirstToken(node, isImportKeyword),
         NullThrowsReasons.MissingToken('import', node.type),
       );
-      yield fixer.insertTextAfter(importToken, ' type');
+      if (node.phase === 'defer') {
+        // import defer * as Foo from 'foo'
+        //        ^^^^^ replace with `type`, as `import type defer` is invalid
+        const deferToken = nullThrows(
+          context.sourceCode.getTokenAfter(importToken),
+          NullThrowsReasons.MissingToken('defer', node.type),
+        );
+        yield fixer.replaceText(deferToken, 'type');
+      } else {
+        yield fixer.insertTextAfter(importToken, ' type');
+      }
 
       if (isDefaultImport) {
         // Has default import

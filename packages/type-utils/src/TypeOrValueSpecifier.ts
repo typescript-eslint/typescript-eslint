@@ -1,10 +1,10 @@
 import type { TSESTree } from '@typescript-eslint/types';
-import type { JSONSchema4 } from '@typescript-eslint/utils/json-schema';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
+import { patternMatches } from './typeOrValueSpecifiers/patternMatches';
 import { specifierNameMatches } from './typeOrValueSpecifiers/specifierNameMatches';
 import { specifierPropertyMatches } from './typeOrValueSpecifiers/specifierPropertyMatches';
 import { specifierSourceMatches } from './typeOrValueSpecifiers/specifierSourceMatches';
@@ -18,7 +18,7 @@ export interface FileSpecifier {
   from: 'file';
 
   /**
-   * Type or value name(s) to match on.
+   * Type or value name(s) to match on, as exact strings or regex literal strings such as `"/^Foo/u"`.
    */
   name: string | string[];
 
@@ -39,7 +39,7 @@ export interface LibSpecifier {
   from: 'lib';
 
   /**
-   * Type or value name(s) to match on.
+   * Type or value name(s) to match on, as exact strings or regex literal strings such as `"/^Foo/u"`.
    */
   name: string | string[];
 
@@ -55,12 +55,12 @@ export interface PackageSpecifier {
   from: 'package';
 
   /**
-   * Type or value name(s) to match on.
+   * Type or value name(s) to match on, as exact strings or regex literal strings such as `"/^Foo/u"`.
    */
   name: string | string[];
 
   /**
-   * Package name the type or value must be declared in.
+   * Package name the type or value must be declared in, or a regex literal string tested against package names.
    */
   package: string;
 
@@ -75,7 +75,7 @@ export interface PackageSpecifier {
 export type TypeOrValueSpecifier =
   string | FileSpecifier | LibSpecifier | PackageSpecifier;
 
-export const typeOrValueSpecifiersSchema = {
+const schema = {
   items: {
     oneOf: [
       {
@@ -192,7 +192,20 @@ export const typeOrValueSpecifiersSchema = {
     ],
   },
   type: 'array',
-} as const satisfies JSONSchema4;
+} as const;
+
+// The object above was originally `as const satisfies JSONSchema4`. To turn on
+// `isolatedDeclarations`, we had to remove `satisfies ...`, which makes all
+// the arrays `readonly`.
+// This type makes them mutable again, to keep the original type and comply with `JSONSchema4`.
+export type MutableArraysRecursive<T> = T extends readonly unknown[]
+  ? { -readonly [Key in keyof T]: MutableArraysRecursive<T[Key]> }
+  : { [Key in keyof T]: MutableArraysRecursive<T[Key]> };
+
+export type TypeOrValueSpecifiersSchema = MutableArraysRecursive<typeof schema>;
+
+export const typeOrValueSpecifiersSchema =
+  schema as TypeOrValueSpecifiersSchema;
 
 function typeMatchesSpecifierHelper(
   type: ts.Type,
@@ -306,10 +319,6 @@ export const typeMatchesSomeSpecifier = (
     typeMatchesSpecifier(type, specifier, program, propertyName),
   );
 
-const getSpecifierNames = (specifierName: string | string[]): string[] => {
-  return typeof specifierName === 'string' ? [specifierName] : specifierName;
-};
-
 const getStaticName = (node: TSESTree.Node): string | undefined => {
   if (
     node.type === AST_NODE_TYPES.Identifier ||
@@ -343,10 +352,10 @@ export function valueMatchesSpecifier(
   }
 
   if (typeof specifier === 'string') {
-    return specifier === staticName;
+    return patternMatches(specifier, staticName);
   }
 
-  if (!getSpecifierNames(specifier.name).includes(staticName)) {
+  if (!patternMatches(specifier.name, staticName)) {
     return false;
   }
 

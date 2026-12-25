@@ -1,3 +1,32 @@
+## 8.77.0 (2026-12-21)
+
+This was a version bump only for types to align it with other projects, there were no code changes.
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.77.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning/) and [releases](https://typescript-eslint.io/users/releases/) on our website.
+
+## 8.76.0 (2026-12-14)
+
+### 🚀 Features
+
+- **typescript-estree:** add tsrs as an experimental native backend ([#13359](https://github.com/typescript-eslint/typescript-eslint/pull/13359))
+- **typescript-estree:** add `runExternalCode` option to `projectService.EXPERIMENTAL_backend` for tsgo ([#13174](https://github.com/typescript-eslint/typescript-eslint/pull/13174))
+
+### 🩹 Fixes
+
+- **scope-manager:** accept the es2022.sharedmemory lib again ([#13217](https://github.com/typescript-eslint/typescript-eslint/pull/13217))
+
+### ❤️ Thank You
+
+- Evyatar Daud @StyleShit
+- Ishaan Choubey @1sh22
+- Josh Goldberg @JoshuaKGoldberg
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.76.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning/) and [releases](https://typescript-eslint.io/users/releases/) on our website.
+
 ## 8.75.0 (2026-12-07)
 
 This was a version bump only for types to align it with other projects, there were no code changes.

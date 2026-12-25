@@ -15,11 +15,12 @@ import {
 } from '../src/index.js';
 
 // Specifier paths are relative to the program's current directory: the
-// process's for `project`, and the TSConfig's for the tsgo backend.
+// process's for `project`, and the TSConfig's for native backends.
 const ROOT_DIR = path.posix.join(
   ...path
     .relative(
-      process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsgo'
+      process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsgo' ||
+        process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsrs'
         ? path.join(__dirname, 'fixtures')
         : process.cwd(),
       path.join(__dirname, '..'),
@@ -237,6 +238,8 @@ describe('TypeOrValueSpecifier', () => {
     it.for([
       ['interface Foo {prop: string}; type Test = Foo;', 'Foo'],
       ['type Test = RegExp;', 'RegExp'],
+      // Rule options are JSON, so they pass regexes as regex literal strings.
+      ['type Test = RegExp;', '/^reg/i'],
     ] as const satisfies [string, TypeOrValueSpecifier][])(
       'matches a matching universal string specifier: %s\n\t%s',
       ([code, typeOrValueSpecifier], { expect }) => {
@@ -254,6 +257,17 @@ describe('TypeOrValueSpecifier', () => {
       "doesn't match a mismatched universal string specifier: %s\n\t%s",
       ([code, typeOrValueSpecifier], { expect }) => {
         expect(code).not.toMatchSpecifier(typeOrValueSpecifier);
+      },
+    );
+
+    it.for(['/(/', '/a/uv'] as const)(
+      'throws an error naming an invalid regex specifier: %s',
+      (typeOrValueSpecifier, { expect }) => {
+        expect(() => {
+          expect('type Test = RegExp;').toMatchSpecifier(typeOrValueSpecifier);
+        }).toThrow(
+          `Invalid regular expression in a type or value specifier: ${typeOrValueSpecifier}`,
+        );
       },
     );
 
@@ -325,6 +339,11 @@ describe('TypeOrValueSpecifier', () => {
           name: ['Foo', 'Bar'],
           path: `${ROOT_DIR}/tests/fixtures/file.ts`,
         },
+      ],
+      // A `g` regex remembers where its last match ended, so both `FooA` and `FooB` must still match.
+      [
+        'interface FooA {}; interface FooB {}; type Test = FooA | FooB;',
+        { from: 'file', name: '/^Foo/g' },
       ],
     ] as const satisfies [string, TypeOrValueSpecifier][])(
       'matches a matching file specifier: %s\n\t%s',
@@ -407,6 +426,8 @@ describe('TypeOrValueSpecifier', () => {
     it.for([
       ['type Test = RegExp;', { from: 'lib', name: 'RegExp' }],
       ['type Test = RegExp;', { from: 'lib', name: ['RegExp', 'BigInt'] }],
+      ['type Test = RegExp;', { from: 'lib', name: '/^Reg/' }],
+      ['type Test = RegExp;', { from: 'lib', name: ['Foo', '/Exp$/u'] }],
     ] as const satisfies [string, TypeOrValueSpecifier][])(
       'matches a matching lib specifier: %s\n\t%s',
       ([code, typeOrValueSpecifier], { expect }) => {
@@ -418,6 +439,9 @@ describe('TypeOrValueSpecifier', () => {
       ['type Test = RegExp;', { from: 'lib', name: 'BigInt' }],
       ['type Test = RegExp | BigInt;', { from: 'lib', name: 'BigInt' }],
       ['type Test = RegExp;', { from: 'lib', name: ['BigInt', 'Date'] }],
+      ['type Test = RegExp;', { from: 'lib', name: '/^Exp/' }],
+      // Only whole regex literal strings are regexes
+      ['type Test = RegExp;', { from: 'lib', name: '/RegExp' }],
     ] as const satisfies [string, TypeOrValueSpecifier][])(
       "doesn't match a mismatched lib specifier: %s\n\t%s",
       ([code, typeOrValueSpecifier], { expect }) => {
@@ -618,6 +642,37 @@ describe('TypeOrValueSpecifier', () => {
           type Test = GlobalType;
         `,
         { from: 'package', name: 'GlobalType', package: 'global-declarer' },
+      ],
+      [
+        'import type {Node} from "typescript"; type Test = Node;',
+        { from: 'package', name: '/^No/', package: '/^type/' },
+      ],
+      [
+        'import {SemVer} from "semver"; type Test = SemVer;',
+        { from: 'package', name: 'SemVer', package: '/^semver$/' },
+      ],
+      [
+        'import {SemVer} from "semver"; type Test = SemVer;',
+        { from: 'package', name: 'SemVer', package: '/^@types\\/semver$/' },
+      ],
+      [
+        'import {BabelCodeFrameOptions} from "@babel/code-frame"; type Test = BabelCodeFrameOptions;',
+        {
+          from: 'package',
+          name: 'BabelCodeFrameOptions',
+          package: '/^@babel\\//',
+        },
+      ],
+      [
+        `
+          declare module "global-declarer" {
+            global {
+              interface GlobalType {}
+            }
+          }
+          type Test = GlobalType;
+        `,
+        { from: 'package', name: 'GlobalType', package: '/declarer$/' },
       ],
     ] as const satisfies [string, TypeOrValueSpecifier][])(
       'matches a matching package specifier: %s\n\t%s',
@@ -832,6 +887,11 @@ describe('TypeOrValueSpecifier', () => {
           type Test = GlobalType;
         `,
         { from: 'package', name: 'GlobalType', package: 'other-module' },
+      ],
+      // Only the package name is matched, not the path inside the package.
+      [
+        'import type {Node} from "typescript"; type Test = Node;',
+        { from: 'package', name: 'Node', package: '/lib/' },
       ],
     ] as const satisfies [string, TypeOrValueSpecifier][])(
       "doesn't match a mismatched package specifier: %s\n\t%s",
@@ -1059,6 +1119,7 @@ describe('TypeOrValueSpecifier', () => {
         ['const value = 45; const hoge = value;', 'value'],
         ['let value = 45; const hoge = value;', 'value'],
         ['var value = 45; const hoge = value;', 'value'],
+        ['const value = 45; const hoge = value;', '/^val/'],
       ])('matches a matching universal string specifier: %s', runTestPositive);
 
       it.each<[string, TypeOrValueSpecifier]>([
@@ -1076,6 +1137,10 @@ describe('TypeOrValueSpecifier', () => {
         [
           'const value = 45; const hoge = value;',
           { from: 'file', name: ['value', 'hoge'] },
+        ],
+        [
+          'const value = 45; const hoge = value;',
+          { from: 'file', name: '/^val/' },
         ],
         [
           'let value = 45; const hoge = value;',

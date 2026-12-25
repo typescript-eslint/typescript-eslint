@@ -93,6 +93,8 @@ const rules = lazyRules({
   'no-unnecessary-qualifier': () => require('./no-unnecessary-qualifier'),
   'no-unnecessary-template-expression': () =>
     require('./no-unnecessary-template-expression'),
+  'no-unnecessary-type-annotations': () =>
+    require('./no-unnecessary-type-annotations'),
   'no-unnecessary-type-arguments': () =>
     require('./no-unnecessary-type-arguments'),
   'no-unnecessary-type-assertion': () =>
@@ -114,9 +116,13 @@ const rules = lazyRules({
   'no-unsafe-enum-comparison': () => require('./no-unsafe-enum-comparison'),
   'no-unsafe-function-type': () => require('./no-unsafe-function-type'),
   'no-unsafe-member-access': () => require('./no-unsafe-member-access'),
+  'no-unsafe-never': () => require('./no-unsafe-never'),
+  'no-unsafe-operand': () => require('./no-unsafe-operand'),
   'no-unsafe-return': () => require('./no-unsafe-return'),
   'no-unsafe-type-assertion': () => require('./no-unsafe-type-assertion'),
   'no-unsafe-unary-minus': () => require('./no-unsafe-unary-minus'),
+  'no-unused-destructure-type-properties': () =>
+    require('./no-unused-destructure-type-properties'),
   'no-unused-expressions': () => require('./no-unused-expressions'),
   'no-unused-private-class-members': () =>
     require('./no-unused-private-class-members'),
@@ -133,6 +139,7 @@ const rules = lazyRules({
   'only-throw-error': () => require('./only-throw-error'),
   'parameter-properties': () => require('./parameter-properties'),
   'prefer-as-const': () => require('./prefer-as-const'),
+  'prefer-at': () => require('./prefer-at'),
   'prefer-destructuring': () => require('./prefer-destructuring'),
   'prefer-enum-initializers': () => require('./prefer-enum-initializers'),
   'prefer-find': () => require('./prefer-find'),
@@ -159,6 +166,7 @@ const rules = lazyRules({
   'related-getter-setter-pairs': () => require('./related-getter-setter-pairs'),
   'require-array-sort-compare': () => require('./require-array-sort-compare'),
   'require-await': () => require('./require-await'),
+  'require-types-exports': () => require('./require-types-exports'),
   'restrict-plus-operands': () => require('./restrict-plus-operands'),
   'restrict-template-expressions': () =>
     require('./restrict-template-expressions'),

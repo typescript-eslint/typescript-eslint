@@ -127,7 +127,8 @@ function isTypeQualifiedNameVariable(variable: Variable): boolean {
 
 const generator = createIdGenerator();
 
-type VariableScope = FunctionScope | GlobalScope | ModuleScope | TSModuleScope;
+export type VariableScope =
+  FunctionScope | GlobalScope | ModuleScope | TSModuleScope;
 const VARIABLE_SCOPE_TYPES = new Set([
   ScopeType.classFieldInitializer,
   ScopeType.classStaticBlock,
@@ -197,7 +198,7 @@ export abstract class ScopeBase<
    * The map from variable names to variable objects.
    * @public
    */
-  public readonly set = new Map<string, Variable>();
+  public readonly set: Map<string, Variable> = new Map<string, Variable>();
   /**
    * The {@link Reference}s that are not resolved with this scope.
    * @public

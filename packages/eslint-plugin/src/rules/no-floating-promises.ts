@@ -19,6 +19,7 @@ import {
   skipChainExpression,
   typeMatchesSomeSpecifier,
   valueMatchesSomeSpecifier,
+  defineRuleListener,
 } from '../util';
 import {
   parseCatchCall,
@@ -138,7 +139,7 @@ export default createRule<Options, MessageId>({
     const allowForKnownSafeCalls = options.allowForKnownSafeCalls!;
     /* eslint-enable @typescript-eslint/no-non-null-assertion */
 
-    return {
+    return defineRuleListener({
       ArrowFunctionExpression(node): void {
         if (node.body.type === AST_NODE_TYPES.UnaryExpression) {
           checkNode(node.body, node.body);
@@ -154,7 +155,7 @@ export default createRule<Options, MessageId>({
 
         checkNode(node, expression);
       },
-    };
+    });
 
     function checkNode(
       node: TSESTree.Expression | TSESTree.ExpressionStatement,
