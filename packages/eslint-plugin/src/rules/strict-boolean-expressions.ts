@@ -36,7 +36,7 @@ export type Options = [
   },
 ];
 
-type ConditionErrorMessageId =
+export type ConditionErrorMessageId =
   | 'conditionErrorAny'
   | 'conditionErrorNullableBoolean'
   | 'conditionErrorNullableEnum'

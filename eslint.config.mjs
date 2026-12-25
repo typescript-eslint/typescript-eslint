@@ -165,6 +165,7 @@ export default defineConfig(
           allowSingleElementEquality: 'always',
         },
       ],
+      '@typescript-eslint/require-types-exports': 'error',
       '@typescript-eslint/restrict-template-expressions': [
         'error',
         {

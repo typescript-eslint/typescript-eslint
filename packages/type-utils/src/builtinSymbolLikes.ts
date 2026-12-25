@@ -62,6 +62,11 @@ export function isReadonlyErrorLike(
   });
 }
 
+export type TypeWithAlias = {
+  aliasSymbol: ts.Symbol;
+  aliasTypeArguments: readonly ts.Type[];
+} & ts.Type;
+
 /**
  * @example
  * ```ts
@@ -72,12 +77,7 @@ export function isReadonlyErrorLike(
 export function isReadonlyTypeLike(
   program: ts.Program,
   type: ts.Type,
-  predicate?: (
-    subType: {
-      aliasSymbol: ts.Symbol;
-      aliasTypeArguments: readonly ts.Type[];
-    } & ts.Type,
-  ) => boolean,
+  predicate?: (subType: TypeWithAlias) => boolean,
 ): boolean {
   return isBuiltinTypeAliasLike(program, type, subtype => {
     return (
@@ -88,12 +88,7 @@ export function isReadonlyTypeLike(
 export function isBuiltinTypeAliasLike(
   program: ts.Program,
   type: ts.Type,
-  predicate: (
-    subType: {
-      aliasSymbol: ts.Symbol;
-      aliasTypeArguments: readonly ts.Type[];
-    } & ts.Type,
-  ) => boolean,
+  predicate: (subType: TypeWithAlias) => boolean,
 ): boolean {
   return isBuiltinSymbolLikeRecurser(program, type, subtype => {
     const { aliasSymbol, aliasTypeArguments } = subtype;
@@ -104,12 +99,7 @@ export function isBuiltinTypeAliasLike(
 
     if (
       isSymbolFromDefaultLibrary(program, aliasSymbol) &&
-      predicate(
-        subtype as {
-          aliasSymbol: ts.Symbol;
-          aliasTypeArguments: readonly ts.Type[];
-        } & ts.Type,
-      )
+      predicate(subtype as TypeWithAlias)
     ) {
       return true;
     }

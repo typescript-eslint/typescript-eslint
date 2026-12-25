@@ -166,6 +166,8 @@ describe('parser', () => {
 
   it.for([
     ['esnext.full', ScriptTarget.ESNext],
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- TS 7.1's `ScriptTarget.ES2026`, which TS 6's enum doesn't have
+    ['es2026.full', 13 as ScriptTarget],
     ['es2025.full', ScriptTarget.ES2025],
     ['es2024.full', ScriptTarget.ES2024],
     ['es2023.full', ScriptTarget.ES2023],
