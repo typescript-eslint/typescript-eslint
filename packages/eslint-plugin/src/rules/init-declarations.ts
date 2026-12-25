@@ -70,7 +70,7 @@ export default createRule<Options, MessageIds>({
       // So, we'll just use Proxy on a dummy object and use the `get` trap to
       // proxy `context`'s properties.
       return new Proxy({} as typeof context, {
-        get: (target, prop, receiver): unknown =>
+        get: (target, prop, receiver: unknown): unknown =>
           prop === 'report'
             ? reportOverride
             : Reflect.get(context, prop, receiver),

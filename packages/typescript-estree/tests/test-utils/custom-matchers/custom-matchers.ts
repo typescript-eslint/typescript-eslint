@@ -31,6 +31,8 @@ chai.use((chai, utils) => {
     }
   }
 
+  // https://github.com/DefinitelyTyped/DefinitelyTyped/pull/76319
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-callback
   chai.Assertion.addMethod(parserServices.name, parserServices);
 
   chai.assert.isParserServices = (services, errorMessage) => {
@@ -135,6 +137,8 @@ chai.use((chai, utils) => {
 
   chai.Assertion.addMethod(
     TSNodeOfNumberArrayType.name,
+    // https://github.com/DefinitelyTyped/DefinitelyTyped/pull/76319
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-callback
     TSNodeOfNumberArrayType,
   );
 

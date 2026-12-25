@@ -1369,6 +1369,29 @@ describe('RuleTester - AssertionOptions', () => {
     });
   });
 
+  describe('suggestions', () => {
+    it('should throw error if neither an array nor a number', () => {
+      expect(() => {
+        ruleTester.run('assertion-rule', assertionRule, {
+          invalid: [
+            {
+              code: 'suggestionData',
+              errors: [
+                {
+                  messageId: 'suggestionData',
+                  suggestions: true as never,
+                },
+              ],
+            },
+          ],
+          valid: [],
+        });
+      }).toThrow(
+        "Test error object property 'suggestions' should be an array or a number",
+      );
+    });
+  });
+
   describe('requireLocation', () => {
     describe('unset', () => {
       it('should allow no location specified', () => {

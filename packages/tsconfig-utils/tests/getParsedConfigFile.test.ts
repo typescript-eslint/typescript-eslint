@@ -3,7 +3,8 @@ import * as ts from 'typescript';
 
 import { getParsedConfigFile } from '../src/getParsedConfigFile.js';
 
-const mockGetParsedCommandLineOfConfigFile = vi.fn();
+const mockGetParsedCommandLineOfConfigFile =
+  vi.fn<typeof ts.getParsedCommandLineOfConfigFile>();
 
 const mockTsserver: typeof ts = {
   formatDiagnostics: ts.formatDiagnostics,
@@ -91,6 +92,8 @@ describe(getParsedConfigFile, () => {
           start: 0,
         },
       ] satisfies ts.Diagnostic[],
+      fileNames: [],
+      options: {},
     });
     expect(() => {
       getParsedConfigFile(mockTsserver, './tsconfig.json');
@@ -124,6 +127,7 @@ describe(getParsedConfigFile, () => {
   it('uses compiler options when parsing a config file succeeds', () => {
     const parsedConfigFile = {
       errors: [],
+      fileNames: [],
       options: { strict: true },
       raw: { compilerOptions: { strict: true } },
     };

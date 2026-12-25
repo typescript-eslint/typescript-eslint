@@ -37,6 +37,7 @@ export = {
     '@typescript-eslint/no-unsafe-argument': 'error',
     '@typescript-eslint/no-unsafe-assignment': 'error',
     '@typescript-eslint/no-unsafe-call': 'error',
+    '@typescript-eslint/no-unsafe-callback': 'error',
     '@typescript-eslint/no-unsafe-class-instance-assignment': 'error',
     '@typescript-eslint/no-unsafe-enum-assignment': 'error',
     '@typescript-eslint/no-unsafe-enum-comparison': 'error',
@@ -82,6 +83,5 @@ export = {
       'error-handling-correctness-only',
     ],
     '@typescript-eslint/unbound-method': 'error',
-    '@typescript-eslint/use-unknown-in-catch-callback-variable': 'error',
   },
 } satisfies ClassicConfig.Config;

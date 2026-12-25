@@ -108,6 +108,7 @@ const rules = lazyRules({
   'no-unsafe-argument': () => require('./no-unsafe-argument'),
   'no-unsafe-assignment': () => require('./no-unsafe-assignment'),
   'no-unsafe-call': () => require('./no-unsafe-call'),
+  'no-unsafe-callback': () => require('./no-unsafe-callback'),
   'no-unsafe-class-instance-assignment': () =>
     require('./no-unsafe-class-instance-assignment'),
   'no-unsafe-declaration-merging': () =>
