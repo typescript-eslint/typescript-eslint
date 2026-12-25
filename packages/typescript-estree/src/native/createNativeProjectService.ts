@@ -1,8 +1,7 @@
-import type { CreateSnapshotParams, Snapshot } from '@typescript/native/sync';
-
 import fs from 'node:fs';
 import path from 'node:path';
 
+import type { sync } from './backends/tsgoModules';
 import type { NativeProjectContext, NativeProjectService } from './types';
 
 import { getCanonicalFileName } from '../create-program/shared';
@@ -55,7 +54,7 @@ export function createNativeProjectService(
   const nearestConfigs = new Map<string, string | undefined>();
   const openProjects = new Set<string>();
   let closed = false;
-  let snapshot: Snapshot | undefined;
+  let snapshot: sync.Snapshot | undefined;
 
   function startAPI() {
     try {
@@ -96,7 +95,7 @@ export function createNativeProjectService(
   }
 
   // A project's root files default to it only if it is their nearest config.
-  function addProject(nextSnapshot: Snapshot, configFileName: string) {
+  function addProject(nextSnapshot: sync.Snapshot, configFileName: string) {
     openProjects.add(configFileName);
     const configKey = getCanonicalFileName(configFileName);
     for (const fileName of nextSnapshot.getConfiguredProject(configFileName)
@@ -118,9 +117,9 @@ export function createNativeProjectService(
     }
   }
 
-  function replaceSnapshot(params: CreateSnapshotParams) {
+  function replaceSnapshot(params: sync.CreateSnapshotParams) {
     const previousSnapshot = snapshot;
-    let nextSnapshot: Snapshot;
+    let nextSnapshot: sync.Snapshot;
     try {
       nextSnapshot = previousSnapshot
         ? previousSnapshot.update(params)
@@ -140,7 +139,7 @@ export function createNativeProjectService(
   }
 
   function contextFor(
-    nextSnapshot: Snapshot,
+    nextSnapshot: sync.Snapshot,
     configFileName: string,
     compilerPath: string,
   ) {
@@ -200,7 +199,7 @@ export function createNativeProjectService(
     });
     let configFileName: string | undefined;
     let verifiedConfigFileNames: (string | undefined)[];
-    let nextSnapshot: Snapshot;
+    let nextSnapshot: sync.Snapshot;
     try {
       configFileName =
         discoverySnapshot.getDefaultProjectForFile(

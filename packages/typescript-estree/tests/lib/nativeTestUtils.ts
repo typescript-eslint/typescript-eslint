@@ -6,7 +6,10 @@ import path from 'node:path';
 import type { ParserServicesWithTypeInformation } from '../../src/index.js';
 
 import { clearCaches, parseAndGenerateServices } from '../../src/index.js';
-import { toCompilerPath } from '../../src/native/createNativeProjectService.js';
+import {
+  getNativeProjectService,
+  toCompilerPath,
+} from '../../src/native/createNativeProjectService.js';
 import { nativeBackendName } from '../test-utils/nativeBackend.js';
 
 export function nativePath(...segments: string[]): string {
@@ -69,4 +72,23 @@ export function onBothBackends<T>(
     classic: query(parseOnBackend(code, false, filePath)),
     native: query(parseOnBackend(code, true, filePath)),
   };
+}
+
+/** Counts the requests `ask` sends to the native process, for a file already parsed on it. */
+export function countNativeRequests(
+  code: string,
+  ask: () => void,
+  filePath = nativeFilePath,
+): number {
+  const { api } = getNativeProjectService().openFile(filePath, code);
+  const { client } = api as unknown as {
+    client: { apiRequest: (...args: unknown[]) => unknown };
+  };
+  const apiRequest = vi.spyOn(client, 'apiRequest');
+  try {
+    ask();
+    return apiRequest.mock.calls.length;
+  } finally {
+    apiRequest.mockRestore();
+  }
 }

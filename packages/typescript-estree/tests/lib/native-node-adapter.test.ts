@@ -3,14 +3,22 @@ import * as ts from 'typescript';
 
 import { astConverter } from '../../src/ast-converter';
 import { getImportClausePhaseModifier } from '../../src/getImportClausePhaseModifier';
-import { createNativeProjectService } from '../../src/native/createNativeProjectService';
+import {
+  createNativeProjectService,
+  getNativeProjectService,
+} from '../../src/native/createNativeProjectService';
 import { createNativeNodeAdapter } from '../../src/native/nativeNodeAdapter';
+import { createNativeProgram } from '../../src/native/nativeProgramAdapter';
 import { createParseSettings } from '../../src/parseSettings/createParseSettings';
 import {
+  isolateNativeBackend,
   nativeFilePath as fixturePath,
   nativeFixtures,
   nativePath,
+  parseOnBackend,
 } from './nativeTestUtils';
+
+isolateNativeBackend();
 
 const fixture = fs.readFileSync(fixturePath, 'utf8');
 const tsxFixturePath = nativePath(nativeFixtures, 'component.tsx');
@@ -53,13 +61,6 @@ function withNativeSourceFile<T>(
   }
 }
 
-function createAdapter(program: NativeContext['project']['program']) {
-  return createNativeNodeAdapter({
-    getSyntacticDiagnostics: fileName =>
-      program.getSyntacticDiagnostics(fileName),
-  });
-}
-
 function findNode(root: ts.Node, kind: ts.SyntaxKind) {
   let found: ts.Node | undefined;
   const visit = (node: ts.Node): void => {
@@ -81,86 +82,96 @@ function findNode(root: ts.Node, kind: ts.SyntaxKind) {
 
 describe('native node adapter', () => {
   it('caches adapted node arrays and their structural children', () => {
-    withNativeSourceFile(
-      fixture,
-      fixturePath,
-      ({ project: { program }, sourceFile }) => {
-        const adapter = createAdapter(program);
-        const adaptedSourceFile = adapter.wrapNode(sourceFile) as ts.SourceFile;
-        const statements = adaptedSourceFile.statements;
+    withNativeSourceFile(fixture, fixturePath, ({ sourceFile }) => {
+      const adapter = createNativeNodeAdapter();
+      const adaptedSourceFile = adapter.wrapNode(sourceFile) as ts.SourceFile;
+      const statements = adaptedSourceFile.statements;
 
-        expect(adaptedSourceFile.statements).toBe(statements);
-        expect(adapter.wrapNode(adapter.unwrapNode(statements[0]))).toBe(
-          statements[0],
-        );
-      },
-    );
+      expect(adaptedSourceFile.statements).toBe(statements);
+      expect(adapter.wrapNode(adapter.unwrapNode(statements[0]))).toBe(
+        statements[0],
+      );
+    });
+  });
+
+  it('releases the children that the native client caches', () => {
+    withNativeSourceFile(fixture, fixturePath, ({ sourceFile }) => {
+      const cached = sourceFile as typeof sourceFile & {
+        childrenCache?: ReadonlyMap<unknown, unknown>;
+      };
+      const adapter = createNativeNodeAdapter();
+      const adapted = adapter.wrapNode(sourceFile);
+      const children = adapted.getChildren();
+
+      expect(cached.childrenCache?.size).toBeGreaterThan(0);
+
+      adapter.releaseChildren(sourceFile);
+
+      expect(cached.childrenCache).toBeUndefined();
+      expect(adapted.getChildren()).not.toBe(children);
+    });
+  });
+
+  it('leaves no cached children behind after parsing', () => {
+    const { sourceFile } = parseOnBackend(fixture, true);
+    const native = getNativeProjectService().openFile(fixturePath, fixture);
+
+    expect(sourceFile.text).toBe(native.sourceFile.text);
+    expect(native.sourceFile).toHaveProperty('childrenCache', undefined);
   });
 
   it('presents classic property names to in checks', () => {
     const code = 'declare function f<T extends object = {}>(value?: T): void;';
-    withNativeSourceFile(
-      code,
-      fixturePath,
-      ({ project: { program }, sourceFile }) => {
-        const adapter = createAdapter(program);
-        const adapted = adapter.wrapNode(sourceFile) as ts.SourceFile;
-        const typeParameter = findNode(
-          adapted,
-          ts.SyntaxKind.TypeParameter,
-        ) as ts.TypeParameterDeclaration;
-        const parameter = findNode(
-          adapted,
-          ts.SyntaxKind.Parameter,
-        ) as ts.ParameterDeclaration;
+    withNativeSourceFile(code, fixturePath, ({ sourceFile }) => {
+      const adapter = createNativeNodeAdapter();
+      const adapted = adapter.wrapNode(sourceFile) as ts.SourceFile;
+      const typeParameter = findNode(
+        adapted,
+        ts.SyntaxKind.TypeParameter,
+      ) as ts.TypeParameterDeclaration;
+      const parameter = findNode(
+        adapted,
+        ts.SyntaxKind.Parameter,
+      ) as ts.ParameterDeclaration;
 
-        expect('default' in typeParameter).toBe(true);
-        expect('defaultType' in typeParameter).toBe(false);
-        expect('questionToken' in parameter).toBe(true);
-        expect('escapedText' in typeParameter.name).toBe(true);
+      expect('default' in typeParameter).toBe(true);
+      expect('defaultType' in typeParameter).toBe(false);
+      expect('questionToken' in parameter).toBe(true);
+      expect('escapedText' in typeParameter.name).toBe(true);
 
-        const { constraint, default: defaultType, name } = typeParameter;
-        expect([constraint, defaultType, name]).not.toContain(undefined);
-      },
-    );
+      const { constraint, default: defaultType, name } = typeParameter;
+      expect([constraint, defaultType, name]).not.toContain(undefined);
+    });
   });
 
   it('splits a JSX closing tag’s `</` into `<` and `/` tokens', () => {
     const code = 'const element = <div></div>;';
-    withNativeSourceFile(
-      code,
-      tsxFixturePath,
-      ({ project: { program }, sourceFile }) => {
-        const adapter = createAdapter(program);
-        const closing = findNode(
-          adapter.wrapNode(sourceFile),
-          ts.SyntaxKind.JsxClosingElement,
-        );
-        const [lessThan, slash] = closing.getChildren();
+    withNativeSourceFile(code, tsxFixturePath, ({ sourceFile }) => {
+      const adapter = createNativeNodeAdapter();
+      const closing = findNode(
+        adapter.wrapNode(sourceFile),
+        ts.SyntaxKind.JsxClosingElement,
+      );
+      const [lessThan, slash] = closing.getChildren();
 
-        expect(lessThan.kind).toBe(ts.SyntaxKind.LessThanToken);
-        expect(slash.kind).toBe(ts.SyntaxKind.SlashToken);
-        expect(adapter.unwrapNode(lessThan)).toBe(adapter.unwrapNode(slash));
-      },
-    );
+      expect(lessThan.kind).toBe(ts.SyntaxKind.LessThanToken);
+      expect(slash.kind).toBe(ts.SyntaxKind.SlashToken);
+      expect(adapter.unwrapNode(lessThan)).toBe(adapter.unwrapNode(slash));
+    });
   });
 
   it.each([
     ['import type { value } from "./dependency";', 'type'],
     ['import defer * as dependency from "./dependency";', 'defer'],
   ])('translates the phase modifier of %s', (code, phase) => {
-    withNativeSourceFile(
-      code,
-      fixturePath,
-      ({ project: { program }, sourceFile }) => {
-        const clause = findNode(
-          createAdapter(program).wrapNode(sourceFile),
-          ts.SyntaxKind.ImportClause,
-        ) as ts.ImportClause;
+    withNativeSourceFile(code, fixturePath, ({ sourceFile }) => {
+      const clause = findNode(
+        createNativeNodeAdapter().wrapNode(sourceFile),
+        ts.SyntaxKind.ImportClause,
+      ) as ts.ImportClause;
 
-        expect(getImportClausePhaseModifier(clause)).toBe(phase);
-      },
-    );
+      expect(getImportClausePhaseModifier(clause)).toBe(phase);
+    });
   });
 
   it('preserves converter behavior for a syntax error', () => {
@@ -172,22 +183,22 @@ describe('native node adapter', () => {
       classicError = error;
     }
 
-    withNativeSourceFile(
-      invalid,
-      fixturePath,
-      ({ project: { program }, sourceFile }) => {
-        const adapter = createAdapter(program);
-        expect(() =>
-          astConverter(
-            adapter.wrapNode(sourceFile) as ts.SourceFile,
-            createParseSettings(invalid, {
-              ...baseOptions,
-              filePath: fixturePath,
-            }),
-            true,
-          ),
-        ).toThrow(classicError);
-      },
-    );
+    withNativeSourceFile(invalid, fixturePath, ({ project, sourceFile }) => {
+      const program = createNativeProgram({
+        checker: {} as ts.TypeChecker,
+        nodeAdapter: createNativeNodeAdapter(),
+        project,
+      });
+      expect(() =>
+        astConverter(
+          program.getSourceFile(sourceFile.fileName)!,
+          createParseSettings(invalid, {
+            ...baseOptions,
+            filePath: fixturePath,
+          }),
+          true,
+        ),
+      ).toThrow(classicError);
+    });
   });
 });

@@ -1,11 +1,10 @@
-import type { SourceFile } from '@typescript/native/ast';
-import type { API, Project } from '@typescript/native/sync';
+import type { ast, sync } from './backends/tsgoModules';
 
 export interface NativeProjectContext {
-  api: API;
+  api: sync.API;
   configFileName: string;
-  project: Project;
-  sourceFile: SourceFile;
+  project: sync.Project;
+  sourceFile: ast.SourceFile;
 }
 
 export interface NativeProjectService {

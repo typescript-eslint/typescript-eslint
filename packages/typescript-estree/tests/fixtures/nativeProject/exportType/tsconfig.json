@@ -1,0 +1,10 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "module": "commonjs",
+    "noEmit": true,
+    "strict": true,
+    "types": []
+  },
+  "include": ["*.js", "*.ts"]
+}
