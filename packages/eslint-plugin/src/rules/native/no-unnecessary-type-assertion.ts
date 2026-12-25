@@ -6,7 +6,10 @@ import type { MessageIds, Options } from '../no-unnecessary-type-assertion';
 
 import { prefetchTypes } from './utils/prefetchTypes';
 
-type Create = ESLintUtils.RuleCreateAndOptions<Options, MessageIds>['create'];
+export type Create = ESLintUtils.RuleCreateAndOptions<
+  Options,
+  MessageIds
+>['create'];
 
 /**
  * The native implementation of `no-unnecessary-type-assertion`.

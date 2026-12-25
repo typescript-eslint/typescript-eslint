@@ -6,7 +6,7 @@ import type { MessageIds } from '../no-redundant-type-constituents';
 
 import { prefetchTypes } from './utils/prefetchTypes';
 
-type Create = ESLintUtils.RuleCreateAndOptions<[], MessageIds>['create'];
+export type Create = ESLintUtils.RuleCreateAndOptions<[], MessageIds>['create'];
 
 /**
  * The native implementation of `no-redundant-type-constituents`.

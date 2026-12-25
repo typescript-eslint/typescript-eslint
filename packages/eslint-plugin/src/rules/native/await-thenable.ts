@@ -18,7 +18,10 @@ import { getTypeArguments } from './utils/getTypeArguments';
 import { isGlobalArray, isGlobalPromise } from './utils/globalReferences';
 import { isTypeAnyOrUnknownType } from './utils/typePredicates';
 
-type Create = ESLintUtils.RuleCreateAndOptions<Options, MessageId>['create'];
+export type Create = ESLintUtils.RuleCreateAndOptions<
+  Options,
+  MessageId
+>['create'];
 
 /**
  * The native implementation of `await-thenable`.

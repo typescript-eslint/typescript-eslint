@@ -8,7 +8,7 @@ import type { MessageIds } from '../no-unsafe-call';
 import { deferListenersByType } from './utils/deferListenersByType';
 import { isTypeAnyType, isTypeObjectType } from './utils/typePredicates';
 
-type Create = ESLintUtils.RuleCreateAndOptions<[], MessageIds>['create'];
+export type Create = ESLintUtils.RuleCreateAndOptions<[], MessageIds>['create'];
 
 /**
  * The native implementation of `no-unsafe-call`.

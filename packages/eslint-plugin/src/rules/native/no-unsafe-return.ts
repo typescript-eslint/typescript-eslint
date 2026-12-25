@@ -11,7 +11,7 @@ import { isGlobalPromise } from './utils/globalReferences';
 import { mayBeThenable } from './utils/mayBeThenable';
 import { mayContainAny } from './utils/mayContainAny';
 
-type Create = ESLintUtils.RuleCreateAndOptions<[], MessageIds>['create'];
+export type Create = ESLintUtils.RuleCreateAndOptions<[], MessageIds>['create'];
 
 /**
  * The native implementation of `no-unsafe-return`.

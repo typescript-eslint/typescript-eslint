@@ -10,7 +10,10 @@ import { deferListenersByType } from './utils/deferListenersByType';
 
 const { TypeFlags } = EXPERIMENTAL_getNativeModules().sync;
 
-type Create = ESLintUtils.RuleCreateAndOptions<Options, MessageId>['create'];
+export type Create = ESLintUtils.RuleCreateAndOptions<
+  Options,
+  MessageId
+>['create'];
 
 /**
  * The native implementation of `restrict-template-expressions`.

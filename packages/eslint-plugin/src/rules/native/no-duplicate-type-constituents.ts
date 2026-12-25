@@ -8,7 +8,10 @@ import type { MessageIds, Options } from '../no-duplicate-type-constituents';
 import { isSameAstNode } from '../no-duplicate-type-constituents';
 import { deferListeners } from './utils/deferListeners';
 
-type Create = ESLintUtils.RuleCreateAndOptions<Options, MessageIds>['create'];
+export type Create = ESLintUtils.RuleCreateAndOptions<
+  Options,
+  MessageIds
+>['create'];
 
 type UnionOrIntersection = TSESTree.TSIntersectionType | TSESTree.TSUnionType;
 

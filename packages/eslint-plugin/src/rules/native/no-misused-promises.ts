@@ -23,7 +23,10 @@ import { getApparentType } from './utils/typeGetters';
 
 const { all } = EXPERIMENTAL_getNativeModules().sync;
 
-type Create = ESLintUtils.RuleCreateAndOptions<Options, MessageId>['create'];
+export type Create = ESLintUtils.RuleCreateAndOptions<
+  Options,
+  MessageId
+>['create'];
 
 type CheckedNode =
   | TSESTree.AssignmentExpression

@@ -10,7 +10,7 @@ import { deferListenersByType } from './utils/deferListenersByType';
 
 const { TypeFlags } = EXPERIMENTAL_getNativeModules().sync;
 
-type Create = ESLintUtils.RuleCreateAndOptions<[], MessageIds>['create'];
+export type Create = ESLintUtils.RuleCreateAndOptions<[], MessageIds>['create'];
 
 /** Types without a number index signature, even through their apparent type. */
 const NOT_ARRAY_LIKE =

@@ -15,7 +15,10 @@ import { deferListeners } from './utils/deferListeners';
 
 const { TypeFlags } = EXPERIMENTAL_getNativeModules().sync;
 
-type Create = ESLintUtils.RuleCreateAndOptions<Options, MessageIds>['create'];
+export type Create = ESLintUtils.RuleCreateAndOptions<
+  Options,
+  MessageIds
+>['create'];
 
 const KINDS: readonly NativeTypeFlags[] = [
   TypeFlags.BigInt | TypeFlags.BigIntLiteral,

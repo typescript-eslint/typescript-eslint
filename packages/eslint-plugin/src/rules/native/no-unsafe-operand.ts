@@ -14,7 +14,7 @@ import { deferListenersByType } from './utils/deferListenersByType';
 
 const { TypeFlags } = EXPERIMENTAL_getNativeModules().sync;
 
-type Create = ESLintUtils.RuleCreateAndOptions<[], MessageIds>['create'];
+export type Create = ESLintUtils.RuleCreateAndOptions<[], MessageIds>['create'];
 
 /** `any`, and types whose constraint may be `any`, such as `T extends any`. */
 const MAY_BE_ANY =

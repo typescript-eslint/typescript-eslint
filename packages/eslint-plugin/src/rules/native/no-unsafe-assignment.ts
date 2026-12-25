@@ -8,7 +8,7 @@ import type { MessageIds } from '../no-unsafe-assignment';
 import { deferListenersByType } from './utils/deferListenersByType';
 import { mayContainAny } from './utils/mayContainAny';
 
-type Create = ESLintUtils.RuleCreateAndOptions<[], MessageIds>['create'];
+export type Create = ESLintUtils.RuleCreateAndOptions<[], MessageIds>['create'];
 
 /**
  * The native implementation of `no-unsafe-assignment`.

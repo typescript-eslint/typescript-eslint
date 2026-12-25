@@ -10,7 +10,10 @@ import { deferListenersByType } from './utils/deferListenersByType';
 
 const { TypeFlags } = EXPERIMENTAL_getNativeModules().sync;
 
-type Create = ESLintUtils.RuleCreateAndOptions<Options, MessageIds>['create'];
+export type Create = ESLintUtils.RuleCreateAndOptions<
+  Options,
+  MessageIds
+>['create'];
 
 const ALLOWED =
   TypeFlags.Any | TypeFlags.BigIntLike | TypeFlags.Never | TypeFlags.NumberLike;

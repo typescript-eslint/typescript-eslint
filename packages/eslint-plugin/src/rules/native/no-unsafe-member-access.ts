@@ -5,7 +5,10 @@ import type { MessageIds, Options } from '../no-unsafe-member-access';
 import { deferListenersByType } from './utils/deferListenersByType';
 import { isTypeAnyType } from './utils/typePredicates';
 
-type Create = ESLintUtils.RuleCreateAndOptions<Options, MessageIds>['create'];
+export type Create = ESLintUtils.RuleCreateAndOptions<
+  Options,
+  MessageIds
+>['create'];
 
 /**
  * The native implementation of `no-unsafe-member-access`.

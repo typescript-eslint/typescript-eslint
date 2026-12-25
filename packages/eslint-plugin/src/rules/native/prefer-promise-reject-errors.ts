@@ -11,7 +11,10 @@ import {
 } from '../../util';
 import { deferListeners } from './utils/deferListeners';
 
-type Create = ESLintUtils.RuleCreateAndOptions<Options, MessageIds>['create'];
+export type Create = ESLintUtils.RuleCreateAndOptions<
+  Options,
+  MessageIds
+>['create'];
 
 /**
  * The native implementation of `prefer-promise-reject-errors`.

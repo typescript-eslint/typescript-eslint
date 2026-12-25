@@ -20,7 +20,10 @@ import { deferListeners } from './utils/deferListeners';
 const { SyntaxKind } = EXPERIMENTAL_getNativeModules().ast;
 const { all } = EXPERIMENTAL_getNativeModules().sync;
 
-type Create = ESLintUtils.RuleCreateAndOptions<Options, MessageIds>['create'];
+export type Create = ESLintUtils.RuleCreateAndOptions<
+  Options,
+  MessageIds
+>['create'];
 
 /**
  * The native implementation of `unbound-method`.

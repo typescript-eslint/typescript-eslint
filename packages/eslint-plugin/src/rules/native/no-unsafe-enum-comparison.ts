@@ -8,7 +8,7 @@ import { getUnionConstituents } from './utils/constituents';
 import { deferListenersByType } from './utils/deferListenersByType';
 import { isTypeEnumLiteralType } from './utils/typePredicates';
 
-type Create = ESLintUtils.RuleCreateAndOptions<[], MessageIds>['create'];
+export type Create = ESLintUtils.RuleCreateAndOptions<[], MessageIds>['create'];
 
 /**
  * The native implementation of `no-unsafe-enum-comparison`.

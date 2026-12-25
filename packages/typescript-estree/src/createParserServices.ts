@@ -4,10 +4,15 @@ import type * as ts from 'typescript';
 import type { ASTMaps } from './convert';
 import type { NativeParserServices, ParserServices } from './parser-options';
 
+export interface NativeBackendServices {
+  backend: NativeBackend;
+  services: NativeParserServices;
+}
+
 export function createParserServices(
   astMaps: ASTMaps,
   program: ts.Program | null,
-  native?: { backend: NativeBackend; services: NativeParserServices },
+  native?: NativeBackendServices,
 ): ParserServices {
   if (!program) {
     return {

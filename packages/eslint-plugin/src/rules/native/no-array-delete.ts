@@ -8,7 +8,7 @@ import { getUnionConstituents } from './utils/constituents';
 import { deferListenersByType } from './utils/deferListenersByType';
 import { isTypePrimitiveType } from './utils/typePredicates';
 
-type Create = ESLintUtils.RuleCreateAndOptions<[], MessageId>['create'];
+export type Create = ESLintUtils.RuleCreateAndOptions<[], MessageId>['create'];
 
 /**
  * The native implementation of `no-array-delete`.

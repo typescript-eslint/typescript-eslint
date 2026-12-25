@@ -10,7 +10,10 @@ import { deferListenersByType } from './utils/deferListenersByType';
 
 const { TypeFlags } = EXPERIMENTAL_getNativeModules().sync;
 
-type Create = ESLintUtils.RuleCreateAndOptions<Options, MessageIds>['create'];
+export type Create = ESLintUtils.RuleCreateAndOptions<
+  Options,
+  MessageIds
+>['create'];
 
 /** Types whose `toString` is always useful to the rule. */
 const PRIMITIVE =
