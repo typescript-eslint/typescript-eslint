@@ -125,6 +125,12 @@ describe('implicit lib definitions', () => {
     }).not.toThrow();
   });
 
+  it('should accept lib names that only TypeScript 7 declares', () => {
+    expect(() => {
+      parseAndAnalyze('', { lib: ['es2026.array'] });
+    }).not.toThrow();
+  });
+
   it('should throw if passed an unrecognized lib name', () => {
     expect(() => {
       parseAndAnalyze('var f = (a: Symbol) => a;', {

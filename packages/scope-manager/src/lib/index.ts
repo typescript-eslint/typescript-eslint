@@ -97,6 +97,15 @@ import { es2025_intl } from './es2025.intl';
 import { es2025_iterator } from './es2025.iterator';
 import { es2025_promise } from './es2025.promise';
 import { es2025_regexp } from './es2025.regexp';
+import { es2026 } from './es2026';
+import { es2026_array } from './es2026.array';
+import { es2026_collection } from './es2026.collection';
+import { es2026_error } from './es2026.error';
+import { es2026_full } from './es2026.full';
+import { es2026_iterator } from './es2026.iterator';
+import { es2026_json } from './es2026.json';
+import { es2026_math } from './es2026.math';
+import { es2026_typedarrays } from './es2026.typedarrays';
 import { esnext } from './esnext';
 import { esnext_array } from './esnext.array';
 import { esnext_asynciterable } from './esnext.asynciterable';
@@ -110,6 +119,7 @@ import { esnext_float16 } from './esnext.float16';
 import { esnext_full } from './esnext.full';
 import { esnext_intl } from './esnext.intl';
 import { esnext_iterator } from './esnext.iterator';
+import { esnext_modulesource } from './esnext.modulesource';
 import { esnext_object } from './esnext.object';
 import { esnext_promise } from './esnext.promise';
 import { esnext_regexp } from './esnext.regexp';
@@ -237,6 +247,15 @@ export const lib: ReadonlyMap<string, LibDefinition> = new Map<
   ['esnext.typedarrays', esnext_typedarrays],
   ['decorators', decorators],
   ['decorators.legacy', decorators_legacy],
+  ['es2026', es2026],
+  ['es2026.array', es2026_array],
+  ['es2026.collection', es2026_collection],
+  ['es2026.error', es2026_error],
+  ['es2026.iterator', es2026_iterator],
+  ['es2026.json', es2026_json],
+  ['es2026.math', es2026_math],
+  ['es2026.typedarrays', es2026_typedarrays],
+  ['esnext.modulesource', esnext_modulesource],
   ['es2016.full', es2016_full],
   ['es2017.full', es2017_full],
   ['es2018.full', es2018_full],
@@ -248,6 +267,7 @@ export const lib: ReadonlyMap<string, LibDefinition> = new Map<
   ['es2024.full', es2024_full],
   ['es2025.full', es2025_full],
   ['esnext.full', esnext_full],
+  ['es2026.full', es2026_full],
   ['es2022.sharedmemory', es2022_sharedmemory],
   ['lib', libBase],
 ]);

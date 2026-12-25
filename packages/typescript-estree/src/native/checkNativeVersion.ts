@@ -4,7 +4,7 @@ import type { NativeBackendName } from '../nativeParserRegistry';
 
 const SUPPORTED_VERSIONS = '>=7.1.0-dev.20261009.1 || >=7.1.0-beta <7.1.0-dev';
 
-interface NativePackageJson {
+export interface NativePackageJson {
   tsrs?: { typescriptVersion?: string };
   version: string;
 }

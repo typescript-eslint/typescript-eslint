@@ -13,7 +13,7 @@ import type { TSESTree, TSESTreeToTSNode, TSNode, TSToken } from './ts-estree';
 // MAKE SURE THIS IS KEPT IN SYNC WITH THE WEBSITE DOCS //
 //////////////////////////////////////////////////////////
 
-interface ParseOptions {
+export interface ParseOptions {
   /**
    * Specify the `sourceType`.
    * For more details, see https://github.com/typescript-eslint/typescript-eslint/pull/9121
@@ -118,7 +118,7 @@ interface ParseOptions {
   suppressDeprecatedPropertyWarnings?: boolean | undefined;
 }
 
-interface ParseAndGenerateServicesOptions extends ParseOptions {
+export interface ParseAndGenerateServicesOptions extends ParseOptions {
   /**
    * Granular control of the expiry lifetime of our internal caches.
    * You can specify the number of seconds as an integer number, or the string
@@ -167,6 +167,7 @@ interface ParseAndGenerateServicesOptions extends ParseOptions {
   /**
    * When `project` is provided, this controls the non-standard file extensions which will be parsed.
    * It accepts an array of file extensions, each preceded by a `.`.
+   * Files with these extensions are treated as modules even if they don't have any imports or exports.
    *
    * NOTE: When used with {@link projectService}, full project reloads may occur.
    */
