@@ -885,6 +885,24 @@ async function foo() {
     },
     {
       code: `
+declare const p: Promise<{ then(cb: (value: any) => void): void }>;
+async function foo() {
+  return p;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { type: '`Promise<any>`' },
+          endColumn: 12,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeReturn',
+        },
+      ],
+    },
+    {
+      code: `
 declare const x: { a: any };
 function foo(): { a: number } {
   return x;

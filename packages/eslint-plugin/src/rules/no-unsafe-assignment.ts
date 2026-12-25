@@ -4,6 +4,8 @@ import type * as ts from 'typescript';
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 
+import type * as NativeNoUnsafeAssignment from './native/no-unsafe-assignment';
+
 import {
   createRule,
   getConstrainedTypeAtLocation,
@@ -478,5 +480,13 @@ export default createRule<Options, MessageIds>({
         }
       },
     });
+  },
+
+  EXPERIMENTAL_createNative: createDefault => {
+    const native =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when a native backend is in use
+      require('./native/no-unsafe-assignment') as typeof NativeNoUnsafeAssignment;
+
+    return native.createNative(createDefault);
   },
 });

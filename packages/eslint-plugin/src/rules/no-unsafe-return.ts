@@ -3,6 +3,8 @@ import type { TSESTree } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
+import type * as NativeNoUnsafeReturn from './native/no-unsafe-return';
+
 import {
   AnyType,
   createRule,
@@ -269,5 +271,13 @@ export default createRule<Options, MessageIds>({
         checkReturn(argument, node);
       },
     });
+  },
+
+  EXPERIMENTAL_createNative: createDefault => {
+    const native =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when a native backend is in use
+      require('./native/no-unsafe-return') as typeof NativeNoUnsafeReturn;
+
+    return native.createNative(createDefault);
   },
 });
