@@ -52,7 +52,7 @@ export interface NativeTypeAdapterContext {
 const LIST_PROPERTIES_AFTER_NAMES = 2;
 
 /** Names whose listed symbols aren't always what looking them up answers. */
-const LOOKUP_ONLY_NAME = /^(?:#|__[#@]|export=$)/;
+const LOOKUP_ONLY_NAME = /^(?:#|__@|export=$)/;
 
 /**
  * Above `CouldContainTypeVariables` the numbering diverges: classic's
@@ -99,17 +99,10 @@ function createWrapper<Native extends object, Classic extends object>(
   classicMethods: Record<string, unknown>,
 ) {
   const forwarders = new WeakMap<NativeMethod, NativeMethod>();
-  const conditional = Object.entries(classicProperties).flatMap(
-    ([name, property]) =>
-      typeof property === 'function'
-        ? []
-        : [[name, property.when, describe(name, property.read)] as const],
-  );
-
   const views = createNativeViews<Native, Classic>({
     createPrototype,
     initialize(view, native) {
-      for (const [name, when, descriptor] of conditional) {
+      for (const { descriptor, name, when } of conditional) {
         if (when(native)) {
           Object.defineProperty(view, name, descriptor);
         }
@@ -119,16 +112,19 @@ function createWrapper<Native extends object, Classic extends object>(
       'The value was not created by this native type adapter. Native and classic type objects cannot be mixed.',
   });
 
-  function describe(name: string, read: Reader<Native>) {
-    let get: ((this: object) => unknown) | undefined;
-    return {
-      enumerable: true,
-      get(this: object) {
-        get ??= views.cachedGetter(name, read);
-        return get.call(this);
-      },
-    };
-  }
+  const conditional = Object.entries(classicProperties).flatMap(
+    ([name, property]) =>
+      typeof property === 'function'
+        ? []
+        : {
+            descriptor: {
+              enumerable: true,
+              get: views.cachedGetter(name, property.read),
+            },
+            name,
+            when: property.when,
+          },
+  );
 
   function forward(method: NativeMethod) {
     let forwarder = forwarders.get(method);

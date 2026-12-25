@@ -14,11 +14,7 @@ import {
 isolateNativeBackend();
 
 function getParseDiagnosticCodes(sourceFile: ts.SourceFile): number[] {
-  return (
-    sourceFile as ts.SourceFile & {
-      parseDiagnostics: readonly ts.DiagnosticWithLocation[];
-    }
-  ).parseDiagnostics.map(({ code }) => code);
+  return sourceFile.parseDiagnostics.map(({ code }) => code);
 }
 
 describe('native parse diagnostics', () => {
@@ -37,6 +33,22 @@ describe('native parse diagnostics', () => {
 
       expect(syntacticCodes).not.toEqual([]);
       expect(getParseDiagnosticCodes(invalid)).toEqual(syntacticCodes);
+    });
+  });
+
+  it('are only built once for each file', () => {
+    withTemporaryProject(directory => {
+      const invalidPath = nativePath(directory, 'invalid.ts');
+      const validPath = nativePath(directory, 'valid.ts');
+      fs.writeFileSync(invalidPath, 'const = 1;');
+      fs.writeFileSync(validPath, 'export {};');
+      const { program } = parseOnBackend('export {};', true, validPath);
+      const { parseDiagnostics } = program.getSourceFile(invalidPath)!;
+
+      expect(parseDiagnostics).not.toEqual([]);
+      expect(program.getSourceFile(invalidPath)!.parseDiagnostics).toBe(
+        parseDiagnostics,
+      );
     });
   });
 

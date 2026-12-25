@@ -113,11 +113,13 @@ describe('native node adapter', () => {
   });
 
   it('leaves no cached children behind after parsing', () => {
-    const { sourceFile } = parseOnBackend(fixture, true);
-    const native = getNativeProjectService().openFile(fixturePath, fixture);
+    parseOnBackend(fixture, true);
+    const { sourceFile } = getNativeProjectService().openFile(
+      fixturePath,
+      fixture,
+    );
 
-    expect(sourceFile.text).toBe(native.sourceFile.text);
-    expect(native.sourceFile).toHaveProperty('childrenCache', undefined);
+    expect(sourceFile).toHaveProperty('childrenCache', undefined);
   });
 
   it('presents classic property names to in checks', () => {

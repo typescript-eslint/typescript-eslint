@@ -98,12 +98,8 @@ export function onBothBackends<T>(
 }
 
 /** Counts the requests `ask` sends to the native process, for a file already parsed on it. */
-export function countNativeRequests(
-  code: string,
-  ask: () => void,
-  filePath = nativeFilePath,
-): number {
-  const { api } = getNativeProjectService().openFile(filePath, code);
+export function countNativeRequests(code: string, ask: () => void): number {
+  const { api } = getNativeProjectService().openFile(nativeFilePath, code);
   const { client } = api as unknown as {
     client: { apiRequest: (...args: unknown[]) => unknown };
   };

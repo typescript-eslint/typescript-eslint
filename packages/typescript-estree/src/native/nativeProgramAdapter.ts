@@ -94,45 +94,53 @@ export function createNativeProgram({
 }: NativeProgramAdapterContext): ts.Program {
   const { program } = project;
 
-  // Views are shared between programs, so each program sets its own diagnostics.
+  const parseDiagnosticsByView = new Map<
+    ts.SourceFile,
+    ts.DiagnosticWithLocation[]
+  >();
+
+  // Views don't know their program, so the program sets their diagnostics.
   function getSourceFile(fileName: string) {
     const sourceFile = program.getSourceFile(fileName);
     if (!sourceFile) {
       return undefined;
     }
-    const view = nodeAdapter.wrapNode(sourceFile) as ts.SourceFile & {
-      parseDiagnostics: ts.DiagnosticWithLocation[];
-    };
-    view.parseDiagnostics = (
-      getParseDiagnosticsByFile().get(sourceFile.fileName) ?? []
-    ).map(
-      diagnostic =>
-        toClassicDiagnostic(
-          diagnostic,
-          () => view,
-        ) as ts.DiagnosticWithLocation,
-    );
+    const view = nodeAdapter.wrapNode(sourceFile) as ts.SourceFile;
+    let parseDiagnostics = parseDiagnosticsByView.get(view);
+    if (!parseDiagnostics) {
+      parseDiagnostics = (
+        getNativeParseDiagnostics().get(sourceFile.fileName) ?? []
+      ).map(
+        diagnostic =>
+          toClassicDiagnostic(
+            diagnostic,
+            () => view,
+          ) as ts.DiagnosticWithLocation,
+      );
+      parseDiagnosticsByView.set(view, parseDiagnostics);
+    }
+    view.parseDiagnostics = parseDiagnostics;
     return view;
   }
 
-  let parseDiagnosticsByFile: Map<string, sync.Diagnostic[]> | undefined;
-  function getParseDiagnosticsByFile() {
-    if (!parseDiagnosticsByFile) {
-      parseDiagnosticsByFile = new Map();
+  let nativeParseDiagnostics: Map<string, sync.Diagnostic[]> | undefined;
+  function getNativeParseDiagnostics() {
+    if (!nativeParseDiagnostics) {
+      nativeParseDiagnostics = new Map();
       for (const diagnostic of program.getSyntacticDiagnostics()) {
         if (JS_ONLY_SYNTACTIC_CODES.has(diagnostic.code)) {
           continue;
         }
         const key = diagnostic.fileName ?? '';
-        const existing = parseDiagnosticsByFile.get(key);
+        const existing = nativeParseDiagnostics.get(key);
         if (existing) {
           existing.push(diagnostic);
         } else {
-          parseDiagnosticsByFile.set(key, [diagnostic]);
+          nativeParseDiagnostics.set(key, [diagnostic]);
         }
       }
     }
-    return parseDiagnosticsByFile;
+    return nativeParseDiagnostics;
   }
 
   function wrapDiagnostic(diagnostic: sync.Diagnostic) {

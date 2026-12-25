@@ -122,31 +122,15 @@ interface NodeView {
   pos: number;
 }
 
-function getGetterNames(prototype: object) {
-  const getters = new Set<string>();
-  for (
-    let current: object | null = prototype;
-    current && current !== Object.prototype;
-    current = Object.getPrototypeOf(current) as object | null
-  ) {
-    for (const [name, descriptor] of Object.entries(
-      Object.getOwnPropertyDescriptors(current),
-    )) {
-      if (descriptor.get && !NATIVE_ONLY_KEYS.has(name)) {
-        getters.add(name);
-      }
-    }
-  }
-  return getters;
-}
-
 /** Native hoists JSDoc types into JS ASTs; classic leaves them in comments. */
 function isReparsed(node: ast.Node) {
   return (node.flags & NativeNodeFlags.Reparsed) !== 0;
 }
 
 /** Native wraps JSDoc `@type` and `@satisfies` casts around their expressions; classic leaves them in comments. */
-function isReparsedCast(node: ast.Node) {
+function isReparsedCast(
+  node: ast.Node,
+): node is ast.AsExpression | ast.SatisfiesExpression {
   return (
     (isAsExpression(node) || isSatisfiesExpression(node)) &&
     isReparsed(node.type)
@@ -154,10 +138,7 @@ function isReparsedCast(node: ast.Node) {
 }
 
 function skipReparsedCasts(node: ast.Node) {
-  while (
-    (isAsExpression(node) || isSatisfiesExpression(node)) &&
-    isReparsed(node.type)
-  ) {
+  while (isReparsedCast(node)) {
     node = node.expression;
   }
   return node;
@@ -225,7 +206,7 @@ interface NodeReader {
 }
 
 interface NodeProperty {
-  /** Whether native nodes have no property by this name. */
+  /** Whether native prototypes have no getter by this name, so that one has to be added. */
   added?: true;
   /** What native calls the property, where classic has no such name. */
   native?: string;
@@ -249,13 +230,13 @@ const NODE_PROPERTIES: Record<string, NodeProperty> = {
   },
   escapedText: {
     added: true,
-    read: ({ own, target }) =>
+    read: ({ target }) =>
       target.kind === NativeSyntaxKind.Identifier ||
       target.kind === NativeSyntaxKind.PrivateIdentifier
         ? ts.escapeLeadingUnderscores(
             (target as ast.Node & { text: string }).text,
           )
-        : own('escapedText'),
+        : undefined,
   },
   exclamationToken: {
     native: 'postfixToken',
@@ -314,6 +295,24 @@ const NATIVE_ONLY_KEYS = new Set([
   'parentIndex',
   'sourceFile',
 ]);
+
+function getGetterNames(prototype: object) {
+  const getters = new Set<string>();
+  for (
+    let current: object | null = prototype;
+    current && current !== Object.prototype;
+    current = Object.getPrototypeOf(current) as object | null
+  ) {
+    for (const [name, descriptor] of Object.entries(
+      Object.getOwnPropertyDescriptors(current),
+    )) {
+      if (descriptor.get && !NATIVE_ONLY_KEYS.has(name)) {
+        getters.add(name);
+      }
+    }
+  }
+  return getters;
+}
 
 export function createNativeNodeAdapter(): NativeNodeAdapter {
   const nativeArrayToAdapter = new WeakMap<
