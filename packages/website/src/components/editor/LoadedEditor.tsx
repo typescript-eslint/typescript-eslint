@@ -56,6 +56,10 @@ export const LoadedEditor: React.FC<LoadedEditorProps> = ({
   const [_, setDecorations] = useState<string[]>([]);
 
   const codeActions = useRef(new Map<string, LintCodeAction[]>()).current;
+  const lintedModel = useRef<{
+    model: Monaco.editor.ITextModel;
+    version: number;
+  } | null>(null);
   const [tabs] = useState<Record<TabType, Monaco.editor.ITextModel>>(() => {
     const tabsDefault = {
       // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
@@ -84,7 +88,12 @@ export const LoadedEditor: React.FC<LoadedEditorProps> = ({
       resource: model.uri,
     });
 
-    const errors = parseMarkers(markers, codeActions, editor);
+    const fixes =
+      lintedModel.current?.model === model &&
+      lintedModel.current.version === model.getVersionId()
+        ? codeActions
+        : undefined;
+    const errors = parseMarkers(markers, fixes, editor);
 
     onMarkersChange(prev => {
       const tsconfigErrors =
@@ -150,6 +159,7 @@ export const LoadedEditor: React.FC<LoadedEditorProps> = ({
       const diagnostics = parseLintResults(messages, codeActions, ruleId =>
         monaco.Uri.parse(webLinter.rules.get(ruleId)?.url ?? ''),
       );
+      lintedModel.current = { model, version: model.getVersionId() };
       monaco.editor.setModelMarkers(model, 'eslint', diagnostics);
       updateMarkers();
     });
