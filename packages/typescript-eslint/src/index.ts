@@ -169,7 +169,9 @@ const configValues = {
   ] as CompatibleConfigArray,
 };
 
-export const configs: typeof configValues = createConfigsGetters(
+export type ConfigValues = typeof configValues;
+
+export const configs: ConfigValues = createConfigsGetters(
   configValues satisfies Record<
     string,
     FlatConfig.Config | FlatConfig.ConfigArray
@@ -204,7 +206,7 @@ function createConfigsGetters<T extends object>(values: T): T {
 
 export type Config = TSESLint.FlatConfig.ConfigFile;
 
-interface TypeScriptESLint {
+export interface TypeScriptESLint {
   // eslint-disable-next-line @typescript-eslint/no-deprecated
   config: typeof config;
   configs: typeof configs;

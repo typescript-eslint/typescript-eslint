@@ -1,8 +1,10 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
+export type AwaitToken = TSESTree.IdentifierToken & { value: 'await' };
+
 export function getAwaitTokenRemovalRange(
   sourceCode: TSESLint.SourceCode,
-  awaitToken: TSESTree.IdentifierToken & { value: 'await' },
+  awaitToken: AwaitToken,
 ): TSESTree.Range {
   const startAt = awaitToken.range[0];
   let endAt = awaitToken.range[1];

@@ -1,6 +1,6 @@
 import * as eslintUtils from '@eslint-community/eslint-utils';
 
-interface PatternMatcher {
+export interface PatternMatcher {
   /**
    * Replace all matched parts by a given replacer.
    *
@@ -43,6 +43,10 @@ interface PatternMatcher {
   test(str: string): boolean;
 }
 
+export interface PatternMatcherOptions {
+  escaped?: boolean;
+}
+
 /**
  * The class to find a pattern in strings as handling escape sequences.
  * It ignores the found pattern if it's escaped with `\`.
@@ -51,5 +55,5 @@ interface PatternMatcher {
  */
 export const PatternMatcher = eslintUtils.PatternMatcher as new (
   pattern: RegExp,
-  options?: { escaped?: boolean },
+  options?: PatternMatcherOptions,
 ) => PatternMatcher;

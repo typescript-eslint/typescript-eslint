@@ -47,6 +47,51 @@ const literalWithToString = {
 
 `Value: ${literalWithToString}`;
 
+Incorrect
+
+interface Printable {
+  toString(): string;
+}
+
+function log(value: Printable) {
+  console.log(`Value: ${value}`);
+}
+
+class MyClass {}
+log(new MyClass());
+    ~~~~~~~~~~~~~ 'new MyClass()' will use Object's default stringification format ('[object Object]'), but it is assigned to 'Printable', which expects a custom stringification method.
+
+const value: Printable = {};
+                         ~~ '{}' will use Object's default stringification format ('[object Object]'), but it is assigned to 'Printable', which expects a custom stringification method.
+
+class Implementation implements Printable {}
+                                ~~~~~~~~~ This class will use Object's default stringification format ('[object Object]'), but it implements 'Printable', which expects a custom stringification method.
+
+Correct
+
+interface Printable {
+  toString(): string;
+}
+
+function log(value: Printable) {
+  console.log(`Value: ${value}`);
+}
+
+class MyClass {
+  toString() {
+    return 'MyClass';
+  }
+}
+log(new MyClass());
+
+const value: Printable = { toString: () => 'Hello, world!' };
+
+class Implementation implements Printable {
+  toString() {
+    return 'Implementation';
+  }
+}
+
 
 
 `${/regex/}`;

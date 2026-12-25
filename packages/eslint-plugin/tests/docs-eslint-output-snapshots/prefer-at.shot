@@ -1,0 +1,57 @@
+Incorrect
+
+declare const array: string[];
+declare const offset: number;
+declare const text: string;
+
+array[array.length - 1];
+~~~~~~~~~~~~~~~~~~~~~~~ Prefer using `.at()` with a negative index over subtracting from `.length`.
+array[array.length - offset];
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~ Prefer using `.at()` with a negative index over subtracting from `.length`.
+text[text.length - 1];
+~~~~~~~~~~~~~~~~~~~~~ Prefer using `.at()` with a negative index over subtracting from `.length`.
+
+declare const getArray: () => string[];
+getArray()[getArray().length - 1];
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ Prefer using `.at()` with a negative index over subtracting from `.length`.
+
+Correct
+
+declare const array: string[];
+declare const offset: number;
+declare const text: string;
+
+array.at(-1);
+array.at(-offset);
+text.at(-1);
+
+declare const getArray: () => string[];
+getArray().at(-1);
+
+// Non-negative indices are allowed.
+array[0];
+
+// .at() can't be assigned to.
+array[array.length - 1] = 'new value';
+
+Incorrect
+Options: { "ignoreSideEffects": true }
+
+declare const getArray: () => string[];
+const array = getArray();
+array[array.length - 1];
+~~~~~~~~~~~~~~~~~~~~~~~ Prefer using `.at()` with a negative index over subtracting from `.length`.
+
+declare const promise: Promise<string[]>;
+const resolved = await promise;
+resolved[resolved.length - 1];
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ Prefer using `.at()` with a negative index over subtracting from `.length`.
+
+Correct
+Options: { "ignoreSideEffects": true }
+
+declare const getArray: () => string[];
+getArray()[getArray().length - 1];
+
+declare const promise: Promise<string[]>;
+(await promise)[(await promise).length - 1];
