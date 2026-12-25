@@ -1,0 +1,155 @@
+---
+description: 'Disallow using the `in` operator on values that are not meant to have arbitrary keys.'
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+> 🛑 This file is source code, not the primary documentation location! 🛑
+>
+> See **https://typescript-eslint.io/rules/no-misused-in/** for documentation.
+
+The [`in` operator](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/in) checks whether an object or its prototype chain has a property.
+Some other languages, such as Python, use `in` to check whether a collection contains an element.
+In JavaScript, using `in` that way on an array, `Map`, or `Set` checks for a property name instead.
+
+TypeScript allows any key to be checked with `in` on any object.
+A misspelled key, or a key that a `Map` stores as an entry, isn't a type error.
+
+This rule reports using `in` to check for a key that isn't declared on the object's type, or on any type in a union.
+It allows checking for any key when the object's type is one of:
+
+- `object` or `Object`
+- `{}`, or an interface with no members
+- a type with an index signature, such as `Record<string, number>`
+- one of those types after an earlier `in` check has narrowed it
+
+Arrays and other iterables with only a number index signature, such as `Uint8Array`, are still reported.
+
+## Examples
+
+<Tabs>
+<TabItem value="❌ Incorrect">
+
+```ts
+const fruits = ['apple', 'banana'];
+const hasApple = 'apple' in fruits;
+```
+
+```ts
+const visitors = new Set(['Ada', 'Grace']);
+const hasAda = 'Ada' in visitors;
+```
+
+```ts
+interface Circle {
+  radius: number;
+}
+
+interface Square {
+  sideLength: number;
+}
+
+declare const shape: Circle | Square;
+const isCircle = 'diameter' in shape;
+```
+
+</TabItem>
+<TabItem value="✅ Correct">
+
+```ts
+const fruits = ['apple', 'banana'];
+const hasApple = fruits.includes('apple');
+```
+
+```ts
+const visitors = new Set(['Ada', 'Grace']);
+const hasAda = visitors.has('Ada');
+```
+
+```ts
+interface Circle {
+  radius: number;
+}
+
+interface Square {
+  sideLength: number;
+}
+
+declare const shape: Circle | Square;
+const isCircle = 'radius' in shape;
+```
+
+```ts
+declare const prices: Record<string, number>;
+const hasPrice = 'apple' in prices;
+
+declare const response: object;
+const hasData = 'data' in response;
+```
+
+</TabItem>
+</Tabs>
+
+This rule doesn't report `#field in value` checks, or `any`-typed values, which are reported by [`no-unsafe-in`](./no-unsafe-in.mdx).
+
+## Options
+
+### `disallowKnownKeys`
+
+{/* insert option description */}
+
+TypeScript allows objects to have more properties than their type declares.
+Finding a key therefore doesn't prove which type in a union an object is.
+Set this option to `true` if your project prefers narrowing unions with a shared property such as `kind`.
+See [the discussion of narrowing unions in the rule's proposal](https://github.com/typescript-eslint/typescript-eslint/issues/5677) for the tradeoffs.
+
+Examples of code for this rule with `{ disallowKnownKeys: true }`:
+
+<Tabs>
+<TabItem value="❌ Incorrect">
+
+```ts option='{ "disallowKnownKeys": true }'
+interface Circle {
+  radius: number;
+}
+
+interface Square {
+  sideLength: number;
+}
+
+declare const shape: Circle | Square;
+const isCircle = 'radius' in shape;
+```
+
+</TabItem>
+<TabItem value="✅ Correct">
+
+```ts option='{ "disallowKnownKeys": true }'
+interface Circle {
+  kind: 'circle';
+  radius: number;
+}
+
+interface Square {
+  kind: 'square';
+  sideLength: number;
+}
+
+declare const shape: Circle | Square;
+const isCircle = shape.kind === 'circle';
+```
+
+</TabItem>
+</Tabs>
+
+## When Not To Use It
+
+If your project often uses `in` to check for properties that types don't declare, such as `'code' in error`, this rule may report many of those checks.
+You might consider using [ESLint disable comments](https://eslint.org/docs/latest/use/configure/rules#use-configuration-comments) for those specific situations instead of completely disabling this rule.
+
+## Related To
+
+- [`no-for-in-array`](./no-for-in-array.mdx)
+- [`no-misused-spread`](./no-misused-spread.mdx)
+- [`no-unsafe-in`](./no-unsafe-in.mdx)

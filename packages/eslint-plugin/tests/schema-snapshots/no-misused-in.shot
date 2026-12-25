@@ -1,0 +1,25 @@
+
+# SCHEMA:
+
+[
+  {
+    "additionalProperties": false,
+    "properties": {
+      "disallowKnownKeys": {
+        "description": "Whether to also report checking for keys that are declared on the type, or on at least one type in a union.",
+        "type": "boolean"
+      }
+    },
+    "type": "object"
+  }
+]
+
+
+# TYPES:
+
+type Options = [
+  {
+    /** Whether to also report checking for keys that are declared on the type, or on at least one type in a union. */
+    disallowKnownKeys?: boolean;
+  },
+];
