@@ -1,6 +1,6 @@
 import type { NewPlugin } from '@vitest/pretty-format';
 
-type ConstructorSignature = new (...args: never) => unknown;
+export type ConstructorSignature = new (...args: never) => unknown;
 
 export function createSerializer<Constructor extends ConstructorSignature>(
   type: Constructor,

@@ -317,7 +317,9 @@ namespace Linter {
  * simply parses and reports on the code. In particular, the Linter object does not process configuration objects
  * or files.
  */
-const LinterClass = ESLintLinter as typeof LinterBase;
+export type LinterConstructor = typeof LinterBase;
+
+const LinterClass = ESLintLinter as LinterConstructor;
 class Linter extends LinterClass {}
 
 export { Linter };

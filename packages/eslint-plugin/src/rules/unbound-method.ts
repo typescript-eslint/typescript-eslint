@@ -18,7 +18,7 @@ import {
 // Rule Definition
 //------------------------------------------------------------------------------
 
-interface Config {
+export interface Config {
   checkImplementations?: boolean;
   ignoreStatic?: boolean;
 }

@@ -13,7 +13,7 @@ import type { Accessibility } from './Accessibility';
 import type { BaseNode } from './BaseNode';
 
 /** this should not be directly used - instead use MethodDefinitionComputedNameBase or MethodDefinitionNonComputedNameBase */
-interface MethodDefinitionBase extends BaseNode {
+export interface MethodDefinitionBase extends BaseNode {
   accessibility: Accessibility | undefined;
   computed: boolean;
   decorators: Decorator[];

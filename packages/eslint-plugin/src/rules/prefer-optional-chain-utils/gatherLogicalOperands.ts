@@ -79,7 +79,7 @@ export interface LastChainOperand {
 export interface InvalidOperand {
   type: OperandValidity.Invalid;
 }
-type Operand = InvalidOperand | LastChainOperand | ValidOperand;
+export type Operand = InvalidOperand | LastChainOperand | ValidOperand;
 
 const NULLISH_FLAGS = ts.TypeFlags.Null | ts.TypeFlags.Undefined;
 function isValidFalseBooleanCheckType(
@@ -145,8 +145,13 @@ function isValidFalseBooleanCheckType(
   return primitiveAndObjectParts.every(t => isTypeFlagSet(t, allowedFlags));
 }
 
+export interface GatheredLogicalOperands {
+  newlySeenLogicals: Set<TSESTree.LogicalExpression>;
+  operands: Operand[];
+}
+
 /** The parts of a logical expression that are needed to gather its operands. */
-type LogicalOperation = Pick<
+export type LogicalOperation = Pick<
   TSESTree.LogicalExpression,
   'left' | 'operator' | 'right'
 >;
@@ -156,10 +161,7 @@ export function gatherLogicalOperands(
   parserServices: ParserServicesWithTypeInformation,
   sourceCode: Readonly<SourceCode>,
   options: PreferOptionalChainOptions,
-): {
-  newlySeenLogicals: Set<TSESTree.LogicalExpression>;
-  operands: Operand[];
-} {
+): GatheredLogicalOperands {
   const result: Operand[] = [];
   const { newlySeenLogicals, operands } = flattenLogicalOperands(node);
 
