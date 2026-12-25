@@ -130,7 +130,7 @@ export class GlobalScope extends ScopeBase<
   }
 
   /**
-   * Converts a global declaration that collides with a lib global into an
+   * Defines a global declaration that collides with a lib global as an
    * `ImplicitLibVariable`, so rules such as `no-redeclare` can detect builtin
    * redeclarations.
    */
@@ -139,13 +139,10 @@ export class GlobalScope extends ScopeBase<
     def: Definition,
   ): void {
     const options = this.#implicitLibVariables.get(node.name);
-    if (!options || this.set.has(node.name)) {
-      super.defineIdentifier(node, def);
-      return;
-    }
 
     this.defineVariable(
-      new ImplicitLibVariable(this, node.name, options),
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- ImplicitLibVariable implements Variable structurally.
+      options ? new ImplicitLibVariable(this, node.name, options) : node.name,
       this.set,
       this.variables,
       node,
