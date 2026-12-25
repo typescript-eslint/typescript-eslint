@@ -1829,6 +1829,106 @@ declare const foo: Foo;
 declare const bazz: string;
 foo[bazz];
     `,
+    `
+interface Foo {
+  safe(this: void): number;
+  arrow: () => number;
+}
+declare const readonly: Readonly<Foo>;
+declare const record: Record<'m', () => number>;
+
+readonly.safe;
+readonly.arrow;
+record.m;
+    `,
+    `
+interface Service {
+  fetch(): Promise<string>;
+}
+type Flags<T> = {
+  [K in keyof T]: boolean;
+};
+type Bound<T> = {
+  [K in keyof T]: T[K] extends (...args: infer A) => infer R
+    ? (this: void, ...args: A) => R
+    : T[K];
+};
+type Arrow<T> = {
+  [K in keyof T]: () => void;
+};
+declare const flags: Flags<Service>;
+declare const bound: Bound<Service>;
+declare const arrow: Arrow<Service>;
+
+flags.fetch;
+bound.fetch;
+arrow.fetch;
+    `,
+    `
+class Foo {
+  arrow = () => {};
+  safe(this: void) {}
+}
+declare const readonly: Readonly<Foo>;
+
+readonly.arrow;
+readonly.safe;
+    `,
+    `
+interface Service {
+  fetch(): void;
+}
+declare const original: { callback: Service['fetch'] };
+
+original.callback;
+    `,
+    `
+interface Service {
+  fetch(): void;
+}
+declare const original: { callback: Service['fetch'] };
+declare const readonly: Readonly<typeof original>;
+
+readonly.callback;
+    `,
+    `
+type EventHandler = {
+  bivarianceHack(event: Event): void;
+}['bivarianceHack'];
+interface Props {
+  onClick?: EventHandler;
+  type: string;
+}
+
+function getHandler({ onClick }: Props) {
+  return onClick;
+}
+    `,
+    `
+type EventHandler = {
+  bivarianceHack(event: Event): void;
+}['bivarianceHack'];
+interface Props {
+  onClick?: EventHandler;
+  type: string;
+}
+
+function getHandler({ onClick }: Omit<Props, 'type'>) {
+  return onClick;
+}
+    `,
+    `
+const callback = function () {};
+const object = { callback };
+
+object.callback;
+    `,
+    `
+const callback = function () {};
+const frozen = Object.freeze({ callback });
+
+frozen.callback;
+    `,
   ],
   invalid: [
     {
@@ -3307,6 +3407,140 @@ const f = collator.compare;
           endColumn: 27,
           endLine: 8,
           line: 8,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  m(): number;
+}
+declare const partial: Partial<Foo>;
+
+partial.m;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 10,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  m(): number;
+}
+declare const readonly: Readonly<Foo>;
+
+readonly.m;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 11,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  m(): number;
+}
+declare const partial: Partial<Foo>;
+
+const { m } = partial;
+      `,
+      errors: [
+        {
+          column: 9,
+          endColumn: 10,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  m(): number;
+}
+declare const picked: Pick<Foo, 'm'>;
+
+picked.m;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 9,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  m(): number;
+  m(this: void): number;
+}
+declare const readonly: Readonly<Foo>;
+
+readonly.m;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 11,
+          endLine: 8,
+          line: 8,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+class Foo {
+  method() {}
+}
+declare const readonly: Readonly<Foo>;
+
+readonly.method;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 16,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+class Foo {
+  method = function () {};
+}
+declare const readonly: Readonly<Foo>;
+
+readonly.method;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 16,
+          endLine: 7,
+          line: 7,
           messageId: 'unboundWithoutThisAnnotation',
         },
       ],
