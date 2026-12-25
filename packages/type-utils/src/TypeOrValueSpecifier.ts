@@ -222,6 +222,36 @@ export const typeMatchesSomeSpecifier = (
 ): boolean =>
   specifiers.some(specifier => typeMatchesSpecifier(type, specifier, program));
 
+/**
+ * Checks whether a symbol, such as the type alias or function receiving type
+ * arguments, matches a specifier by its name and where it's declared.
+ * Unlike {@link typeMatchesSpecifier}, this matches a type alias by its own
+ * name even when it stands for a union or a bare type parameter.
+ */
+export function symbolMatchesSpecifier(
+  symbol: ts.Symbol,
+  specifier: TypeOrValueSpecifier,
+  program: ts.Program,
+): boolean {
+  if (typeof specifier === 'string') {
+    return patternMatches(specifier, symbol.name);
+  }
+
+  return (
+    patternMatches(specifier.name, symbol.name) &&
+    specifierSourceMatches(specifier, symbol, program)
+  );
+}
+
+export const symbolMatchesSomeSpecifier = (
+  symbol: ts.Symbol,
+  specifiers: TypeOrValueSpecifier[] = [],
+  program: ts.Program,
+): boolean =>
+  specifiers.some(specifier =>
+    symbolMatchesSpecifier(symbol, specifier, program),
+  );
+
 const getStaticName = (node: TSESTree.Node): string | undefined => {
   if (
     node.type === AST_NODE_TYPES.Identifier ||

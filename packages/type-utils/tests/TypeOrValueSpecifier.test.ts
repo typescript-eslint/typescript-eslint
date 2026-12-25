@@ -3,16 +3,20 @@ import type { TSESTree } from '@typescript-eslint/utils';
 import { parseForESLint } from '@typescript-eslint/parser';
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import * as path from 'node:path';
+import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
 import type { TypeOrValueSpecifier } from '../src/index.js';
 
 import {
+  symbolMatchesSomeSpecifier,
+  symbolMatchesSpecifier,
   typeMatchesSomeSpecifier,
   typeMatchesSpecifier,
   valueMatchesSomeSpecifier,
   valueMatchesSpecifier,
 } from '../src/index.js';
+import { parseCodeForEslint } from './test-utils/custom-matchers/custom-matchers.js';
 
 // Specifier paths are relative to the program's current directory: the
 // process's for `project`, and the TSConfig's for native backends.
@@ -1228,5 +1232,131 @@ describe('TypeOrValueSpecifier', () => {
       "doesn't match a mismatched universal string specifiers: %s",
       runTestNegative,
     );
+  });
+  describe(symbolMatchesSpecifier, () => {
+    // Gets the symbol that `Test` refers to, such as a type alias.
+    function getSymbol(code: string): {
+      program: ts.Program;
+      symbol: ts.Symbol;
+    } {
+      const { ast, services } = parseCodeForEslint(code);
+      const alias = ast.body.at(-1) as TSESTree.TSTypeAliasDeclaration;
+      const reference = alias.typeAnnotation as
+        TSESTree.TSImportType | TSESTree.TSTypeReference;
+      const symbol = services.getSymbolAtLocation(
+        reference.type === AST_NODE_TYPES.TSImportType
+          ? reference.qualifier!
+          : reference.typeName,
+      )!;
+      return {
+        program: services.program,
+        symbol: tsutils.isSymbolFlagSet(symbol, ts.SymbolFlags.Alias)
+          ? services.program.getTypeChecker().getAliasedSymbol(symbol)
+          : symbol,
+      };
+    }
+
+    it.for([
+      ['type Maybe<T> = T | null; type Test = Maybe<string>;', 'Maybe'],
+      ['type Id<T> = T; type Test = Id<string>;', 'Id'],
+      ['type Maybe<T> = T | null; type Test = Maybe<string>;', '/^May/'],
+      [
+        'type Maybe<T> = T | null; type Test = Maybe<string>;',
+        { from: 'file', name: 'Maybe' },
+      ],
+      [
+        'type Maybe<T> = T | null; type Test = Maybe<string>;',
+        {
+          from: 'file',
+          name: 'Maybe',
+          path: `${ROOT_DIR}/tests/fixtures/file.ts`,
+        },
+      ],
+      ['type Test = Promise<string>;', { from: 'lib', name: 'Promise' }],
+      [
+        `
+          declare module "maybe-package" {
+            export type Maybe<T> = T | null;
+          }
+          type Test = import("maybe-package").Maybe<string>;
+        `,
+        { from: 'package', name: 'Maybe', package: 'maybe-package' },
+      ],
+    ] as const satisfies [string, TypeOrValueSpecifier][])(
+      'matches the symbol by its own name and source: %s\n\t%s',
+      ([code, specifier], { expect }) => {
+        const { program, symbol } = getSymbol(code);
+        expect(symbolMatchesSpecifier(symbol, specifier, program)).toBe(true);
+      },
+    );
+
+    it.for([
+      ['type Maybe<T> = T | null; type Test = Maybe<string>;', 'Other'],
+      [
+        'type Maybe<T> = T | null; type Test = Maybe<string>;',
+        { from: 'lib', name: 'Maybe' },
+      ],
+      [
+        'type Maybe<T> = T | null; type Test = Maybe<string>;',
+        { from: 'file', name: 'Maybe', path: 'other.ts' },
+      ],
+      [
+        'type Maybe<T> = T | null; type Test = Maybe<string>;',
+        { from: 'file', name: 'Other' },
+      ],
+      [
+        'type Maybe<T> = T | null; type Test = Maybe<string>;',
+        { from: 'package', name: 'Maybe', package: 'maybe-package' },
+      ],
+    ] as const satisfies [string, TypeOrValueSpecifier][])(
+      "doesn't match a symbol with another name or source: %s\n\t%s",
+      ([code, specifier], { expect }) => {
+        const { program, symbol } = getSymbol(code);
+        expect(symbolMatchesSpecifier(symbol, specifier, program)).toBe(false);
+      },
+    );
+
+    it("matches a union type alias that typeMatchesSpecifier doesn't", () => {
+      const code = 'type Maybe<T> = T | null; type Test = Maybe<string>;';
+      const { program, symbol } = getSymbol(code);
+      const type = program.getTypeChecker().getDeclaredTypeOfSymbol(symbol);
+
+      expect(typeMatchesSpecifier(type, 'Maybe', program)).toBe(false);
+      expect(symbolMatchesSpecifier(symbol, 'Maybe', program)).toBe(true);
+    });
+  });
+
+  describe(symbolMatchesSomeSpecifier, () => {
+    const code = 'type Maybe<T> = T | null; type Test = Maybe<string>;';
+
+    it('matches when any specifier matches', () => {
+      const { program, symbol } = getSymbol(code);
+      expect(
+        symbolMatchesSomeSpecifier(symbol, ['Other', 'Maybe'], program),
+      ).toBe(true);
+    });
+
+    it('does not match when no specifier matches', () => {
+      const { program, symbol } = getSymbol(code);
+      expect(symbolMatchesSomeSpecifier(symbol, ['Other'], program)).toBe(
+        false,
+      );
+      expect(symbolMatchesSomeSpecifier(symbol, undefined, program)).toBe(
+        false,
+      );
+    });
+
+    function getSymbol(source: string): {
+      program: ts.Program;
+      symbol: ts.Symbol;
+    } {
+      const { ast, services } = parseCodeForEslint(source);
+      const alias = ast.body.at(-1) as TSESTree.TSTypeAliasDeclaration;
+      const reference = alias.typeAnnotation as TSESTree.TSTypeReference;
+      return {
+        program: services.program,
+        symbol: services.getSymbolAtLocation(reference.typeName)!,
+      };
+    }
   });
 });

@@ -197,8 +197,79 @@ function f<T = number>() {}
 function takesFn(fn: () => void) {}
 takesFn(f<number>);
     `,
+    `
+declare function make<T = string>(): T;
+type MakeString = typeof make<string>;
+    `,
+    // `typeof import()` instantiates a value, as `typeof make<string>` does.
+    `
+export declare function make<T = string>(value?: T): T;
+export type MakeString = typeof import('./file').make<string>;
+    `,
+    `
+export declare namespace factory {
+  function make<T = string>(value?: T): T;
+}
+export type MakeString = typeof import('./file').factory.make<string>;
+    `,
+    `
+export declare namespace outer {
+  namespace inner {
+    function make<T = string>(value?: T): T;
+  }
+}
+export type MakeString = typeof import('./file').outer.inner.make<string>;
+    `,
+    `
+export declare function make<T = string>(value?: T): T;
+export type MakeString = typeof import('../fixtures/file').make<string>;
+    `,
+    `
+export declare class Box<T = string> {
+  value: T;
+}
+export type StringBoxClass = typeof import('./file').Box<string>;
+    `,
+
+    // Explicit type arguments of `new` for a class with a declared constructor are left alone.
+    `
+class C<T = number> {
+  constructor() {}
+}
+new C<number>();
+    `,
+    `
+class Base {
+  constructor() {}
+}
+class C<T = number> extends Base {}
+new C<number>();
+    `,
   ],
   invalid: [
+    {
+      code: `
+export interface Box<T = string> {
+  value: T;
+}
+export type StringBox = import('./file').Box<string>;
+      `,
+      errors: [
+        {
+          column: 46,
+          endColumn: 52,
+          endLine: 5,
+          line: 5,
+          messageId: 'unnecessaryTypeParameter',
+        },
+      ],
+      output: `
+export interface Box<T = string> {
+  value: T;
+}
+export type StringBox = import('./file').Box;
+      `,
+    },
     {
       code: `
 function f<T = number>() {}
@@ -692,6 +763,59 @@ function Button<T = string>() {
   return <div></div>;
 }
 const button = <Button />;
+      `,
+    },
+    // `typeof import()` instantiates a value, as `typeof make<string>` does.
+    {
+      code: `
+export declare namespace factory {
+  interface Box<T = string> {
+    value: T;
+  }
+}
+export type StringBox = import('./file').factory.Box<string>;
+      `,
+      errors: [
+        {
+          column: 54,
+          endColumn: 60,
+          endLine: 7,
+          line: 7,
+          messageId: 'unnecessaryTypeParameter',
+        },
+      ],
+      output: `
+export declare namespace factory {
+  interface Box<T = string> {
+    value: T;
+  }
+}
+export type StringBox = import('./file').factory.Box;
+      `,
+    },
+    {
+      code: `
+export interface Box<T = string> {
+  value: T;
+}
+export declare function make<T = number>(value?: T): T;
+export type MakeBox = typeof import('./file').make<Box<string>>;
+      `,
+      errors: [
+        {
+          column: 56,
+          endColumn: 62,
+          endLine: 6,
+          line: 6,
+          messageId: 'unnecessaryTypeParameter',
+        },
+      ],
+      output: `
+export interface Box<T = string> {
+  value: T;
+}
+export declare function make<T = number>(value?: T): T;
+export type MakeBox = typeof import('./file').make<Box>;
       `,
     },
   ],

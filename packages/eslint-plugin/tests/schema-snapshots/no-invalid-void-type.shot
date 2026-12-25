@@ -5,19 +5,114 @@
   {
     "additionalProperties": false,
     "properties": {
+      "allow": {
+        "description": "Types and functions that may receive `void` as a type argument, regardless of how they use the type parameter.",
+        "items": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "from": {
+                  "enum": ["file"],
+                  "type": "string"
+                },
+                "name": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 1,
+                      "type": "array",
+                      "uniqueItems": true
+                    }
+                  ]
+                },
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": ["from", "name"],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "from": {
+                  "enum": ["lib"],
+                  "type": "string"
+                },
+                "name": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 1,
+                      "type": "array",
+                      "uniqueItems": true
+                    }
+                  ]
+                }
+              },
+              "required": ["from", "name"],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "from": {
+                  "enum": ["package"],
+                  "type": "string"
+                },
+                "name": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 1,
+                      "type": "array",
+                      "uniqueItems": true
+                    }
+                  ]
+                },
+                "package": {
+                  "type": "string"
+                }
+              },
+              "required": ["from", "name", "package"],
+              "type": "object"
+            }
+          ]
+        },
+        "type": "array"
+      },
       "allowAsThisParameter": {
         "description": "Whether a `this` parameter of a function may be `void`.",
         "type": "boolean"
       },
       "allowInGenericTypeArguments": {
-        "description": "Whether `void` can be used as a valid value for generic type parameters.",
+        "description": "(deprecated) Whether to check `void` type arguments by their syntax alone: `false` disallows them, and a list of type names allows them only for those types. `true` is the default behavior.",
         "oneOf": [
           {
-            "description": "Whether `void` can be used as a valid value for all generic type parameters.",
+            "description": "(deprecated) `false` disallows `void` type arguments; `true` is the default behavior.",
             "type": "boolean"
           },
           {
-            "description": "Allowlist of types that may accept `void` as a generic type parameter.",
+            "description": "(deprecated) Names of the types that may have `void` type arguments, as written in type references.",
             "items": {
               "type": "string"
             },
@@ -36,16 +131,34 @@
 
 type Options = [
   {
+    /** Types and functions that may receive `void` as a type argument, regardless of how they use the type parameter. */
+    allow?: (
+      | {
+          from: 'file';
+          name: string | string[];
+          path?: string;
+        }
+      | {
+          from: 'lib';
+          name: string | string[];
+        }
+      | {
+          from: 'package';
+          name: string | string[];
+          package: string;
+        }
+      | string
+    )[];
     /** Whether a `this` parameter of a function may be `void`. */
     allowAsThisParameter?: boolean;
-    /** Whether `void` can be used as a valid value for generic type parameters. */
+    /** (deprecated) Whether to check `void` type arguments by their syntax alone: `false` disallows them, and a list of type names allows them only for those types. `true` is the default behavior. */
     allowInGenericTypeArguments?:
       /**
-       * Whether `void` can be used as a valid value for generic type parameters.
-       * Whether `void` can be used as a valid value for all generic type parameters.
+       * (deprecated) Whether to check `void` type arguments by their syntax alone: `false` disallows them, and a list of type names allows them only for those types. `true` is the default behavior.
+       * (deprecated) `false` disallows `void` type arguments; `true` is the default behavior.
        */
       | boolean
-      /** Allowlist of types that may accept `void` as a generic type parameter. */
+      /** (deprecated) Names of the types that may have `void` type arguments, as written in type references. */
       | string[];
   },
 ];
