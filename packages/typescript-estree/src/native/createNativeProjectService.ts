@@ -5,6 +5,11 @@ import type { sync } from './backends/tsgoModules';
 import type { NativeProjectContext, NativeProjectService } from './types';
 
 import { getCanonicalFileName } from '../create-program/shared';
+import {
+  CONFIG_NAMES,
+  createNativeConfigs,
+  getAncestorConfigs,
+} from './nativeConfigs';
 import { getNativeBackendName, getNativeModules } from './nativeModules';
 
 const {
@@ -48,12 +53,14 @@ export function createNativeProjectService(
   cwd: string = process.cwd(),
   runExternalCode = false,
 ): NativeProjectService {
+  const configs = createNativeConfigs();
   const fileContexts = new Map<string, NativeProjectContext>();
   const fileProjects = new Map<string, string>();
   const unverifiedFiles = new Map<string, string>();
   const nearestConfigs = new Map<string, string | undefined>();
   const openProjects = new Set<string>();
   let closed = false;
+  let singleRun = false;
   let snapshot: sync.Snapshot | undefined;
 
   function startAPI() {
@@ -73,11 +80,17 @@ export function createNativeProjectService(
       // Intentionally ignored.
     }
     snapshot = undefined;
+    configs.clear();
     fileContexts.clear();
     fileProjects.clear();
     unverifiedFiles.clear();
     nearestConfigs.clear();
     openProjects.clear();
+  }
+
+  function restart() {
+    reset();
+    api = startAPI();
   }
 
   function findNearestConfig(directory: string): string | undefined {
@@ -86,10 +99,11 @@ export function createNativeProjectService(
     }
     const parent = path.dirname(directory);
     const nearest =
-      ['tsconfig.json', 'jsconfig.json']
-        .map(name => path.join(directory, name))
-        .find(fileName => fs.existsSync(fileName)) ??
-      (parent === directory ? undefined : findNearestConfig(parent));
+      CONFIG_NAMES.map(name => path.join(directory, name)).find(fileName =>
+        singleRun
+          ? fs.existsSync(fileName)
+          : configs.exists(toCompilerPath(fileName)),
+      ) ?? (parent === directory ? undefined : findNearestConfig(parent));
     nearestConfigs.set(directory, nearest);
     return nearest;
   }
@@ -252,6 +266,41 @@ export function createNativeProjectService(
     );
   }
 
+  function openFileInRunningAPI(filePath: string, code: string) {
+    try {
+      return openFileInSnapshot(filePath, code);
+    } catch (error) {
+      if (!isNativeProcessFailure(error)) {
+        throw error;
+      }
+      restart();
+      return openFileInSnapshot(filePath, code);
+    }
+  }
+
+  /**
+   * Starts over whenever a config that the file's answer depends on has changed, so
+   * that the answer is always what a new session would give. Other files' unsaved
+   * text is lost until they are next opened.
+   */
+  function openFileInCurrentConfigs(
+    filePath: string,
+    code: string,
+  ): NativeProjectContext {
+    const ancestorConfigs = getAncestorConfigs(toCompilerPath(filePath));
+    if (configs.haveChanged(ancestorConfigs)) {
+      restart();
+      configs.haveChanged(ancestorConfigs);
+    }
+    const context = openFileInRunningAPI(filePath, code);
+    // A project elsewhere may include the file.
+    if (configs.haveChanged([context.configFileName])) {
+      restart();
+      return openFileInCurrentConfigs(filePath, code);
+    }
+    return context;
+  }
+
   return {
     close() {
       if (!closed) {
@@ -260,20 +309,14 @@ export function createNativeProjectService(
       }
     },
 
-    openFile(filePath, code) {
+    openFile(filePath, code, isSingleRun = false) {
       if (closed) {
         throw new Error(CLOSED_ERROR);
       }
-      try {
-        return openFileInSnapshot(filePath, code);
-      } catch (error) {
-        if (!isNativeProcessFailure(error)) {
-          throw error;
-        }
-        reset();
-        api = startAPI();
-        return openFileInSnapshot(filePath, code);
-      }
+      singleRun = isSingleRun;
+      return singleRun
+        ? openFileInRunningAPI(filePath, code)
+        : openFileInCurrentConfigs(filePath, code);
     },
   };
 }

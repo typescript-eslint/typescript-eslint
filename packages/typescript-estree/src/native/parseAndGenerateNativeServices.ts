@@ -22,7 +22,8 @@ import { createNativeTypeAdapter } from './nativeTypeAdapter';
 // - Nodes' children are dropped once their file is converted.
 // - Type, symbol and signature views, checker answers and pending prefetches
 //   live as long as their program: see `adaptersByProgram`.
-// - Files' projects and nearest configs live as long as their project service.
+// - Files' projects, nearest configs and what configs looked like live as long as
+//   the native process, which restarts when a config changes.
 const nodeAdapter = createNativeNodeAdapter();
 
 function createAdapters({ api, project }: NativeProjectContext) {
@@ -63,7 +64,11 @@ export function parseAndGenerateNativeServices<
   const context = getNativeProjectService(
     parseSettings.tsconfigRootDir,
     parseSettings.runExternalCode,
-  ).openFile(parseSettings.filePath, parseSettings.codeFullText);
+  ).openFile(
+    parseSettings.filePath,
+    parseSettings.codeFullText,
+    parseSettings.singleRun,
+  );
   const { prefetch, prefetchedSourceFiles, program } = getAdapters(context);
   // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- the context's program contains its file
   const sourceFile = program.getSourceFile(context.sourceFile.fileName)!;
@@ -77,12 +82,13 @@ export function parseAndGenerateNativeServices<
     prefetchedSourceFiles.add(context.sourceFile);
     const wrap = (nodes: readonly ast.Node[]) =>
       nodes.map(node => nodeAdapter.wrapNode(node));
-    const { calls, contextual, typed } = collectPrefetchNodes(
+    const { calls, contextual, referencing, typed } = collectPrefetchNodes(
       context.sourceFile,
     );
     prefetch({
       calls: wrap(calls),
       contextual: wrap(contextual),
+      referencing: wrap(referencing),
       typed: wrap(typed),
     });
   }

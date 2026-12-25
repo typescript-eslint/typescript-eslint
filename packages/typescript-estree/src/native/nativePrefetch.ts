@@ -16,11 +16,12 @@ const {
 const log = debug('typescript-eslint:typescript-estree:native:nativePrefetch');
 
 const MINIMUM_PREFETCH_MISSES = 2;
-const PREFETCH_TYPES_AFTER_MISSES = 0.1;
+const PREFETCH_AFTER_MISSES = 0.1;
 
 export interface PrefetchNodes<Node> {
   calls: readonly Node[];
   contextual: readonly Node[];
+  referencing: readonly Node[];
   typed: readonly Node[];
 }
 
@@ -61,10 +62,33 @@ function isTypedIdentifier(node: ast.Node) {
   );
 }
 
+const REFERENCING_NAME_PARENT_KINDS = new Set([
+  NativeSyntaxKind.PropertyAccessExpression,
+  NativeSyntaxKind.ShorthandPropertyAssignment,
+]);
+
 const CALL_KINDS = new Set([
   NativeSyntaxKind.CallExpression,
   NativeSyntaxKind.NewExpression,
 ]);
+
+/** Rules ask after the symbols of names where they are used, rarely where they are declared. */
+function isReferencing(node: ast.Node) {
+  const parent = node.parent as ast.Node & {
+    expression?: ast.Node;
+    name?: ast.Node;
+  };
+  switch (node.kind) {
+    case NativeSyntaxKind.Identifier:
+      return (
+        parent.name !== node || REFERENCING_NAME_PARENT_KINDS.has(parent.kind)
+      );
+    case NativeSyntaxKind.PropertyAccessExpression:
+      return CALL_KINDS.has(parent.kind) && parent.expression === node;
+    default:
+      return false;
+  }
+}
 
 function isContextualTypeCandidate(node: ast.Node) {
   switch (node.parent.kind) {
@@ -89,6 +113,7 @@ export function collectPrefetchNodes(
 ): PrefetchNodes<ast.Node> {
   const calls: ast.Node[] = [];
   const contextual: ast.Node[] = [];
+  const referencing: ast.Node[] = [];
   const typed: ast.Node[] = [];
   const visit = (node: ast.Node): void => {
     if (CALL_KINDS.has(node.kind)) {
@@ -96,6 +121,9 @@ export function collectPrefetchNodes(
     }
     if (isContextualTypeCandidate(node)) {
       contextual.push(node);
+    }
+    if (isReferencing(node)) {
+      referencing.push(node);
     }
     if (
       node.kind === NativeSyntaxKind.Identifier
@@ -107,13 +135,19 @@ export function collectPrefetchNodes(
     node.forEachChild(visit);
   };
   sourceFile.forEachChild(visit);
-  return { calls, contextual, typed };
+  return { calls, contextual, referencing, typed };
+}
+
+interface CountedNodes {
+  misses: number;
+  nodes: readonly ts.Node[];
 }
 
 export type PrefetchedMethod =
   | 'getContextualType'
   | 'getContextualTypeForArgumentAtIndex'
   | 'getResolvedSignature'
+  | 'getSymbolAtLocation'
   | 'getTypeAtLocation'
   | 'getTypeOfSymbol'
   | 'getTypeOfSymbolElsewhere';
@@ -132,12 +166,13 @@ export interface NativePrefetch {
     getContextualType: (node: ts.Node) => void;
     getContextualTypeForArgumentAtIndex: (call: ts.Node) => void;
     getResolvedSignature: (node: ts.Node) => void;
+    getSymbolAtLocation: (node: ts.Node) => void;
     getTypeAtLocation: (node: ts.Node | undefined) => void;
   };
   prefetch: (nodes: PrefetchNodes<ts.Node>) => void;
 }
 
-/** Answers a file's similar questions in few requests once rules ask the first of them or, for types, enough of them. */
+/** Answers a file's similar questions in few requests once rules ask the first of them or, for types and symbols, enough of them. */
 export function createNativePrefetch({
   api,
   checker,
@@ -145,10 +180,8 @@ export function createNativePrefetch({
   nodeAdapter: { unwrapNode },
   typeAdapter: { wrapSignature, wrapSymbol, wrapType },
 }: NativePrefetchContext): NativePrefetch {
-  const pendingTypes = new WeakMap<
-    object,
-    { misses: number; nodes: readonly ts.Node[] }
-  >();
+  const pendingSymbols = new WeakMap<object, CountedNodes>();
+  const pendingTypes = new WeakMap<object, CountedNodes>();
   const pendingCalls = new WeakMap<object, readonly ts.Node[]>();
   const pendingArguments = new WeakMap<object, readonly ts.Node[]>();
   const pendingContextual = new WeakMap<object, readonly ts.Node[]>();
@@ -175,6 +208,35 @@ export function createNativePrefetch({
 
   function batch<Result>(generators: sync.APIRequestGenerator<Result>[]) {
     return generators.length ? attempt(() => api.batch(...generators)) : [];
+  }
+
+  // Light rule sets ask after a few of a file's nodes and heavy ones after most,
+  // so a file's are batched once enough of them have been asked for alone.
+  function prefetchAtLocations(
+    pendingByFile: WeakMap<object, CountedNodes>,
+    node: ts.Node,
+    memo: Memo,
+    ask: (nodes: readonly ast.Node[]) => readonly unknown[],
+  ) {
+    const sourceFile = unwrapNode(node).getSourceFile();
+    const pending = pendingByFile.get(sourceFile);
+    if (
+      !pending ||
+      ++pending.misses <
+        Math.max(
+          MINIMUM_PREFETCH_MISSES,
+          pending.nodes.length * PREFETCH_AFTER_MISSES,
+        )
+    ) {
+      return;
+    }
+    pendingByFile.delete(sourceFile);
+    const nodes = pending.nodes.filter(
+      pendingNode => !memo.getEntry([pendingNode]).resolved,
+    );
+    attempt(() => ask(nodes.map(unwrapNode))).forEach((answer, index) => {
+      memo.seed([nodes[index]], answer);
+    });
   }
 
   function prefetchParameterTypes(
@@ -255,42 +317,36 @@ export function createNativePrefetch({
         });
         prefetchParameterTypes(signatures);
       },
-      // Light rule sets ask after a few of a file's nodes and heavy ones after most,
-      // so a file's types are batched once enough of them have been asked for alone.
-      getTypeAtLocation(node) {
-        if (node == null) {
-          return;
-        }
-        const sourceFile = unwrapNode(node).getSourceFile();
-        const pending = pendingTypes.get(sourceFile);
-        if (
-          !pending ||
-          ++pending.misses <
-            Math.max(
-              MINIMUM_PREFETCH_MISSES,
-              pending.nodes.length * PREFETCH_TYPES_AFTER_MISSES,
-            )
-        ) {
-          return;
-        }
-        pendingTypes.delete(sourceFile);
-        const nodes = pending.nodes.filter(
-          pendingNode =>
-            !memos.getTypeAtLocation.getEntry([pendingNode]).resolved,
-        );
-        attempt(() => checker.getTypeAtLocation(nodes.map(unwrapNode))).forEach(
-          (type, index) => {
-            memos.getTypeAtLocation.seed([nodes[index]], wrapType(type));
-          },
+      getSymbolAtLocation(node) {
+        prefetchAtLocations(
+          pendingSymbols,
+          node,
+          memos.getSymbolAtLocation,
+          nodes => checker.getSymbolAtLocation(nodes).map(wrapSymbol),
         );
       },
+      getTypeAtLocation(node) {
+        if (node) {
+          prefetchAtLocations(
+            pendingTypes,
+            node,
+            memos.getTypeAtLocation,
+            nodes => checker.getTypeAtLocation(nodes).map(wrapType),
+          );
+        }
+      },
     },
-    prefetch({ calls, contextual, typed }) {
-      if (typed.length) {
-        pendingTypes.set(unwrapNode(typed[0]).getSourceFile(), {
-          misses: 0,
-          nodes: typed,
-        });
+    prefetch({ calls, contextual, referencing, typed }) {
+      for (const [pending, nodes] of [
+        [pendingSymbols, referencing],
+        [pendingTypes, typed],
+      ] as const) {
+        if (nodes.length) {
+          pending.set(unwrapNode(nodes[0]).getSourceFile(), {
+            misses: 0,
+            nodes,
+          });
+        }
       }
       for (const [pending, nodes] of [
         [pendingCalls, calls],

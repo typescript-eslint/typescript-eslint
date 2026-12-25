@@ -9,5 +9,10 @@ export interface NativeProjectContext {
 
 export interface NativeProjectService {
   close(): void;
-  openFile(filePath: string, code: string): NativeProjectContext;
+  /** Configs are only checked for changes outside of single runs. */
+  openFile(
+    filePath: string,
+    code: string,
+    isSingleRun?: boolean,
+  ): NativeProjectContext;
 }

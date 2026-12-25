@@ -61,6 +61,11 @@ describe('native prefetching', () => {
         checker.getResolvedSignature(call),
     ],
     [
+      'getSymbolAtLocation',
+      (checker: ts.TypeChecker, call: ts.CallExpression) =>
+        checker.getSymbolAtLocation(call.expression),
+    ],
+    [
       'getTypeAtLocation',
       (checker: ts.TypeChecker, call: ts.CallExpression) =>
         checker.getTypeAtLocation(call.arguments[0]),
@@ -121,6 +126,51 @@ describe('native prefetching', () => {
       expect(requests).toBe(0);
     },
   );
+
+  it('answers the same symbols as classic from a batch', () => {
+    const code = `
+      import { dependency as renamed } from './dependency';
+      namespace Space { export interface Shape { side: number } }
+      class Base { #hidden = 1; method() { return this.#hidden; } }
+      const key = 'method';
+      const { method: destructured, ...rest } = new Base();
+      const shorthand = { destructured, key, renamed, missing };
+      let shape: Space.Shape = { side: shorthand.key.length };
+      shape.side = shape['side'] + new Base().method();
+      export { renamed as exported, shape };
+      export default typeof rest === 'object' ? shorthand.unknown.deep() : undefined;
+      label: for (const item of [arguments]) { continue label; }
+    `;
+
+    const { classic, native } = onBothBackends(
+      code,
+      ({ checker, sourceFile }) => {
+        const answers: string[] = [];
+        const visit = (node: ts.Node) => {
+          if (ts.isIdentifier(node) || ts.isPropertyAccessExpression(node)) {
+            const symbol = checker.getSymbolAtLocation(node);
+            const declaration = symbol?.declarations?.[0];
+            answers.push(
+              [
+                node.getText(),
+                symbol?.name,
+                symbol && symbol.flags & ~ts.SymbolFlags.Transient,
+                declaration?.getSourceFile() === sourceFile
+                  ? declaration.pos
+                  : declaration?.kind,
+              ].join(' '),
+            );
+          }
+          ts.forEachChild(node, visit);
+        };
+        visit(sourceFile);
+        return answers;
+      },
+    );
+
+    expect(native.length).toBeGreaterThan(40);
+    expect(native).toEqual(classic);
+  });
 
   it('asks once for each node outside of an answered batch', () => {
     const code = `
@@ -192,7 +242,12 @@ describe('native prefetching', () => {
           (statement as ts.VariableStatement).declarationList.declarations[0]
             .name,
       );
-      prefetch({ calls: [], contextual: [], typed: names });
+      prefetch({
+        calls: [],
+        contextual: [],
+        referencing: [],
+        typed: names,
+      });
 
       expect(
         names.map(name =>
