@@ -43,7 +43,7 @@ export interface NativeQueryContext<
   tsNode: (node: TSESTree.Node) => ts.Node;
 }
 
-interface NativeServices extends EXPERIMENTAL_ParserServicesWithNativeTypeInformation {
+export interface NativeServices extends EXPERIMENTAL_ParserServicesWithNativeTypeInformation {
   native: {
     api: API;
     checker: Checker;
