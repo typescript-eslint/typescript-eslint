@@ -5291,6 +5291,62 @@ const results = db.list()! as Promise<Map<string, Uint8Array>>;
     },
     {
       code: `
+interface Storage {
+  list<T>(): T[];
+}
+declare const db: Storage | undefined;
+const results = db?.list() as string[] | undefined;
+      `,
+      errors: [
+        {
+          column: 17,
+          endColumn: 51,
+          endLine: 6,
+          line: 6,
+          messageId: 'contextuallyInferredTypeArguments',
+        },
+      ],
+      output: null,
+    },
+    {
+      code: `
+interface Api {
+  values<T>(o: { [s: string]: T } | ArrayLike<T>): T[];
+  values(o: {}): any[];
+}
+declare const api: Api | undefined;
+const emptyObj = {};
+const results = api?.values(emptyObj) as string[] | undefined;
+      `,
+      errors: [
+        {
+          column: 17,
+          endColumn: 62,
+          endLine: 8,
+          line: 8,
+          messageId: 'contextuallyInferredTypeArguments',
+        },
+      ],
+      output: null,
+    },
+    {
+      code: `
+declare const get: (<T>() => T) | undefined;
+const value = get?.() as string | undefined;
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 44,
+          endLine: 3,
+          line: 3,
+          messageId: 'contextuallyInferredTypeArguments',
+        },
+      ],
+      output: null,
+    },
+    {
+      code: `
 declare function get<T>(): T;
 const value = get<string>() as string;
       `,

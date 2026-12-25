@@ -889,7 +889,9 @@ export default createRule<Options, MessageIds>({
       return (
         call != null &&
         call.typeArguments == null &&
-        hasGenericCallSignature(services.getTypeAtLocation(call.callee))
+        hasGenericCallSignature(
+          services.getTypeAtLocation(call.callee).getNonNullableType(),
+        )
       );
     }
 
