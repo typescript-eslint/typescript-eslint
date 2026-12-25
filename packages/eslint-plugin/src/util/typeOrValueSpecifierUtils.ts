@@ -134,14 +134,16 @@ export function objectMatchesSomePropertySpecifier(
   );
 }
 
+export interface MemberExpressionMatchesSomeSpecifierOptions {
+  allowNullable?: boolean | undefined;
+}
+
 export function memberExpressionMatchesSomeSpecifier(
   node: TSESTree.Node,
   specifiers: TypeOrValueSpecifier[] | undefined,
   context: RuleContext<string, unknown[]>,
   services: ParserServicesWithTypeInformation,
-  options?: {
-    allowNullable?: boolean | undefined;
-  },
+  options?: MemberExpressionMatchesSomeSpecifierOptions,
 ): boolean {
   const unwrapped = unwrapExpression(node);
   if (unwrapped.type !== AST_NODE_TYPES.MemberExpression) {
