@@ -7,7 +7,7 @@ import type {
   InferOptionsTypeFromRule,
 } from '../util';
 
-import { createRule } from '../util';
+import { createRule, defineRuleListener } from '../util';
 import { getESLintCoreRule } from '../util/getESLintCoreRule';
 
 const baseRule = getESLintCoreRule('no-dupe-class-members');
@@ -28,6 +28,7 @@ export default createRule<Options, MessageIds>({
     messages: baseRule.meta.messages,
     schema: baseRule.meta.schema,
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
   create(context) {
     const rules = baseRule.create(context);
@@ -48,11 +49,11 @@ export default createRule<Options, MessageIds>({
       };
     }
 
-    return {
+    return defineRuleListener({
       ...rules,
       'MethodDefinition, PropertyDefinition': wrapMemberDefinitionListener(
         rules['MethodDefinition, PropertyDefinition'],
       ),
-    };
+    });
   },
 });

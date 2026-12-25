@@ -5,6 +5,7 @@ import {
   createRule,
   getConstrainedTypeAtLocation,
   getParserServices,
+  defineRuleListener,
 } from '../util';
 import { getForStatementHeadLoc } from '../util/getForStatementHeadLoc';
 
@@ -23,9 +24,10 @@ export default createRule({
     },
     schema: [],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
   create(context) {
-    return {
+    return defineRuleListener({
       ForInStatement(node): void {
         const services = getParserServices(context);
         const checker = services.program.getTypeChecker();
@@ -39,7 +41,7 @@ export default createRule({
           });
         }
       },
-    };
+    });
   },
 });
 

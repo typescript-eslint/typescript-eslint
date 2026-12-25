@@ -1,6 +1,6 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
-import { createRule } from '../util';
+import { createRule, defineRuleListener } from '../util';
 
 export type MessageIds = 'defineInitializer' | 'defineInitializerSuggestion';
 
@@ -21,6 +21,7 @@ export default createRule<[], MessageIds>({
     },
     schema: [],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
   create(context) {
     function TSEnumDeclaration(node: TSESTree.TSEnumDeclaration): void {
@@ -63,8 +64,8 @@ export default createRule<[], MessageIds>({
       });
     }
 
-    return {
+    return defineRuleListener({
       TSEnumDeclaration,
-    };
+    });
   },
 });

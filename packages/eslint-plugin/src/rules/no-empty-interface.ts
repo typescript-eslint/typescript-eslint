@@ -3,7 +3,7 @@ import type { TSESLint } from '@typescript-eslint/utils';
 import { ScopeType } from '@typescript-eslint/scope-manager';
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule, isDefinitionFile } from '../util';
+import { createRule, isDefinitionFile, defineRuleListener } from '../util';
 
 export type Options = [
   {
@@ -22,7 +22,7 @@ export default createRule<Options, MessageIds>({
         {
           rule: {
             name: '@typescript-eslint/no-empty-object-type',
-            url: 'https://typescript-eslint.io/rules/no-empty-object-type',
+            url: 'https://typescript-eslint.io/rules/no-empty-object-type/',
           },
         },
       ],
@@ -38,6 +38,7 @@ export default createRule<Options, MessageIds>({
       noEmptyWithSuper:
         'An interface declaring no members is equivalent to its supertype.',
     },
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint < 9.21
     replacedBy: ['@typescript-eslint/no-empty-object-type'],
     schema: [
       {
@@ -53,13 +54,14 @@ export default createRule<Options, MessageIds>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [
     {
       allowSingleExtends: false,
     },
   ],
   create(context, [{ allowSingleExtends }]) {
-    return {
+    return defineRuleListener({
       TSInterfaceDeclaration(node): void {
         if (node.body.body.length !== 0) {
           // interface contains members --> Nothing to report
@@ -124,6 +126,6 @@ export default createRule<Options, MessageIds>({
           });
         }
       },
-    };
+    });
   },
 });

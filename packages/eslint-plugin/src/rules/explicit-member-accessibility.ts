@@ -7,6 +7,7 @@ import {
   getNameFromMember,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 import {
   getMemberHeadLoc,
@@ -14,7 +15,7 @@ import {
 } from '../util/getMemberHeadLoc';
 import { rangeToLoc } from '../util/rangeToLoc';
 
-type AccessibilityLevel =
+export type AccessibilityLevel =
   | 'explicit' // require an accessor (including public)
   | 'no-public' // don't require public
   | 'off'; // don't check
@@ -131,6 +132,7 @@ export default createRule<Options, MessageIds>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [{ accessibility: 'explicit' }],
   create(context, [option]) {
     const baseCheck: AccessibilityLevel = option.accessibility ?? 'explicit';
@@ -400,12 +402,12 @@ export default createRule<Options, MessageIds>({
       }
     }
 
-    return {
+    return defineRuleListener({
       'MethodDefinition, TSAbstractMethodDefinition':
         checkMethodAccessibilityModifier,
       'PropertyDefinition, TSAbstractPropertyDefinition, AccessorProperty, TSAbstractAccessorProperty':
         checkPropertyAccessibilityModifier,
       TSParameterProperty: checkParameterPropertyAccessibilityModifier,
-    };
+    });
   },
 });

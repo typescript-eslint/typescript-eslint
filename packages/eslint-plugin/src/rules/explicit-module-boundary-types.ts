@@ -14,6 +14,7 @@ import {
   hasOverloadSignatures,
   isFunction,
   isStaticMemberAccessOfValue,
+  defineRuleListener,
 } from '../util';
 import {
   ancestorHasReturnType,
@@ -102,6 +103,7 @@ export default createRule<Options, MessageIds>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [
     {
       allowArgumentsExplicitlyTypedAsAny: false,
@@ -152,7 +154,7 @@ export default createRule<Options, MessageIds>({
     any of them are part of a higher-order function
     */
 
-    return {
+    return defineRuleListener({
       'ArrowFunctionExpression, FunctionDeclaration, FunctionExpression':
         enterFunction,
       'ArrowFunctionExpression:exit': exitFunction,
@@ -186,7 +188,7 @@ export default createRule<Options, MessageIds>({
       'TSExportAssignment:exit'(node): void {
         checkNode(node.expression);
       },
-    };
+    });
 
     function checkParameters(
       node: FunctionNode | TSESTree.TSEmptyBodyFunctionExpression,

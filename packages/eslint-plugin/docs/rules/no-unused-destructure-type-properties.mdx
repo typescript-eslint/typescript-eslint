@@ -1,0 +1,76 @@
+---
+description: 'Disallow members of inline object types that are never destructured.'
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+> 🛑 This file is source code, not the primary documentation location! 🛑
+>
+> See **https://typescript-eslint.io/rules/no-unused-destructure-type-properties/** for documentation.
+
+When a destructuring pattern is annotated with an inline object type, nothing can read the members that the pattern doesn't destructure.
+These members are often left behind when a property is removed from the pattern but not from its type.
+
+This rule reports members of inline types that a destructuring pattern never reads.
+It checks:
+
+- Properties and index signatures of object type literals, such as `{ a: string; [key: string]: number }`
+- Literal keys of `Record` types, such as `Record<'a' | 'b', string>`
+- Object types nested inside those types and inside tuple elements, such as `[{ a: string }]`
+
+It doesn't check type aliases, interfaces, intersections, or other utility types such as `Pick`.
+It also doesn't report tuple elements, since a tuple's length is part of what callers may pass.
+A rest element in the pattern, such as `{ a, ...rest }`, reads every remaining member, so the rule skips that pattern.
+Members that mention the function's type parameters are also skipped, since removing them would change what callers infer.
+
+The rule offers a suggestion to remove each unused member rather than an automatic fix.
+Removing a member changes the function's signature, which can break callers that pass that member, such as in an object literal or as a JSX attribute.
+No suggestion is offered when a default value or initializer might stop type-checking after the removal, such as when it contains an object literal or when only optional members would remain.
+No suggestion is offered for the only key of a `Record`, since removing it would leave no keys.
+
+## Examples
+
+<Tabs>
+<TabItem value="❌ Incorrect">
+
+```ts
+function Button({ text }: { text: string; onClick: () => void }) {
+  return text;
+}
+```
+
+```ts
+function getName({ name }: Record<'id' | 'name', string>) {
+  return name;
+}
+```
+
+</TabItem>
+<TabItem value="✅ Correct">
+
+```ts
+function Button({ text, onClick }: { text: string; onClick: () => void }) {
+  return [text, onClick];
+}
+```
+
+```ts
+function getName({ name }: Record<'name', string>) {
+  return name;
+}
+```
+
+</TabItem>
+</Tabs>
+
+## When Not To Use It
+
+If a function is part of a public API, callers may pass members that the implementation deliberately ignores, and removing them from the type would break those callers.
+The same applies to components whose callers pass props the component doesn't read.
+If you intentionally require properties you don't read, such as ahead of a planned change, this rule might not be for you.
+You might consider using [ESLint disable comments](https://eslint.org/docs/latest/use/configure/rules#using-configuration-comments-1) for those specific situations instead of completely disabling this rule.
+
+## Related To
+
+- [`no-unused-vars`](./no-unused-vars.mdx): reports destructured variables that are never used.

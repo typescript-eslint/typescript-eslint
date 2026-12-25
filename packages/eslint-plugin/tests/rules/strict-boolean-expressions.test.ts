@@ -372,6 +372,118 @@ const isAnyNonEmptyArray1 = arrayOfArrays.some(array => array);
       `,
       options: [{ allowNullableEnum: true }],
     },
+
+    // enum in boolean context
+    {
+      code: `
+enum ExampleEnum {
+  This = 0,
+  That = 1,
+}
+declare const theEnum: ExampleEnum;
+if (theEnum) {
+}
+      `,
+      options: [{ allowEnum: true }],
+    },
+    {
+      code: `
+enum ExampleEnum {
+  This = '',
+  That = 'a',
+}
+declare const theEnum: ExampleEnum;
+if (theEnum) {
+}
+      `,
+      options: [{ allowEnum: true }],
+    },
+    {
+      code: `
+enum ExampleEnum {
+  This = 1,
+  That = 2,
+}
+declare const theEnum: ExampleEnum;
+if (!theEnum) {
+}
+      `,
+      options: [{ allowEnum: true }],
+    },
+    {
+      code: `
+enum ExampleEnum {
+  This = 0,
+  That = 'a',
+}
+declare const theEnum: ExampleEnum;
+if (theEnum) {
+}
+      `,
+      options: [{ allowEnum: true, allowNumber: false, allowString: false }],
+    },
+    {
+      code: `
+enum ExampleEnum {
+  This = 'a',
+  That = 'b',
+}
+declare const theEnum: ExampleEnum;
+if (theEnum) {
+}
+      `,
+      options: [{ allowEnum: true, allowNumber: false, allowString: false }],
+    },
+    {
+      code: `
+enum ExampleEnum {
+  This = 1,
+  That = 'a',
+}
+declare const theEnum: ExampleEnum;
+if (theEnum) {
+}
+      `,
+      options: [{ allowEnum: true, allowNumber: false, allowString: false }],
+    },
+    {
+      code: `
+enum ExampleEnum {
+  This = 1,
+  That = '',
+}
+declare const theEnum: ExampleEnum;
+if (theEnum) {
+}
+      `,
+      options: [{ allowEnum: true, allowNumber: false, allowString: false }],
+    },
+    {
+      code: `
+enum ExampleEnum {
+  This = 0,
+  That = '',
+}
+declare const theEnum: ExampleEnum;
+if (theEnum) {
+}
+      `,
+      options: [{ allowEnum: true, allowNumber: false, allowString: false }],
+    },
+    {
+      code: `
+enum NumberEnum {
+  This = 0,
+}
+enum StringEnum {
+  That = '',
+}
+declare const theEnum: NumberEnum | StringEnum;
+if (theEnum) {
+}
+      `,
+      options: [{ allowEnum: true, allowNumber: false, allowString: false }],
+    },
     {
       code: `
 declare const x: string[] | null;
@@ -2261,6 +2373,88 @@ if (x) {
       ],
       options: [{ allowNumber: true, allowString: true }],
     },
+
+    // enum in boolean context
+    {
+      code: `
+enum ExampleEnum {
+  This = 0,
+  That = 1,
+}
+declare const theEnum: ExampleEnum;
+if (theEnum) {
+}
+      `,
+      errors: [
+        {
+          column: 5,
+          endColumn: 12,
+          endLine: 7,
+          line: 7,
+          messageId: 'conditionErrorOther',
+        },
+      ],
+    },
+    {
+      code: `
+enum ExampleEnum {
+  This = 1,
+}
+declare const x: ExampleEnum | string;
+if (x) {
+}
+      `,
+      errors: [
+        {
+          column: 5,
+          endColumn: 6,
+          endLine: 6,
+          line: 6,
+          messageId: 'conditionErrorOther',
+        },
+      ],
+      options: [{ allowEnum: true, allowNumber: false, allowString: false }],
+    },
+    {
+      code: `
+enum ExampleEnum {
+  This = 'a',
+}
+declare const x: ExampleEnum | number;
+if (x) {
+}
+      `,
+      errors: [
+        {
+          column: 5,
+          endColumn: 6,
+          endLine: 6,
+          line: 6,
+          messageId: 'conditionErrorOther',
+        },
+      ],
+      options: [{ allowEnum: true, allowNumber: false, allowString: false }],
+    },
+    {
+      code: `
+enum ExampleEnum {
+  This = 1,
+}
+declare const x: ExampleEnum | string | null;
+if (x) {
+}
+      `,
+      errors: [
+        {
+          column: 5,
+          endColumn: 6,
+          endLine: 6,
+          line: 6,
+          messageId: 'conditionErrorOther',
+        },
+      ],
+      options: [{ allowNullableEnum: true }],
+    },
     {
       code: '(x: bigint | string) => !x;',
       errors: [
@@ -3218,6 +3412,7 @@ if (Boolean(x)) {
     },
 
     // noStrictNullCheck
+    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
     {
       code: `
 declare const x: string[] | null;
@@ -3242,27 +3437,27 @@ if (x) {
         },
       ],
       languageOptions: {
-        parserOptions: {
-          tsconfigRootDir: path.join(rootDir, 'unstrict'),
-        },
+        parserOptions: { tsconfigRootDir: path.join(rootDir, 'unstrict') },
       },
       output: null,
     },
+    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
 
     // automatic semicolon insertion test
+    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
     {
       code: noFormat`
-        declare const obj: { x: number } | null;
-        !obj ? 1 : 0
-        !obj
-        obj || 0
-        obj && 1 || 0
+declare const obj: { x: number } | null;
+!obj ? 1 : 0
+!obj
+obj || 0
+obj && 1 || 0
       `,
       errors: [
         {
-          column: 10,
+          column: 2,
           data: { context: 'conditional' },
-          endColumn: 13,
+          endColumn: 5,
           endLine: 3,
           line: 3,
           messageId: 'conditionErrorNullableObject',
@@ -3270,19 +3465,19 @@ if (x) {
             {
               messageId: 'conditionFixCompareNullish',
               output: `
-        declare const obj: { x: number } | null;
-        (obj == null) ? 1 : 0
-        !obj
-        obj || 0
-        obj && 1 || 0
+declare const obj: { x: number } | null;
+(obj == null) ? 1 : 0
+!obj
+obj || 0
+obj && 1 || 0
       `,
             },
           ],
         },
         {
-          column: 10,
+          column: 2,
           data: { context: 'conditional' },
-          endColumn: 13,
+          endColumn: 5,
           endLine: 4,
           line: 4,
           messageId: 'conditionErrorNullableObject',
@@ -3290,19 +3485,19 @@ if (x) {
             {
               messageId: 'conditionFixCompareNullish',
               output: `
-        declare const obj: { x: number } | null;
-        !obj ? 1 : 0
-        obj == null
-        obj || 0
-        obj && 1 || 0
+declare const obj: { x: number } | null;
+!obj ? 1 : 0
+obj == null
+obj || 0
+obj && 1 || 0
       `,
             },
           ],
         },
         {
-          column: 9,
+          column: 1,
           data: { context: 'conditional' },
-          endColumn: 12,
+          endColumn: 4,
           endLine: 5,
           line: 5,
           messageId: 'conditionErrorNullableObject',
@@ -3310,19 +3505,19 @@ if (x) {
             {
               messageId: 'conditionFixCompareNullish',
               output: `
-        declare const obj: { x: number } | null;
-        !obj ? 1 : 0
-        !obj
-        ;(obj != null) || 0
-        obj && 1 || 0
+declare const obj: { x: number } | null;
+!obj ? 1 : 0
+!obj
+;(obj != null) || 0
+obj && 1 || 0
       `,
             },
           ],
         },
         {
-          column: 9,
+          column: 1,
           data: { context: 'conditional' },
-          endColumn: 12,
+          endColumn: 4,
           endLine: 6,
           line: 6,
           messageId: 'conditionErrorNullableObject',
@@ -3330,11 +3525,11 @@ if (x) {
             {
               messageId: 'conditionFixCompareNullish',
               output: `
-        declare const obj: { x: number } | null;
-        !obj ? 1 : 0
-        !obj
-        obj || 0
-        ;(obj != null) && 1 || 0
+declare const obj: { x: number } | null;
+!obj ? 1 : 0
+!obj
+obj || 0
+;(obj != null) && 1 || 0
       `,
             },
           ],
@@ -3343,6 +3538,7 @@ if (x) {
       options: [{ allowNullableObject: false }],
       output: null,
     },
+    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
     {
       code: `
 declare function assert(x: unknown): asserts x;

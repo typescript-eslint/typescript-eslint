@@ -44,7 +44,6 @@ vi.mock('tinyglobby', async importOriginal => {
 
   return {
     ...tinyglobby,
-    // eslint-disable-next-line @typescript-eslint/no-deprecated -- see #10215
     globSync: vi.fn(tinyglobby.globSync),
   };
 });
@@ -52,7 +51,6 @@ vi.mock('tinyglobby', async importOriginal => {
 const createDefaultCompilerOptionsFromExtra = vi.mocked(
   sharedParserUtilsModule.createDefaultCompilerOptionsFromExtra,
 );
-// eslint-disable-next-line @typescript-eslint/no-deprecated -- see #10215
 const globSyncMock = vi.mocked(tinyGlobbyModule.globSync);
 
 /**
@@ -77,6 +75,27 @@ describe(parser.parseAndGenerateServices, () => {
 
   afterAll(() => {
     vi.restoreAllMocks();
+  });
+
+  it('includes leading and trailing comments and whitespace in the Program range', () => {
+    const code = `
+// foo
+
+x
+
+/* bar */
+\t`;
+    const { ast } = parser.parseAndGenerateServices(code, {
+      loc: true,
+      range: true,
+    });
+
+    expect(ast.range).toStrictEqual([0, code.length]);
+
+    expect(ast.loc).toStrictEqual({
+      end: { column: 1, line: 7 },
+      start: { column: 0, line: 1 },
+    });
   });
 
   describe('preserveNodeMaps', () => {

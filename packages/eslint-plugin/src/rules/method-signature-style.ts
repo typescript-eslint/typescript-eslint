@@ -11,6 +11,7 @@ import {
   isOpeningParenToken,
   isSemicolonToken,
   nullThrows,
+  defineRuleListener,
 } from '../util';
 
 export type Options = [('method' | 'property')?];
@@ -42,6 +43,7 @@ export default createRule<Options, MessageIds>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: ['property'],
 
   create(context, [mode]) {
@@ -127,7 +129,7 @@ export default createRule<Options, MessageIds>({
       return isNodeParentModuleDeclaration(node.parent);
     }
 
-    return {
+    return defineRuleListener({
       ...(mode === 'property' && {
         TSMethodSignature(methodNode): void {
           if (methodNode.kind !== 'method') {
@@ -264,7 +266,7 @@ export default createRule<Options, MessageIds>({
           });
         },
       }),
-    };
+    });
   },
 });
 

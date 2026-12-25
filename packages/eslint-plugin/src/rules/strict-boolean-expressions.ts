@@ -17,12 +17,14 @@ import {
   isParenlessArrowFunction,
   isTypeArrayTypeOrUnionOfArrayTypes,
   nullThrows,
+  defineRuleListener,
 } from '../util';
 import { findTruthinessAssertedArgument } from '../util/assertionFunctionUtils';
 
 export type Options = [
   {
     allowAny?: boolean;
+    allowEnum?: boolean;
     allowNullableBoolean?: boolean;
     allowNullableEnum?: boolean;
     allowNullableNumber?: boolean;
@@ -34,7 +36,7 @@ export type Options = [
   },
 ];
 
-type ConditionErrorMessageId =
+export type ConditionErrorMessageId =
   | 'conditionErrorAny'
   | 'conditionErrorNullableBoolean'
   | 'conditionErrorNullableEnum'
@@ -152,6 +154,10 @@ export default createRule<Options, MessageId>({
             type: 'boolean',
             description: 'Whether to allow `any`s in a boolean context.',
           },
+          allowEnum: {
+            type: 'boolean',
+            description: 'Whether to allow `enum`s in a boolean context.',
+          },
           allowNullableBoolean: {
             type: 'boolean',
             description:
@@ -194,9 +200,11 @@ export default createRule<Options, MessageId>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [
     {
       allowAny: false,
+      allowEnum: false,
       allowNullableBoolean: false,
       allowNullableEnum: false,
       allowNullableNumber: false,
@@ -232,7 +240,7 @@ export default createRule<Options, MessageId>({
 
     const traversedNodes = new Set<TSESTree.Node>();
 
-    return {
+    return defineRuleListener({
       CallExpression: traverseCallExpression,
       ConditionalExpression: traverseTestExpression,
       DoWhileStatement: traverseTestExpression,
@@ -241,7 +249,7 @@ export default createRule<Options, MessageId>({
       'LogicalExpression[operator!="??"]': traverseLogicalExpression,
       'UnaryExpression[operator="!"]': traverseUnaryLogicalExpression,
       WhileStatement: traverseTestExpression,
-    };
+    });
 
     type TestExpression =
       | TSESTree.ConditionalExpression
@@ -533,6 +541,22 @@ export default createRule<Options, MessageId>({
         return !options.allowNullableEnum
           ? 'conditionErrorNullableEnum'
           : undefined;
+      }
+
+      // enum
+      if (
+        options.allowEnum &&
+        (is('number', 'enum') ||
+          is('string', 'enum') ||
+          is('truthy number', 'enum') ||
+          is('truthy string', 'enum') ||
+          // mixed enums
+          is('truthy number', 'truthy string', 'enum') ||
+          is('truthy number', 'string', 'enum') ||
+          is('truthy string', 'number', 'enum') ||
+          is('number', 'string', 'enum'))
+      ) {
+        return undefined;
       }
 
       // any
@@ -1031,8 +1055,12 @@ export default createRule<Options, MessageId>({
         }
       }
 
+      const primitives = [...strings, ...numbers];
       if (
-        types.some(type => tsutils.isTypeFlagSet(type, ts.TypeFlags.EnumLike))
+        primitives.length &&
+        primitives.every(type =>
+          tsutils.isTypeFlagSet(type, ts.TypeFlags.EnumLike),
+        )
       ) {
         variantTypes.add('enum');
       }

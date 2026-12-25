@@ -12,6 +12,7 @@ import {
   isParenlessArrowFunction,
   isRestParameterDeclaration,
   nullThrows,
+  defineRuleListener,
 } from '../util';
 
 export type MessageIds =
@@ -55,6 +56,7 @@ export default createRule<[], MessageIds>({
     schema: [],
   },
 
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
 
   create(context) {
@@ -243,7 +245,7 @@ export default createRule<[], MessageIds>({
       }
     }
 
-    return {
+    return defineRuleListener({
       CallExpression({ arguments: args, callee }): void {
         if (callee.type !== AST_NODE_TYPES.MemberExpression) {
           return;
@@ -314,6 +316,6 @@ export default createRule<[], MessageIds>({
           });
         }
       },
-    };
+    });
   },
 });

@@ -12,6 +12,7 @@ import {
   nullThrows,
   NullThrowsReasons,
   requiresQuoting,
+  defineRuleListener,
 } from '../util';
 
 const DEFAULT_COMMENT_PATTERN = /^no default$/iu;
@@ -98,6 +99,7 @@ export default createRule<Options, MessageIds>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [
     {
       allowDefaultCaseForExhaustiveSwitch: true,
@@ -399,7 +401,7 @@ export default createRule<Options, MessageIds>({
       }
     }
 
-    return {
+    return defineRuleListener({
       SwitchStatement(node): void {
         const switchMetadata = getSwitchMetadata(node);
 
@@ -407,7 +409,7 @@ export default createRule<Options, MessageIds>({
         checkSwitchUnnecessaryDefaultCase(switchMetadata);
         checkSwitchNoUnionDefaultCase(node, switchMetadata);
       },
-    };
+    });
   },
 });
 

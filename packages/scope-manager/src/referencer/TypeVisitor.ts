@@ -2,14 +2,18 @@ import type { TSESTree } from '@typescript-eslint/types';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
-import type { Scope } from '../scope';
+import type { ConditionalTypeScope } from '../scope';
 import type { Referencer } from './Referencer';
 
 import { ParameterDefinition, TypeDefinition } from '../definition';
-import { ScopeType } from '../scope';
 import { Visitor } from './Visitor';
 
 export class TypeVisitor extends Visitor {
+  /**
+   * The scope of the closest conditional type whose `extends` clause is being visited.
+   * This is where TypeScript declares `infer` types, no matter how deeply they're nested.
+   */
+  #inferScope: ConditionalTypeScope | null = null;
   readonly #referencer: Referencer;
 
   constructor(referencer: Referencer) {
@@ -85,7 +89,11 @@ export class TypeVisitor extends Visitor {
   }
 
   protected MemberExpression(node: TSESTree.MemberExpression): void {
-    this.visit(node.object);
+    if (node.object.type === AST_NODE_TYPES.Identifier) {
+      this.#referencer.currentScope().referenceTypeQualifiedName(node.object);
+    } else {
+      this.visit(node.object);
+    }
     // don't visit the property
   }
 
@@ -98,13 +106,20 @@ export class TypeVisitor extends Visitor {
   protected TSConditionalType(node: TSESTree.TSConditionalType): void {
     // conditional types can define inferred type parameters
     // which are only accessible from inside the conditional parameter
-    this.#referencer.scopeManager.nestConditionalTypeScope(node);
+    const scope = this.#referencer.scopeManager.nestConditionalTypeScope(node);
 
-    // type parameters inferred in the condition clause are not accessible within the false branch
-    this.visitChildren(node, ['falseType']);
+    this.visit(node.checkType);
+
+    const outerInferScope = this.#inferScope;
+    this.#inferScope = scope;
+    this.visit(node.extendsType);
+    this.#inferScope = outerInferScope;
+
+    this.visit(node.trueType);
 
     this.#referencer.close(node);
 
+    // type parameters inferred in the condition clause are not accessible within the false branch
     this.visit(node.falseType);
   }
 
@@ -139,35 +154,8 @@ export class TypeVisitor extends Visitor {
 
   protected TSInferType(node: TSESTree.TSInferType): void {
     const typeParameter = node.typeParameter;
-    let scope = this.#referencer.currentScope();
-
-    /*
-    In cases where there is a sub-type scope created within a conditional type, then the generic should be defined in the
-    conditional type's scope, not the child type scope.
-    If we define it within the child type's scope then it won't be able to be referenced outside the child type
-    */
-    if (
-      scope.type === ScopeType.functionType ||
-      scope.type === ScopeType.mappedType
-    ) {
-      // search up the scope tree to figure out if we're in a nested type scope
-      let currentScope = scope.upper as Scope | undefined;
-      while (currentScope) {
-        if (
-          currentScope.type === ScopeType.functionType ||
-          currentScope.type === ScopeType.mappedType
-        ) {
-          // ensure valid type parents only
-          currentScope = currentScope.upper;
-          continue;
-        }
-        if (currentScope.type === ScopeType.conditionalType) {
-          scope = currentScope;
-          break;
-        }
-        break;
-      }
-    }
+    // `infer` is only valid in an `extends` clause, so the fallback is for invalid code
+    const scope = this.#inferScope ?? this.#referencer.currentScope();
 
     scope.defineIdentifier(
       typeParameter.name,
@@ -226,7 +214,11 @@ export class TypeVisitor extends Visitor {
   }
 
   protected TSQualifiedName(node: TSESTree.TSQualifiedName): void {
-    this.visit(node.left);
+    if (node.left.type === AST_NODE_TYPES.Identifier) {
+      this.#referencer.currentScope().referenceTypeQualifiedName(node.left);
+    } else {
+      this.visit(node.left);
+    }
     // we don't visit the right as it a name on the thing, not a name to reference
   }
 

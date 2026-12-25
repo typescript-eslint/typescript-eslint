@@ -7,7 +7,7 @@ import type {
   InferOptionsTypeFromRule,
 } from '../util';
 
-import { createRule } from '../util';
+import { createRule, defineRuleListener } from '../util';
 import { getESLintCoreRule } from '../util/getESLintCoreRule';
 
 const baseRule = getESLintCoreRule('init-declarations');
@@ -30,6 +30,7 @@ export default createRule<Options, MessageIds>({
     messages: baseRule.meta.messages,
     schema: baseRule.meta.schema,
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: ['always'],
   create(context, [mode]) {
     // Make a custom context to adjust the loc of reports where the base
@@ -78,8 +79,8 @@ export default createRule<Options, MessageIds>({
 
     const rules = baseRule.create(getBaseContextOverride());
 
-    return {
-      'VariableDeclaration:exit'(node: TSESTree.VariableDeclaration): void {
+    return defineRuleListener({
+      'VariableDeclaration:exit'(node): void {
         if (mode === 'always') {
           if (node.declare) {
             return;
@@ -91,7 +92,7 @@ export default createRule<Options, MessageIds>({
 
         rules['VariableDeclaration:exit'](node);
       },
-    };
+    });
 
     function isAncestorNamespaceDeclared(
       node: TSESTree.VariableDeclaration,

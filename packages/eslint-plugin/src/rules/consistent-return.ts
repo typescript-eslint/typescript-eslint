@@ -8,7 +8,12 @@ import type {
   InferOptionsTypeFromRule,
 } from '../util';
 
-import { createRule, getParserServices, isTypeFlagSet } from '../util';
+import {
+  createRule,
+  getParserServices,
+  isTypeFlagSet,
+  defineRuleListener,
+} from '../util';
 import { getESLintCoreRule } from '../util/getESLintCoreRule';
 
 const baseRule = getESLintCoreRule('consistent-return');
@@ -37,6 +42,7 @@ export default createRule<Options, MessageIds>({
     messages: baseRule.meta.messages,
     schema: baseRule.meta.schema,
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions,
   create(context, [options]) {
     const services = getParserServices(context);
@@ -88,7 +94,7 @@ export default createRule<Options, MessageIds>({
       });
     }
 
-    return {
+    return defineRuleListener({
       ...rules,
       ArrowFunctionExpression: enterFunction,
       'ArrowFunctionExpression:exit'(node): void {
@@ -127,6 +133,6 @@ export default createRule<Options, MessageIds>({
 
         rules.ReturnStatement(node);
       },
-    };
+    });
   },
 });

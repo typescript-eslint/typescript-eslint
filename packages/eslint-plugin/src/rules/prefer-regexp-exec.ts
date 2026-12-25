@@ -11,6 +11,7 @@ import {
   getTypeName,
   getWrappingFixer,
   isStaticMemberAccessOfValue,
+  defineRuleListener,
 } from '../util';
 
 enum ArgumentType {
@@ -37,6 +38,7 @@ export default createRule({
     schema: [],
   },
 
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
 
   create(context) {
@@ -106,9 +108,9 @@ export default createRule({
       return false;
     }
 
-    return {
+    return defineRuleListener({
       'CallExpression[arguments.length=1] > MemberExpression'(
-        memberNode: TSESTree.MemberExpression,
+        memberNode,
       ): void {
         if (!isStaticMemberAccessOfValue(memberNode, context, 'match')) {
           return;
@@ -187,6 +189,6 @@ export default createRule({
             });
         }
       },
-    };
+    });
   },
 });

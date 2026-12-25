@@ -34,11 +34,7 @@ if (true) {
   let b = 3;
 }
       `,
-      languageOptions: {
-        parserOptions: {
-          ecmaVersion: 6,
-        },
-      },
+      languageOptions: { parserOptions: { ecmaVersion: 6 } },
     },
     { code: 'var Object = 0;', options: [{ builtinGlobals: false }] },
     {
@@ -154,9 +150,7 @@ var a = 10;
       errors: [
         {
           column: 5,
-          data: {
-            id: 'a',
-          },
+          data: { id: 'a' },
           endColumn: 6,
           endLine: 3,
           line: 3,
@@ -177,9 +171,7 @@ switch (foo) {
       errors: [
         {
           column: 9,
-          data: {
-            id: 'b',
-          },
+          data: { id: 'b' },
           endColumn: 10,
           endLine: 6,
           line: 6,
@@ -195,9 +187,7 @@ var a = 10;
       errors: [
         {
           column: 5,
-          data: {
-            id: 'a',
-          },
+          data: { id: 'a' },
           endColumn: 6,
           endLine: 3,
           line: 3,
@@ -213,9 +203,7 @@ var a = [];
       errors: [
         {
           column: 5,
-          data: {
-            id: 'a',
-          },
+          data: { id: 'a' },
           endColumn: 6,
           endLine: 3,
           line: 3,
@@ -231,9 +219,7 @@ function a() {}
       errors: [
         {
           column: 10,
-          data: {
-            id: 'a',
-          },
+          data: { id: 'a' },
           endColumn: 11,
           endLine: 3,
           line: 3,
@@ -249,9 +235,7 @@ function a() {}
       errors: [
         {
           column: 10,
-          data: {
-            id: 'a',
-          },
+          data: { id: 'a' },
           endColumn: 11,
           endLine: 3,
           line: 3,
@@ -267,9 +251,7 @@ var a = function () {};
       errors: [
         {
           column: 5,
-          data: {
-            id: 'a',
-          },
+          data: { id: 'a' },
           endColumn: 6,
           endLine: 3,
           line: 3,
@@ -285,9 +267,7 @@ var a = new Date();
       errors: [
         {
           column: 5,
-          data: {
-            id: 'a',
-          },
+          data: { id: 'a' },
           endColumn: 6,
           endLine: 3,
           line: 3,
@@ -295,6 +275,8 @@ var a = new Date();
         },
       ],
     },
+    // Multiple declarations
+    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
     {
       code: `
 var a = 3;
@@ -304,9 +286,7 @@ var a = 15;
       errors: [
         {
           column: 5,
-          data: {
-            id: 'a',
-          },
+          data: { id: 'a' },
           endColumn: 6,
           endLine: 3,
           line: 3,
@@ -314,9 +294,7 @@ var a = 15;
         },
         {
           column: 5,
-          data: {
-            id: 'a',
-          },
+          data: { id: 'a' },
           endColumn: 6,
           endLine: 4,
           line: 4,
@@ -324,6 +302,7 @@ var a = 15;
         },
       ],
     },
+    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
     {
       code: `
 var a;
@@ -332,9 +311,7 @@ var a;
       errors: [
         {
           column: 5,
-          data: {
-            id: 'a',
-          },
+          data: { id: 'a' },
           endColumn: 6,
           endLine: 3,
           line: 3,
@@ -351,9 +328,7 @@ var a;
       errors: [
         {
           column: 5,
-          data: {
-            id: 'a',
-          },
+          data: { id: 'a' },
           endColumn: 6,
           endLine: 3,
           line: 3,
@@ -367,9 +342,7 @@ var a;
       errors: [
         {
           column: 5,
-          data: {
-            id: 'Object',
-          },
+          data: { id: 'Object' },
           endColumn: 11,
           endLine: 1,
           line: 1,
@@ -383,18 +356,14 @@ var a;
       errors: [
         {
           column: 5,
-          data: {
-            id: 'top',
-          },
+          data: { id: 'top' },
           endColumn: 8,
           endLine: 1,
           line: 1,
           messageId: 'redeclaredAsBuiltin',
         },
       ],
-      languageOptions: {
-        globals: { top: 'readonly' },
-      },
+      languageOptions: { globals: { top: 'readonly' } },
       options: [{ builtinGlobals: true }],
     },
     {
@@ -405,9 +374,7 @@ var { a = 0, b: Object = 0 } = {};
       errors: [
         {
           column: 7,
-          data: {
-            id: 'a',
-          },
+          data: { id: 'a' },
           endColumn: 8,
           endLine: 3,
           line: 3,
@@ -415,9 +382,7 @@ var { a = 0, b: Object = 0 } = {};
         },
         {
           column: 17,
-          data: {
-            id: 'Object',
-          },
+          data: { id: 'Object' },
           endColumn: 23,
           endLine: 3,
           line: 3,
@@ -435,9 +400,7 @@ var { a = 0, b: Object = 0 } = {};
       errors: [
         {
           column: 7,
-          data: {
-            id: 'a',
-          },
+          data: { id: 'a' },
           endColumn: 8,
           endLine: 3,
           line: 3,
@@ -457,9 +420,7 @@ var { a = 0, b: Object = 0 } = {};
       errors: [
         {
           column: 7,
-          data: {
-            id: 'a',
-          },
+          data: { id: 'a' },
           endColumn: 8,
           endLine: 3,
           line: 3,
@@ -479,9 +440,7 @@ var { a = 0, b: Object = 0 } = {};
       errors: [
         {
           column: 7,
-          data: {
-            id: 'a',
-          },
+          data: { id: 'a' },
           endColumn: 8,
           endLine: 3,
           line: 3,
@@ -498,9 +457,7 @@ var { a = 0, b: Object = 0 } = {};
       errors: [
         {
           column: 24,
-          data: {
-            id: 'b',
-          },
+          data: { id: 'b' },
           endColumn: 25,
           endLine: 1,
           line: 1,
@@ -518,9 +475,7 @@ type T = 2;
       errors: [
         {
           column: 6,
-          data: {
-            id: 'T',
-          },
+          data: { id: 'T' },
           endColumn: 7,
           endLine: 3,
           line: 3,
@@ -535,9 +490,7 @@ type NodeListOf = 1;
       errors: [
         {
           column: 6,
-          data: {
-            id: 'NodeListOf',
-          },
+          data: { id: 'NodeListOf' },
           endColumn: 16,
           endLine: 2,
           line: 2,
@@ -582,9 +535,7 @@ interface A {}
       errors: [
         {
           column: 11,
-          data: {
-            id: 'A',
-          },
+          data: { id: 'A' },
           endColumn: 12,
           endLine: 3,
           line: 3,
@@ -601,9 +552,7 @@ class A {}
       errors: [
         {
           column: 7,
-          data: {
-            id: 'A',
-          },
+          data: { id: 'A' },
           endColumn: 8,
           endLine: 3,
           line: 3,
@@ -620,9 +569,7 @@ namespace A {}
       errors: [
         {
           column: 11,
-          data: {
-            id: 'A',
-          },
+          data: { id: 'A' },
           endColumn: 12,
           endLine: 3,
           line: 3,
@@ -631,6 +578,8 @@ namespace A {}
       ],
       options: [{ ignoreDeclarationMerge: false }],
     },
+    // Multiple errors
+    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
     {
       code: `
 interface A {}
@@ -640,9 +589,7 @@ namespace A {}
       errors: [
         {
           column: 7,
-          data: {
-            id: 'A',
-          },
+          data: { id: 'A' },
           endColumn: 8,
           endLine: 3,
           line: 3,
@@ -650,9 +597,7 @@ namespace A {}
         },
         {
           column: 11,
-          data: {
-            id: 'A',
-          },
+          data: { id: 'A' },
           endColumn: 12,
           endLine: 4,
           line: 4,
@@ -661,6 +606,24 @@ namespace A {}
       ],
       options: [{ ignoreDeclarationMerge: false }],
     },
+    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    {
+      code: `
+interface A {}
+namespace A {}
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { id: 'A' },
+          endColumn: 12,
+          endLine: 3,
+          line: 3,
+          messageId: 'redeclared',
+        },
+      ],
+      options: [{ ignoreDeclarationMerge: false }],
+    },
     {
       code: `
 class A {}
@@ -670,9 +633,7 @@ namespace A {}
       errors: [
         {
           column: 7,
-          data: {
-            id: 'A',
-          },
+          data: { id: 'A' },
           endColumn: 8,
           endLine: 3,
           line: 3,
@@ -689,9 +650,7 @@ namespace A {}
       errors: [
         {
           column: 11,
-          data: {
-            id: 'A',
-          },
+          data: { id: 'A' },
           endColumn: 12,
           endLine: 3,
           line: 3,
@@ -709,9 +668,7 @@ namespace A {}
       errors: [
         {
           column: 10,
-          data: {
-            id: 'A',
-          },
+          data: { id: 'A' },
           endColumn: 11,
           endLine: 3,
           line: 3,
@@ -728,9 +685,7 @@ class A {}
       errors: [
         {
           column: 7,
-          data: {
-            id: 'A',
-          },
+          data: { id: 'A' },
           endColumn: 8,
           endLine: 3,
           line: 3,
@@ -748,9 +703,7 @@ enum A {}
       errors: [
         {
           column: 6,
-          data: {
-            id: 'A',
-          },
+          data: { id: 'A' },
           endColumn: 7,
           endLine: 4,
           line: 4,
@@ -759,6 +712,8 @@ enum A {}
       ],
       options: [{ ignoreDeclarationMerge: true }],
     },
+    // Multiple errors
+    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
     {
       code: `
 function A() {}
@@ -768,9 +723,7 @@ namespace A {}
       errors: [
         {
           column: 7,
-          data: {
-            id: 'A',
-          },
+          data: { id: 'A' },
           endColumn: 8,
           endLine: 3,
           line: 3,
@@ -778,9 +731,7 @@ namespace A {}
         },
         {
           column: 11,
-          data: {
-            id: 'A',
-          },
+          data: { id: 'A' },
           endColumn: 12,
           endLine: 4,
           line: 4,
@@ -789,6 +740,7 @@ namespace A {}
       ],
       options: [{ ignoreDeclarationMerge: false }],
     },
+    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
     {
       code: `
 type something = string;
@@ -797,9 +749,7 @@ const something = 2;
       errors: [
         {
           column: 7,
-          data: {
-            id: 'something',
-          },
+          data: { id: 'something' },
           endColumn: 16,
           endLine: 3,
           line: 3,

@@ -8,6 +8,7 @@ import {
   isTypeKeyword,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 
 export type Options = [];
@@ -28,12 +29,11 @@ export default createRule<Options, MessageIds>({
     },
     schema: [],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
   create(context) {
-    return {
-      'ImportDeclaration[importKind!="type"]'(
-        node: TSESTree.ImportDeclaration,
-      ): void {
+    return defineRuleListener({
+      'ImportDeclaration[importKind!="type"]'(node): void {
         if (node.specifiers.length === 0) {
           return;
         }
@@ -80,6 +80,6 @@ export default createRule<Options, MessageIds>({
           },
         });
       },
-    };
+    });
   },
 });

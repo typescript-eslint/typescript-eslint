@@ -2,7 +2,11 @@ import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule, isReferenceToGlobalFunction } from '../util';
+import {
+  createRule,
+  isReferenceToGlobalFunction,
+  defineRuleListener,
+} from '../util';
 
 const classNames = new Set([
   'BigInt',
@@ -30,6 +34,7 @@ export default createRule({
     },
     schema: [],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
   create(context) {
     function checkBannedTypes(
@@ -57,7 +62,7 @@ export default createRule({
       });
     }
 
-    return {
+    return defineRuleListener({
       TSClassImplements(node): void {
         checkBannedTypes(node.expression, false);
       },
@@ -67,6 +72,6 @@ export default createRule({
       TSTypeReference(node): void {
         checkBannedTypes(node.typeName, true);
       },
-    };
+    });
   },
 });

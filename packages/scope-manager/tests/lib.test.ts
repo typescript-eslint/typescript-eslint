@@ -261,6 +261,19 @@ describe('implicit lib definitions', () => {
     expect(moduleMap).not.toBe(globalMap);
   });
 
+  it('should accept lib names that only older supported TypeScript versions declare', () => {
+    // TypeScript <5.7 still accepts `es2022.sharedmemory` in tsconfig `lib`
+    expect(() => {
+      parseAndAnalyze('', { lib: ['es2022.sharedmemory'] });
+    }).not.toThrow();
+  });
+
+  it('should accept lib names that only TypeScript 7 declares', () => {
+    expect(() => {
+      parseAndAnalyze('', { lib: ['es2026.array'] });
+    }).not.toThrow();
+  });
+
   it('should throw if passed an unrecognized lib name', () => {
     expect(() => {
       parseAndAnalyze('var f = (a: Symbol) => a;', {

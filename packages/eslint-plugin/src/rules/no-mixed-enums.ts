@@ -11,6 +11,7 @@ import {
   getParserServices,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 
 enum AllowedType {
@@ -33,6 +34,7 @@ export default createRule({
     },
     schema: [],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
   create(context) {
     const parserServices = getParserServices(context);
@@ -213,7 +215,7 @@ export default createRule({
       return getMemberType(node.body.members[0]);
     }
 
-    return {
+    return defineRuleListener({
       TSEnumDeclaration(node): void {
         if (!node.body.members.length) {
           return;
@@ -243,6 +245,6 @@ export default createRule({
           }
         }
       },
-    };
+    });
   },
 });

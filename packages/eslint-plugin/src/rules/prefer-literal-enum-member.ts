@@ -2,7 +2,7 @@ import type { TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule, getStaticStringValue } from '../util';
+import { createRule, getStaticStringValue, defineRuleListener } from '../util';
 
 export default createRule({
   name: 'prefer-literal-enum-member',
@@ -31,6 +31,7 @@ export default createRule({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [
     {
       allowBitwiseExpressions: false,
@@ -79,7 +80,7 @@ export default createRule({
       return false;
     }
 
-    return {
+    return defineRuleListener({
       TSEnumMember(node): void {
         // If there is no initializer, then this node is just the name of the member, so ignore.
         if (node.initializer == null) {
@@ -149,6 +150,6 @@ export default createRule({
             : 'notLiteral',
         });
       },
-    };
+    });
   },
 });

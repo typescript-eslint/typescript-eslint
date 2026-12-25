@@ -2,7 +2,7 @@ import type { TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule, isDefinitionFile } from '../util';
+import { createRule, isDefinitionFile, defineRuleListener } from '../util';
 
 function isEmptyExport(
   node: TSESTree.Node,
@@ -39,6 +39,7 @@ export default createRule({
     },
     schema: [],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
   create(context) {
     // In a definition file, export {} is necessary to make the module properly
@@ -76,9 +77,9 @@ export default createRule({
       }
     }
 
-    return {
+    return defineRuleListener({
       Program: checkNode,
       TSModuleDeclaration: checkNode,
-    };
+    });
   },
 });

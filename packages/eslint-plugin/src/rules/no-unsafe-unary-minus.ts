@@ -2,6 +2,7 @@ import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
 import * as util from '../util';
+import { defineRuleListener } from '../util';
 
 export type Options = [];
 export type MessageIds = 'unaryMinus';
@@ -21,9 +22,10 @@ export default util.createRule<Options, MessageIds>({
     },
     schema: [],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
   create(context) {
-    return {
+    return defineRuleListener({
       UnaryExpression(node): void {
         if (node.operator !== '-') {
           return;
@@ -55,6 +57,6 @@ export default util.createRule<Options, MessageIds>({
           });
         }
       },
-    };
+    });
   },
 });

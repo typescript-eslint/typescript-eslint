@@ -8,7 +8,7 @@ import type {
   InferOptionsTypeFromRule,
 } from '../util';
 
-import { createRule, deepMerge } from '../util';
+import { createRule, deepMerge, defineRuleListener } from '../util';
 import { getESLintCoreRule } from '../util/getESLintCoreRule';
 
 const baseRule = getESLintCoreRule('no-magic-numbers');
@@ -71,13 +71,14 @@ export default createRule<Options, MessageIds>({
     messages: baseRule.meta.messages,
     schema: [schema],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions,
   create(context, [options]) {
     const rules = baseRule.create(context);
 
     const ignored = new Set((options.ignore ?? []).map(normalizeIgnoreValue));
 
-    return {
+    return defineRuleListener({
       Literal(node): void {
         // If it’s not a numeric literal we’re not interested
         if (typeof node.value !== 'number' && typeof node.value !== 'bigint') {
@@ -141,7 +142,7 @@ export default createRule<Options, MessageIds>({
         // Let the base rule deal with the rest
         rules.Literal(node);
       },
-    };
+    });
   },
 });
 

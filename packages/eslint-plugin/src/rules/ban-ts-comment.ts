@@ -2,7 +2,12 @@ import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
 import { AST_TOKEN_TYPES, ASTUtils } from '@typescript-eslint/utils';
 
-import { createRule, getStringLength, nullThrows } from '../util';
+import {
+  createRule,
+  getStringLength,
+  nullThrows,
+  defineRuleListener,
+} from '../util';
 
 const defaultMinimumDescriptionLength = 3;
 
@@ -111,6 +116,7 @@ export default createRule<Options, MessageIds>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [
     {
       minimumDescriptionLength: defaultMinimumDescriptionLength,
@@ -197,7 +203,7 @@ export default createRule<Options, MessageIds>({
       );
     }
 
-    return {
+    return defineRuleListener({
       Program(node): void {
         const firstStatement = node.body.at(0);
 
@@ -282,6 +288,6 @@ export default createRule<Options, MessageIds>({
           }
         });
       },
-    };
+    });
   },
 });

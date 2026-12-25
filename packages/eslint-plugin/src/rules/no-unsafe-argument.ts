@@ -11,6 +11,7 @@ import {
   isTypeAnyArrayType,
   isTypeAnyType,
   isUnsafeAssignment,
+  defineRuleListener,
 } from '../util';
 
 export type MessageIds =
@@ -35,6 +36,7 @@ export default createRule<[], MessageIds>({
     },
     schema: [],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
   create(context) {
     const services = getParserServices(context);
@@ -185,15 +187,13 @@ export default createRule<[], MessageIds>({
       }
     }
 
-    return {
-      'CallExpression, NewExpression'(
-        node: TSESTree.CallExpression | TSESTree.NewExpression,
-      ): void {
+    return defineRuleListener({
+      'CallExpression, NewExpression'(node): void {
         checkUnsafeArguments(node.arguments, node.callee, node);
       },
-      TaggedTemplateExpression(node: TSESTree.TaggedTemplateExpression): void {
+      TaggedTemplateExpression(node): void {
         checkUnsafeArguments(node.quasi.expressions, node.tag, node);
       },
-    };
+    });
   },
 });
