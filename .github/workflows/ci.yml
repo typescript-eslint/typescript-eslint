@@ -490,14 +490,14 @@ jobs:
           node-version: 22
 
       - name: Run eslint-plugin unit tests with tsgo backend coverage
-        run: pnpm exec nx test eslint-plugin -- --shard=${{ matrix.shard }} --coverage --coverage.provider=v8 --coverage.allowExternal "--coverage.include=**/packages/typescript-estree/dist/**" --coverage.reporter=lcov --testTimeout=30000
+        run: pnpm exec nx test eslint-plugin -- --shard=${{ matrix.shard }} --coverage --coverage.provider=v8 --coverage.allowExternal "--coverage.include=**/packages/typescript-estree/dist/**" "--coverage.include=src/rules/native/**" --coverage.reporter=lcov --testTimeout=30000
         env:
           CI: true
           TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND: tsgo
           TYPESCRIPT_ESLINT_PROJECT_SERVICE: true
 
       - name: Make tsgo backend coverage paths repository-relative
-        run: sed -i 's#^SF:\.\./#SF:packages/#' packages/eslint-plugin/coverage/lcov.info
+        run: sed -i -e 's#^SF:\.\./#SF:packages/#' -e 's#^SF:src/#SF:packages/eslint-plugin/src/#' packages/eslint-plugin/coverage/lcov.info
 
       - name: Upload tsgo backend coverage to Codecov
         uses: codecov/codecov-action@671740ac38dd9b0130fbe1cec585b89eea48d3de # v5.5.2
