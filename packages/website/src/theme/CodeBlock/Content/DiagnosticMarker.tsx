@@ -73,17 +73,17 @@ export function DiagnosticMarker({
         <Popover.Portal>
           <Popover.Positioner
             align="start"
-            className={styles.diagnosticTooltipPositioner}
+            className={styles.diagnosticPopoverPositioner}
             side="bottom"
             sideOffset={8}
           >
             <Popover.Popup
               aria-label={label}
-              className={styles.diagnosticTooltip}
+              className={styles.diagnosticPopover}
               initialFocus={false}
             >
               {diagnosticMessages.map((message, index) => (
-                <div key={index} className={styles.diagnosticTooltipItem}>
+                <div key={index} className={styles.diagnosticPopoverItem}>
                   {message}
                 </div>
               ))}

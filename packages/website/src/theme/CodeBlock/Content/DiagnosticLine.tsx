@@ -46,17 +46,13 @@ function getTokenSplitBoundaries(
   tokenEnd: number,
   lineRanges: readonly LineDiagnosticRange[],
 ): number[] {
-  return [
-    tokenStart,
-    tokenEnd,
-    ...lineRanges.flatMap(range => [
-      Math.max(tokenStart, range.start),
-      Math.min(tokenEnd, range.end),
-    ]),
-  ]
-    .filter(boundary => boundary >= tokenStart && boundary <= tokenEnd)
-    .sort((left, right) => left - right)
-    .filter((boundary, index, all) => boundary !== all[index - 1]);
+  const innerBoundaries = lineRanges
+    .flatMap(range => [range.start, range.end])
+    .filter(boundary => boundary > tokenStart && boundary < tokenEnd);
+
+  return [...new Set([tokenStart, ...innerBoundaries, tokenEnd])].sort(
+    (left, right) => left - right,
+  );
 }
 
 function splitLineTokens(

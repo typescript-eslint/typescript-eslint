@@ -73,11 +73,11 @@
   outline-offset: 2px;
 }
 
-.diagnosticTooltipPositioner {
+.diagnosticPopoverPositioner {
   z-index: calc(var(--ifm-z-index-fixed) + 1);
 }
 
-.diagnosticTooltip {
+.diagnosticPopover {
   width: max-content;
   max-width: min(20rem, calc(100vw - 24px));
   padding: 0.5rem 0.65rem;
@@ -92,7 +92,7 @@
   white-space: normal;
 }
 
-.diagnosticTooltipItem + .diagnosticTooltipItem {
+.diagnosticPopoverItem + .diagnosticPopoverItem {
   margin-top: 0.25rem;
 }
 
@@ -115,7 +115,7 @@
   }
 }
 
-:global(html[data-theme='dark']) .diagnosticTooltip {
+:global(html[data-theme='dark']) .diagnosticPopover {
   border-color: #a63d3d;
   background: #351a1a;
   color: #ffd7d4;
