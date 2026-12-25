@@ -47,6 +47,18 @@ export default createRule({
         : undefined;
     }
 
+    // Each `import * as` of an `export =` class can have its own type for that class.
+    function isSameTarget(a: ts.Type, b: ts.Type): boolean {
+      const declarations = b.getSymbol()?.getDeclarations();
+      return (
+        a === b ||
+        !!a
+          .getSymbol()
+          ?.getDeclarations()
+          ?.some(declaration => declarations?.includes(declaration))
+      );
+    }
+
     function getNominalClass(type: ts.Type): ts.Type | undefined {
       let found: ts.Type | undefined;
 
@@ -100,17 +112,18 @@ export default createRule({
     function isInstanceOf(source: ts.Type, classType: ts.Type): boolean {
       const classTarget = getClassTarget(classType);
 
+      function hasClassTarget(type: ts.Type): boolean {
+        const target = getClassTarget(type);
+        return !!target && !!classTarget && isSameTarget(target, classTarget);
+      }
+
       return tsutils
         .intersectionConstituents(source)
         .some(
           part =>
             (tsutils.isObjectType(part) &&
               tsutils.isObjectFlagSet(part, ts.ObjectFlags.Mapped)) ||
-            matchesTypeOrBaseType(
-              services,
-              type => getClassTarget(type) === classTarget,
-              part,
-            ),
+            matchesTypeOrBaseType(services, hasClassTarget, part),
         );
     }
 
@@ -233,7 +246,7 @@ export default createRule({
       if (
         tsutils.isTypeReference(resolvedSource) &&
         tsutils.isTypeReference(resolvedTarget) &&
-        resolvedSource.target === resolvedTarget.target
+        isSameTarget(resolvedSource.target, resolvedTarget.target)
       ) {
         const sourceArguments = checker.getTypeArguments(resolvedSource);
         return findFirstViolation(

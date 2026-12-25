@@ -582,6 +582,38 @@ type Target = (Target | Point)[];
 declare const source: Source;
 const target: Target = source;
     `,
+    `
+import Box from './export-equals-class';
+import * as BoxNamespace from './export-equals-class';
+
+const box: BoxNamespace<number> = new Box(1);
+    `,
+    `
+import Box from './export-equals-class';
+import * as BoxNamespace from './export-equals-class';
+
+class NumberBox extends Box<number> {}
+const box: BoxNamespace<number> = new NumberBox(1);
+    `,
+    `
+import * as BoxNamespace from './export-equals-class';
+import * as OtherBoxNamespace from './export-equals-class';
+
+interface BoxConstructor extends BoxNamespace<number> {
+  new (value: number): BoxConstructor;
+}
+declare const NumberBox: BoxConstructor;
+const box: OtherBoxNamespace<number> = new NumberBox(1);
+    `,
+    `
+import Box from './export-equals-class';
+import * as BoxNamespace from './export-equals-class';
+
+class User {
+  name = '';
+}
+const box: BoxNamespace<User> = new Box(new User());
+    `,
   ],
   invalid: [
     {
@@ -2514,6 +2546,45 @@ const target: Target = source;
           endColumn: 30,
           endLine: 11,
           line: 11,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+import * as BoxNamespace from './export-equals-class';
+
+const box: BoxNamespace<number> = { value: 1 };
+      `,
+      errors: [
+        {
+          column: 35,
+          data: { type: 'Box<number>' },
+          endColumn: 47,
+          endLine: 4,
+          line: 4,
+          messageId: 'objectLiteral',
+        },
+      ],
+    },
+    {
+      code: `
+import Box from './export-equals-class';
+import * as BoxNamespace from './export-equals-class';
+
+class User {
+  name = '';
+}
+declare const plain: Box<{ name: string }>;
+const box: BoxNamespace<User> = plain;
+      `,
+      errors: [
+        {
+          column: 33,
+          data: { type: 'User' },
+          endColumn: 38,
+          endLine: 9,
+          line: 9,
           messageId: 'nonInstance',
         },
       ],
