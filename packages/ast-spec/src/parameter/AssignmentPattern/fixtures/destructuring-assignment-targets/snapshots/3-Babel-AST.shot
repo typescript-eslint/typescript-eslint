@@ -1,0 +1,226 @@
+Program {
+  type: "Program",
+  body: [
+    ExpressionStatement {
+      type: "ExpressionStatement",
+      expression: AssignmentExpression {
+        type: "AssignmentExpression",
+        left: ArrayPattern {
+          type: "ArrayPattern",
+          decorators: [],
+          elements: [
+            AssignmentPattern {
+              type: "AssignmentPattern",
+              decorators: [],
+              left: MemberExpression {
+                type: "MemberExpression",
+                computed: false,
+                object: Identifier {
+                  type: "Identifier",
+                  decorators: [],
+                  name: "a",
+                  optional: false,
+
+                  range: [2, 3],
+                  loc: {
+                    start: { column: 2, line: 1 },
+                    end: { column: 3, line: 1 },
+                  },
+                },
+                optional: false,
+                property: Identifier {
+                  type: "Identifier",
+                  decorators: [],
+                  name: "b",
+                  optional: false,
+
+                  range: [4, 5],
+                  loc: {
+                    start: { column: 4, line: 1 },
+                    end: { column: 5, line: 1 },
+                  },
+                },
+
+                range: [2, 5],
+                loc: {
+                  start: { column: 2, line: 1 },
+                  end: { column: 5, line: 1 },
+                },
+              },
+              optional: false,
+              right: Literal {
+                type: "Literal",
+                raw: "1",
+                value: 1,
+
+                range: [8, 9],
+                loc: {
+                  start: { column: 8, line: 1 },
+                  end: { column: 9, line: 1 },
+                },
+              },
+
+              range: [2, 9],
+              loc: {
+                start: { column: 2, line: 1 },
+                end: { column: 9, line: 1 },
+              },
+            },
+          ],
+          optional: false,
+
+          range: [1, 10],
+          loc: {
+            start: { column: 1, line: 1 },
+            end: { column: 10, line: 1 },
+          },
+        },
+        operator: "=",
+        right: Identifier {
+          type: "Identifier",
+          decorators: [],
+          name: "x",
+          optional: false,
+
+          range: [13, 14],
+          loc: {
+            start: { column: 13, line: 1 },
+            end: { column: 14, line: 1 },
+          },
+        },
+
+        range: [1, 14],
+        loc: {
+          start: { column: 1, line: 1 },
+          end: { column: 14, line: 1 },
+        },
+      },
+
+      range: [0, 16],
+      loc: {
+        start: { column: 0, line: 1 },
+        end: { column: 16, line: 1 },
+      },
+    },
+    ExpressionStatement {
+      type: "ExpressionStatement",
+      expression: AssignmentExpression {
+        type: "AssignmentExpression",
+        left: ObjectPattern {
+          type: "ObjectPattern",
+          decorators: [],
+          optional: false,
+          properties: [
+            Property {
+              type: "Property",
+              computed: false,
+              key: Identifier {
+                type: "Identifier",
+                decorators: [],
+                name: "a",
+                optional: false,
+
+                range: [20, 21],
+                loc: {
+                  start: { column: 3, line: 2 },
+                  end: { column: 4, line: 2 },
+                },
+              },
+              kind: "init",
+              method: false,
+              optional: false,
+              shorthand: false,
+              value: AssignmentPattern {
+                type: "AssignmentPattern",
+                decorators: [],
+                left: TSNonNullExpression {
+                  type: "TSNonNullExpression",
+                  expression: Identifier {
+                    type: "Identifier",
+                    decorators: [],
+                    name: "b",
+                    optional: false,
+
+                    range: [23, 24],
+                    loc: {
+                      start: { column: 6, line: 2 },
+                      end: { column: 7, line: 2 },
+                    },
+                  },
+
+                  range: [23, 25],
+                  loc: {
+                    start: { column: 6, line: 2 },
+                    end: { column: 8, line: 2 },
+                  },
+                },
+                optional: false,
+                right: Literal {
+                  type: "Literal",
+                  raw: "1",
+                  value: 1,
+
+                  range: [28, 29],
+                  loc: {
+                    start: { column: 11, line: 2 },
+                    end: { column: 12, line: 2 },
+                  },
+                },
+
+                range: [23, 29],
+                loc: {
+                  start: { column: 6, line: 2 },
+                  end: { column: 12, line: 2 },
+                },
+              },
+
+              range: [20, 29],
+              loc: {
+                start: { column: 3, line: 2 },
+                end: { column: 12, line: 2 },
+              },
+            },
+          ],
+
+          range: [18, 31],
+          loc: {
+            start: { column: 1, line: 2 },
+            end: { column: 14, line: 2 },
+          },
+        },
+        operator: "=",
+        right: Identifier {
+          type: "Identifier",
+          decorators: [],
+          name: "x",
+          optional: false,
+
+          range: [34, 35],
+          loc: {
+            start: { column: 17, line: 2 },
+            end: { column: 18, line: 2 },
+          },
+        },
+
+        range: [18, 35],
+        loc: {
+          start: { column: 1, line: 2 },
+          end: { column: 18, line: 2 },
+        },
+      },
+
+      range: [17, 37],
+      loc: {
+        start: { column: 0, line: 2 },
+        end: { column: 20, line: 2 },
+      },
+    },
+  ],
+  sourceType: "script",
+
+  range: [0, 38],
+  loc: {
+    start: { column: 0, line: 1 },
+    end: { column: 0, line: 3 },
+  },
+}
