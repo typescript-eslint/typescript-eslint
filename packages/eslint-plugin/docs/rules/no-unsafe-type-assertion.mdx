@@ -82,7 +82,7 @@ withStringValue as { value: string | number };
 
 :::caution
 Some libraries type values with a nested `any` on purpose.
-For example, React's `JSX.Element` extends `ReactElement<any, any>`, so returning JSX from a function typed as returning `ReactNode` is reported.
+For example, React's `JSX.Element` extends `ReactElement<any, any>`, so asserting JSX to `ReactNode` is reported.
 :::
 
 ## When Not To Use It

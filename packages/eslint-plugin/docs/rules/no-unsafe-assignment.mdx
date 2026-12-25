@@ -117,7 +117,7 @@ const x: { value: unknown } = withAnyValue;
 
 :::caution
 Some libraries type values with a nested `any` on purpose.
-For example, React's `JSX.Element` extends `ReactElement<any, any>`, so returning JSX from a function typed as returning `ReactNode` is reported.
+For example, React's `JSX.Element` extends `ReactElement<any, any>`, so assigning JSX to a variable typed as `ReactNode` is reported.
 :::
 
 ## When Not To Use It

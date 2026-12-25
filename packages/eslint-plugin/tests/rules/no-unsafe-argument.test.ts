@@ -634,6 +634,49 @@ foo({ ...x });
     },
     {
       code: `
+declare function foo(arg: { a: number }[]): void;
+declare const x: { a: any }[];
+foo(x);
+      `,
+      errors: [
+        {
+          column: 5,
+          data: {
+            path: '[number].a',
+            receiver: '`{ a: number; }[]`',
+            sender: '`{ a: any; }[]`',
+          },
+          endColumn: 6,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeNestedArgument',
+        },
+      ],
+      options: [{ checkNested: true }],
+    },
+    {
+      code: `
+declare function foo(arg: { a: number }): void;
+declare const x: [{ a: any }];
+foo(...x);
+      `,
+      errors: [
+        {
+          column: 5,
+          data: {
+            receiver: '`{ a: number; }`',
+            sender: 'of type `{ a: any; }`',
+          },
+          endColumn: 9,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeTupleSpread',
+        },
+      ],
+      options: [{ checkNested: true }],
+    },
+    {
+      code: `
 declare function foo(arg: { a: number }): void;
 function bar<T extends { a: any }>(x: T) {
   foo(x);

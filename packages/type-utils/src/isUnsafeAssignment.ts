@@ -1,6 +1,6 @@
 import type { TSESTree } from '@typescript-eslint/utils';
 
-import { AST_NODE_TYPES } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, ESLintUtils } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
@@ -10,6 +10,7 @@ export interface UnsafeAssignment {
   /**
    * Where the unsafe `any` sits inside the sender, e.g. `bar.a`.
    * Only set when the `any` is nested in a property or index signature.
+   * Type arguments are shown by name, e.g. `<T>.a` for a `Set<{ a: any }>`.
    */
   path?: string;
   receiver: ts.Type;
@@ -169,7 +170,10 @@ function compareTypes(
         depth,
       );
       if (unsafe) {
-        return [];
+        // an `any` that is itself a type argument already shows in the type
+        return unsafe.length > 0
+          ? [formatTypeArgument(type, type.target, i, checker), ...unsafe]
+          : [];
       }
     }
 
@@ -407,6 +411,25 @@ function isStructuredType(type: ts.Type): boolean {
 // symbols and private names have internal names like `__@iterator@123`
 function isSymbolKeyed(property: ts.Symbol): boolean {
   return /^__[#@]/.test(property.name);
+}
+
+function formatTypeArgument(
+  type: ts.Type,
+  target: ts.GenericType,
+  index: number,
+  checker: ts.TypeChecker,
+): string {
+  if (checker.isArrayType(type)) {
+    return '[number]';
+  }
+  if (checker.isTupleType(type)) {
+    return `[${index}]`;
+  }
+  const typeParameter = ESLintUtils.nullThrows(
+    target.typeParameters?.[index],
+    'Expected type argument to have a type parameter.',
+  );
+  return `<${typeParameter.symbol.name}>`;
 }
 
 function formatProperty(property: ts.Symbol): string {

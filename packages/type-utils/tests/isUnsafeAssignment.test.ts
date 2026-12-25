@@ -157,6 +157,28 @@ describe(isUnsafeAssignment, () => {
       });
     });
 
+    it.for([
+      ['{ a: string; }[]', '{ a: any; }[]', '[number].a'],
+      ['[number, { a: string; }]', '[number, { a: any; }]', '[1].a'],
+      ['Set<{ a: string; }>', 'Set<{ a: any; }>', '<T>.a'],
+      ['Map<string, { a: string; }>', 'Map<string, { a: any; }>', '<V>.a'],
+      [
+        '{ p: Promise<{ a: string; }>; }',
+        '{ p: Promise<{ a: any; }>; }',
+        'p<T>.a',
+      ],
+      ['{ p: Set<string>; }', '{ p: Set<any>; }', 'p'],
+    ] as const)(
+      'any nested in a type argument: %s = %s',
+      ([receiverStr, senderStr, pathStr]) => {
+        expect(`const test: ${receiverStr} = {} as ${senderStr};`).toHaveTypes({
+          pathStr,
+          receiverStr,
+          senderStr,
+        });
+      },
+    );
+
     it('any in a property spread into an object literal', () => {
       expect(
         `const test: { a: string } = { ...({} as { a: any }) };`,
