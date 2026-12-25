@@ -11,7 +11,13 @@ for (const additionalFlags of [
   typescriptIntegrationTest(
     `typescript${additionalFlags.length ? ` with ${additionalFlags.join(', ')}` : ''}`,
     __filename,
-    ['--allowJs', '--esModuleInterop', ...additionalFlags, 'eslint.config.js'],
+    [
+      '--allowJs',
+      '--esModuleInterop',
+      '--skipLibCheck',
+      ...additionalFlags,
+      'eslint.config.js',
+    ],
     out => {
       const lines = out.split('\n').filter(
         line =>

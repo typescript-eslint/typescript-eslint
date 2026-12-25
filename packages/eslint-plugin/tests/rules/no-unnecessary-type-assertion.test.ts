@@ -407,6 +407,208 @@ const templateLiteral = \`\${myString}-somethingElse\` as const;
       `,
       options: [{ checkLiteralConstAssertions: true }],
     },
+    {
+      code: `
+declare function identity<T>(value: T): T;
+let value = identity('a' as const);
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function identity<T extends {}>(value: T): T;
+let value = identity('a' as const);
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare class Box<T> {
+  constructor(value: T);
+}
+const box = new Box('a' as const);
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function of<T>(...items: T[]): T[];
+let items = of('b', 'a' as const);
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function identity<T extends { kind: string }>(value: T): T;
+const value = identity({ kind: 'a' as const });
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function f(value: 'a'): 1;
+declare function f(value: string): 2;
+f('a' as const);
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function f<T, U extends string>(value: T, label: U): T;
+declare const none: [];
+let value = f(...none, 'a' as const, 'label');
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+const value = { kind: 'a' as const };
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+function getValue() {
+  return { kind: 'a' as const };
+}
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+let value = (value => value)('a' as const);
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function f<T>(value: { kind: T }): T;
+let value = f({ kind: 'a' as const });
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare const letter: 'B';
+declare function f(value: Uppercase<string>): void;
+f(\`A\${letter}\` as const);
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+let value: boolean = true as const;
+let copy = value;
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function createStore<T extends object | null>(initial: T): T;
+const store = createStore({ status: 'idle' as const });
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function toRecord<K extends string>(keys: K[]): Record<K, number>;
+const record: Record<string, number> = toRecord(['a' as const]);
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function pick<T, K extends keyof T>(value: T, keys: K[]): Pick<T, K>;
+declare function send(body: object): void;
+send(pick({ a: 1, b: 2 }, ['a' as const]));
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function f<const T, K extends string>(
+  value: T,
+  keys: K[],
+): Record<K, T>;
+const record: Record<string, number> = f(1, ['a' as const]);
+      `,
+      dependencyConstraints: { typescript: '5.0' },
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function f<
+  T extends { tag: 'x'; kind: string } | { tag: 'y'; kind: 'a' },
+>(value: T): T;
+let value = f({ tag: 'x', kind: 'a' as const });
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function identity<T extends string | string[]>(value: T): T;
+let value = identity(['a' as const]);
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function of<T extends string | string[]>(...items: T[]): T[];
+let items = of(['a' as const]);
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function f<T extends string | {}>(value: { kind: T }): T;
+let value = f({ kind: 1 as const });
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function f<T extends string, U>(value: [T, ...U[]]): U;
+let value = f(['a', 'b' as const]);
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function f<T, U extends string>(value: T, label: U): T;
+let value = f('a' as const, 'b');
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+let value = (function (value) {
+  return value;
+})('a' as const);
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+const values: Record<string, number> = { ['a' as const]: 1 };
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function toArray<T extends string | object>(value: T | T[]): T[];
+let values = toArray({ kind: 'a' as const });
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function f<T extends string, U>(
+  value: { tag: 'x'; data: { kind: T } } | { tag: 'y' } | U,
+): U;
+let value = f({ tag: 'y', data: { kind: 'a' as const } });
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
     // https://github.com/typescript-eslint/typescript-eslint/issues/8737
     `
 declare const myString: 'foo';
@@ -3089,6 +3291,712 @@ class T {
     },
     {
       code: `
+declare function f(value: 'a' | 'b'): void;
+f('a' as const);
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 15,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function f(value: 'a' | 'b'): void;
+f('a');
+      `,
+    },
+    {
+      code: `
+type Recipient = { kind: 'a' | 'b' };
+const recipient: Recipient = { kind: 'a' as const };
+      `,
+      errors: [
+        {
+          column: 38,
+          endColumn: 50,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+type Recipient = { kind: 'a' | 'b' };
+const recipient: Recipient = { kind: 'a' };
+      `,
+    },
+    {
+      code: `
+declare function f(...values: unknown[]): void;
+f(1 as const, true as const, \`a\` as const);
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 13,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+        {
+          column: 15,
+          endColumn: 28,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+        {
+          column: 30,
+          endColumn: 42,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function f(...values: unknown[]): void;
+f(1, true, \`a\`);
+      `,
+    },
+    {
+      code: `
+declare class Box {
+  constructor(value: string);
+}
+new Box('a' as const);
+      `,
+      errors: [
+        {
+          column: 9,
+          endColumn: 21,
+          endLine: 5,
+          line: 5,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare class Box {
+  constructor(value: string);
+}
+new Box('a');
+      `,
+    },
+    {
+      code: `
+declare const values: string[];
+values.push('a' as const);
+      `,
+      errors: [
+        {
+          column: 13,
+          endColumn: 25,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare const values: string[];
+values.push('a');
+      `,
+    },
+    {
+      code: `
+declare function identity<T extends string>(value: T): T;
+let value = identity('a' as const);
+      `,
+      errors: [
+        {
+          column: 22,
+          endColumn: 34,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function identity<T extends string>(value: T): T;
+let value = identity('a');
+      `,
+    },
+    {
+      code: `
+declare function identity<const T>(value: T): T;
+let value = identity('a' as const);
+      `,
+      dependencyConstraints: { typescript: '5.0' },
+      errors: [
+        {
+          column: 22,
+          endColumn: 34,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function identity<const T>(value: T): T;
+let value = identity('a');
+      `,
+    },
+    {
+      code: `
+declare function get<K extends keyof { a: 1; b: 2 }>(key: K): K;
+let key = get('a' as const);
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 27,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function get<K extends keyof { a: 1; b: 2 }>(key: K): K;
+let key = get('a');
+      `,
+    },
+    {
+      code: `
+declare class Box<T extends string> {
+  constructor(value: T);
+}
+const box = new Box('a' as const);
+      `,
+      errors: [
+        {
+          column: 21,
+          endColumn: 33,
+          endLine: 5,
+          line: 5,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare class Box<T extends string> {
+  constructor(value: T);
+}
+const box = new Box('a');
+      `,
+    },
+    {
+      code: `
+declare function identity<T>(value: T): T;
+let value = identity<string>('a' as const);
+      `,
+      errors: [
+        {
+          column: 30,
+          endColumn: 42,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function identity<T>(value: T): T;
+let value = identity<string>('a');
+      `,
+    },
+    {
+      code: `
+declare function identity<const T>(value: T): T;
+const value = identity({ kind: 'a' as const });
+      `,
+      dependencyConstraints: { typescript: '5.0' },
+      errors: [
+        {
+          column: 32,
+          endColumn: 44,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function identity<const T>(value: T): T;
+const value = identity({ kind: 'a' });
+      `,
+    },
+    {
+      code: `
+declare function pick<U extends string, T extends U>(value: T): T[];
+let values = pick('a' as const);
+      `,
+      errors: [
+        {
+          column: 19,
+          endColumn: 31,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function pick<U extends string, T extends U>(value: T): T[];
+let values = pick('a');
+      `,
+    },
+    {
+      code: `
+declare function f<T extends string>(value: { kind: T }): T;
+let value = f({ kind: 'a' as const });
+      `,
+      errors: [
+        {
+          column: 23,
+          endColumn: 35,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function f<T extends string>(value: { kind: T }): T;
+let value = f({ kind: 'a' });
+      `,
+    },
+    {
+      code: `
+declare function set<T>(key: string, value: T): T;
+set('a' as const, 1);
+      `,
+      errors: [
+        {
+          column: 5,
+          endColumn: 17,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function set<T>(key: string, value: T): T;
+set('a', 1);
+      `,
+    },
+    {
+      code: `
+declare function f(values: readonly string[]): void;
+f(['a' as const]);
+      `,
+      errors: [
+        {
+          column: 4,
+          endColumn: 16,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function f(values: readonly string[]): void;
+f(['a']);
+      `,
+    },
+    {
+      code: `
+let value: string = 'a' as const;
+      `,
+      errors: [
+        {
+          column: 21,
+          endColumn: 33,
+          endLine: 2,
+          line: 2,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+let value: string = 'a';
+      `,
+    },
+    {
+      code: `
+const values: string[] = ['a' as const];
+      `,
+      errors: [
+        {
+          column: 27,
+          endColumn: 39,
+          endLine: 2,
+          line: 2,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+const values: string[] = ['a'];
+      `,
+    },
+    {
+      code: `
+const options: { enabled: boolean } = { enabled: true as const };
+      `,
+      errors: [
+        {
+          column: 50,
+          endColumn: 63,
+          endLine: 2,
+          line: 2,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+const options: { enabled: boolean } = { enabled: true };
+      `,
+    },
+    {
+      code: `
+declare function query<T>(options: { mode: 'always' | 'never'; data: T }): {
+  data: T;
+};
+const { data } = query({ mode: 'always' as const, data: 1 });
+      `,
+      errors: [
+        {
+          column: 32,
+          endColumn: 49,
+          endLine: 5,
+          line: 5,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function query<T>(options: { mode: 'always' | 'never'; data: T }): {
+  data: T;
+};
+const { data } = query({ mode: 'always', data: 1 });
+      `,
+    },
+    {
+      code: `
+declare function toRecord<K extends string>(keys: K[]): Record<K, number>;
+declare function log(message: any): void;
+log(toRecord(['a' as const]));
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 27,
+          endLine: 4,
+          line: 4,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function toRecord<K extends string>(keys: K[]): Record<K, number>;
+declare function log(message: any): void;
+log(toRecord(['a']));
+      `,
+    },
+    {
+      code: `
+declare function identity<const T>(value: T): T;
+const value: object = identity({ kind: 'a' as const });
+      `,
+      dependencyConstraints: { typescript: '5.0' },
+      errors: [
+        {
+          column: 40,
+          endColumn: 52,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function identity<const T>(value: T): T;
+const value: object = identity({ kind: 'a' });
+      `,
+    },
+    {
+      code: `
+declare function identity<T extends string>(value: T): T;
+const value: string = identity('a' as const);
+      `,
+      errors: [
+        {
+          column: 32,
+          endColumn: 44,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function identity<T extends string>(value: T): T;
+const value: string = identity('a');
+      `,
+    },
+    {
+      code: `
+declare const key: string;
+const values: Record<string, string> = { [key]: 'a' as const };
+      `,
+      errors: [
+        {
+          column: 49,
+          endColumn: 61,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare const key: string;
+const values: Record<string, string> = { [key]: 'a' };
+      `,
+    },
+    {
+      code: `
+declare const values: string[] | undefined;
+values?.push('a' as const);
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 26,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare const values: string[] | undefined;
+values?.push('a');
+      `,
+    },
+    {
+      code: `
+declare function of<T extends string | object>(...items: T[]): T[];
+let items = of('b', 'a' as const);
+      `,
+      errors: [
+        {
+          column: 21,
+          endColumn: 33,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function of<T extends string | object>(...items: T[]): T[];
+let items = of('b', 'a');
+      `,
+    },
+    {
+      code: `
+declare function set<K extends string, V>(key: K, value: V): K;
+let key = set('a' as const, 1);
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 27,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function set<K extends string, V>(key: K, value: V): K;
+let key = set('a', 1);
+      `,
+    },
+    {
+      code: `
+declare function f<T extends string | object>(value: { kind?: T }): T;
+let value = f({ kind: 'a' as const });
+      `,
+      errors: [
+        {
+          column: 23,
+          endColumn: 35,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function f<T extends string | object>(value: { kind?: T }): T;
+let value = f({ kind: 'a' });
+      `,
+    },
+    {
+      code: `
+declare function f<T extends string | object>(values: Record<string, T>): T;
+let value = f({ kind: 'a' as const });
+      `,
+      errors: [
+        {
+          column: 23,
+          endColumn: 35,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function f<T extends string | object>(values: Record<string, T>): T;
+let value = f({ kind: 'a' });
+      `,
+    },
+    {
+      code: `
+declare function of<T extends string | object>(...items: T[][]): T[];
+let items = of(['a' as const]);
+      `,
+      errors: [
+        {
+          column: 17,
+          endColumn: 29,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function of<T extends string | object>(...items: T[][]): T[];
+let items = of(['a']);
+      `,
+    },
+    {
+      code: `
+declare function toArray<T extends string | object>(value: T | T[]): T[];
+let values = toArray(['a' as const]);
+      `,
+      errors: [
+        {
+          column: 23,
+          endColumn: 35,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function toArray<T extends string | object>(value: T | T[]): T[];
+let values = toArray(['a']);
+      `,
+    },
+    {
+      code: `
+declare function f<T extends string | object>(value: T | { kind: T }): T;
+let value = f({ kind: 'a' as const });
+      `,
+      errors: [
+        {
+          column: 23,
+          endColumn: 35,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function f<T extends string | object>(value: T | { kind: T }): T;
+let value = f({ kind: 'a' });
+      `,
+    },
+    {
+      code: `
+declare function f<T extends { kind: 'a' | 'b' }>(value: T): T;
+let value = f({ kind: 'a' as const });
+      `,
+      errors: [
+        {
+          column: 23,
+          endColumn: 35,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function f<T extends { kind: 'a' | 'b' }>(value: T): T;
+let value = f({ kind: 'a' });
+      `,
+    },
+    {
+      code: `
+declare function f<T extends string, U>(value: [T, U]): T;
+let value = f(['a' as const, 1]);
+      `,
+      errors: [
+        {
+          column: 16,
+          endColumn: 28,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function f<T extends string, U>(value: [T, U]): T;
+let value = f(['a', 1]);
+      `,
+    },
+    {
+      code: `
+declare function f<const T, U>(value: T, other: U): T;
+let value = f({ kind: 'a' as const }, 1);
+      `,
+      dependencyConstraints: { typescript: '5.0' },
+      errors: [
+        {
+          column: 23,
+          endColumn: 35,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function f<const T, U>(value: T, other: U): T;
+let value = f({ kind: 'a' }, 1);
+      `,
+    },
+    {
+      code: `
 enum T {
   Value1,
   Value2,
@@ -4376,6 +5284,62 @@ const results = db.list()! as Promise<Map<string, Uint8Array>>;
           endColumn: 63,
           endLine: 6,
           line: 6,
+          messageId: 'contextuallyInferredTypeArguments',
+        },
+      ],
+      output: null,
+    },
+    {
+      code: `
+interface Storage {
+  list<T>(): T[];
+}
+declare const db: Storage | undefined;
+const results = db?.list() as string[] | undefined;
+      `,
+      errors: [
+        {
+          column: 17,
+          endColumn: 51,
+          endLine: 6,
+          line: 6,
+          messageId: 'contextuallyInferredTypeArguments',
+        },
+      ],
+      output: null,
+    },
+    {
+      code: `
+interface Api {
+  values<T>(o: { [s: string]: T } | ArrayLike<T>): T[];
+  values(o: {}): any[];
+}
+declare const api: Api | undefined;
+const emptyObj = {};
+const results = api?.values(emptyObj) as string[] | undefined;
+      `,
+      errors: [
+        {
+          column: 17,
+          endColumn: 62,
+          endLine: 8,
+          line: 8,
+          messageId: 'contextuallyInferredTypeArguments',
+        },
+      ],
+      output: null,
+    },
+    {
+      code: `
+declare const get: (<T>() => T) | undefined;
+const value = get?.() as string | undefined;
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 44,
+          endLine: 3,
+          line: 3,
           messageId: 'contextuallyInferredTypeArguments',
         },
       ],

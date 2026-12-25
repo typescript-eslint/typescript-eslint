@@ -1844,6 +1844,43 @@ declare const foo: Partial<Foo>;
 const m = foo.m;
     `,
     `
+interface Service {
+  fetch(): void;
+}
+declare const original: { callback: Service['fetch'] };
+const callback = original.callback;
+    `,
+    `
+interface Service {
+  fetch(): void;
+}
+declare const original: { callback: Service['fetch'] };
+declare const readonly: Readonly<typeof original>;
+const callback = readonly.callback;
+    `,
+    `
+const callback = function () {};
+const frozen = Object.freeze({ callback });
+const f = frozen.callback;
+    `,
+    `
+interface Props {
+  onClick?: { bivarianceHack(): void }['bivarianceHack'];
+  type?: string;
+}
+function button({ onClick }: Omit<Props, 'type'>) {
+  return onClick;
+}
+    `,
+    `
+interface Service {
+  fetch(): void;
+}
+type Flags<T> = { [K in keyof T]: boolean };
+declare const flags: Flags<Service>;
+const canFetch = flags.fetch;
+    `,
+    `
 declare const math: Pick<Math, 'floor'>;
 const floor = math.floor;
     `,
@@ -3333,6 +3370,21 @@ const f = collator.compare;
           endColumn: 27,
           endLine: 8,
           line: 8,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+declare const o: { m: () => void } & { m(): void };
+const f = o.m;
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 14,
+          endLine: 3,
+          line: 3,
           messageId: 'unboundWithoutThisAnnotation',
         },
       ],
