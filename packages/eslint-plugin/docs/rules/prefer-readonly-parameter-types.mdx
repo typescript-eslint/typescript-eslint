@@ -7,7 +7,7 @@ import TabItem from '@theme/TabItem';
 
 > 🛑 This file is source code, not the primary documentation location! 🛑
 >
-> See **https://typescript-eslint.io/rules/prefer-readonly-parameter-types** for documentation.
+> See **https://typescript-eslint.io/rules/prefer-readonly-parameter-types/** for documentation.
 
 Mutating function arguments can lead to confusing, hard to debug behavior.
 Whilst it's easy to implicitly remember to not modify function arguments, explicitly typing arguments as readonly provides clear contract to consumers.
@@ -84,13 +84,9 @@ function object3(arg: { readonly prop: { readonly prop2: string } }) {}
 
 interface CustomArrayType extends ReadonlyArray<string> {
   readonly prop: string;
-  readonly [Symbol.unscopables]: Readonly<
-    ReadonlyArray<string>[typeof Symbol.unscopables]
-  >;
 }
 function custom1(arg: Readonly<CustomArrayType>) {}
-// Interfaces that extend array types are checked as objects, including symbol-keyed properties.
-// Readonly<T> is shallow, so the nested Symbol.unscopables object must also be made readonly.
+// interfaces that extend the array types are not considered arrays, and thus must be made readonly.
 
 interface CustomFunction {
   (): void;

@@ -11,10 +11,11 @@ import {
   getParserServices,
   getWrappingFixer,
   isTypeFlagSet,
+  defineRuleListener,
 } from '../util';
 
-type Options = [];
-type MessageIds =
+export type Options = [];
+export type MessageIds =
   'suggestRemove' | 'suggestSatisfies' | 'unnecessaryTypeConversion';
 
 function isEnumType(type: ts.Type): boolean {
@@ -49,6 +50,7 @@ export default createRule<Options, MessageIds>({
     },
     schema: [],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
   create(context) {
     function doesUnderlyingTypeMatchFlag(
@@ -106,10 +108,8 @@ export default createRule<Options, MessageIds>({
       }
     }
 
-    return {
-      'AssignmentExpression[operator = "+="]'(
-        node: TSESTree.AssignmentExpression,
-      ): void {
+    return defineRuleListener({
+      'AssignmentExpression[operator = "+="]'(node): void {
         if (
           node.right.type === AST_NODE_TYPES.Literal &&
           node.right.value === '' &&
@@ -156,9 +156,7 @@ export default createRule<Options, MessageIds>({
           });
         }
       },
-      'BinaryExpression[operator = "+"]'(
-        node: TSESTree.BinaryExpression,
-      ): void {
+      'BinaryExpression[operator = "+"]'(node): void {
         if (
           node.right.type === AST_NODE_TYPES.Literal &&
           node.right.value === '' &&
@@ -239,7 +237,7 @@ export default createRule<Options, MessageIds>({
           });
         }
       },
-      CallExpression(node: TSESTree.CallExpression): void {
+      CallExpression(node): void {
         const nodeCallee = node.callee;
         const builtInTypeFlags = {
           BigInt: ts.TypeFlags.BigIntLike,
@@ -300,7 +298,7 @@ export default createRule<Options, MessageIds>({
         });
       },
       'CallExpression > MemberExpression.callee > Identifier[name = "toString"].property'(
-        node: TSESTree.Expression,
+        node,
       ): void {
         const memberExpr = node.parent as TSESTree.MemberExpression;
         const type = getConstrainedTypeAtLocation(services, memberExpr.object);
@@ -344,7 +342,7 @@ export default createRule<Options, MessageIds>({
         }
       },
       'UnaryExpression[operator = "!"] > UnaryExpression[operator = "!"]'(
-        node: TSESTree.UnaryExpression,
+        node,
       ): void {
         handleUnaryOperator(
           node,
@@ -354,7 +352,7 @@ export default createRule<Options, MessageIds>({
           true,
         );
       },
-      'UnaryExpression[operator = "+"]'(node: TSESTree.UnaryExpression): void {
+      'UnaryExpression[operator = "+"]'(node): void {
         handleUnaryOperator(
           node,
           ts.TypeFlags.NumberLike,
@@ -364,7 +362,7 @@ export default createRule<Options, MessageIds>({
         );
       },
       'UnaryExpression[operator = "~"] > UnaryExpression[operator = "~"]'(
-        node: TSESTree.UnaryExpression,
+        node,
       ): void {
         const outerNode = node.parent;
         const type = services.getTypeAtLocation(node.argument);
@@ -410,6 +408,6 @@ export default createRule<Options, MessageIds>({
           });
         }
       },
-    };
+    });
   },
 });

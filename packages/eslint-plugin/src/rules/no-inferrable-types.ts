@@ -8,6 +8,7 @@ import {
   nullThrows,
   NullThrowsReasons,
   skipChainExpression,
+  defineRuleListener,
 } from '../util';
 
 export type Options = [
@@ -49,6 +50,7 @@ export default createRule<Options, MessageIds>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [
     {
       ignoreParameters: false,
@@ -281,13 +283,13 @@ export default createRule<Options, MessageIds>({
       reportInferrableType(node, node.typeAnnotation, node.value);
     }
 
-    return {
+    return defineRuleListener({
       AccessorProperty: inferrablePropertyVisitor,
       ArrowFunctionExpression: inferrableParameterVisitor,
       FunctionDeclaration: inferrableParameterVisitor,
       FunctionExpression: inferrableParameterVisitor,
       PropertyDefinition: inferrablePropertyVisitor,
       VariableDeclarator: inferrableVariableVisitor,
-    };
+    });
   },
 });

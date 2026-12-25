@@ -4,11 +4,13 @@
  * See https://github.com/typescript-eslint/typescript-eslint/issues/10899
  */
 
+export interface CompatibleParseResult {
+  ast: unknown;
+  scopeManager: unknown;
+}
+
 export interface CompatibleParser {
-  parseForESLint(text: string): {
-    ast: unknown;
-    scopeManager: unknown;
-  };
+  parseForESLint(text: string): CompatibleParseResult;
 }
 
 export interface CompatibleConfig {

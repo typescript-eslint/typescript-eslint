@@ -9,6 +9,7 @@ import {
   getThisExpression,
   isBuiltinSymbolLike,
   isTypeAnyType,
+  defineRuleListener,
 } from '../util';
 
 export type MessageIds =
@@ -46,6 +47,7 @@ export default createRule<[], MessageIds>({
     },
     schema: [],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
   create(context) {
     const services = getParserServices(context);
@@ -133,18 +135,16 @@ export default createRule<[], MessageIds>({
       }
     }
 
-    return {
-      'CallExpression > *.callee'(
-        node: TSESTree.CallExpression['callee'],
-      ): void {
+    return defineRuleListener({
+      'CallExpression > *.callee'(node: TSESTree.Expression): void {
         checkCall(node, node, 'unsafeCall', 'errorCall');
       },
       NewExpression(node): void {
         checkCall(node.callee, node, 'unsafeNew', 'errorNew');
       },
-      'TaggedTemplateExpression > *.tag'(node: TSESTree.Node): void {
+      'TaggedTemplateExpression > *.tag'(node: TSESTree.Expression): void {
         checkCall(node, node, 'unsafeTemplateTag', 'errorTemplateTag');
       },
-    };
+    });
   },
 });

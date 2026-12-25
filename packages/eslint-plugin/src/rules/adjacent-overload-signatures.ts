@@ -2,7 +2,12 @@ import type { TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule, getNameFromMember, MemberNameType } from '../util';
+import {
+  createRule,
+  getNameFromMember,
+  MemberNameType,
+  defineRuleListener,
+} from '../util';
 
 type RuleNode =
   | TSESTree.BlockStatement
@@ -18,7 +23,14 @@ type Member =
 type MemberDeclaration =
   TSESTree.DefaultExportDeclarations | TSESTree.NamedExportDeclarations;
 
-export default createRule({
+export type Options = [
+  {
+    ignoreAccessors?: boolean;
+  },
+];
+export type MessageIds = 'adjacentSignature';
+
+export default createRule<Options, MessageIds>({
   name: 'adjacent-overload-signatures',
   meta: {
     type: 'suggestion',
@@ -29,10 +41,23 @@ export default createRule({
     messages: {
       adjacentSignature: 'All {{name}} signatures should be adjacent.',
     },
-    schema: [],
+    schema: [
+      {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          ignoreAccessors: {
+            type: 'boolean',
+            description:
+              'Whether to ignore getters and setters, which cannot be overloaded.',
+          },
+        },
+      },
+    ],
   },
-  defaultOptions: [],
-  create(context) {
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
+  defaultOptions: [{ ignoreAccessors: false }],
+  create(context, [{ ignoreAccessors = false }]) {
     interface Method {
       callSignature: boolean;
       name: string;
@@ -73,6 +98,12 @@ export default createRule({
         }
         case AST_NODE_TYPES.TSMethodSignature:
         case AST_NODE_TYPES.MethodDefinition:
+          if (
+            ignoreAccessors &&
+            (member.kind === 'get' || member.kind === 'set')
+          ) {
+            return null;
+          }
           return {
             ...getNameFromMember(member, context.sourceCode),
             callSignature: false,
@@ -151,13 +182,13 @@ export default createRule({
       });
     }
 
-    return {
+    return defineRuleListener({
       BlockStatement: checkBodyForOverloadMethods,
       ClassBody: checkBodyForOverloadMethods,
       Program: checkBodyForOverloadMethods,
       TSInterfaceBody: checkBodyForOverloadMethods,
       TSModuleBlock: checkBodyForOverloadMethods,
       TSTypeLiteral: checkBodyForOverloadMethods,
-    };
+    });
   },
 });

@@ -26,6 +26,7 @@ import {
   isClosingParenToken,
   isOpeningParenToken,
   isTypeFlagSet,
+  needsPrecedingSemicolon,
   nullThrows,
   NullThrowsReasons,
   OperatorPrecedence,
@@ -175,8 +176,7 @@ const analyzeAndChainOperand: OperandAnalyzer = (
         return [operand, nextOperand];
       }
       if (
-        nextOperand &&
-        !includesType(
+        includesType(
           parserServices,
           operand.comparedName,
           ts.TypeFlags.Undefined,
@@ -185,9 +185,9 @@ const analyzeAndChainOperand: OperandAnalyzer = (
         // we know the next operand is not an `undefined` check and that this
         // operand includes `undefined` - which means that making this an
         // optional chain would change the runtime behavior of the expression
-        return [operand];
+        return null;
       }
-      return null;
+      return [operand];
     }
 
     case NullishComparisonType.NotStrictEqualUndefined: {
@@ -282,6 +282,33 @@ const analyzeOrChainOperand: OperandAnalyzer = (
   }
 };
 
+/**
+ * Short-circuited optional chains pass `undefined` to the last operand,
+ * so it must be falsy for `&&` chains and truthy for `||` chains.
+ */
+function canValidOperandEndChain(
+  operator: '&&' | '||',
+  operand: ValidOperand,
+): boolean {
+  switch (operand.comparisonType) {
+    // `undefined`, `undefined != null`, `undefined === null`,
+    // `undefined !== undefined` are all falsy
+    case NullishComparisonType.Boolean:
+    case NullishComparisonType.NotEqualNullOrUndefined:
+    case NullishComparisonType.StrictEqualNull:
+    case NullishComparisonType.NotStrictEqualUndefined:
+      return operator === '&&';
+
+    // `!undefined`, `undefined == null`, `undefined !== null`,
+    // `undefined === undefined` are all truthy
+    case NullishComparisonType.NotBoolean:
+    case NullishComparisonType.EqualNullOrUndefined:
+    case NullishComparisonType.NotStrictEqualNull:
+    case NullishComparisonType.StrictEqualUndefined:
+      return operator === '||';
+  }
+}
+
 const resolveOperandSubset = (
   previousOperand: ValidOperand,
   lastChainOperand: LastChainOperand,
@@ -375,6 +402,34 @@ function getReportRange(
   return [leftMost.range[0], rightMost.range[1]];
 }
 
+/**
+ * Gets the code to replace an `if` statement with, given the code for its chain.
+ * Comments inside `chainRanges` are already in that code. Any others go before it.
+ */
+function getIfStatementReplacement(
+  sourceCode: SourceCode,
+  node: TSESTree.IfStatement,
+  chainCode: string,
+  chainRanges: TSESTree.Range[],
+): string {
+  const comments = sourceCode
+    .getCommentsInside(node)
+    .filter(
+      comment =>
+        !chainRanges.some(
+          ([start, end]) =>
+            start <= comment.range[0] && comment.range[1] <= end,
+        ),
+    )
+    .map(comment => sourceCode.getText(comment));
+  const semicolon =
+    chainCode.startsWith('(') && needsPrecedingSemicolon(sourceCode, node)
+      ? ';'
+      : '';
+
+  return [...comments, `${semicolon}${chainCode};`].join('\n');
+}
+
 function getReportDescriptor(
   sourceCode: SourceCode,
   parserServices: ParserServicesWithTypeInformation,
@@ -462,7 +517,7 @@ function getReportDescriptor(
   // 6) diff(`foo.bar.baz?.bam`, `foo.bar.baz.bam()`) = `()`
   // 7) result = `foo?.bar?.baz?.bam?.()`
 
-  const parts = [];
+  const parts: FlattenedChain[] = [];
   for (const current of chain) {
     const nextOperand = flattenChainExpression(
       sourceCode,
@@ -539,9 +594,24 @@ function getReportDescriptor(
     newCode = `!${newCode}`;
   }
 
-  const reportRange = getReportRange(chain, node.range, sourceCode);
+  const reportRange =
+    node.type === AST_NODE_TYPES.IfStatement
+      ? node.range
+      : getReportRange(chain, node.range, sourceCode);
 
   const fix: ReportFixFunction = fixer => {
+    if (node.type === AST_NODE_TYPES.IfStatement) {
+      return fixer.replaceText(
+        node,
+        getIfStatementReplacement(
+          sourceCode,
+          node,
+          newCode,
+          parts.flatMap(part => part.ranges),
+        ),
+      );
+    }
+
     let unclosedParens = 0;
 
     const tokensInRange = sourceCode.getTokens(node, {
@@ -613,6 +683,8 @@ function getReportDescriptor(
     nonNull: boolean;
     optional: boolean;
     precedence: OperatorPrecedence;
+    /** The ranges of source code that `text` was copied from. */
+    ranges: TSESTree.Range[];
     requiresDot: boolean;
     text: string;
   }
@@ -625,7 +697,7 @@ function getReportDescriptor(
         return flattenChainExpression(sourceCode, node.expression);
 
       case AST_NODE_TYPES.CallExpression: {
-        const argumentsText = (() => {
+        const argumentsRange = ((): TSESTree.Range => {
           const closingParenToken = nullThrows(
             sourceCode.getLastToken(node),
             NullThrowsReasons.MissingToken('closing parenthesis', node.type),
@@ -638,11 +710,9 @@ function getReportDescriptor(
             ),
             NullThrowsReasons.MissingToken('opening parenthesis', node.type),
           );
-          return sourceCode.text.substring(
-            openingParenToken.range[0],
-            closingParenToken.range[1],
-          );
+          return [openingParenToken.range[0], closingParenToken.range[1]];
         })();
+        const argumentsText = sourceCode.text.slice(...argumentsRange);
 
         const typeArgumentsText = (() => {
           if (node.typeArguments == null) {
@@ -659,6 +729,9 @@ function getReportDescriptor(
             optional: node.optional,
             // no precedence for this
             precedence: OperatorPrecedence.Invalid,
+            ranges: node.typeArguments
+              ? [node.typeArguments.range, argumentsRange]
+              : [argumentsRange],
             requiresDot: false,
             text: typeArgumentsText + argumentsText,
           },
@@ -676,6 +749,7 @@ function getReportDescriptor(
               ? // computed is already wrapped in [] so no need to wrap in () as well
                 OperatorPrecedence.Invalid
               : getOperatorPrecedenceForNode(node.property),
+            ranges: [node.property.range],
             requiresDot: !node.computed,
             text: node.computed ? `[${propertyText}]` : propertyText,
           },
@@ -691,6 +765,7 @@ function getReportDescriptor(
             nonNull: false,
             optional: false,
             precedence: getOperatorPrecedenceForNode(node),
+            ranges: [node.range],
             requiresDot: false,
             text: sourceCode.getText(node),
           },
@@ -699,6 +774,9 @@ function getReportDescriptor(
   }
 }
 
+/**
+ * @returns Whether a chain was found.
+ */
 export function analyzeChain(
   context: RuleContext<
     PreferOptionalChainMessageIds,
@@ -710,14 +788,14 @@ export function analyzeChain(
   operator: TSESTree.LogicalExpression['operator'],
   chain: ValidOperand[],
   lastChainOperand?: LastChainOperand,
-): void {
+): boolean {
   // need at least 2 operands in a chain for it to be a chain
   if (
     chain.length + (lastChainOperand ? 1 : 0) <= 1 ||
     /* istanbul ignore next -- previous checks make this unreachable, but keep it for exhaustiveness check */
     operator === '??'
   ) {
-    return;
+    return false;
   }
 
   const analyzeOperand = (() => {
@@ -732,15 +810,39 @@ export function analyzeChain(
 
   // Things like x !== null && x !== undefined have two nodes, but they are
   // one logical unit here, so we'll allow them to be grouped.
-  let subChain: (readonly ValidOperand[] | ValidOperand)[] = [];
+  let subChain: (readonly ValidOperand[])[] = [];
   let lastChain: LastChainOperandForReport | ValidOperand | undefined =
     undefined;
+  let foundChain = false;
 
   const maybeReportThenReset = (
     newChainSeed?: readonly [ValidOperand, ...ValidOperand[]],
   ): void => {
-    if (subChain.length + (lastChain ? 1 : 0) > 1) {
-      const subChainFlat = subChain.flat();
+    if (!lastChain) {
+      // Drop trailing operands that can't end the chain.
+      // A pair can't end it as a unit, but its first operand might.
+      let lastGroup;
+      while (
+        (lastGroup = subChain.at(-1)) &&
+        !(
+          lastGroup.length === 1 &&
+          canValidOperandEndChain(operator, lastGroup[0])
+        )
+      ) {
+        subChain.pop();
+        if (lastGroup.length > 1) {
+          subChain.push([lastGroup[0]]);
+        }
+      }
+    }
+    const subChainFlat = subChain.flat();
+    const isChain = subChain.length + (lastChain ? 1 : 0) > 1;
+    // an `if` can only be replaced if its whole test and body are one chain
+    const canReplaceNode =
+      node.type !== AST_NODE_TYPES.IfStatement ||
+      subChainFlat.length === chain.length;
+    if (isChain && canReplaceNode) {
+      foundChain = true;
       const maybeNullishNodes = lastChain
         ? subChainFlat.map(({ node }) => node)
         : subChainFlat.slice(0, -1).map(({ node }) => node);
@@ -797,14 +899,11 @@ export function analyzeChain(
           lastOperand.comparedName,
           operand.comparedName,
         );
-        switch (operand.comparisonType) {
-          case NullishComparisonType.StrictEqualUndefined:
-          case NullishComparisonType.NotStrictEqualUndefined: {
-            if (comparisonResult === NodeComparisonResult.Subset) {
-              lastChain = operand;
-            }
-            break;
-          }
+        if (
+          comparisonResult === NodeComparisonResult.Subset &&
+          canValidOperandEndChain(operator, operand)
+        ) {
+          lastChain = operand;
         }
       }
       maybeReportThenReset();
@@ -813,7 +912,6 @@ export function analyzeChain(
     // in case multiple operands were consumed - make sure to correctly increment the index
     i += validatedOperands.length - 1;
 
-    const currentOperand = validatedOperands[0];
     if (lastOperand) {
       const comparisonResult = compareNodes(
         lastOperand.comparedName,
@@ -822,9 +920,10 @@ export function analyzeChain(
         // foo !== null && foo !== undefined
         validatedOperands[validatedOperands.length - 1].comparedName,
       );
+
       if (comparisonResult === NodeComparisonResult.Subset) {
         // the operands are comparable, so we can continue searching
-        subChain.push(currentOperand);
+        subChain.push(validatedOperands);
       } else if (comparisonResult === NodeComparisonResult.Invalid) {
         maybeReportThenReset(validatedOperands);
       } else {
@@ -833,9 +932,10 @@ export function analyzeChain(
         // foo && foo
       }
     } else {
-      subChain.push(currentOperand);
+      subChain.push(validatedOperands);
     }
   }
+
   const lastOperand = subChain.flat().at(-1);
 
   if (lastOperand && lastChainOperand) {
@@ -864,4 +964,6 @@ export function analyzeChain(
   }
   // check the leftovers
   maybeReportThenReset();
+
+  return foundChain;
 }

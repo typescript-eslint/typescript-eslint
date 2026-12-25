@@ -12,6 +12,7 @@ import {
   isTypeReadonly,
   readonlynessOptionsDefaults,
   readonlynessOptionsSchema,
+  defineRuleListener,
 } from '../util';
 
 export type Options = [
@@ -63,6 +64,7 @@ export default createRule<Options, MessageIds>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [
     {
       allow: readonlynessOptionsDefaults.allow,
@@ -104,7 +106,7 @@ export default createRule<Options, MessageIds>({
       return services.getTypeAtLocation(actualParam);
     }
 
-    return {
+    return defineRuleListener({
       [[
         AST_NODE_TYPES.ArrowFunctionExpression,
         AST_NODE_TYPES.FunctionDeclaration,
@@ -158,6 +160,6 @@ export default createRule<Options, MessageIds>({
           }
         }
       },
-    };
+    });
   },
 });

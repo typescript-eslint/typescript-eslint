@@ -9,7 +9,12 @@ import type {
   InferOptionsTypeFromRule,
 } from '../util';
 
-import { createRule, getModifiers, getParserServices } from '../util';
+import {
+  createRule,
+  getModifiers,
+  getParserServices,
+  defineRuleListener,
+} from '../util';
 import { getESLintCoreRule } from '../util/getESLintCoreRule';
 
 const baseRule = getESLintCoreRule('dot-notation');
@@ -74,6 +79,7 @@ export default createRule<Options, MessageIds>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions,
   create(context, [options]) {
     const rules = baseRule.create(context);
@@ -90,7 +96,7 @@ export default createRule<Options, MessageIds>({
         'noPropertyAccessFromIndexSignature',
       );
 
-    return {
+    return defineRuleListener({
       MemberExpression(node: TSESTree.MemberExpression): void {
         if (
           (allowPrivateClassPropertyAccess ||
@@ -137,6 +143,6 @@ export default createRule<Options, MessageIds>({
         }
         rules.MemberExpression(node);
       },
-    };
+    });
   },
 });

@@ -85,14 +85,14 @@ function escapeForStringLiteral(code: string, quote: string): string {
   return fixed;
 }
 
-type Options = [
+export type Options = [
   {
     // This option exists so that rules like type-annotation-spacing can exist without every test needing a prettier-ignore
     formatWithPrettier?: boolean;
   },
 ];
 
-type MessageIds =
+export type MessageIds =
   | 'invalidFormatting'
   | 'invalidFormattingErrorTest'
   | 'noUnnecessaryNoFormat'
@@ -144,6 +144,7 @@ export default createRule<Options, MessageIds>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [
     {
       formatWithPrettier: true,

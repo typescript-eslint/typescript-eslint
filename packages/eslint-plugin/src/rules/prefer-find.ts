@@ -13,6 +13,7 @@ import {
   isStaticMemberAccessOfValue,
   nullThrows,
   skipChainExpression,
+  defineRuleListener,
 } from '../util';
 
 export default createRule({
@@ -33,6 +34,7 @@ export default createRule({
     schema: [],
   },
 
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
 
   create(context) {
@@ -237,7 +239,7 @@ export default createRule({
       );
     }
 
-    return {
+    return defineRuleListener({
       // This query will be used to find things like `filteredResults.at(0)`.
       CallExpression(node): void {
         const object = getObjectIfArrayAtZeroExpression(node);
@@ -312,6 +314,6 @@ export default createRule({
           }
         }
       },
-    };
+    });
   },
 });

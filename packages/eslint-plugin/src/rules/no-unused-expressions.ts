@@ -5,7 +5,7 @@ import type {
   InferOptionsTypeFromRule,
 } from '../util';
 
-import { createRule } from '../util';
+import { createRule, defineRuleListener } from '../util';
 import { getESLintCoreRule } from '../util/getESLintCoreRule';
 
 const baseRule = getESLintCoreRule('no-unused-expressions');
@@ -35,6 +35,7 @@ export default createRule<Options, MessageIds>({
     messages: baseRule.meta.messages,
     schema: baseRule.meta.schema,
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions,
   create(context, [{ allowShortCircuit = false, allowTernary = false }]) {
     const rules = baseRule.create(context);
@@ -56,7 +57,7 @@ export default createRule<Options, MessageIds>({
       );
     }
 
-    return {
+    return defineRuleListener({
       ExpressionStatement(node): void {
         if (node.directive || isValidExpression(node.expression)) {
           return;
@@ -80,6 +81,6 @@ export default createRule<Options, MessageIds>({
 
         rules.ExpressionStatement(node);
       },
-    };
+    });
   },
 });

@@ -10,6 +10,7 @@ import {
   isFunction,
   isStaticMemberAccessOfValue,
   nullThrows,
+  defineRuleListener,
 } from '../util';
 
 export type Options = ['fields' | 'getters'];
@@ -20,7 +21,7 @@ export type MessageIds =
   | 'preferGetterStyleSuggestion';
 
 interface NodeWithModifiers {
-  accessibility?: TSESTree.Accessibility;
+  accessibility?: TSESTree.Accessibility | undefined;
   static: boolean;
 }
 
@@ -79,6 +80,7 @@ export default createRule<Options, MessageIds>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: ['fields'],
   create(context, [style]) {
     const propertiesInfoStack: PropertiesInfo[] = [];
@@ -142,7 +144,7 @@ export default createRule<Options, MessageIds>({
       }
     }
 
-    return {
+    return defineRuleListener({
       ...(style === 'fields' && {
         MethodDefinition(node): void {
           if (
@@ -217,36 +219,35 @@ export default createRule<Options, MessageIds>({
           });
         },
       }),
-      ...(style === 'getters' && {
-        ClassBody: enterClassBody,
-        'ClassBody:exit': exitClassBody,
-        'MethodDefinition[kind="constructor"] ThisExpression'(
-          node: TSESTree.ThisExpression,
-        ): void {
-          if (node.parent.type === AST_NODE_TYPES.MemberExpression) {
-            let parent: TSESTree.Node | undefined = node.parent;
+      ...(style === 'getters' &&
+        defineRuleListener({
+          ClassBody: enterClassBody,
+          'ClassBody:exit': exitClassBody,
+          'MethodDefinition[kind="constructor"] ThisExpression'(node): void {
+            if (node.parent.type === AST_NODE_TYPES.MemberExpression) {
+              let parent: TSESTree.Node | undefined = node.parent;
 
-            while (!isFunction(parent)) {
-              parent = parent.parent;
-            }
+              while (!isFunction(parent)) {
+                parent = parent.parent;
+              }
 
-            if (
-              parent.parent.type === AST_NODE_TYPES.MethodDefinition &&
-              parent.parent.kind === 'constructor'
-            ) {
-              excludeAssignedProperty(node.parent);
+              if (
+                parent.parent.type === AST_NODE_TYPES.MethodDefinition &&
+                parent.parent.kind === 'constructor'
+              ) {
+                excludeAssignedProperty(node.parent);
+              }
             }
-          }
-        },
-        PropertyDefinition(node): void {
-          if (!node.readonly || node.declare || node.override) {
-            return;
-          }
-          const { properties } =
-            propertiesInfoStack[propertiesInfoStack.length - 1];
-          properties.push(node);
-        },
-      }),
-    };
+          },
+          PropertyDefinition(node): void {
+            if (!node.readonly || node.declare || node.override) {
+              return;
+            }
+            const { properties } =
+              propertiesInfoStack[propertiesInfoStack.length - 1];
+            properties.push(node);
+          },
+        })),
+    });
   },
 });

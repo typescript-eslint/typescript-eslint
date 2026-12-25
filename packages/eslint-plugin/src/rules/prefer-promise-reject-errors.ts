@@ -19,6 +19,7 @@ import {
   skipChainExpression,
   typeMatchesSomeSpecifier,
   typeOrValueSpecifiersSchema,
+  defineRuleListener,
 } from '../util';
 
 export type MessageIds = 'rejectAnError';
@@ -74,6 +75,7 @@ export default createRule<Options, MessageIds>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [
     {
       allow: [],
@@ -126,7 +128,7 @@ export default createRule<Options, MessageIds>({
       );
     }
 
-    return {
+    return defineRuleListener({
       CallExpression(node): void {
         const callee = skipChainExpression(node.callee);
 
@@ -180,6 +182,6 @@ export default createRule<Options, MessageIds>({
           checkRejectCall(ref.identifier.parent);
         });
       },
-    };
+    });
   },
 });

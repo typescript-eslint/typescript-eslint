@@ -17,6 +17,7 @@ import {
   typeMatchesSomeSpecifier,
   typeOrValueSpecifiersSchema,
   nullThrows,
+  defineRuleListener,
 } from '../util';
 import { parseCatchCall, parseThenCall } from '../util/promiseUtils';
 
@@ -73,6 +74,7 @@ export default createRule<Options, MessageIds>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [
     {
       allow: [],
@@ -174,10 +176,10 @@ export default createRule<Options, MessageIds>({
       context.report({ node, messageId: 'object' });
     }
 
-    return {
+    return defineRuleListener({
       ThrowStatement(node): void {
         checkThrowArgument(node.argument);
       },
-    };
+    });
   },
 });

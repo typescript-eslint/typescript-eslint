@@ -3,7 +3,12 @@ import type { TSESTree } from '@typescript-eslint/utils';
 import { DefinitionType } from '@typescript-eslint/scope-manager';
 import { AST_NODE_TYPES, ASTUtils } from '@typescript-eslint/utils';
 
-import { createRule, getStaticStringValue, nullThrows } from '../util';
+import {
+  createRule,
+  getStaticStringValue,
+  nullThrows,
+  defineRuleListener,
+} from '../util';
 
 const UNNECESSARY_OPERATORS = new Set(['??=', '&&=', '=', '||=']);
 
@@ -21,6 +26,7 @@ export default createRule({
     },
     schema: [],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
   create(context) {
     const reportInfoStack: {
@@ -133,7 +139,7 @@ export default createRule({
       );
     }
 
-    return {
+    return defineRuleListener({
       ClassBody(): void {
         reportInfoStack.push({
           assignedBeforeConstructor: new Set(),
@@ -155,7 +161,7 @@ export default createRule({
         });
       },
       "MethodDefinition[kind='constructor'] > FunctionExpression AssignmentExpression"(
-        node: TSESTree.AssignmentExpression,
+        node,
       ): void {
         let functionNode = findParentFunction(node);
         if (functionNode && isArrowIIFE(functionNode)) {
@@ -209,9 +215,7 @@ export default createRule({
           });
         }
       },
-      'PropertyDefinition AssignmentExpression'(
-        node: TSESTree.AssignmentExpression,
-      ): void {
+      'PropertyDefinition AssignmentExpression'(node): void {
         const name = getPropertyName(node.left);
 
         if (!name) {
@@ -235,6 +239,6 @@ export default createRule({
         );
         assignedBeforeConstructor.add(name);
       },
-    };
+    });
   },
 });

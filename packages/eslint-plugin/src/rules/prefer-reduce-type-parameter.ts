@@ -9,6 +9,7 @@ import {
   getParserServices,
   isStaticMemberAccessOfValue,
   isTypeAssertion,
+  defineRuleListener,
 } from '../util';
 
 type MemberExpressionWithCallExpressionParent = {
@@ -32,6 +33,7 @@ export default createRule({
     },
     schema: [],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
   create(context) {
     const services = getParserServices(context);
@@ -47,7 +49,7 @@ export default createRule({
         );
     }
 
-    return {
+    return defineRuleListener({
       'CallExpression > MemberExpression.callee'(
         callee: MemberExpressionWithCallExpressionParent,
       ): void {
@@ -122,6 +124,6 @@ export default createRule({
           return;
         }
       },
-    };
+    });
   },
 });

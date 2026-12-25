@@ -10,6 +10,7 @@ import {
   getParserServices,
   getTextWithParentheses,
   isParenthesized,
+  defineRuleListener,
 } from '../util';
 import { getWrappedCode } from '../util/getWrappedCode';
 
@@ -24,7 +25,7 @@ export type MessageIds =
   | 'replaceObjectTypeAssertionWithSatisfies'
   | 'unexpectedArrayTypeAssertion'
   | 'unexpectedObjectTypeAssertion';
-type OptUnion =
+export type OptUnion =
   | {
       assertionStyle: 'angle-bracket' | 'as';
       objectLiteralTypeAssertions?: 'allow' | 'allow-as-parameter' | 'never';
@@ -105,6 +106,7 @@ export default createRule<Options, MessageIds>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [
     {
       arrayLiteralTypeAssertions: 'allow',
@@ -332,7 +334,7 @@ export default createRule<Options, MessageIds>({
       }
     }
 
-    return {
+    return defineRuleListener({
       TSAsExpression(node): void {
         if (options.assertionStyle !== 'as') {
           reportIncorrectAssertionType(node);
@@ -351,6 +353,6 @@ export default createRule<Options, MessageIds>({
         checkExpressionForObjectAssertion(node);
         checkExpressionForArrayAssertion(node);
       },
-    };
+    });
   },
 });

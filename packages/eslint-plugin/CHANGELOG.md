@@ -1,3 +1,229 @@
+## 8.77.0 (2026-12-21)
+
+### 🚀 Features
+
+- **parser:** support file-level JSX pragma comments ([#13361](https://github.com/typescript-eslint/typescript-eslint/pull/13361))
+- **eslint-plugin:** [no-unsafe-operand] add rule ([#13172](https://github.com/typescript-eslint/typescript-eslint/pull/13172))
+- **eslint-plugin:** [no-unused-destructure-type-properties] add rule ([#12973](https://github.com/typescript-eslint/typescript-eslint/pull/12973))
+- **eslint-plugin:** [no-redundant-type-constituents] report tuples made redundant by array types ([#13130](https://github.com/typescript-eslint/typescript-eslint/pull/13130))
+
+### 🩹 Fixes
+
+- **scope-manager:** declare nested infer types in the right conditional type ([#13377](https://github.com/typescript-eslint/typescript-eslint/pull/13377))
+- **eslint-plugin:** [consistent-type-imports] handle import defer in autofix ([#13394](https://github.com/typescript-eslint/typescript-eslint/pull/13394))
+- **eslint-plugin:** [strict-boolean-expressions] don't treat unions of enums and non-enum primitives as enums ([#13319](https://github.com/typescript-eslint/typescript-eslint/pull/13319))
+- **eslint-plugin:** [no-useless-default-assignment] handle computed keys in object destructuring ([#13365](https://github.com/typescript-eslint/typescript-eslint/pull/13365))
+- **eslint-plugin:** [consistent-type-definitions] preserve comments when fixing type aliases ([#13372](https://github.com/typescript-eslint/typescript-eslint/pull/13372))
+- **eslint-plugin:** [no-unnecessary-type-assertion] compare signatures when checking whether a function type changed ([#13084](https://github.com/typescript-eslint/typescript-eslint/pull/13084))
+
+### ❤️ Thank You
+
+- Alex @alex00010
+- Andrew Kazakov @andreww2012
+- Evyatar Daud @StyleShit
+- Josh Goldberg
+- Liu Hao @lll-hhh
+- lsh4711 @lsh4711
+- Maksim @maksimgm
+- Ronen Amiel
+- Surya Prakash Inukurthi @isuryaprakashh
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.77.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning/) and [releases](https://typescript-eslint.io/users/releases/) on our website.
+
+## 8.76.0 (2026-12-14)
+
+### 🚀 Features
+
+- **typescript-estree:** add tsrs as an experimental native backend ([#13359](https://github.com/typescript-eslint/typescript-eslint/pull/13359))
+- **eslint-plugin:** type rule listeners automatically ([#13340](https://github.com/typescript-eslint/typescript-eslint/pull/13340))
+- **eslint-plugin:** [strict-boolean-expressions] add allowEnum option ([#13132](https://github.com/typescript-eslint/typescript-eslint/pull/13132))
+
+### 🩹 Fixes
+
+- **eslint-plugin:** [no-deprecated] handle overloads and declaration merging ([#13316](https://github.com/typescript-eslint/typescript-eslint/pull/13316))
+- **eslint-plugin:** [consistent-type-imports] report imports that share a name with a local value ([#13178](https://github.com/typescript-eslint/typescript-eslint/pull/13178))
+- **eslint-plugin:** [no-deprecated] ignore primitive union members for object literal keys ([#13283](https://github.com/typescript-eslint/typescript-eslint/pull/13283))
+- **scope-manager:** distinguish qualified type references from standalone type references ([#13159](https://github.com/typescript-eslint/typescript-eslint/pull/13159))
+- **eslint-plugin:** [no-useless-default-assignment] handle conditional expressions in nested destructuring and parameter defaults ([#13170](https://github.com/typescript-eslint/typescript-eslint/pull/13170))
+- **eslint-plugin:** [prefer-optional-chain] avoid wrong fix for chain of nullish checks ([#12927](https://github.com/typescript-eslint/typescript-eslint/pull/12927))
+- **eslint-plugin:** [no-unnecessary-type-assertion] treat returned values of block-bodied functions as generic context ([#13082](https://github.com/typescript-eslint/typescript-eslint/pull/13082))
+- **eslint-plugin:** [no-unnecessary-type-assertion] improve performance ([#13310](https://github.com/typescript-eslint/typescript-eslint/pull/13310))
+- **eslint-plugin:** [no-unnecessary-type-assertion] allow non-null assertions on unconstrained generics ([#13298](https://github.com/typescript-eslint/typescript-eslint/pull/13298))
+- **eslint-plugin:** [no-base-to-string] recognize [Symbol.toPrimitive] declared in classes and object literals ([#13295](https://github.com/typescript-eslint/typescript-eslint/pull/13295))
+- **eslint-plugin:** [no-unnecessary-type-parameters] resolve the return type before the type predicate ([#13282](https://github.com/typescript-eslint/typescript-eslint/pull/13282))
+- **eslint-plugin:** [no-unsafe-class-instance-assignment] guard recursive type comparisons ([#13229](https://github.com/typescript-eslint/typescript-eslint/pull/13229))
+
+### ❤️ Thank You
+
+- Alex @alex00010
+- Anders Kaseorg @andersk
+- Cameron
+- Evyatar Daud @StyleShit
+- Gabriel Lobato @zicziczic
+- JLHwung
+- John Sides @jseiden12
+- Josh Goldberg @JoshuaKGoldberg
+- Lê Văn Xuân Hoàn @hoanle0126
+- lsh4711 @lsh4711
+- Maksim @maksimgm
+- Yuvraj Tiwary @yuvrajtiwary-bitmesraece
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.76.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning/) and [releases](https://typescript-eslint.io/users/releases/) on our website.
+
+## 8.75.0 (2026-12-07)
+
+### 🚀 Features
+
+- **eslint-plugin:** [no-unused-vars] suggest removing unused type aliases and interfaces ([#13205](https://github.com/typescript-eslint/typescript-eslint/pull/13205))
+
+### ❤️ Thank You
+
+- Evyatar Daud @StyleShit
+- YosefHayim @YosefHayim
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.75.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning/) and [releases](https://typescript-eslint.io/users/releases/) on our website.
+
+## 8.74.0 (2026-11-23)
+
+### 🚀 Features
+
+- **ast-spec:** tighten types of `Property` ([#13074](https://github.com/typescript-eslint/typescript-eslint/pull/13074))
+- **eslint-plugin:** [adjacent-overload-signatures] add `ignoreAccessors` option ([#13011](https://github.com/typescript-eslint/typescript-eslint/pull/13011))
+
+### 🩹 Fixes
+
+- **eslint-plugin:** [array-type] invalid autofix in readonly arrays ([#13105](https://github.com/typescript-eslint/typescript-eslint/pull/13105))
+- **eslint-plugin:** [no-deprecated] report deprecated properties in union types ([#13069](https://github.com/typescript-eslint/typescript-eslint/pull/13069))
+- **parser:** detect jsxPragma as null for the automatic JSX runtime ([#13129](https://github.com/typescript-eslint/typescript-eslint/pull/13129))
+- **eslint-plugin:** [consistent-generic-constructors] place annotation after ? and keep line comments out of type arguments ([#13160](https://github.com/typescript-eslint/typescript-eslint/pull/13160))
+- **eslint-plugin:** [no-unsafe-enum-assignment] ignore non-enum computed keys ([#12968](https://github.com/typescript-eslint/typescript-eslint/pull/12968))
+- **eslint-plugin:** [no-implied-eval] handle calls in a switch discriminant ([#13126](https://github.com/typescript-eslint/typescript-eslint/pull/13126))
+
+### ❤️ Thank You
+
+- Ankur Dubey
+- Evyatar Daud @StyleShit
+- Huangshuo Kuang @kkkhs
+- kuanghuangshuo
+- Maksim @maksimgm
+- StyleShit @StyleShit
+- Yohannes Desta @yohannesjoya
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.74.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning) and [releases](https://typescript-eslint.io/users/releases) on our website.
+
+## 8.73.0 (2026-11-16)
+
+### 🚀 Features
+
+- **eslint-plugin:** [no-unsafe-class-instance-assignment] add rule ([#12907](https://github.com/typescript-eslint/typescript-eslint/pull/12907))
+- **typescript-estree:** add projectService.EXPERIMENTAL_backend for TypeScript 7.1 native parser support over IPC ([#12803](https://github.com/typescript-eslint/typescript-eslint/pull/12803))
+- **eslint-plugin:** [consistent-type-imports] narrow report location ([#12924](https://github.com/typescript-eslint/typescript-eslint/pull/12924))
+
+### ❤️ Thank You
+
+- Eren Batı @erenbati
+- Evyatar Daud @StyleShit
+- Josh Ghoulberg 👻
+- Josh Goldberg
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.73.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning) and [releases](https://typescript-eslint.io/users/releases) on our website.
+
+## 8.72.2 (2026-11-09)
+
+### 🩹 Fixes
+
+- **eslint-plugin:** [prefer-nullish-coalescing] treat unconstrained type parameters as possibly nullish ([#12994](https://github.com/typescript-eslint/typescript-eslint/pull/12994))
+- **eslint-plugin:** [no-unnecessary-type-assertion] don't report number to enum assertions ([#13104](https://github.com/typescript-eslint/typescript-eslint/pull/13104))
+- **eslint-plugin:** [no-deprecated] stop on circular alias chains ([#13117](https://github.com/typescript-eslint/typescript-eslint/pull/13117))
+- **eslint-plugin:** [prefer-string-starts-ends-with] parse RegExps with the v flag in unicode sets mode ([#13102](https://github.com/typescript-eslint/typescript-eslint/pull/13102))
+
+### ❤️ Thank You
+
+- Ankur Dubey
+- Evyatar Daud @StyleShit
+- Harsh Bhanushali @harshbhx
+- Jacob Ley @JacobLey
+- yash
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.72.2) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning) and [releases](https://typescript-eslint.io/users/releases) on our website.
+
+## 8.72.1 (2026-10-26)
+
+### 🩹 Fixes
+
+- **eslint-plugin:** [no-unnecessary-type-assertion] bound recursive type traversal instead of catching stack overflows ([#13039](https://github.com/typescript-eslint/typescript-eslint/pull/13039))
+- **eslint-plugin:** [no-unnecessary-condition] false positives on unresolved conditional types ([#13062](https://github.com/typescript-eslint/typescript-eslint/pull/13062))
+
+### ❤️ Thank You
+
+- Evyatar Daud @StyleShit
+- Josh Ghoulberg 👻
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.72.1) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning) and [releases](https://typescript-eslint.io/users/releases) on our website.
+
+## 8.72.0 (2026-10-19)
+
+### 🚀 Features
+
+- **eslint-plugin:** [await-thenable] add `allowMixedPromiseArrays` option ([#12992](https://github.com/typescript-eslint/typescript-eslint/pull/12992))
+- **eslint-plugin:** lazy load rules ([#13010](https://github.com/typescript-eslint/typescript-eslint/pull/13010))
+
+### 🩹 Fixes
+
+- **type-utils:** discriminateAnyType crashes when calling getAwaitedType on awaited type in TS < 5.0 ([#13054](https://github.com/typescript-eslint/typescript-eslint/pull/13054))
+- **eslint-plugin:** [require-array-sort-compare] ignore extra this type argument on TS < 5.1 ([#13055](https://github.com/typescript-eslint/typescript-eslint/pull/13055))
+- **eslint-plugin:** [require-array-sort-compare] check tuples ([#13058](https://github.com/typescript-eslint/typescript-eslint/pull/13058))
+- **eslint-plugin:** use isTypeLiteralType instead of type.isLiteral() to include bigint literals on TS < 5.0 ([#13053](https://github.com/typescript-eslint/typescript-eslint/pull/13053))
+- **eslint-plugin:** [no-deprecated] report deprecated properties in object literals ([#12704](https://github.com/typescript-eslint/typescript-eslint/pull/12704))
+- **eslint-plugin:** [prefer-readonly-parameter-types] check where allowed type aliases are declared ([#13016](https://github.com/typescript-eslint/typescript-eslint/pull/13016))
+- **typescript-estree:** include leading and trailing comments & whitespace in Program range ([#12991](https://github.com/typescript-eslint/typescript-eslint/pull/12991))
+
+### ❤️ Thank You
+
+- Evyatar Daud @StyleShit
+- Junichiro Kasuya @jksy
+- Mitch Fultz @fitchmultz
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.72.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning) and [releases](https://typescript-eslint.io/users/releases) on our website.
+
+## 8.71.2 (2026-10-12)
+
+### 🩹 Fixes
+
+- **eslint-plugin:** [prefer-optional-chain] safe fix when the chain ends with a strict null comparison ([#12805](https://github.com/typescript-eslint/typescript-eslint/pull/12805))
+- **eslint-plugin:** [no-unnecessary-type-parameters] parenthesize constraint in optional tuple elements ([#12995](https://github.com/typescript-eslint/typescript-eslint/pull/12995))
+- **eslint-plugin:** [no-unused-vars] ignore type-only refs for after-used ([#12977](https://github.com/typescript-eslint/typescript-eslint/pull/12977))
+- **eslint-plugin:** [no-unnecessary-type-parameters] count instantiated mapped type templates ([#12974](https://github.com/typescript-eslint/typescript-eslint/pull/12974))
+- **eslint-plugin:** [no-unused-vars] avoid false-positives when not using our parser ([#12989](https://github.com/typescript-eslint/typescript-eslint/pull/12989))
+
+### ❤️ Thank You
+
+- Abraham Guo
+- Brad Zacher @bradzacher
+- Josh Goldberg
+- Vinccool96
+- Younsang Na @nayounsang
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.71.2) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning) and [releases](https://typescript-eslint.io/users/releases) on our website.
+
 ## 8.71.1 (2026-10-05)
 
 ### 🩹 Fixes

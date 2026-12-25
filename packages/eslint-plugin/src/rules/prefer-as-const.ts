@@ -2,7 +2,7 @@ import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule } from '../util';
+import { createRule, defineRuleListener } from '../util';
 
 export default createRule({
   name: 'prefer-as-const',
@@ -23,6 +23,7 @@ export default createRule({
     },
     schema: [],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
   create(context) {
     function compareTypes(
@@ -60,7 +61,7 @@ export default createRule({
       }
     }
 
-    return {
+    return defineRuleListener({
       PropertyDefinition(node): void {
         if (node.value && node.typeAnnotation) {
           compareTypes(node.value, node.typeAnnotation.typeAnnotation, false);
@@ -77,6 +78,6 @@ export default createRule({
           compareTypes(node.init, node.id.typeAnnotation.typeAnnotation, false);
         }
       },
-    };
+    });
   },
 });

@@ -12,6 +12,7 @@ import {
   getParserServices,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 
 type NodeWithTypeParameters = MakeRequired<
@@ -36,6 +37,7 @@ export default createRule({
     },
     schema: [],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
   create(context) {
     const parserServices = getParserServices(context);
@@ -127,7 +129,8 @@ export default createRule({
                       grandparent.type === AST_NODE_TYPES.TSIntersectionType ||
                       grandparent.type === AST_NODE_TYPES.TSUnionType ||
                       grandparent.type === AST_NODE_TYPES.TSConditionalType ||
-                      grandparent.type === AST_NODE_TYPES.TSTypeOperator;
+                      grandparent.type === AST_NODE_TYPES.TSTypeOperator ||
+                      grandparent.type === AST_NODE_TYPES.TSOptionalType;
 
                     if (
                       isWeakPrecedenceConstraint &&
@@ -212,7 +215,7 @@ export default createRule({
       }
     }
 
-    return {
+    return defineRuleListener({
       [[
         'ArrowFunctionExpression[typeParameters]',
         'FunctionDeclaration[typeParameters]',
@@ -232,7 +235,7 @@ export default createRule({
       ].join(', ')](node: TSESTree.FunctionLike): void {
         checkNode(node, 'class');
       },
-    };
+    });
   },
 });
 
@@ -466,6 +469,12 @@ function collectTypeParameterUsageCounts(
       if (isMappedType(type)) {
         visitType(type.typeParameter, false);
         if (properties.length === 0) {
+          // Instantiated mapped types populate `templateType` lazily, which
+          // building a type node forces.
+          if (!type.templateType) {
+            checker.typeToTypeNode(type, undefined, undefined);
+          }
+
           // TS treats mapped types like `{[k in "a"]: T}` like `{a: T}`.
           // They have properties, so we need to avoid double-counting.
           visitType(type.templateType ?? type.constraintType, false);
@@ -558,9 +567,11 @@ function collectTypeParameterUsageCounts(
       visitType(typeParameter, false);
     }
 
+    // Get the return type first, otherwise TS infers a type predicate from the
+    // body, which turns a recursive function's return type into `any`.
+    const returnType = signature.getReturnType();
     visitType(
-      checker.getTypePredicateOfSignature(signature)?.type ??
-        signature.getReturnType(),
+      checker.getTypePredicateOfSignature(signature)?.type ?? returnType,
       false,
       true,
     );

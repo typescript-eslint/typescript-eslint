@@ -2,7 +2,12 @@ import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule, getEnumNames, typeNodeRequiresParentheses } from '../util';
+import {
+  createRule,
+  getEnumNames,
+  typeNodeRequiresParentheses,
+  defineRuleListener,
+} from '../util';
 
 enum Group {
   conditional = 'conditional',
@@ -158,6 +163,7 @@ export default createRule<Options, MessageIds>({
       notSortedNamed: '{{type}} type {{name}} constituents must be sorted.',
       suggestFix: 'Sort constituents of type (removes all comments).',
     },
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint < 9.21
     replacedBy: [
       'perfectionist/sort-intersection-types',
       'perfectionist/sort-union-types',
@@ -192,6 +198,7 @@ export default createRule<Options, MessageIds>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [
     {
       caseSensitive: false,
@@ -306,7 +313,7 @@ export default createRule<Options, MessageIds>({
       }
     }
 
-    return {
+    return defineRuleListener({
       ...(checkIntersections && {
         TSIntersectionType(node): void {
           checkSorting(node);
@@ -317,6 +324,6 @@ export default createRule<Options, MessageIds>({
           checkSorting(node);
         },
       }),
-    };
+    });
   },
 });

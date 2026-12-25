@@ -14,6 +14,7 @@ import {
   needsPrecedingSemicolon,
   nullThrows,
   upperCaseFirst,
+  defineRuleListener,
 } from '../util';
 
 interface ScopeInfo {
@@ -46,6 +47,7 @@ export default createRule({
     },
     schema: [],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
   create(context) {
     const services = getParserServices(context);
@@ -268,7 +270,7 @@ export default createRule({
       }
     }
 
-    return {
+    return defineRuleListener({
       ArrowFunctionExpression: enterFunction,
       'ArrowFunctionExpression:exit': exitFunction,
       AwaitExpression: markAsHasAwait,
@@ -284,10 +286,7 @@ export default createRule({
       // check body-less async arrow function.
       // ignore `async () => await foo` because it's obviously correct
       'ArrowFunctionExpression[async = true] > :not(BlockStatement, AwaitExpression)'(
-        node: Exclude<
-          TSESTree.Node,
-          TSESTree.AwaitExpression | TSESTree.BlockStatement
-        >,
+        node: TSESTree.Node,
       ): void {
         const expression = services.esTreeNodeToTSNodeMap.get(node);
         if (isThenableType(expression)) {
@@ -305,7 +304,7 @@ export default createRule({
           markAsHasAwait();
         }
       },
-    };
+    });
   },
 });
 

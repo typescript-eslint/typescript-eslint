@@ -26,6 +26,7 @@ import {
   isParenthesized,
   getOperatorPrecedenceForNode,
   OperatorPrecedence,
+  defineRuleListener,
 } from '../util';
 import { getWrappedCode } from '../util/getWrappedCode';
 
@@ -165,6 +166,7 @@ export default createRule<Options, MessageIds>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [
     {
       allowRuleToRunWithoutStrictNullChecksIKnowWhatIAmDoing: false,
@@ -197,6 +199,7 @@ export default createRule<Options, MessageIds>({
   ) {
     const parserServices = getParserServices(context);
     const compilerOptions = parserServices.program.getCompilerOptions();
+    const checker = parserServices.program.getTypeChecker();
 
     const isStrictNullChecks = tsutils.isStrictCompilerOptionEnabled(
       compilerOptions,
@@ -460,7 +463,20 @@ export default createRule<Options, MessageIds>({
         const type = parserServices.getTypeAtLocation(
           nullishCoalescingLeftNode,
         );
-        const flags = getTypeFlags(type);
+        let flags = getTypeFlags(type);
+
+        for (const part of tsutils.unionConstituents(type)) {
+          // a generic type (`T`, `NoInfer<T>`, `T[K]`, ...) may be `null` or
+          // `undefined` unless its constraint rules that out
+          if (!tsutils.isTypeFlagSet(part, ts.TypeFlags.Instantiable)) {
+            continue;
+          }
+          const constraintType = checker.getBaseConstraintOfType(part);
+          if (constraintType == null) {
+            return false;
+          }
+          flags |= getTypeFlags(constraintType);
+        }
 
         if (flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) {
           return false;
@@ -484,13 +500,11 @@ export default createRule<Options, MessageIds>({
         : { isFixable: false };
     }
 
-    return {
-      'AssignmentExpression[operator = "||="]'(
-        node: TSESTree.AssignmentExpression,
-      ): void {
+    return defineRuleListener({
+      'AssignmentExpression[operator = "||="]'(node): void {
         checkAndFixWithPreferNullishOverOr(node, 'assignment', '=');
       },
-      ConditionalExpression(node: TSESTree.ConditionalExpression): void {
+      ConditionalExpression(node): void {
         if (ignoreTernaryTests) {
           return;
         }
@@ -553,7 +567,7 @@ export default createRule<Options, MessageIds>({
           });
         }
       },
-      IfStatement(node: TSESTree.IfStatement): void {
+      IfStatement(node): void {
         if (ignoreIfStatements || node.alternate != null) {
           return;
         }
@@ -657,12 +671,10 @@ export default createRule<Options, MessageIds>({
           });
         }
       },
-      'LogicalExpression[operator = "||"]'(
-        node: TSESTree.LogicalExpression,
-      ): void {
+      'LogicalExpression[operator = "||"]'(node): void {
         checkAndFixWithPreferNullishOverOr(node, 'or', '');
       },
-    };
+    });
   },
 });
 

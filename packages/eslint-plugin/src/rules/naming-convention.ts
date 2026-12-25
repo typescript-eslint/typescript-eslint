@@ -18,6 +18,7 @@ import {
   collectVariables,
   createRule,
   getParserServices,
+  defineRuleListener,
 } from '../util';
 import { Modifiers, parseOptions, SCHEMA } from './naming-convention-utils';
 
@@ -89,6 +90,7 @@ export default createRule<Options, MessageIds>({
     },
     schema: SCHEMA,
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: defaultCamelCaseAllTheThingsConfig,
   create(contextWithoutDefaults) {
     const context =
@@ -711,15 +713,17 @@ export default createRule<Options, MessageIds>({
       // #endregion typeParameter
     };
 
-    return Object.fromEntries(
-      Object.entries(selectors).map(([selector, { handler, validator }]) => {
-        return [
-          selector,
-          (node: Parameters<typeof handler>[0]): void => {
-            handler(node as never, validator);
-          },
-        ] as const;
-      }),
+    return defineRuleListener(
+      Object.fromEntries(
+        Object.entries(selectors).map(([selector, { handler, validator }]) => {
+          return [
+            selector,
+            (node: Parameters<typeof handler>[0]): void => {
+              handler(node as never, validator);
+            },
+          ] as const;
+        }),
+      ),
     );
   },
 });

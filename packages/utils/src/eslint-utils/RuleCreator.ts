@@ -49,7 +49,7 @@ export interface RuleWithMetaAndName<
   name: string;
 }
 
-type RuleModuleWithName<
+export type RuleModuleWithName<
   MessageIds extends string,
   Options extends readonly unknown[] = [],
   Docs = unknown,
@@ -122,25 +122,29 @@ function createRule<
       );
       return create(context, optionsWithDefault);
     },
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
     defaultOptions,
     meta,
     name,
   };
 }
 
-/**
- * Creates a well-typed TSESLint custom ESLint rule without a docs URL.
- *
- * @returns Well-typed TSESLint custom ESLint rule.
- * @remarks It is generally better to provide a docs URL function to RuleCreator.
- */
-RuleCreator.withoutDocs = function withoutDocs<
-  Options extends readonly unknown[],
-  MessageIds extends string,
->(
-  args: Readonly<RuleWithMeta<Options, MessageIds>>,
-): RuleModule<MessageIds, Options> {
-  return createRule(args);
-};
+// eslint-disable-next-line @typescript-eslint/no-namespace
+export namespace RuleCreator {
+  /**
+   * Creates a well-typed TSESLint custom ESLint rule without a docs URL.
+   *
+   * @returns Well-typed TSESLint custom ESLint rule.
+   * @remarks It is generally better to provide a docs URL function to RuleCreator.
+   */
+  export function withoutDocs<
+    Options extends readonly unknown[],
+    MessageIds extends string,
+  >(
+    args: Readonly<RuleWithMeta<Options, MessageIds>>,
+  ): RuleModule<MessageIds, Options> {
+    return createRule(args);
+  }
+}
 
 export { type RuleListener, type RuleModule } from '../ts-eslint/Rule';

@@ -2,7 +2,7 @@ import type { TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule, hasOverloadSignatures } from '../util';
+import { createRule, hasOverloadSignatures, defineRuleListener } from '../util';
 
 export interface Options {
   allowAsThisParameter?: boolean;
@@ -70,6 +70,7 @@ export default createRule<[Options], MessageIds>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [
     { allowAsThisParameter: false, allowInGenericTypeArguments: true },
   ],
@@ -175,8 +176,8 @@ export default createRule<[Options], MessageIds>({
       );
     }
 
-    return {
-      TSVoidKeyword(node: TSESTree.TSVoidKeyword): void {
+    return defineRuleListener({
+      TSVoidKeyword(node): void {
         // checks T<..., void, ...> against specification of allowInGenericArguments option
         if (
           node.parent.type === AST_NODE_TYPES.TSTypeParameterInstantiation &&
@@ -250,7 +251,7 @@ export default createRule<[Options], MessageIds>({
                   : 'invalidVoidNotReturn',
         });
       },
-    };
+    });
   },
 });
 

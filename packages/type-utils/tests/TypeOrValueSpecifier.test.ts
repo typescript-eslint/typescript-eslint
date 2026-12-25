@@ -3,6 +3,7 @@ import type { TSESTree } from '@typescript-eslint/utils';
 import { parseForESLint } from '@typescript-eslint/parser';
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import * as path from 'node:path';
+import * as ts from 'typescript';
 
 import type { TypeOrValueSpecifier } from '../src/index.js';
 
@@ -13,8 +14,18 @@ import {
   valueMatchesSpecifier,
 } from '../src/index.js';
 
+// Specifier paths are relative to the program's current directory: the
+// process's for `project`, and the TSConfig's for native backends.
 const ROOT_DIR = path.posix.join(
-  ...path.relative(process.cwd(), path.join(__dirname, '..')).split(path.sep),
+  ...path
+    .relative(
+      process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsgo' ||
+        process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsrs'
+        ? path.join(__dirname, 'fixtures')
+        : process.cwd(),
+      path.join(__dirname, '..'),
+    )
+    .split(path.sep),
 );
 
 describe('TypeOrValueSpecifier', () => {
@@ -167,6 +178,8 @@ describe('TypeOrValueSpecifier', () => {
     it.for([
       ['interface Foo {prop: string}; type Test = Foo;', 'Foo'],
       ['type Test = RegExp;', 'RegExp'],
+      // Rule options are JSON, so they pass regexes as regex literal strings.
+      ['type Test = RegExp;', '/^reg/i'],
     ] as const satisfies [string, TypeOrValueSpecifier][])(
       'matches a matching universal string specifier: %s\n\t%s',
       ([code, typeOrValueSpecifier], { expect }) => {
@@ -184,6 +197,17 @@ describe('TypeOrValueSpecifier', () => {
       "doesn't match a mismatched universal string specifier: %s\n\t%s",
       ([code, typeOrValueSpecifier], { expect }) => {
         expect(code).not.toMatchSpecifier(typeOrValueSpecifier);
+      },
+    );
+
+    it.for(['/(/', '/a/uv'] as const)(
+      'throws an error naming an invalid regex specifier: %s',
+      (typeOrValueSpecifier, { expect }) => {
+        expect(() => {
+          expect('type Test = RegExp;').toMatchSpecifier(typeOrValueSpecifier);
+        }).toThrow(
+          `Invalid regular expression in a type or value specifier: ${typeOrValueSpecifier}`,
+        );
       },
     );
 
@@ -256,6 +280,11 @@ describe('TypeOrValueSpecifier', () => {
           path: `${ROOT_DIR}/tests/fixtures/file.ts`,
         },
       ],
+      // A `g` regex remembers where its last match ended, so both `FooA` and `FooB` must still match.
+      [
+        'interface FooA {}; interface FooB {}; type Test = FooA | FooB;',
+        { from: 'file', name: '/^Foo/g' },
+      ],
     ] as const satisfies [string, TypeOrValueSpecifier][])(
       'matches a matching file specifier: %s\n\t%s',
       ([code, typeOrValueSpecifier], { expect }) => {
@@ -292,6 +321,11 @@ describe('TypeOrValueSpecifier', () => {
           path: `${ROOT_DIR}/tests/fixtures/wrong-file.ts`,
         },
       ],
+      // Without a path, types declared in packages are not matched.
+      [
+        'import type { VersionlessType } from "versionless-package"; type Test = VersionlessType;',
+        { from: 'file', name: 'VersionlessType' },
+      ],
     ] as const satisfies [string, TypeOrValueSpecifier][])(
       "doesn't match a mismatched file specifier: %s\n\t%s",
       ([code, typeOrValueSpecifier], { expect }) => {
@@ -299,9 +333,41 @@ describe('TypeOrValueSpecifier', () => {
       },
     );
 
+    it("doesn't match a lib type with a path-less file specifier when lib files are inside the current directory", () => {
+      // Mimics a project with TypeScript installed in its own node_modules,
+      // where TypeScript's lib files are inside the current directory.
+      const options: ts.CompilerOptions = { types: [] };
+      const host = ts.createCompilerHost(options);
+      const libDirectory = path.dirname(ts.getDefaultLibFilePath(options));
+      host.getCurrentDirectory = () => libDirectory;
+      const program = ts.createProgram({
+        host,
+        options,
+        rootNames: [path.join(__dirname, 'fixtures', 'file.ts')],
+      });
+      const checker = program.getTypeChecker();
+      const symbol = checker.resolveName(
+        'RegExp',
+        undefined,
+        ts.SymbolFlags.Type,
+        false,
+      );
+      assert.isDefined(symbol);
+
+      expect(
+        typeMatchesSpecifier(
+          checker.getDeclaredTypeOfSymbol(symbol),
+          { from: 'file', name: 'RegExp' },
+          program,
+        ),
+      ).toBe(false);
+    });
+
     it.for([
       ['type Test = RegExp;', { from: 'lib', name: 'RegExp' }],
       ['type Test = RegExp;', { from: 'lib', name: ['RegExp', 'BigInt'] }],
+      ['type Test = RegExp;', { from: 'lib', name: '/^Reg/' }],
+      ['type Test = RegExp;', { from: 'lib', name: ['Foo', '/Exp$/u'] }],
     ] as const satisfies [string, TypeOrValueSpecifier][])(
       'matches a matching lib specifier: %s\n\t%s',
       ([code, typeOrValueSpecifier], { expect }) => {
@@ -313,6 +379,9 @@ describe('TypeOrValueSpecifier', () => {
       ['type Test = RegExp;', { from: 'lib', name: 'BigInt' }],
       ['type Test = RegExp | BigInt;', { from: 'lib', name: 'BigInt' }],
       ['type Test = RegExp;', { from: 'lib', name: ['BigInt', 'Date'] }],
+      ['type Test = RegExp;', { from: 'lib', name: '/^Exp/' }],
+      // Only whole regex literal strings are regexes
+      ['type Test = RegExp;', { from: 'lib', name: '/RegExp' }],
     ] as const satisfies [string, TypeOrValueSpecifier][])(
       "doesn't match a mismatched lib specifier: %s\n\t%s",
       ([code, typeOrValueSpecifier], { expect }) => {
@@ -444,6 +513,32 @@ describe('TypeOrValueSpecifier', () => {
           package: 'assert',
         },
       ],
+      // This has to be a linked workspace package.
+      // See https://github.com/typescript-eslint/typescript-eslint/issues/10038
+      [
+        'import type { ParserOptions } from "@typescript-eslint/types"; type Test = ParserOptions;',
+        {
+          from: 'package',
+          name: 'ParserOptions',
+          package: '@typescript-eslint/types',
+        },
+      ],
+      [
+        'import type { VersionlessType } from "versionless-package"; type Test = VersionlessType;',
+        {
+          from: 'package',
+          name: 'VersionlessType',
+          package: 'versionless-package',
+        },
+      ],
+      [
+        'import type { VersionlessType } from "versionless-package"; type Test = VersionlessType;',
+        {
+          from: 'package',
+          name: 'VersionlessType',
+          package: 'versionless-package/index.d.ts',
+        },
+      ],
       // Re-exported symbols in ambient declarations.
       [
         'import { URL } from "node:url"; declare const url: URL; type Test = typeof url;',
@@ -487,6 +582,37 @@ describe('TypeOrValueSpecifier', () => {
           type Test = GlobalType;
         `,
         { from: 'package', name: 'GlobalType', package: 'global-declarer' },
+      ],
+      [
+        'import type {Node} from "typescript"; type Test = Node;',
+        { from: 'package', name: '/^No/', package: '/^type/' },
+      ],
+      [
+        'import {SemVer} from "semver"; type Test = SemVer;',
+        { from: 'package', name: 'SemVer', package: '/^semver$/' },
+      ],
+      [
+        'import {SemVer} from "semver"; type Test = SemVer;',
+        { from: 'package', name: 'SemVer', package: '/^@types\\/semver$/' },
+      ],
+      [
+        'import {BabelCodeFrameOptions} from "@babel/code-frame"; type Test = BabelCodeFrameOptions;',
+        {
+          from: 'package',
+          name: 'BabelCodeFrameOptions',
+          package: '/^@babel\\//',
+        },
+      ],
+      [
+        `
+          declare module "global-declarer" {
+            global {
+              interface GlobalType {}
+            }
+          }
+          type Test = GlobalType;
+        `,
+        { from: 'package', name: 'GlobalType', package: '/declarer$/' },
       ],
     ] as const satisfies [string, TypeOrValueSpecifier][])(
       'matches a matching package specifier: %s\n\t%s',
@@ -654,6 +780,27 @@ describe('TypeOrValueSpecifier', () => {
         { from: 'package', name: 'SemVer', package: 's.mver' },
       ],
       [
+        'import type { VersionlessType } from "versionless-package"; type Test = VersionlessType;',
+        { from: 'package', name: 'VersionlessType', package: 'versionless' },
+      ],
+      // Linked workspace packages respect package boundaries too.
+      [
+        'import type { ParserOptions } from "@typescript-eslint/types"; type Test = ParserOptions;',
+        {
+          from: 'package',
+          name: 'ParserOptions',
+          package: '@typescript-eslint/type',
+        },
+      ],
+      [
+        'import type { ParserOptions } from "@typescript-eslint/types"; type Test = ParserOptions;',
+        {
+          from: 'package',
+          name: 'ParserOptions',
+          package: '@typescript-eslint/utils',
+        },
+      ],
+      [
         'declare const buffer: Buffer; type Test = typeof buffer;',
         { from: 'package', name: 'Buffer', package: 'node:buff' },
       ],
@@ -680,6 +827,11 @@ describe('TypeOrValueSpecifier', () => {
           type Test = GlobalType;
         `,
         { from: 'package', name: 'GlobalType', package: 'other-module' },
+      ],
+      // Only the package name is matched, not the path inside the package.
+      [
+        'import type {Node} from "typescript"; type Test = Node;',
+        { from: 'package', name: 'Node', package: '/lib/' },
       ],
     ] as const satisfies [string, TypeOrValueSpecifier][])(
       "doesn't match a mismatched package specifier: %s\n\t%s",
@@ -820,6 +972,7 @@ describe('TypeOrValueSpecifier', () => {
         ['const value = 45; const hoge = value;', 'value'],
         ['let value = 45; const hoge = value;', 'value'],
         ['var value = 45; const hoge = value;', 'value'],
+        ['const value = 45; const hoge = value;', '/^val/'],
       ])('matches a matching universal string specifier: %s', runTestPositive);
 
       it.each<[string, TypeOrValueSpecifier]>([
@@ -837,6 +990,10 @@ describe('TypeOrValueSpecifier', () => {
         [
           'const value = 45; const hoge = value;',
           { from: 'file', name: ['value', 'hoge'] },
+        ],
+        [
+          'const value = 45; const hoge = value;',
+          { from: 'file', name: '/^val/' },
         ],
         [
           'let value = 45; const hoge = value;',

@@ -1,8 +1,6 @@
-import type { TSESTree } from '@typescript-eslint/utils';
-
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule } from '../util';
+import { createRule, defineRuleListener } from '../util';
 
 export type Options = [
   {
@@ -47,6 +45,7 @@ export default createRule<Options, MessageIds>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [
     {
       allowDestructuring: true,
@@ -54,9 +53,9 @@ export default createRule<Options, MessageIds>({
     },
   ],
   create(context, [{ allowDestructuring, allowedNames }]) {
-    return {
+    return defineRuleListener({
       "VariableDeclarator[init.type='ThisExpression'], AssignmentExpression[right.type='ThisExpression']"(
-        node: TSESTree.AssignmentExpression | TSESTree.VariableDeclarator,
+        node,
       ): void {
         const id =
           node.type === AST_NODE_TYPES.VariableDeclarator ? node.id : node.left;
@@ -80,6 +79,6 @@ export default createRule<Options, MessageIds>({
           });
         }
       },
-    };
+    });
   },
 });

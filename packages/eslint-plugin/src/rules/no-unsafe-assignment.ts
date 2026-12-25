@@ -16,6 +16,7 @@ import {
   isUnsafeAssignment,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 
 const enum ComparisonType {
@@ -55,6 +56,7 @@ export default createRule({
     },
     schema: [],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
   create(context) {
     const services = getParserServices(context);
@@ -342,7 +344,7 @@ export default createRule({
       };
     }
 
-    return {
+    return defineRuleListener({
       'AccessorProperty[value != null]'(
         node: { value: object } & TSESTree.AccessorProperty,
       ): void {
@@ -353,9 +355,17 @@ export default createRule({
           getComparisonType(node.typeAnnotation),
         );
       },
-      'AssignmentExpression[operator = "="], AssignmentPattern'(
-        node: TSESTree.AssignmentExpression | TSESTree.AssignmentPattern,
-      ): void {
+      'ArrayExpression > SpreadElement'(node): void {
+        const restType = services.getTypeAtLocation(node.argument);
+        if (isTypeAnyType(restType) || isTypeAnyArrayType(restType, checker)) {
+          context.report({
+            node,
+            messageId: 'unsafeArraySpread',
+            data: createData(restType),
+          });
+        }
+      },
+      'AssignmentExpression[operator = "="], AssignmentPattern'(node): void {
         let didReport = checkAssignment(
           node.left,
           node.right,
@@ -371,60 +381,7 @@ export default createRule({
           checkObjectDestructureHelper(node.left, node.right);
         }
       },
-      'PropertyDefinition[value != null]'(
-        node: { value: object } & TSESTree.PropertyDefinition,
-      ): void {
-        checkAssignment(
-          node.key,
-          node.value,
-          node,
-          getComparisonType(node.typeAnnotation),
-        );
-      },
-      'VariableDeclarator[init != null]'(
-        node: TSESTree.VariableDeclarator,
-      ): void {
-        const init = nullThrows(
-          node.init,
-          NullThrowsReasons.MissingToken(node.type, 'init'),
-        );
-        let didReport = checkAssignment(
-          node.id,
-          init,
-          node,
-          getComparisonType(node.id.typeAnnotation),
-        );
-
-        if (!didReport) {
-          didReport = checkArrayDestructureHelper(node.id, init);
-        }
-        if (!didReport) {
-          checkObjectDestructureHelper(node.id, init);
-        }
-      },
-      // object pattern props are checked via assignments
-      ':not(ObjectPattern) > Property'(node: TSESTree.Property): void {
-        if (
-          node.value.type === AST_NODE_TYPES.AssignmentPattern ||
-          node.value.type === AST_NODE_TYPES.TSEmptyBodyFunctionExpression
-        ) {
-          // handled by other selector
-          return;
-        }
-
-        checkAssignment(node.key, node.value, node, ComparisonType.Contextual);
-      },
-      'ArrayExpression > SpreadElement'(node: TSESTree.SpreadElement): void {
-        const restType = services.getTypeAtLocation(node.argument);
-        if (isTypeAnyType(restType) || isTypeAnyArrayType(restType, checker)) {
-          context.report({
-            node,
-            messageId: 'unsafeArraySpread',
-            data: createData(restType),
-          });
-        }
-      },
-      'JSXAttribute[value != null]'(node: TSESTree.JSXAttribute): void {
+      'JSXAttribute[value != null]'(node): void {
         const value = nullThrows(
           node.value,
           NullThrowsReasons.MissingToken(node.type, 'value'),
@@ -443,6 +400,40 @@ export default createRule({
           ComparisonType.Contextual,
         );
       },
-    };
+      'ObjectExpression > Property'(
+        node: TSESTree.ObjectExpressionProperty,
+      ): void {
+        checkAssignment(node.key, node.value, node, ComparisonType.Contextual);
+      },
+      'PropertyDefinition[value != null]'(
+        node: { value: object } & TSESTree.PropertyDefinition,
+      ): void {
+        checkAssignment(
+          node.key,
+          node.value,
+          node,
+          getComparisonType(node.typeAnnotation),
+        );
+      },
+      'VariableDeclarator[init != null]'(node): void {
+        const init = nullThrows(
+          node.init,
+          NullThrowsReasons.MissingToken(node.type, 'init'),
+        );
+        let didReport = checkAssignment(
+          node.id,
+          init,
+          node,
+          getComparisonType(node.id.typeAnnotation),
+        );
+
+        if (!didReport) {
+          didReport = checkArrayDestructureHelper(node.id, init);
+        }
+        if (!didReport) {
+          checkObjectDestructureHelper(node.id, init);
+        }
+      },
+    });
   },
 });

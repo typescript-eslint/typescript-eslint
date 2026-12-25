@@ -45,6 +45,10 @@ export const getPropertyName = eslintUtils.getPropertyName as (
   initialScope?: TSESLint.Scope.Scope,
 ) => string | null;
 
+export interface StaticValue {
+  value: unknown;
+}
+
 /**
  * Get the value of a given node if it can decide the value statically.
  * If the 2nd parameter `initialScope` was given, this function tries to resolve identifier references which are in the
@@ -59,7 +63,7 @@ export const getPropertyName = eslintUtils.getPropertyName as (
 export const getStaticValue = eslintUtils.getStaticValue as (
   node: TSESTree.Node,
   initialScope?: TSESLint.Scope.Scope,
-) => { value: unknown } | null;
+) => StaticValue | null;
 
 /**
  * Get the string value of a given node.
@@ -71,6 +75,11 @@ export const getStringIfConstant = eslintUtils.getStringIfConstant as (
   node: TSESTree.Node,
   initialScope?: TSESLint.Scope.Scope,
 ) => string | null;
+
+export interface HasSideEffectOptions {
+  considerGetters?: boolean;
+  considerImplicitTypeConversion?: boolean;
+}
 
 /**
  * Check whether a given node has any side effect or not.
@@ -98,10 +107,7 @@ export const getStringIfConstant = eslintUtils.getStringIfConstant as (
 export const hasSideEffect = eslintUtils.hasSideEffect as (
   node: TSESTree.Node,
   sourceCode: TSESLint.SourceCode,
-  options?: {
-    considerGetters?: boolean;
-    considerImplicitTypeConversion?: boolean;
-  },
+  options?: HasSideEffectOptions,
 ) => boolean;
 
 export const isParenthesized = eslintUtils.isParenthesized as {

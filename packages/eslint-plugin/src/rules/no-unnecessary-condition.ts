@@ -8,6 +8,7 @@ import {
   createRule,
   getConstrainedTypeAtLocation,
   getConstraintInfo,
+  getLiteralPropertyNames,
   getParserServices,
   getTypeName,
   getTypeOfPropertyOfName,
@@ -19,9 +20,11 @@ import {
   isPossiblyTruthy,
   isTypeAnyType,
   isTypeFlagSet,
+  isTypeLiteralType,
   isTypeUnknownType,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 import {
   findTruthinessAssertedArgument,
@@ -65,7 +68,7 @@ function toStaticValue(
   type: ts.Type,
 ):
   { value: bigint | boolean | number | string | null | undefined } | undefined {
-  // type.isLiteral() only covers numbers/bigints and strings, hence the rest of the branches.
+  // isTypeLiteralType() only covers numbers/bigints and strings, hence the rest of the branches.
   if (tsutils.isBooleanLiteralType(type)) {
     return { value: tsutils.isTrueLiteralType(type) };
   }
@@ -75,7 +78,7 @@ function toStaticValue(
   if (type.flags === ts.TypeFlags.Null) {
     return { value: null };
   }
-  if (type.isLiteral()) {
+  if (isTypeLiteralType(type)) {
     return { value: getValueOfLiteralType(type) };
   }
 
@@ -157,9 +160,10 @@ function isOnlyUsedForTruthiness(node: TSESTree.Expression): boolean {
 
 // #endregion
 
-type LegacyAllowConstantLoopConditions = boolean;
+export type LegacyAllowConstantLoopConditions = boolean;
 
-type AllowConstantLoopConditions = 'always' | 'never' | 'only-allowed-literals';
+export type AllowConstantLoopConditions =
+  'always' | 'never' | 'only-allowed-literals';
 
 const constantLoopConditionsAllowedLiterals = new Set<unknown>([
   true,
@@ -261,6 +265,7 @@ export default createRule<Options, MessageId>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [
     {
       allowConstantLoopConditions: 'never',
@@ -348,7 +353,10 @@ export default createRule<Options, MessageId>({
           part =>
             isTypeAnyType(part) ||
             isTypeUnknownType(part) ||
-            isTypeFlagSet(part, ts.TypeFlags.TypeVariable),
+            isTypeFlagSet(
+              part,
+              ts.TypeFlags.TypeVariable | ts.TypeFlags.Conditional,
+            ),
         );
     }
 
@@ -392,17 +400,19 @@ export default createRule<Options, MessageId>({
         services,
         node.property,
       );
+      const propertyNames = getLiteralPropertyNames(propertyType);
+
+      if (!propertyNames) {
+        return undefined;
+      }
+
       const propertyTypes: ts.Type[] = [];
 
-      for (const keyType of tsutils.unionConstituents(propertyType)) {
-        if (!keyType.isStringLiteral() && !keyType.isNumberLiteral()) {
-          return undefined;
-        }
-
+      for (const propertyName of propertyNames) {
         const selectedType = getTypeOfPropertyOfName(
           checker,
           objectType,
-          String(keyType.value),
+          propertyName,
         );
 
         if (!selectedType) {
@@ -509,7 +519,8 @@ export default createRule<Options, MessageId>({
           ts.TypeFlags.Any |
             ts.TypeFlags.Unknown |
             ts.TypeFlags.TypeParameter |
-            ts.TypeFlags.TypeVariable,
+            ts.TypeFlags.TypeVariable |
+            ts.TypeFlags.Conditional,
         )
       ) {
         return;
@@ -604,7 +615,8 @@ export default createRule<Options, MessageId>({
             ts.TypeFlags.Any |
             ts.TypeFlags.Unknown |
             ts.TypeFlags.TypeParameter |
-            ts.TypeFlags.TypeVariable;
+            ts.TypeFlags.TypeVariable |
+            ts.TypeFlags.Conditional;
 
           // Allow loose comparison to nullish values.
           if (operator === '==' || operator === '!=') {
@@ -1020,7 +1032,7 @@ export default createRule<Options, MessageId>({
       }
     }
 
-    return {
+    return defineRuleListener({
       AssignmentExpression: checkAssignmentExpression,
       BinaryExpression(node): void {
         const { operator } = node;
@@ -1053,7 +1065,7 @@ export default createRule<Options, MessageId>({
         }
       },
       WhileStatement: checkIfLoopIsNecessaryConditional,
-    };
+    });
   },
 });
 

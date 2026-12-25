@@ -16,6 +16,7 @@ import {
   nullThrows,
   NullThrowsReasons,
   isHigherPrecedenceThanAwait,
+  defineRuleListener,
 } from '../util';
 
 type FunctionNode =
@@ -87,6 +88,7 @@ export default createRule({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: ['in-try-catch'],
 
   create(context, [option]) {
@@ -388,7 +390,7 @@ export default createRule({
       return [node];
     }
 
-    return {
+    return defineRuleListener({
       ArrowFunctionExpression: enterFunction,
       'ArrowFunctionExpression:exit': exitFunction,
       FunctionDeclaration: enterFunction,
@@ -398,9 +400,7 @@ export default createRule({
       'FunctionExpression:exit': exitFunction,
 
       // executes after less specific handler, so exitFunction is called
-      'ArrowFunctionExpression[async = true]:exit'(
-        node: TSESTree.ArrowFunctionExpression,
-      ): void {
+      'ArrowFunctionExpression[async = true]:exit'(node): void {
         if (node.body.type !== AST_NODE_TYPES.BlockStatement) {
           findPossiblyReturnedNodes(node.body).forEach(node => {
             const tsNode = services.esTreeNodeToTSNodeMap.get(node);
@@ -418,7 +418,7 @@ export default createRule({
           test(node, tsNode);
         });
       },
-    };
+    });
   },
 });
 

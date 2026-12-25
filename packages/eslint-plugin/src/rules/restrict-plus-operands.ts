@@ -10,6 +10,7 @@ import {
   getTypeName,
   isTypeAnyType,
   isTypeFlagSet,
+  defineRuleListener,
 } from '../util';
 
 export type Options = [
@@ -89,6 +90,7 @@ export default createRule<Options, MessageIds>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [
     {
       allowAny: true,
@@ -250,14 +252,15 @@ export default createRule<Options, MessageIds>({
       }
     }
 
-    return {
+    return defineRuleListener({
       "BinaryExpression[operator='+']": checkPlusOperands,
-      ...(!skipCompoundAssignments && {
-        "AssignmentExpression[operator='+=']"(node): void {
-          checkPlusOperands(node);
-        },
-      }),
-    };
+      ...(!skipCompoundAssignments &&
+        defineRuleListener({
+          "AssignmentExpression[operator='+=']"(node): void {
+            checkPlusOperands(node);
+          },
+        })),
+    });
   },
 });
 

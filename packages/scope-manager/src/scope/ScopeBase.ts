@@ -12,6 +12,7 @@ import type { Scope } from './Scope';
 import type { TSModuleScope } from './TSModuleScope';
 
 import { assert } from '../assert';
+import { DefinitionType } from '../definition';
 import { createIdGenerator } from '../ID';
 import {
   Reference,
@@ -112,9 +113,22 @@ function registerScope(scopeManager: ScopeManager, scope: Scope): void {
   }
 }
 
+function isTypeQualifiedNameVariable(variable: Variable): boolean {
+  return (
+    variable.defs.length === 0 ||
+    variable.defs.some(
+      def =>
+        def.type === DefinitionType.ImportBinding ||
+        def.type === DefinitionType.TSEnumName ||
+        def.type === DefinitionType.TSModuleName,
+    )
+  );
+}
+
 const generator = createIdGenerator();
 
-type VariableScope = FunctionScope | GlobalScope | ModuleScope | TSModuleScope;
+export type VariableScope =
+  FunctionScope | GlobalScope | ModuleScope | TSModuleScope;
 const VARIABLE_SCOPE_TYPES = new Set([
   ScopeType.classFieldInitializer,
   ScopeType.classStaticBlock,
@@ -184,7 +198,7 @@ export abstract class ScopeBase<
    * The map from variable names to variable objects.
    * @public
    */
-  public readonly set = new Map<string, Variable>();
+  public readonly set: Map<string, Variable> = new Map<string, Variable>();
   /**
    * The {@link Reference}s that are not resolved with this scope.
    * @public
@@ -231,6 +245,13 @@ export abstract class ScopeBase<
       }
 
       if (!this.isValidResolution(ref, variable)) {
+        return false;
+      }
+
+      if (
+        ref.isTypeQualifiedNameReference &&
+        !isTypeQualifiedNameVariable(variable)
+      ) {
         return false;
       }
 
@@ -406,6 +427,21 @@ export abstract class ScopeBase<
       null,
       false,
       ReferenceTypeFlag.Type,
+    );
+
+    this.references.push(ref);
+    this.leftToResolve?.push(ref);
+  }
+
+  public referenceTypeQualifiedName(node: TSESTree.Identifier): void {
+    const ref = new Reference(
+      node,
+      this as Scope,
+      ReferenceFlag.Read,
+      null,
+      null,
+      false,
+      ReferenceTypeFlag.Type | ReferenceTypeFlag.TypeQualifiedName,
     );
 
     this.references.push(ref);
