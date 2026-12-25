@@ -221,7 +221,7 @@ export type ReportSuggestionArray<MessageIds extends string> =
 
 export type ReportDescriptorMessageData = Readonly<Record<string, unknown>>;
 
-interface ReportDescriptorBase<MessageIds extends string> {
+export interface ReportDescriptorBase<MessageIds extends string> {
   /**
    * The parameters for the message string associated with `messageId`.
    */
@@ -238,7 +238,7 @@ interface ReportDescriptorBase<MessageIds extends string> {
   // we disallow this because it's much better to use messageIds for reusable errors that are easily testable
   // readonly desc?: string;
 }
-interface ReportDescriptorWithSuggestion<
+export interface ReportDescriptorWithSuggestion<
   MessageIds extends string,
 > extends ReportDescriptorBase<MessageIds> {
   /**
@@ -248,7 +248,7 @@ interface ReportDescriptorWithSuggestion<
     Readonly<ReportSuggestionArray<MessageIds>> | null | undefined;
 }
 
-interface ReportDescriptorNodeOptionalLoc {
+export interface ReportDescriptorNodeOptionalLoc {
   /**
    * An override of the location of the report
    */
@@ -259,7 +259,7 @@ interface ReportDescriptorNodeOptionalLoc {
    */
   readonly node: TSESTree.Node | TSESTree.Token;
 }
-interface ReportDescriptorLocOnly {
+export interface ReportDescriptorLocOnly {
   /**
    * An override of the location of the report
    */
@@ -514,19 +514,22 @@ export type RuleFunction<T extends TSESTree.NodeOrTokenData = never> = (
 ) => void;
 
 // `{ Identifier: TSESTree.Identifier, ... }`
-type NodesByType = {
+export type NodesByType = {
   [Node in TSESTree.Node as `${Node['type']}`]: Node;
 };
 
-type RuleListenerBaseSelectors = {
+export type RuleListenerBaseSelectors = {
   [Type in keyof NodesByType]?: RuleFunction<NodesByType[Type]>;
 };
-type RuleListenerExitSelectors = {
+export type RuleListenerExitSelectors = {
   [
     K in keyof RuleListenerBaseSelectors as `${K}:exit`
   ]: RuleListenerBaseSelectors[K];
 };
-type RuleListenerCatchAllBaseCase = Record<string, RuleFunction | undefined>;
+export type RuleListenerCatchAllBaseCase = Record<
+  string,
+  RuleFunction | undefined
+>;
 // Interface to merge into for anyone that wants to add more selectors
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface RuleListenerExtension {

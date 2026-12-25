@@ -2,13 +2,14 @@ import type { AST_NODE_TYPES } from '../../ast-node-types';
 import type { BaseNode } from '../../base/BaseNode';
 import type { Identifier } from '../../expression/Identifier/spec';
 import type { StringLiteral } from '../../expression/literal/StringLiteral/spec';
+import type { ImportAttribute } from '../../special/ImportAttribute/spec';
 import type { TSModuleBlock } from '../../special/TSModuleBlock/spec';
 import type { TSQualifiedName } from '../../type/spec';
 import type { Literal } from '../../unions/Literal';
 
 export type TSModuleDeclarationKind = 'global' | 'module' | 'namespace';
 
-interface TSModuleDeclarationBase extends BaseNode {
+export interface TSModuleDeclarationBase extends BaseNode {
   type: AST_NODE_TYPES.TSModuleDeclaration;
   /**
    * The body of the module.
@@ -76,8 +77,21 @@ export interface TSModuleDeclarationGlobal extends TSModuleDeclarationBase {
   kind: 'global';
 }
 
-interface TSModuleDeclarationModuleBase extends TSModuleDeclarationBase {
+export interface TSModuleDeclarationModuleBase extends TSModuleDeclarationBase {
   kind: 'module';
+}
+
+export interface TSModuleDeclarationModuleWithStringIdBase extends TSModuleDeclarationModuleBase {
+  /**
+   * The import attributes that an import must have to resolve to the module.
+   * This is an empty array if the declaration has no `with` clause.
+   * @example
+   * ```ts
+   * declare module '*.css' with \{ type: 'css' \} {}
+   * ```
+   */
+  attributes: ImportAttribute[];
+  id: StringLiteral;
 }
 
 /**
@@ -86,10 +100,9 @@ interface TSModuleDeclarationModuleBase extends TSModuleDeclarationBase {
  * module 'foo' {}
  * ```
  */
-export interface TSModuleDeclarationModuleWithStringIdNotDeclared extends TSModuleDeclarationModuleBase {
+export interface TSModuleDeclarationModuleWithStringIdNotDeclared extends TSModuleDeclarationModuleWithStringIdBase {
   body: TSModuleBlock;
   declare: false;
-  id: StringLiteral;
   kind: 'module';
 }
 /**
@@ -99,10 +112,9 @@ export interface TSModuleDeclarationModuleWithStringIdNotDeclared extends TSModu
  * declare module 'foo';
  * ```
  */
-export interface TSModuleDeclarationModuleWithStringIdDeclared extends TSModuleDeclarationModuleBase {
+export interface TSModuleDeclarationModuleWithStringIdDeclared extends TSModuleDeclarationModuleWithStringIdBase {
   body?: TSModuleBlock;
   declare: true;
-  id: StringLiteral;
   kind: 'module';
 }
 /**

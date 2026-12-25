@@ -1,17 +1,17 @@
-interface UnitTestsGroup {
+export interface UnitTestsGroup {
   codecovName: string;
   name: string;
   os: 'ubuntu-latest' | 'windows-latest';
   projects: string[];
 }
 
-interface ProjectServiceGroup {
+export interface ProjectServiceGroup {
   backend: 'classic' | 'tsgo' | 'tsrs';
   os: 'ubuntu-latest' | 'windows-latest';
   projects: string[];
 }
 
-interface TestMatrices {
+export interface TestMatrices {
   isPluginAffected: boolean;
   projectServiceMatrix: ProjectServiceGroup[];
   snapshotPackages: string[];

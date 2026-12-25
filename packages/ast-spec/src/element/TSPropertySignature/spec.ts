@@ -8,7 +8,7 @@ import type {
   PropertyNameNonComputed,
 } from '../../unions/PropertyName';
 
-interface TSPropertySignatureBase extends BaseNode {
+export interface TSPropertySignatureBase extends BaseNode {
   type: AST_NODE_TYPES.TSPropertySignature;
   accessibility: Accessibility | undefined;
   computed: boolean;

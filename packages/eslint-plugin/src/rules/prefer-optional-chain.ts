@@ -68,6 +68,11 @@ export default createRule<
             description:
               'Check operands that are typed as `boolean` when inspecting "loose boolean" operands.',
           },
+          checkIfStatements: {
+            type: 'boolean',
+            description:
+              'Check `if` statements that could be written as an optional chain.',
+          },
           checkNumber: {
             type: 'boolean',
             description:
@@ -99,6 +104,7 @@ export default createRule<
       checkAny: true,
       checkBigInt: true,
       checkBoolean: true,
+      checkIfStatements: false,
       checkNumber: true,
       checkString: true,
       checkUnknown: true,
@@ -111,6 +117,50 @@ export default createRule<
     const seenLogicals = new Set<TSESTree.LogicalExpression>();
 
     return defineRuleListener({
+      IfStatement(node): void {
+        if (!options.checkIfStatements || node.alternate) {
+          return;
+        }
+
+        const body =
+          node.consequent.type === AST_NODE_TYPES.BlockStatement &&
+          node.consequent.body.length === 1
+            ? node.consequent.body[0]
+            : node.consequent;
+        if (body.type !== AST_NODE_TYPES.ExpressionStatement) {
+          return;
+        }
+
+        // `if (foo) { foo.bar(); }` is equivalent to `foo && foo.bar();`
+        const { newlySeenLogicals, operands } = gatherLogicalOperands(
+          { left: node.test, operator: '&&', right: body.expression },
+          parserServices,
+          context.sourceCode,
+          options,
+        );
+        if (
+          !operands.every(operand => operand.type === OperandValidity.Valid)
+        ) {
+          return;
+        }
+
+        const foundChain = analyzeChain(
+          context,
+          parserServices,
+          options,
+          node,
+          '&&',
+          operands,
+        );
+
+        // otherwise, the test and body might still have smaller chains to report
+        if (foundChain) {
+          for (const logical of newlySeenLogicals) {
+            seenLogicals.add(logical);
+          }
+        }
+      },
+
       'LogicalExpression[operator!="??"]'(node): void {
         if (seenLogicals.has(node)) {
           return;

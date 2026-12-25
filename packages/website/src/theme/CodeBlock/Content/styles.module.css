@@ -1,0 +1,122 @@
+/* Change: adds styles for lint diagnostics over the highlighted code. */
+
+.codeBlock {
+  --ifm-pre-background: var(--prism-background-color);
+
+  margin: 0;
+  padding: 0;
+}
+
+.codeBlockLines {
+  float: left;
+  min-width: 100%;
+  padding: var(--ifm-pre-padding);
+  font: inherit;
+}
+
+@media print {
+  .codeBlockLines {
+    white-space: pre-wrap;
+  }
+}
+
+.codeBlockLinesWithNumbering {
+  display: table;
+  padding: var(--ifm-pre-padding) 0;
+}
+
+.diagnosticLineWithNumbers {
+  display: table-row;
+  counter-increment: line-count;
+}
+
+.diagnosticLineNumber {
+  display: table-cell;
+  position: sticky;
+  left: 0;
+  width: 1%;
+  padding: 0 var(--ifm-pre-padding);
+  background: var(--ifm-pre-background);
+  text-align: right;
+  overflow-wrap: normal;
+}
+
+.diagnosticLineNumber::before {
+  content: counter(line-count);
+  opacity: 0.4;
+}
+
+:global(.theme-code-block-highlighted-line) .diagnosticLineNumber::before {
+  opacity: 0.8;
+}
+
+.diagnosticLineContent {
+  display: table-cell;
+  padding-right: var(--ifm-pre-padding);
+}
+
+.diagnostic {
+  --diagnostic-color: #c62828;
+  --diagnostic-squiggle: url('./diagnosticSquiggleLight.svg');
+
+  background-image: var(--diagnostic-squiggle);
+  background-position: left bottom;
+  background-repeat: repeat-x;
+  background-size: 6px 3px;
+  padding-bottom: 3px;
+  box-decoration-break: clone;
+}
+
+.diagnostic:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--diagnostic-color);
+  outline-offset: 2px;
+}
+
+.diagnosticPopoverPositioner {
+  z-index: calc(var(--ifm-z-index-fixed) + 1);
+}
+
+.diagnosticPopover {
+  width: max-content;
+  max-width: min(20rem, calc(100vw - 24px));
+  padding: 0.5rem 0.65rem;
+  border: 1px solid #ef9a9a;
+  border-radius: var(--ifm-global-radius);
+  background-color: #fff5f5;
+  box-shadow: var(--ifm-global-shadow-md);
+  color: #731515;
+  font-family: var(--ifm-font-family-base);
+  font-size: 0.8rem;
+  line-height: 1.35;
+  white-space: normal;
+}
+
+.diagnosticPopoverItem + .diagnosticPopoverItem {
+  margin-top: 0.25rem;
+}
+
+:global(html[data-theme='dark']) .diagnostic {
+  --diagnostic-color: #ff8a80;
+  --diagnostic-squiggle: url('./diagnosticSquiggleDark.svg');
+}
+
+/*
+ * Chromium does not paint the squiggle background images in forced colors mode
+ * (e.g. Windows contrast themes), so fall back to a native wavy underline
+ * in the system text color.
+ */
+@media (forced-colors: active) {
+  .diagnostic {
+    background-image: none;
+    text-decoration: underline wavy CanvasText;
+    text-decoration-skip-ink: none;
+    text-underline-offset: 3px;
+  }
+}
+
+:global(html[data-theme='dark']) .diagnosticPopover {
+  border-color: #a63d3d;
+  background: #351a1a;
+  color: #ffd7d4;
+}
