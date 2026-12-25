@@ -20,13 +20,13 @@ import {
   defineRuleListener,
 } from '../util';
 
-type Options = [
+export type Options = [
   {
     allow?: TypeOrValueSpecifier[];
   },
 ];
 
-type MessageIds =
+export type MessageIds =
   | 'addAwait'
   | 'noArraySpreadInObject'
   | 'noClassDeclarationSpreadInObject'

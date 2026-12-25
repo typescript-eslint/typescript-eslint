@@ -7,13 +7,13 @@ import * as ts from 'typescript';
 import * as util from '../util';
 import { defineRuleListener } from '../util';
 
-type Options = [
+export type Options = [
   {
     allowReturnAny?: boolean;
   },
 ];
 
-type MessageId =
+export type MessageId =
   | `asyncFunc`
   | `nonVoidFunc`
   | `nonVoidReturn`
