@@ -1021,6 +1021,54 @@ foo.tasks;
         },
       ],
     },
+    {
+      code: `
+interface Runner {
+  run(): Promise<void>;
+}
+declare const runner: Runner | undefined;
+runner?.run();
+      `,
+      options: [
+        {
+          allowForKnownSafeCalls: [
+            { from: 'file', name: 'Runner', properties: ['run'] },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+interface Runner {
+  run?: () => Promise<void>;
+}
+declare const runner: Runner;
+runner.run!();
+      `,
+      options: [
+        {
+          allowForKnownSafeCalls: [
+            { from: 'file', name: 'Runner', properties: ['run'] },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+interface Task {
+  done: Promise<void>;
+}
+declare const task: Task | undefined;
+task?.done;
+      `,
+      options: [
+        {
+          allowForKnownSafePromises: [
+            { from: 'file', name: 'Task', properties: ['done'] },
+          ],
+        },
+      ],
+    },
   ],
 
   invalid: [

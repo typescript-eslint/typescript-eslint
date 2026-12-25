@@ -253,28 +253,10 @@ function isTypeReadonlyObject(
 
   const properties = type.getProperties();
   if (properties.length) {
-    const allowedProperties = options.allow?.some(
-      specifier =>
-        typeof specifier !== 'string' && specifier.properties != null,
-    )
-      ? new Set(
-          options.allow.flatMap(specifier =>
-            typeof specifier !== 'string' && specifier.properties != null
-              ? specifier.properties
-              : [],
-          ),
-        )
-      : undefined;
-
-    const propertiesToCheck = allowedProperties
-      ? properties.filter(
-          property =>
-            !(
-              allowedProperties.has(property.getName()) &&
-              isAllowedType(type, options.allow, program, property.getName())
-            ),
-        )
-      : properties;
+    const propertiesToCheck = properties.filter(
+      property =>
+        !isAllowedType(type, options.allow, program, property.getName()),
+    );
 
     // ensure the properties are marked as readonly
     for (const property of propertiesToCheck) {
@@ -356,13 +338,8 @@ function isAllowedType(
   allow: TypeOrValueSpecifier[] | undefined,
   program: ts.Program,
   propertyName?: string,
-  seen?: Set<ts.Type>,
 ): boolean {
   if (!allow?.length) {
-    return false;
-  }
-
-  if (seen?.has(type)) {
     return false;
   }
 
@@ -390,45 +367,7 @@ function isAllowedType(
     }
   }
 
-  if (typeMatchesSomeSpecifier(type, allow, program, propertyName)) {
-    return true;
-  }
-
-  if (propertyName == null) {
-    return false;
-  }
-
-  const nextSeen = seen ?? new Set<ts.Type>();
-  nextSeen.add(type);
-
-  if (tsutils.isIntersectionType(type)) {
-    return tsutils
-      .intersectionConstituents(type)
-      .some(
-        part =>
-          part.getProperty(propertyName) != null &&
-          isAllowedType(part, allow, program, propertyName, nextSeen),
-      );
-  }
-
-  if (!tsutils.isObjectType(type)) {
-    return false;
-  }
-
-  const target = tsutils.isTypeReference(type) ? type.target : type;
-  if (
-    !tsutils.isObjectFlagSet(
-      target,
-      ts.ObjectFlags.Interface | ts.ObjectFlags.Class,
-    )
-  ) {
-    return false;
-  }
-
-  return program
-    .getTypeChecker()
-    .getBaseTypes(target as ts.InterfaceType)
-    .some(base => isAllowedType(base, allow, program, propertyName, nextSeen));
+  return typeMatchesSomeSpecifier(type, allow, program, propertyName);
 }
 
 // a helper function to ensure the seenTypes map is always passed down, except by the external caller

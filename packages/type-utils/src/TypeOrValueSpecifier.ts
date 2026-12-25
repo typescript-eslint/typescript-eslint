@@ -1,9 +1,9 @@
 import type { TSESTree } from '@typescript-eslint/types';
 import type { JSONSchema4 } from '@typescript-eslint/utils/json-schema';
-import type * as ts from 'typescript';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 import * as tsutils from 'ts-api-utils';
+import * as ts from 'typescript';
 
 import { specifierNameMatches } from './typeOrValueSpecifiers/specifierNameMatches';
 import { specifierPropertyMatches } from './typeOrValueSpecifiers/specifierPropertyMatches';
@@ -194,20 +194,25 @@ export const typeOrValueSpecifiersSchema = {
   type: 'array',
 } as const satisfies JSONSchema4;
 
-export function typeMatchesSpecifier(
+function typeMatchesSpecifierHelper(
   type: ts.Type,
   specifier: TypeOrValueSpecifier,
   program: ts.Program,
-  propertyName?: string,
+  propertyName: string | undefined,
+  seen?: Set<ts.Type>,
 ): boolean {
-  if (!specifierPropertyMatches(specifier, propertyName)) {
+  if (tsutils.isUnionType(type)) {
+    return type.types.every(t =>
+      typeMatchesSpecifierHelper(t, specifier, program, propertyName),
+    );
+  }
+
+  if (propertyName != null && type.getProperty(propertyName) == null) {
     return false;
   }
 
-  if (tsutils.isUnionType(type)) {
-    return type.types.every(t =>
-      typeMatchesSpecifier(t, specifier, program, propertyName),
-    );
+  if (seen?.has(type)) {
+    return false;
   }
 
   const wholeTypeMatches = ((): boolean => {
@@ -235,16 +240,60 @@ export function typeMatchesSpecifier(
     tsutils.isIntersectionType(type) &&
     tsutils
       .intersectionConstituents(type)
-      .some(
-        part =>
-          (propertyName == null || part.getProperty(propertyName) != null) &&
-          typeMatchesSpecifier(part, specifier, program, propertyName),
+      .some(part =>
+        typeMatchesSpecifierHelper(
+          part,
+          specifier,
+          program,
+          propertyName,
+          seen,
+        ),
       )
   ) {
     return true;
   }
 
+  if (propertyName != null && tsutils.isObjectType(type)) {
+    const target = tsutils.isTypeReference(type) ? type.target : type;
+    if (
+      tsutils.isObjectFlagSet(
+        target,
+        ts.ObjectFlags.Interface | ts.ObjectFlags.Class,
+      )
+    ) {
+      const baseTypes = program
+        .getTypeChecker()
+        .getBaseTypes(target as ts.InterfaceType);
+      if (baseTypes.length > 0) {
+        const nextSeen = seen ?? new Set<ts.Type>();
+        nextSeen.add(type);
+        return baseTypes.some(base =>
+          typeMatchesSpecifierHelper(
+            base,
+            specifier,
+            program,
+            propertyName,
+            nextSeen,
+          ),
+        );
+      }
+    }
+  }
+
   return false;
+}
+
+export function typeMatchesSpecifier(
+  type: ts.Type,
+  specifier: TypeOrValueSpecifier,
+  program: ts.Program,
+  propertyName?: string,
+): boolean {
+  if (!specifierPropertyMatches(specifier, propertyName)) {
+    return false;
+  }
+
+  return typeMatchesSpecifierHelper(type, specifier, program, propertyName);
 }
 
 export const typeMatchesSomeSpecifier = (

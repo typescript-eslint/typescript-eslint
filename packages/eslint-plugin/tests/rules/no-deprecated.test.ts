@@ -909,6 +909,89 @@ const { old } = x;
         { allow: [{ from: 'file', name: 'Foo', properties: ['old'] }] },
       ],
     },
+    {
+      code: `
+enum E {
+  /** @deprecated */
+  Old,
+}
+type T = E.Old;
+
+const NS = {
+  /** @deprecated */
+  Old: () => null,
+};
+<NS.Old />;
+const { Old } = NS;
+      `,
+      options: [
+        {
+          allow: [{ from: 'file', name: ['E', 'NS'], properties: ['Old'] }],
+        },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  /** @deprecated */
+  old: string;
+}
+function f({ old }: Foo) {
+  return old;
+}
+const { old }: Foo = { old: 'a' };
+      `,
+      options: [
+        { allow: [{ from: 'file', name: 'Foo', properties: ['old'] }] },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  /** @deprecated */
+  run(): void;
+}
+interface Bar {
+  run(): void;
+}
+declare const x: Foo | Bar;
+x.run();
+      `,
+      options: [
+        { allow: [{ from: 'file', name: 'Foo', properties: ['run'] }] },
+      ],
+    },
+    {
+      code: `
+interface Props {
+  /** @deprecated */
+  old?: string;
+}
+declare function Foo(props: Props): any;
+const foo = <Foo old="a" />;
+      `,
+      options: [
+        { allow: [{ from: 'file', name: 'Props', properties: ['old'] }] },
+      ],
+    },
+    {
+      code: `
+import { ScriptTarget as ST } from 'typescript';
+type T = ST.ES3;
+      `,
+      options: [
+        {
+          allow: [
+            {
+              from: 'package',
+              name: 'ScriptTarget',
+              package: 'typescript',
+              properties: ['ES3'],
+            },
+          ],
+        },
+      ],
+    },
   ],
   invalid: [
     {
@@ -5198,6 +5281,144 @@ foo.old;
             { from: 'file', name: 'Other', properties: ['x'] },
           ],
         },
+      ],
+    },
+    {
+      code: `
+interface Base {
+  id: string;
+}
+interface Sub extends Base {
+  /** @deprecated */
+  items: string[];
+}
+declare const sub: Sub;
+sub.items;
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { name: 'items' },
+          endColumn: 10,
+          endLine: 10,
+          line: 10,
+          messageId: 'deprecated',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'Base', properties: ['items'] }] },
+      ],
+    },
+    {
+      code: `
+/** @deprecated */
+declare const old: number;
+void old;
+      `,
+      errors: [
+        {
+          column: 6,
+          data: { name: 'old' },
+          endColumn: 9,
+          endLine: 4,
+          line: 4,
+          messageId: 'deprecated',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'Foo', properties: ['old'] }] },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  a: number;
+  old: string;
+}
+/** @deprecated */
+declare const old: Foo;
+old.a;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { name: 'old' },
+          endColumn: 4,
+          endLine: 8,
+          line: 8,
+          messageId: 'deprecated',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'Foo', properties: ['old'] }] },
+      ],
+    },
+    {
+      code: `
+/** @deprecated */
+declare const old: number;
+const obj = { a: old };
+      `,
+      errors: [
+        {
+          column: 18,
+          data: { name: 'old' },
+          endColumn: 21,
+          endLine: 4,
+          line: 4,
+          messageId: 'deprecated',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'Foo', properties: ['old'] }] },
+      ],
+    },
+    {
+      code: `
+/** @deprecated */
+declare namespace Foo {
+  export type T = number;
+}
+type X = Foo.T;
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { name: 'Foo' },
+          endColumn: 13,
+          endLine: 6,
+          line: 6,
+          messageId: 'deprecated',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'Foo', properties: ['Foo'] }] },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  old: string;
+}
+interface Bar {
+  /** @deprecated */
+  old: string;
+}
+declare const foo: Foo;
+const { old }: Bar = foo;
+      `,
+      errors: [
+        {
+          column: 9,
+          data: { name: 'old' },
+          endColumn: 12,
+          endLine: 10,
+          line: 10,
+          messageId: 'deprecated',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'Foo', properties: ['old'] }] },
       ],
     },
   ],

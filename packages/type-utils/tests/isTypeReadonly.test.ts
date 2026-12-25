@@ -525,6 +525,9 @@ describe(isTypeReadonly, () => {
           [
             'type Test = Foo & { mutableProp: string }; interface Foo { readonly ok: number };',
           ],
+          [
+            'type Test = Sub; interface Foo { readonly ok: number }; interface Sub extends Foo { mutableProp: string };',
+          ],
         ] as const)(
           'still checks non-allowlisted properties on the same type: %s',
           ([code], { expect }) => {

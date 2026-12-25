@@ -7,32 +7,19 @@ import type { RuleContext } from '@typescript-eslint/utils/ts-eslint';
 
 import {
   getConstrainedTypeAtLocation,
+  isTypeFlagSet,
   typeMatchesSomeSpecifier,
   valueMatchesSomeSpecifier,
 } from '@typescript-eslint/type-utils';
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
-import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
-import { matchesTypeOrBaseType } from './baseTypeUtils';
 import { getStaticMemberAccessValue } from './misc';
-import { skipChainExpression } from './skipChainExpression';
-
-export function hasPropertySpecifiers(
-  specifiers: TypeOrValueSpecifier[] | undefined,
-): specifiers is TypeOrValueSpecifier[] {
-  return Boolean(
-    specifiers?.some(
-      specifier =>
-        typeof specifier !== 'string' && specifier.properties != null,
-    ),
-  );
-}
 
 export function hasMatchingPropertySpecifier(
   specifiers: TypeOrValueSpecifier[] | undefined,
   propertyName: string,
-): boolean {
+): specifiers is TypeOrValueSpecifier[] {
   return Boolean(
     specifiers?.some(
       specifier =>
@@ -42,12 +29,15 @@ export function hasMatchingPropertySpecifier(
   );
 }
 
-function isNullableType(type: ts.Type): boolean {
-  return tsutils
-    .unionConstituents(type)
-    .some(part =>
-      tsutils.isTypeFlagSet(part, ts.TypeFlags.Null | ts.TypeFlags.Undefined),
-    );
+function unwrapExpression(node: TSESTree.Node): TSESTree.Node {
+  let current = node;
+  while (
+    current.type === AST_NODE_TYPES.ChainExpression ||
+    current.type === AST_NODE_TYPES.TSNonNullExpression
+  ) {
+    current = current.expression;
+  }
+  return current;
 }
 
 function getMemberExpressionPropertyName(
@@ -72,7 +62,7 @@ function getMemberExpressionPropertyName(
 
 export function matchesSpecifierOrBaseType(
   services: ParserServicesWithTypeInformation,
-  specifiers: TypeOrValueSpecifier[],
+  specifiers: TypeOrValueSpecifier[] | undefined,
   propertyName: string,
   type: ts.Type,
 ): boolean {
@@ -90,37 +80,11 @@ export function matchesSpecifierOrBaseType(
     );
   }
 
-  if (resolvedType.isIntersection()) {
-    return (
-      typeMatchesSomeSpecifier(
-        resolvedType,
-        specifiers,
-        services.program,
-        propertyName,
-      ) ||
-      resolvedType.types.some(
-        constituent =>
-          constituent.getProperty(propertyName) != null &&
-          matchesSpecifierOrBaseType(
-            services,
-            specifiers,
-            propertyName,
-            constituent,
-          ),
-      )
-    );
-  }
-
-  return matchesTypeOrBaseType(
-    services,
-    baseOrSelf =>
-      typeMatchesSomeSpecifier(
-        baseOrSelf,
-        specifiers,
-        services.program,
-        propertyName,
-      ),
+  return typeMatchesSomeSpecifier(
     resolvedType,
+    specifiers,
+    services.program,
+    propertyName,
   );
 }
 
@@ -132,18 +96,21 @@ export function objectMatchesSomePropertySpecifier(
   providedObjectType?: ts.Type,
   allowNullable = false,
 ): boolean {
-  if (!specifiers || !hasMatchingPropertySpecifier(specifiers, propertyName)) {
+  if (!hasMatchingPropertySpecifier(specifiers, propertyName)) {
     return false;
   }
 
   const checker = services.program.getTypeChecker();
-  const unwrappedObject = skipChainExpression(objectNode);
+  const unwrappedObject = unwrapExpression(objectNode);
   const rawType =
     providedObjectType != null
       ? (checker.getBaseConstraintOfType(providedObjectType) ??
         providedObjectType)
-      : getConstrainedTypeAtLocation(services, unwrappedObject);
-  const isNullable = isNullableType(rawType);
+      : getConstrainedTypeAtLocation(services, objectNode);
+  const isNullable = isTypeFlagSet(
+    rawType,
+    ts.TypeFlags.Null | ts.TypeFlags.Undefined,
+  );
   if (!allowNullable && isNullable) {
     return false;
   }
@@ -176,11 +143,7 @@ export function memberExpressionMatchesSomeSpecifier(
     allowNullable?: boolean | undefined;
   },
 ): boolean {
-  if (!hasPropertySpecifiers(specifiers)) {
-    return false;
-  }
-
-  const unwrapped = skipChainExpression(node);
+  const unwrapped = unwrapExpression(node);
   if (unwrapped.type !== AST_NODE_TYPES.MemberExpression) {
     return false;
   }
@@ -190,26 +153,29 @@ export function memberExpressionMatchesSomeSpecifier(
     context,
     services,
   );
+  if (propertyName == null) {
+    return false;
+  }
+
   if (
-    propertyName == null ||
-    !hasMatchingPropertySpecifier(specifiers, propertyName)
+    !objectMatchesSomePropertySpecifier(
+      unwrapped.object,
+      propertyName,
+      specifiers,
+      services,
+      undefined,
+      options?.allowNullable,
+    )
   ) {
     return false;
   }
 
   if (!options?.allowNullable) {
     const valueType = getConstrainedTypeAtLocation(services, node);
-    if (isNullableType(valueType)) {
+    if (isTypeFlagSet(valueType, ts.TypeFlags.Null | ts.TypeFlags.Undefined)) {
       return false;
     }
   }
 
-  return objectMatchesSomePropertySpecifier(
-    unwrapped.object,
-    propertyName,
-    specifiers,
-    services,
-    undefined,
-    options?.allowNullable,
-  );
+  return true;
 }

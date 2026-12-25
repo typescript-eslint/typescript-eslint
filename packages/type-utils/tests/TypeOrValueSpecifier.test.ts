@@ -951,6 +951,16 @@ describe('TypeOrValueSpecifier', () => {
         },
         'kind',
       ],
+      [
+        'interface Base { prop: string }; interface Sub extends Base { extra: number }; type Test = Sub;',
+        { from: 'file', name: 'Base', properties: ['prop'] },
+        'prop',
+      ],
+      [
+        'interface Base<T> { prop: T }; interface Sub<T> extends Base<T> {}; type Test = Sub<string>;',
+        { from: 'file', name: 'Base', properties: ['prop'] },
+        'prop',
+      ],
     ] as const satisfies [string, TypeOrValueSpecifier, string][])(
       'matches a matching property specifier: %s\n\t%s (%s)',
       ([code, typeOrValueSpecifier, propertyName], { expect }) => {
@@ -973,6 +983,16 @@ describe('TypeOrValueSpecifier', () => {
       [
         'interface Foo {prop: string}; type Test = Foo;',
         { from: 'file', name: 'Foo' },
+        'prop',
+      ],
+      [
+        'interface Base { id: string }; interface Sub extends Base { items: string[] }; type Test = Sub;',
+        { from: 'file', name: 'Base', properties: ['items'] },
+        'items',
+      ],
+      [
+        'interface Base { prop: string }; interface Left extends Base {}; interface Right extends Base {}; interface Sub extends Left, Right {}; type Test = Sub;',
+        { from: 'file', name: 'Other', properties: ['prop'] },
         'prop',
       ],
     ] as const satisfies [string, TypeOrValueSpecifier, string | undefined][])(

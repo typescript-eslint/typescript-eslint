@@ -289,6 +289,30 @@ throw ctx.error;
         },
       ],
     },
+    {
+      code: `
+interface Ctx {
+  error?: string;
+}
+declare const ctx: Ctx;
+throw ctx.error!;
+      `,
+      options: [
+        { allow: [{ from: 'file', name: 'Ctx', properties: ['error'] }] },
+      ],
+    },
+    {
+      code: `
+interface Ctx {
+  error: string;
+}
+declare const ctx: Ctx | undefined;
+throw ctx!.error;
+      `,
+      options: [
+        { allow: [{ from: 'file', name: 'Ctx', properties: ['error'] }] },
+      ],
+    },
   ],
   invalid: [
     {
@@ -1097,6 +1121,29 @@ throw errors.bad;
       ],
       options: [
         { allow: [{ from: 'file', name: 'Errors', properties: ['bad'] }] },
+      ],
+    },
+    {
+      code: `
+class Ctx {
+  error = 'a';
+  #error = 'a';
+  run() {
+    throw this.#error;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 22,
+          endLine: 6,
+          line: 6,
+          messageId: 'object',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'Ctx', properties: ['error'] }] },
       ],
     },
   ],

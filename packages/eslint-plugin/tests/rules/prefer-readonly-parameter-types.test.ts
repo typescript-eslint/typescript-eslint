@@ -1727,6 +1727,31 @@ function foo(arg: Foo) {}
         },
       ],
     },
+    {
+      code: `
+interface Base {
+  readonly id: string;
+}
+interface Sub extends Base {
+  items: string[];
+}
+function f(arg: Sub) {}
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 20,
+          endLine: 8,
+          line: 8,
+          messageId: 'shouldBeReadonly',
+        },
+      ],
+      options: [
+        {
+          allow: [{ from: 'file', name: 'Base', properties: ['items'] }],
+        },
+      ],
+    },
   ],
 });
 
