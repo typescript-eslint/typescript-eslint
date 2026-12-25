@@ -60,3 +60,18 @@ const x: Set<Set<Set<string>>> = new Set<Set<Set<string>>>();
 const x: unknown = y as any;
 const x: unknown[] = y as any[];
 const x: Set<unknown> = y as Set<any>;
+
+Incorrect
+Options: { "checkNested": true }
+
+declare const withAnyValue: { value: any };
+
+const x: { value: string } = withAnyValue;
+      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ Unsafe assignment of type `{ value: any; }` to a variable of type `{ value: string; }`. The `any` comes from `value`.
+
+Correct
+Options: { "checkNested": true }
+
+declare const withAnyValue: { value: any };
+
+const x: { value: unknown } = withAnyValue;

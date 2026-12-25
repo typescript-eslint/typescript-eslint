@@ -8,6 +8,35 @@ ruleTester.run('no-unsafe-argument', rule, {
     requireData: true,
   },
   valid: [
+    // nested `any` is only checked with `checkNested`
+    `
+declare function foo(arg: { a: number }): void;
+declare const x: { a: any };
+foo(x);
+    `,
+    {
+      code: `
+declare function foo(arg: { a: unknown }): void;
+declare const x: { a: any };
+foo(x);
+      `,
+      options: [{ checkNested: true }],
+    },
+    // reported by no-unsafe-assignment instead
+    {
+      code: `
+declare function foo(arg: { a: number }[]): void;
+foo([{ a: 1 as any }]);
+      `,
+      options: [{ checkNested: true }],
+    },
+    {
+      code: `
+declare function foo(arg: ReadonlyMap<string, number>): void;
+foo(new Map());
+      `,
+      options: [{ checkNested: true }],
+    },
     // unknown function should be ignored
     `
 doesNotExist(1 as any);
@@ -558,6 +587,112 @@ foo(...args);
           messageId: 'unsafeTupleSpread',
         },
       ],
+    },
+    {
+      code: `
+declare function foo(arg: { a: number }): void;
+declare const x: { a: any };
+foo(x);
+      `,
+      errors: [
+        {
+          column: 5,
+          data: {
+            path: 'a',
+            receiver: '`{ a: number; }`',
+            sender: '`{ a: any; }`',
+          },
+          endColumn: 6,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeNestedArgument',
+        },
+      ],
+      options: [{ checkNested: true }],
+    },
+    {
+      code: `
+declare function foo(arg: { a: number }): void;
+declare const x: { a: any };
+foo({ ...x });
+      `,
+      errors: [
+        {
+          column: 5,
+          data: {
+            path: 'a',
+            receiver: '`{ a: number; }`',
+            sender: '`{ a: any; }`',
+          },
+          endColumn: 13,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeNestedArgument',
+        },
+      ],
+      options: [{ checkNested: true }],
+    },
+    {
+      code: `
+declare function foo(arg: { a: number }[]): void;
+declare const x: { a: any }[];
+foo(x);
+      `,
+      errors: [
+        {
+          column: 5,
+          data: {
+            path: '[number].a',
+            receiver: '`{ a: number; }[]`',
+            sender: '`{ a: any; }[]`',
+          },
+          endColumn: 6,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeNestedArgument',
+        },
+      ],
+      options: [{ checkNested: true }],
+    },
+    {
+      code: `
+declare function foo(arg: { a: number }): void;
+declare const x: [{ a: any }];
+foo(...x);
+      `,
+      errors: [
+        {
+          column: 5,
+          data: {
+            receiver: '`{ a: number; }`',
+            sender: 'of type `{ a: any; }`',
+          },
+          endColumn: 9,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeTupleSpread',
+        },
+      ],
+      options: [{ checkNested: true }],
+    },
+    {
+      code: `
+declare function foo(arg: { a: number }): void;
+function bar<T extends { a: any }>(x: T) {
+  foo(x);
+}
+      `,
+      errors: [
+        {
+          column: 7,
+          data: { path: 'a', receiver: '`{ a: number; }`', sender: '`T`' },
+          endColumn: 8,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeNestedArgument',
+        },
+      ],
+      options: [{ checkNested: true }],
     },
   ],
 });
