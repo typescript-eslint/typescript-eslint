@@ -75,7 +75,7 @@ export default createRule<Options, MessageIds>({
             case AST_NODE_TYPES.AccessorProperty:
               return [node, node.value];
             case AST_NODE_TYPES.AssignmentPattern:
-              return [node.left, node.right];
+              return [node.left as TSESTree.BindingName, node.right];
             default:
               throw new Error(
                 // eslint-disable-next-line @typescript-eslint/no-unsafe-never -- Reports a node type that the types don't account for

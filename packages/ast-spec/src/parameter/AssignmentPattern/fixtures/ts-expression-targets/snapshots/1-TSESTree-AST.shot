@@ -1,0 +1,674 @@
+Program {
+  type: "Program",
+  body: [
+    ExpressionStatement {
+      type: "ExpressionStatement",
+      expression: AssignmentExpression {
+        type: "AssignmentExpression",
+        left: ArrayPattern {
+          type: "ArrayPattern",
+          decorators: [],
+          elements: [
+            AssignmentPattern {
+              type: "AssignmentPattern",
+              decorators: [],
+              left: TSAsExpression {
+                type: "TSAsExpression",
+                expression: Identifier {
+                  type: "Identifier",
+                  decorators: [],
+                  name: "a",
+                  optional: false,
+
+                  range: [2, 3],
+                  loc: {
+                    start: { column: 2, line: 1 },
+                    end: { column: 3, line: 1 },
+                  },
+                },
+                typeAnnotation: TSTypeReference {
+                  type: "TSTypeReference",
+                  typeName: Identifier {
+                    type: "Identifier",
+                    decorators: [],
+                    name: "T",
+                    optional: false,
+
+                    range: [7, 8],
+                    loc: {
+                      start: { column: 7, line: 1 },
+                      end: { column: 8, line: 1 },
+                    },
+                  },
+
+                  range: [7, 8],
+                  loc: {
+                    start: { column: 7, line: 1 },
+                    end: { column: 8, line: 1 },
+                  },
+                },
+
+                range: [2, 8],
+                loc: {
+                  start: { column: 2, line: 1 },
+                  end: { column: 8, line: 1 },
+                },
+              },
+              optional: false,
+              right: Literal {
+                type: "Literal",
+                raw: "1",
+                value: 1,
+
+                range: [12, 13],
+                loc: {
+                  start: { column: 12, line: 1 },
+                  end: { column: 13, line: 1 },
+                },
+              },
+
+              range: [1, 13],
+              loc: {
+                start: { column: 1, line: 1 },
+                end: { column: 13, line: 1 },
+              },
+            },
+            AssignmentPattern {
+              type: "AssignmentPattern",
+              decorators: [],
+              left: TSNonNullExpression {
+                type: "TSNonNullExpression",
+                expression: Identifier {
+                  type: "Identifier",
+                  decorators: [],
+                  name: "b",
+                  optional: false,
+
+                  range: [15, 16],
+                  loc: {
+                    start: { column: 15, line: 1 },
+                    end: { column: 16, line: 1 },
+                  },
+                },
+
+                range: [15, 17],
+                loc: {
+                  start: { column: 15, line: 1 },
+                  end: { column: 17, line: 1 },
+                },
+              },
+              optional: false,
+              right: Literal {
+                type: "Literal",
+                raw: "2",
+                value: 2,
+
+                range: [20, 21],
+                loc: {
+                  start: { column: 20, line: 1 },
+                  end: { column: 21, line: 1 },
+                },
+              },
+
+              range: [15, 21],
+              loc: {
+                start: { column: 15, line: 1 },
+                end: { column: 21, line: 1 },
+              },
+            },
+            AssignmentPattern {
+              type: "AssignmentPattern",
+              decorators: [],
+              left: TSSatisfiesExpression {
+                type: "TSSatisfiesExpression",
+                expression: Identifier {
+                  type: "Identifier",
+                  decorators: [],
+                  name: "c",
+                  optional: false,
+
+                  range: [24, 25],
+                  loc: {
+                    start: { column: 24, line: 1 },
+                    end: { column: 25, line: 1 },
+                  },
+                },
+                typeAnnotation: TSTypeReference {
+                  type: "TSTypeReference",
+                  typeName: Identifier {
+                    type: "Identifier",
+                    decorators: [],
+                    name: "T",
+                    optional: false,
+
+                    range: [36, 37],
+                    loc: {
+                      start: { column: 36, line: 1 },
+                      end: { column: 37, line: 1 },
+                    },
+                  },
+
+                  range: [36, 37],
+                  loc: {
+                    start: { column: 36, line: 1 },
+                    end: { column: 37, line: 1 },
+                  },
+                },
+
+                range: [24, 37],
+                loc: {
+                  start: { column: 24, line: 1 },
+                  end: { column: 37, line: 1 },
+                },
+              },
+              optional: false,
+              right: Literal {
+                type: "Literal",
+                raw: "3",
+                value: 3,
+
+                range: [41, 42],
+                loc: {
+                  start: { column: 41, line: 1 },
+                  end: { column: 42, line: 1 },
+                },
+              },
+
+              range: [23, 42],
+              loc: {
+                start: { column: 23, line: 1 },
+                end: { column: 42, line: 1 },
+              },
+            },
+            AssignmentPattern {
+              type: "AssignmentPattern",
+              decorators: [],
+              left: TSTypeAssertion {
+                type: "TSTypeAssertion",
+                expression: Identifier {
+                  type: "Identifier",
+                  decorators: [],
+                  name: "d",
+                  optional: false,
+
+                  range: [48, 49],
+                  loc: {
+                    start: { column: 48, line: 1 },
+                    end: { column: 49, line: 1 },
+                  },
+                },
+                typeAnnotation: TSTypeReference {
+                  type: "TSTypeReference",
+                  typeName: Identifier {
+                    type: "Identifier",
+                    decorators: [],
+                    name: "T",
+                    optional: false,
+
+                    range: [46, 47],
+                    loc: {
+                      start: { column: 46, line: 1 },
+                      end: { column: 47, line: 1 },
+                    },
+                  },
+
+                  range: [46, 47],
+                  loc: {
+                    start: { column: 46, line: 1 },
+                    end: { column: 47, line: 1 },
+                  },
+                },
+
+                range: [45, 49],
+                loc: {
+                  start: { column: 45, line: 1 },
+                  end: { column: 49, line: 1 },
+                },
+              },
+              optional: false,
+              right: Literal {
+                type: "Literal",
+                raw: "4",
+                value: 4,
+
+                range: [53, 54],
+                loc: {
+                  start: { column: 53, line: 1 },
+                  end: { column: 54, line: 1 },
+                },
+              },
+
+              range: [44, 54],
+              loc: {
+                start: { column: 44, line: 1 },
+                end: { column: 54, line: 1 },
+              },
+            },
+          ],
+          optional: false,
+
+          range: [0, 55],
+          loc: {
+            start: { column: 0, line: 1 },
+            end: { column: 55, line: 1 },
+          },
+        },
+        operator: "=",
+        right: Identifier {
+          type: "Identifier",
+          decorators: [],
+          name: "x",
+          optional: false,
+
+          range: [58, 59],
+          loc: {
+            start: { column: 58, line: 1 },
+            end: { column: 59, line: 1 },
+          },
+        },
+
+        range: [0, 59],
+        loc: {
+          start: { column: 0, line: 1 },
+          end: { column: 59, line: 1 },
+        },
+      },
+
+      range: [0, 60],
+      loc: {
+        start: { column: 0, line: 1 },
+        end: { column: 60, line: 1 },
+      },
+    },
+    ExpressionStatement {
+      type: "ExpressionStatement",
+      expression: AssignmentExpression {
+        type: "AssignmentExpression",
+        left: ObjectPattern {
+          type: "ObjectPattern",
+          decorators: [],
+          optional: false,
+          properties: [
+            Property {
+              type: "Property",
+              computed: false,
+              key: Identifier {
+                type: "Identifier",
+                decorators: [],
+                name: "a",
+                optional: false,
+
+                range: [64, 65],
+                loc: {
+                  start: { column: 3, line: 2 },
+                  end: { column: 4, line: 2 },
+                },
+              },
+              kind: "init",
+              method: false,
+              optional: false,
+              shorthand: false,
+              value: AssignmentPattern {
+                type: "AssignmentPattern",
+                decorators: [],
+                left: TSAsExpression {
+                  type: "TSAsExpression",
+                  expression: Identifier {
+                    type: "Identifier",
+                    decorators: [],
+                    name: "b",
+                    optional: false,
+
+                    range: [68, 69],
+                    loc: {
+                      start: { column: 7, line: 2 },
+                      end: { column: 8, line: 2 },
+                    },
+                  },
+                  typeAnnotation: TSTypeReference {
+                    type: "TSTypeReference",
+                    typeName: Identifier {
+                      type: "Identifier",
+                      decorators: [],
+                      name: "T",
+                      optional: false,
+
+                      range: [73, 74],
+                      loc: {
+                        start: { column: 12, line: 2 },
+                        end: { column: 13, line: 2 },
+                      },
+                    },
+
+                    range: [73, 74],
+                    loc: {
+                      start: { column: 12, line: 2 },
+                      end: { column: 13, line: 2 },
+                    },
+                  },
+
+                  range: [68, 74],
+                  loc: {
+                    start: { column: 7, line: 2 },
+                    end: { column: 13, line: 2 },
+                  },
+                },
+                optional: false,
+                right: Literal {
+                  type: "Literal",
+                  raw: "1",
+                  value: 1,
+
+                  range: [78, 79],
+                  loc: {
+                    start: { column: 17, line: 2 },
+                    end: { column: 18, line: 2 },
+                  },
+                },
+
+                range: [67, 79],
+                loc: {
+                  start: { column: 6, line: 2 },
+                  end: { column: 18, line: 2 },
+                },
+              },
+
+              range: [64, 79],
+              loc: {
+                start: { column: 3, line: 2 },
+                end: { column: 18, line: 2 },
+              },
+            },
+            Property {
+              type: "Property",
+              computed: false,
+              key: Identifier {
+                type: "Identifier",
+                decorators: [],
+                name: "c",
+                optional: false,
+
+                range: [81, 82],
+                loc: {
+                  start: { column: 20, line: 2 },
+                  end: { column: 21, line: 2 },
+                },
+              },
+              kind: "init",
+              method: false,
+              optional: false,
+              shorthand: false,
+              value: AssignmentPattern {
+                type: "AssignmentPattern",
+                decorators: [],
+                left: TSNonNullExpression {
+                  type: "TSNonNullExpression",
+                  expression: Identifier {
+                    type: "Identifier",
+                    decorators: [],
+                    name: "d",
+                    optional: false,
+
+                    range: [84, 85],
+                    loc: {
+                      start: { column: 23, line: 2 },
+                      end: { column: 24, line: 2 },
+                    },
+                  },
+
+                  range: [84, 86],
+                  loc: {
+                    start: { column: 23, line: 2 },
+                    end: { column: 25, line: 2 },
+                  },
+                },
+                optional: false,
+                right: Literal {
+                  type: "Literal",
+                  raw: "2",
+                  value: 2,
+
+                  range: [89, 90],
+                  loc: {
+                    start: { column: 28, line: 2 },
+                    end: { column: 29, line: 2 },
+                  },
+                },
+
+                range: [84, 90],
+                loc: {
+                  start: { column: 23, line: 2 },
+                  end: { column: 29, line: 2 },
+                },
+              },
+
+              range: [81, 90],
+              loc: {
+                start: { column: 20, line: 2 },
+                end: { column: 29, line: 2 },
+              },
+            },
+            Property {
+              type: "Property",
+              computed: false,
+              key: Identifier {
+                type: "Identifier",
+                decorators: [],
+                name: "e",
+                optional: false,
+
+                range: [92, 93],
+                loc: {
+                  start: { column: 31, line: 2 },
+                  end: { column: 32, line: 2 },
+                },
+              },
+              kind: "init",
+              method: false,
+              optional: false,
+              shorthand: false,
+              value: AssignmentPattern {
+                type: "AssignmentPattern",
+                decorators: [],
+                left: TSSatisfiesExpression {
+                  type: "TSSatisfiesExpression",
+                  expression: Identifier {
+                    type: "Identifier",
+                    decorators: [],
+                    name: "f",
+                    optional: false,
+
+                    range: [96, 97],
+                    loc: {
+                      start: { column: 35, line: 2 },
+                      end: { column: 36, line: 2 },
+                    },
+                  },
+                  typeAnnotation: TSTypeReference {
+                    type: "TSTypeReference",
+                    typeName: Identifier {
+                      type: "Identifier",
+                      decorators: [],
+                      name: "T",
+                      optional: false,
+
+                      range: [108, 109],
+                      loc: {
+                        start: { column: 47, line: 2 },
+                        end: { column: 48, line: 2 },
+                      },
+                    },
+
+                    range: [108, 109],
+                    loc: {
+                      start: { column: 47, line: 2 },
+                      end: { column: 48, line: 2 },
+                    },
+                  },
+
+                  range: [96, 109],
+                  loc: {
+                    start: { column: 35, line: 2 },
+                    end: { column: 48, line: 2 },
+                  },
+                },
+                optional: false,
+                right: Literal {
+                  type: "Literal",
+                  raw: "3",
+                  value: 3,
+
+                  range: [113, 114],
+                  loc: {
+                    start: { column: 52, line: 2 },
+                    end: { column: 53, line: 2 },
+                  },
+                },
+
+                range: [95, 114],
+                loc: {
+                  start: { column: 34, line: 2 },
+                  end: { column: 53, line: 2 },
+                },
+              },
+
+              range: [92, 114],
+              loc: {
+                start: { column: 31, line: 2 },
+                end: { column: 53, line: 2 },
+              },
+            },
+            Property {
+              type: "Property",
+              computed: false,
+              key: Identifier {
+                type: "Identifier",
+                decorators: [],
+                name: "g",
+                optional: false,
+
+                range: [116, 117],
+                loc: {
+                  start: { column: 55, line: 2 },
+                  end: { column: 56, line: 2 },
+                },
+              },
+              kind: "init",
+              method: false,
+              optional: false,
+              shorthand: false,
+              value: AssignmentPattern {
+                type: "AssignmentPattern",
+                decorators: [],
+                left: TSTypeAssertion {
+                  type: "TSTypeAssertion",
+                  expression: Identifier {
+                    type: "Identifier",
+                    decorators: [],
+                    name: "h",
+                    optional: false,
+
+                    range: [123, 124],
+                    loc: {
+                      start: { column: 62, line: 2 },
+                      end: { column: 63, line: 2 },
+                    },
+                  },
+                  typeAnnotation: TSTypeReference {
+                    type: "TSTypeReference",
+                    typeName: Identifier {
+                      type: "Identifier",
+                      decorators: [],
+                      name: "T",
+                      optional: false,
+
+                      range: [121, 122],
+                      loc: {
+                        start: { column: 60, line: 2 },
+                        end: { column: 61, line: 2 },
+                      },
+                    },
+
+                    range: [121, 122],
+                    loc: {
+                      start: { column: 60, line: 2 },
+                      end: { column: 61, line: 2 },
+                    },
+                  },
+
+                  range: [120, 124],
+                  loc: {
+                    start: { column: 59, line: 2 },
+                    end: { column: 63, line: 2 },
+                  },
+                },
+                optional: false,
+                right: Literal {
+                  type: "Literal",
+                  raw: "4",
+                  value: 4,
+
+                  range: [128, 129],
+                  loc: {
+                    start: { column: 67, line: 2 },
+                    end: { column: 68, line: 2 },
+                  },
+                },
+
+                range: [119, 129],
+                loc: {
+                  start: { column: 58, line: 2 },
+                  end: { column: 68, line: 2 },
+                },
+              },
+
+              range: [116, 129],
+              loc: {
+                start: { column: 55, line: 2 },
+                end: { column: 68, line: 2 },
+              },
+            },
+          ],
+
+          range: [62, 131],
+          loc: {
+            start: { column: 1, line: 2 },
+            end: { column: 70, line: 2 },
+          },
+        },
+        operator: "=",
+        right: Identifier {
+          type: "Identifier",
+          decorators: [],
+          name: "y",
+          optional: false,
+
+          range: [134, 135],
+          loc: {
+            start: { column: 73, line: 2 },
+            end: { column: 74, line: 2 },
+          },
+        },
+
+        range: [62, 135],
+        loc: {
+          start: { column: 1, line: 2 },
+          end: { column: 74, line: 2 },
+        },
+      },
+
+      range: [61, 137],
+      loc: {
+        start: { column: 0, line: 2 },
+        end: { column: 76, line: 2 },
+      },
+    },
+  ],
+  sourceType: "script",
+
+  range: [0, 138],
+  loc: {
+    start: { column: 0, line: 1 },
+    end: { column: 0, line: 3 },
+  },
+}
