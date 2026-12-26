@@ -312,6 +312,8 @@ function skipConstituentsUpward(node: TSESTree.Node): TSESTree.Node {
   }
 }
 
+type Polarity = 'input' | 'output-contravariant' | 'output-covariant' | 'root';
+
 /**
  * Count uses of type parameters in inferred return types.
  * We need to resolve and analyze the inferred return type of a function
@@ -325,14 +327,9 @@ function countTypeParameterUsage(
   const counts = new Map<ts.Identifier, number>();
 
   if (ts.isClassLike(node)) {
-    for (const typeParameter of node.typeParameters) {
-      collectTypeParameterUsageCounts(checker, typeParameter, counts, true);
-    }
-    for (const member of node.members) {
-      collectTypeParameterUsageCounts(checker, member, counts, true);
-    }
+    collectClassTypeParameterUsageCounts(checker, node, counts);
   } else {
-    collectTypeParameterUsageCounts(checker, node, counts, false);
+    collectTypeParameterUsageCounts(checker, node, counts, 'root');
   }
 
   return counts;
@@ -347,115 +344,141 @@ function collectTypeParameterUsageCounts(
   checker: ts.TypeChecker,
   node: ts.Node,
   foundIdentifierUsages: Map<ts.Identifier, number>,
-  fromClass: boolean, // We are talking about the type parameters of a class or one of its methods
+  initialPolarity: Polarity,
+  isMutable = false,
 ): void {
-  const visitedSymbolLists = new Set<ts.Symbol[]>();
-  const type = checker.getTypeAtLocation(node);
-  const typeUsages = new Map<ts.Type, number>();
-  const visitedConstraints = new Set<ts.TypeNode>();
+  const visitedSymbolLists = new Map<Polarity, Set<ts.Symbol[]>>();
+  const typeUsages = new Map<Polarity, Map<ts.Type, number>>();
+  const visitedConstraints = new Map<Polarity, Set<ts.TypeNode>>();
+  const visitedDefaults = new Map<Polarity, Set<ts.TypeNode>>();
   let functionLikeType = false;
-  let visitedDefault = false;
 
   if (
     ts.isCallSignatureDeclaration(node) ||
-    ts.isConstructorDeclaration(node)
+    (initialPolarity !== 'root' && ts.isMethodDeclaration(node))
   ) {
     functionLikeType = true;
-    visitSignature(checker.getSignatureFromDeclaration(node));
+    visitSignature(checker.getSignatureFromDeclaration(node), initialPolarity);
   }
 
   if (!functionLikeType) {
-    visitType(type, false);
+    const type = checker.getTypeAtLocation(node);
+    const isTypeParamDeclaration = ts.isTypeParameterDeclaration(node);
+    visitType(type, false, initialPolarity, isTypeParamDeclaration);
+    if (isMutable) {
+      visitType(type, false, getParamPolarity(initialPolarity));
+    }
   }
 
   function visitType(
     type: ts.Type | undefined,
     assumeMultipleUses: boolean,
-    isReturnType = false,
+    polarity: Polarity,
+    isTypeParamDeclaration = false,
   ): void {
     // Seeing the same type > (threshold=3 ** 2) times indicates a likely
     // recursive type, like `type T = { [P in keyof T]: T }`.
     // If it's not recursive, then heck, we've seen it enough times that any
     // referenced types have been counted enough to qualify as used.
-    if (!type || incrementTypeUsages(type) > 9) {
+    if (!type || incrementTypeUsages(type, polarity) > 9) {
       return;
     }
 
     if (tsutils.isTypeParameter(type)) {
-      const declaration = type.getSymbol()?.getDeclarations()?.[0] as
-        ts.TypeParameterDeclaration | undefined;
+      const declaration = type.getSymbol()?.getDeclarations()?.[0];
 
-      if (declaration) {
-        incrementIdentifierCount(declaration.name, assumeMultipleUses);
+      if (declaration && ts.isTypeParameterDeclaration(declaration)) {
+        incrementIdentifierCount(
+          declaration.name,
+          assumeMultipleUses || polarity === 'output-contravariant',
+        );
 
-        // Visiting the type of a constrained type parameter will recurse into
-        // the constraint. We avoid infinite loops by visiting each only once.
+        // Revisit constraints at declaration sites per polarity; skip use-site revisits.
         if (
           declaration.constraint &&
-          !visitedConstraints.has(declaration.constraint)
+          shouldVisitTypeParamNode(
+            visitedConstraints,
+            polarity,
+            declaration.constraint,
+            isTypeParamDeclaration,
+          )
         ) {
-          visitedConstraints.add(declaration.constraint);
-          visitType(checker.getTypeAtLocation(declaration.constraint), false);
+          visitType(
+            checker.getTypeAtLocation(declaration.constraint),
+            false,
+            polarity,
+          );
         }
 
-        if (declaration.default && !visitedDefault) {
-          visitedDefault = true;
-          visitType(checker.getTypeAtLocation(declaration.default), false);
+        if (
+          declaration.default &&
+          shouldVisitTypeParamNode(
+            visitedDefaults,
+            polarity,
+            declaration.default,
+            isTypeParamDeclaration,
+          )
+        ) {
+          visitType(
+            checker.getTypeAtLocation(declaration.default),
+            false,
+            polarity,
+          );
         }
       }
     }
 
     // Catch-all: generic type references like `Exclude<T, null>`
-    else if (type.aliasTypeArguments) {
+    else if (type.aliasTypeArguments && !isUnwrappableReadonlyAlias(type)) {
       // We don't descend into the definition of the type alias, so we don't
       // know whether it's used multiple times. It's safest to assume it is.
-      visitTypesList(type.aliasTypeArguments, true);
+      visitTypesList(type.aliasTypeArguments, true, polarity);
     }
 
     // Intersections and unions like `0 | 1`
     else if (tsutils.isUnionOrIntersectionType(type)) {
-      visitTypesList(type.types, assumeMultipleUses);
+      visitTypesList(type.types, assumeMultipleUses, polarity);
     }
 
     // Index access types like `T[K]`
     else if (tsutils.isIndexedAccessType(type)) {
-      visitType(type.objectType, assumeMultipleUses);
-      visitType(type.indexType, assumeMultipleUses);
+      visitType(type.objectType, assumeMultipleUses, polarity);
+      visitType(type.indexType, assumeMultipleUses, polarity);
     }
 
     // Tuple types like `[K, V]`
     // Generic type references like `Map<K, V>`
     else if (tsutils.isTypeReference(type)) {
+      const isOutput = isOutputPolarity(polarity);
       for (const typeArgument of type.typeArguments ?? []) {
-        // currently, if we are in a "class context", everything is accepted
-        let thisAssumeMultipleUses = fromClass || assumeMultipleUses;
-
         // special cases - readonly arrays/tuples are considered only to use the
         // type parameter once. Mutable arrays/tuples are considered to use the
         // type parameter multiple times if and only if they are returned.
         // other kind of type references always count as multiple uses
-        thisAssumeMultipleUses ||= tsutils.isTupleType(type.target)
-          ? isReturnType && !type.target.readonly
-          : checker.isArrayType(type.target)
-            ? isReturnType &&
-              (type.symbol as ts.Symbol | undefined)?.getName() === 'Array'
-            : true;
+        const thisAssumeMultipleUses =
+          assumeMultipleUses ||
+          (tsutils.isTupleType(type.target)
+            ? isOutput && !type.target.readonly
+            : checker.isArrayType(type.target)
+              ? isOutput &&
+                (type.symbol as ts.Symbol | undefined)?.getName() === 'Array'
+              : true);
 
-        visitType(typeArgument, thisAssumeMultipleUses, isReturnType);
+        visitType(typeArgument, thisAssumeMultipleUses, polarity);
       }
     }
 
     // Template literals like `a${T}b`
     else if (tsutils.isTemplateLiteralType(type)) {
       for (const subType of type.types) {
-        visitType(subType, assumeMultipleUses);
+        visitType(subType, assumeMultipleUses, polarity);
       }
     }
 
     // Conditional types like `T extends string ? T : never`
     else if (tsutils.isConditionalType(type)) {
-      visitType(type.checkType, assumeMultipleUses);
-      visitType(type.extendsType, assumeMultipleUses);
+      visitType(type.checkType, assumeMultipleUses, polarity);
+      visitType(type.extendsType, assumeMultipleUses, polarity);
     }
 
     // Catch-all: inferred object types like `{ K: V }`.
@@ -464,64 +487,81 @@ function collectTypeParameterUsageCounts(
     // generic interface/class, e.g. `Map<K, V>`.
     else if (tsutils.isObjectType(type)) {
       const properties = type.getProperties();
-      visitSymbolsListOnce(properties, false);
+      visitObjectProperties(type, properties, polarity);
 
       if (isMappedType(type)) {
-        visitType(type.typeParameter, false);
-        if (properties.length === 0) {
-          // Instantiated mapped types populate `templateType` lazily, which
-          // building a type node forces.
-          if (!type.templateType) {
-            checker.typeToTypeNode(type, undefined, undefined);
-          }
-
-          // TS treats mapped types like `{[k in "a"]: T}` like `{a: T}`.
-          // They have properties, so we need to avoid double-counting.
-          visitType(type.templateType ?? type.constraintType, false);
-
-          // `templateType` is a lazily populated checker cache. Once it is
-          // populated on an instantiated mapped type, its constraint is
-          // reachable only here: the type parameter's declaration holds the
-          // original constraint from before instantiation.
-          if (
-            type.templateType &&
-            type.constraintType &&
-            type.constraintType !==
-              getDeclaredConstraintType(type.typeParameter)
-          ) {
-            visitType(type.constraintType, false);
-          }
-        }
-
-        // TS doesn't count mapped types key remapping (`{[K in 'a' as T]: K}`)
-        // but handles this under `MappedType.nameType`, so we need to visit that too.
-        // Instantiated mapped types populate it lazily, which getting the
-        // awaited type forces.
-        if (!type.nameType) {
-          checker.getAwaitedType(type);
-        }
-        if (type.nameType) {
-          visitType(type.nameType, false);
-        }
+        visitMappedType(type, properties.length, polarity, false);
       }
 
-      visitType(type.getNumberIndexType(), true);
-      visitType(type.getStringIndexType(), true);
+      visitType(type.getNumberIndexType(), true, polarity);
+      visitType(type.getStringIndexType(), true, polarity);
 
       type.getCallSignatures().forEach(signature => {
         functionLikeType = true;
-        visitSignature(signature);
+        visitSignature(signature, polarity);
       });
 
       type.getConstructSignatures().forEach(signature => {
         functionLikeType = true;
-        visitSignature(signature);
+        visitSignature(signature, polarity);
       });
     }
 
     // Catch-all: operator types like `keyof T`
     else if (isOperatorType(type)) {
-      visitType(type.type, assumeMultipleUses);
+      visitType(type.type, assumeMultipleUses, polarity);
+    }
+  }
+
+  function visitMappedType(
+    mappedType: MappedType,
+    propertiesLength: number,
+    polarity: Polarity,
+    forceReadonly: boolean,
+  ): void {
+    visitType(mappedType.typeParameter, false, polarity, true);
+    const readonly = forceReadonly || isReadonlyMappedType(mappedType);
+
+    if (propertiesLength === 0) {
+      if (
+        isReadonlyUtilityAlias(mappedType) &&
+        isMappedType(mappedType.aliasTypeArguments[0])
+      ) {
+        const inner = mappedType.aliasTypeArguments[0];
+        visitMappedType(inner, inner.getProperties().length, polarity, true);
+        return;
+      }
+
+      // Force lazy population of templateType on instantiated mapped types.
+      if (!mappedType.templateType) {
+        checker.typeToTypeNode(mappedType, undefined, undefined);
+      }
+
+      // Mapped types with properties (e.g. {[k in "a"]: T}) are handled above.
+      visitType(mappedType.templateType, false, polarity);
+      if (isOutputPolarity(polarity) && !readonly) {
+        visitType(mappedType.templateType, false, getParamPolarity(polarity));
+      }
+
+      // Instantiated mapped type constraints are only reachable here because
+      // typeParameter's declaration still holds the original constraint.
+      if (
+        mappedType.templateType &&
+        mappedType.constraintType &&
+        mappedType.constraintType !==
+          getDeclaredConstraintType(mappedType.typeParameter)
+      ) {
+        visitType(mappedType.constraintType, false, polarity);
+      }
+    }
+
+    // Key remapping ({[K in 'a' as T]: K}) lives on nameType, lazily
+    // populated by getAwaitedType on instantiated mapped types.
+    if (!mappedType.nameType) {
+      checker.getAwaitedType(mappedType);
+    }
+    if (mappedType.nameType) {
+      visitType(mappedType.nameType, false, polarity);
     }
   }
 
@@ -534,10 +574,48 @@ function collectTypeParameterUsageCounts(
     foundIdentifierUsages.set(id, identifierCount + value);
   }
 
-  function incrementTypeUsages(type: ts.Type): number {
-    const count = (typeUsages.get(type) ?? 0) + 1;
-    typeUsages.set(type, count);
+  function incrementTypeUsages(type: ts.Type, polarity: Polarity): number {
+    let usagesForPolarity = typeUsages.get(polarity);
+    if (!usagesForPolarity) {
+      usagesForPolarity = new Map();
+      typeUsages.set(polarity, usagesForPolarity);
+    }
+    const count = (usagesForPolarity.get(type) ?? 0) + 1;
+    usagesForPolarity.set(type, count);
     return count;
+  }
+
+  function markVisited<T>(
+    map: Map<Polarity, Set<T>>,
+    polarity: Polarity,
+    value: T,
+  ): boolean {
+    let set = map.get(polarity);
+    if (set?.has(value)) {
+      return true;
+    }
+    if (!set) {
+      set = new Set();
+      map.set(polarity, set);
+    }
+    set.add(value);
+    return false;
+  }
+
+  function shouldVisitTypeParamNode(
+    map: Map<Polarity, Set<ts.TypeNode>>,
+    polarity: Polarity,
+    node: ts.TypeNode,
+    isDeclaration: boolean,
+  ): boolean {
+    if (!isDeclaration) {
+      for (const set of map.values()) {
+        if (set.has(node)) {
+          return false;
+        }
+      }
+    }
+    return !markVisited(map, polarity, node);
   }
 
   function getDeclaredConstraintType(
@@ -550,21 +628,30 @@ function collectTypeParameterUsageCounts(
     return constraint && checker.getTypeAtLocation(constraint);
   }
 
-  function visitSignature(signature: ts.Signature | undefined): void {
+  function visitSignature(
+    signature: ts.Signature | undefined,
+    polarity: Polarity,
+  ): void {
     if (!signature) {
       return;
     }
 
+    const paramPolarity = getParamPolarity(polarity);
+
+    for (const typeParameter of signature.getTypeParameters() ?? []) {
+      visitType(typeParameter, false, paramPolarity, true);
+    }
+
     if (signature.thisParameter) {
-      visitType(checker.getTypeOfSymbol(signature.thisParameter), false);
+      visitType(
+        checker.getTypeOfSymbol(signature.thisParameter),
+        false,
+        paramPolarity,
+      );
     }
 
     for (const parameter of signature.parameters) {
-      visitType(checker.getTypeOfSymbol(parameter), false);
-    }
-
-    for (const typeParameter of signature.getTypeParameters() ?? []) {
-      visitType(typeParameter, false);
+      visitType(checker.getTypeOfSymbol(parameter), false, paramPolarity);
     }
 
     // Get the return type first, otherwise TS infers a type predicate from the
@@ -573,32 +660,176 @@ function collectTypeParameterUsageCounts(
     visitType(
       checker.getTypePredicateOfSignature(signature)?.type ?? returnType,
       false,
-      true,
+      getReturnPolarity(polarity),
     );
   }
 
-  function visitSymbolsListOnce(
+  function visitObjectProperties(
+    objectType: ts.ObjectType,
     symbols: ts.Symbol[],
-    assumeMultipleUses: boolean,
+    polarity: Polarity,
   ): void {
-    if (visitedSymbolLists.has(symbols)) {
+    if (markVisited(visitedSymbolLists, polarity, symbols)) {
       return;
     }
 
-    visitedSymbolLists.add(symbols);
-
+    const isOutput = isOutputPolarity(polarity);
     for (const symbol of symbols) {
-      visitType(checker.getTypeOfSymbol(symbol), assumeMultipleUses);
+      const hasGet = tsutils.isSymbolFlagSet(
+        symbol,
+        ts.SymbolFlags.GetAccessor,
+      );
+      const hasSet = tsutils.isSymbolFlagSet(
+        symbol,
+        ts.SymbolFlags.SetAccessor,
+      );
+      const propertyType = checker.getTypeOfSymbol(symbol);
+      if (hasSet) {
+        if (!hasGet) {
+          visitType(propertyType, false, getParamPolarity(polarity));
+          continue;
+        }
+        let declaredGetterType: ts.Type | undefined;
+        symbol.getDeclarations()?.forEach(declaration => {
+          if (ts.isGetAccessorDeclaration(declaration)) {
+            declaredGetterType = checker
+              .getSignatureFromDeclaration(declaration)
+              ?.getReturnType();
+          }
+        });
+        symbol.getDeclarations()?.forEach(declaration => {
+          if (ts.isSetAccessorDeclaration(declaration)) {
+            for (const parameter of declaration.parameters) {
+              // TODO: this is the declared setter type, not the instantiated one,
+              // when the getter and setter types differ.
+              const declaredSetterType = checker.getTypeAtLocation(parameter);
+              visitType(
+                declaredSetterType === declaredGetterType
+                  ? propertyType
+                  : declaredSetterType,
+                false,
+                getParamPolarity(polarity),
+              );
+            }
+          }
+        });
+      }
+
+      visitType(propertyType, false, polarity);
+      if (
+        isOutput &&
+        !hasGet &&
+        !tsutils.isSymbolFlagSet(symbol, ts.SymbolFlags.Method) &&
+        !tsutils.isPropertyReadonlyInType(
+          objectType,
+          symbol.getEscapedName(),
+          checker,
+        )
+      ) {
+        visitType(propertyType, false, getParamPolarity(polarity));
+      }
     }
   }
 
   function visitTypesList(
     types: readonly ts.Type[],
     assumeMultipleUses: boolean,
+    polarity: Polarity,
   ): void {
     for (const type of types) {
-      visitType(type, assumeMultipleUses);
+      visitType(type, assumeMultipleUses, polarity);
     }
+  }
+
+  function getParamPolarity(polarity: Polarity): Polarity {
+    switch (polarity) {
+      case 'output-covariant':
+        return 'output-contravariant';
+      case 'output-contravariant':
+        return 'output-covariant';
+      case 'input':
+      case 'root':
+        return 'input';
+    }
+  }
+
+  function getReturnPolarity(polarity: Polarity): Polarity {
+    return polarity === 'root' ? 'output-covariant' : polarity;
+  }
+
+  function isOutputPolarity(polarity: Polarity): boolean {
+    return (
+      polarity === 'output-covariant' || polarity === 'output-contravariant'
+    );
+  }
+
+  function isReadonlyMappedType(type: MappedType): boolean {
+    const readonlyToken = type
+      .getSymbol()
+      ?.getDeclarations()
+      ?.find(ts.isMappedTypeNode)?.readonlyToken;
+    return (
+      readonlyToken != null && readonlyToken.kind !== ts.SyntaxKind.MinusToken
+    );
+  }
+
+  function isTypeParameterRef(node: ts.TypeNode, name: string): boolean {
+    return (
+      ts.isTypeReferenceNode(node) &&
+      ts.isIdentifier(node.typeName) &&
+      node.typeName.text === name
+    );
+  }
+
+  function isReadonlyUtilityAlias(type: ts.Type): type is MappedType & {
+    aliasTypeArguments: readonly [ts.Type];
+  } {
+    if (
+      !isMappedType(type) ||
+      type.aliasTypeArguments?.length !== 1 ||
+      !isReadonlyMappedType(type)
+    ) {
+      return false;
+    }
+    const aliasDecl = type.aliasSymbol
+      ?.getDeclarations()
+      ?.find(ts.isTypeAliasDeclaration);
+    if (
+      aliasDecl?.typeParameters?.length !== 1 ||
+      !ts.isMappedTypeNode(aliasDecl.type) ||
+      aliasDecl.type.nameType != null
+    ) {
+      return false;
+    }
+    const aliasParamName = aliasDecl.typeParameters[0].name.text;
+    const { constraint } = aliasDecl.type.typeParameter;
+    return (
+      constraint != null &&
+      ts.isTypeOperatorNode(constraint) &&
+      constraint.operator === ts.SyntaxKind.KeyOfKeyword &&
+      isTypeParameterRef(constraint.type, aliasParamName) &&
+      aliasDecl.type.type != null &&
+      ts.isIndexedAccessTypeNode(aliasDecl.type.type) &&
+      isTypeParameterRef(aliasDecl.type.type.objectType, aliasParamName) &&
+      isTypeParameterRef(
+        aliasDecl.type.type.indexType,
+        aliasDecl.type.typeParameter.name.text,
+      )
+    );
+  }
+
+  function isUnwrappableReadonlyAlias(type: ts.Type): boolean {
+    let current = type;
+    while (isReadonlyUtilityAlias(current)) {
+      current = current.aliasTypeArguments[0];
+    }
+    return (
+      current !== type &&
+      !current.aliasTypeArguments &&
+      tsutils.isObjectType(current) &&
+      !tsutils.isTypeReference(current) &&
+      (isMappedType(current) || current.getProperties().length > 0)
+    );
   }
 }
 
@@ -619,4 +850,139 @@ interface OperatorType extends ts.Type {
 
 function isOperatorType(type: ts.Type): type is OperatorType {
   return 'type' in type && !!type.type;
+}
+
+function collectClassTypeParameterUsageCounts(
+  checker: ts.TypeChecker,
+  node: ts.ClassLikeDeclaration & {
+    typeParameters: ts.NodeArray<ts.TypeParameterDeclaration>;
+  },
+  counts: Map<ts.Identifier, number>,
+): void {
+  const classSymbol = node.name && checker.getSymbolAtLocation(node.name);
+  if (
+    classSymbol &&
+    tsutils.isSymbolFlagSet(classSymbol, ts.SymbolFlags.Interface)
+  ) {
+    return;
+  }
+
+  const visit = (
+    target: ts.Node,
+    polarity: Polarity,
+    isMutable = false,
+  ): void => {
+    collectTypeParameterUsageCounts(
+      checker,
+      target,
+      counts,
+      polarity,
+      isMutable,
+    );
+  };
+  const visitProperty = (target: ts.Node, member: ts.HasModifiers): void => {
+    visit(
+      target,
+      'output-covariant',
+      !tsutils.includesModifier(
+        ts.getModifiers(member),
+        ts.SyntaxKind.ReadonlyKeyword,
+      ),
+    );
+  };
+  const isPrivateMember = (
+    member: ts.HasModifiers & {
+      readonly name: ts.BindingName | ts.PropertyName;
+    },
+  ): boolean =>
+    tsutils.includesModifier(
+      ts.getModifiers(member),
+      ts.SyntaxKind.PrivateKeyword,
+    ) || ts.isPrivateIdentifier(member.name);
+
+  for (const typeParameter of node.typeParameters) {
+    visit(typeParameter, 'input');
+  }
+
+  for (const clause of node.heritageClauses ?? []) {
+    for (const type of clause.types) {
+      if (type.typeArguments) {
+        visit(type, 'output-covariant', true);
+      }
+    }
+  }
+
+  const hasConstructorOverloads = node.members.some(
+    (member): member is ts.ConstructorDeclaration =>
+      ts.isConstructorDeclaration(member) && !member.body,
+  );
+
+  for (const member of node.members) {
+    if (ts.isConstructorDeclaration(member)) {
+      for (const parameter of member.parameters) {
+        if (!hasConstructorOverloads || !member.body) {
+          visit(parameter, 'input');
+        }
+        if (
+          ts.isParameterPropertyDeclaration(parameter, member) &&
+          !isPrivateMember(parameter)
+        ) {
+          visitProperty(parameter, parameter);
+        }
+      }
+      continue;
+    }
+
+    if (ts.isIndexSignatureDeclaration(member)) {
+      for (const parameter of member.parameters) {
+        visit(parameter, 'output-contravariant');
+      }
+      visitProperty(member.type, member);
+      continue;
+    }
+
+    if (
+      !(
+        ts.isPropertyDeclaration(member) ||
+        ts.isMethodDeclaration(member) ||
+        ts.isGetAccessorDeclaration(member) ||
+        ts.isSetAccessorDeclaration(member)
+      ) ||
+      tsutils.includesModifier(
+        ts.getModifiers(member),
+        ts.SyntaxKind.StaticKeyword,
+      )
+    ) {
+      continue;
+    }
+
+    if (
+      ts.isMethodDeclaration(member) &&
+      member.body != null &&
+      node.members.some(
+        other =>
+          ts.isMethodDeclaration(other) &&
+          !other.body &&
+          checker.getSymbolAtLocation(other.name) ===
+            checker.getSymbolAtLocation(member.name),
+      )
+    ) {
+      continue;
+    }
+
+    if (ts.isSetAccessorDeclaration(member)) {
+      for (const parameter of member.parameters) {
+        visit(
+          parameter,
+          isPrivateMember(member) ? 'input' : 'output-contravariant',
+        );
+      }
+    } else if (isPrivateMember(member)) {
+      visit(member, 'input');
+    } else if (ts.isPropertyDeclaration(member)) {
+      visitProperty(member, member);
+    } else {
+      visit(member, 'output-covariant');
+    }
+  }
 }
