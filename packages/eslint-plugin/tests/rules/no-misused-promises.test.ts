@@ -1404,6 +1404,16 @@ interface Derived extends Base {
   [key: symbol]: () => Promise<void>;
 }
     `,
+    `
+interface Base {
+  [key: \`on\${string}\`]: () => void;
+  [key: \`on\${string}Async\`]: () => Promise<void>;
+}
+class Derived implements Base {
+  [key: \`on\${string}\`]: () => void;
+  [key: \`on\${string}Async\`]: () => Promise<void>;
+}
+    `,
   ],
 
   invalid: [
@@ -4040,6 +4050,26 @@ interface Derived extends StringHandlers {
           column: 3,
           data: { heritageTypeName: 'StringHandlers' },
           endColumn: 47,
+          endLine: 6,
+          line: 6,
+          messageId: 'voidReturnInheritedMethod',
+        },
+      ],
+    },
+    {
+      code: `
+interface Base {
+  [key: \`on\${string}\`]: () => void;
+}
+interface Derived extends Base {
+  [key: \`onAsync\${string}\`]: () => Promise<void>;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { heritageTypeName: 'Base' },
+          endColumn: 50,
           endLine: 6,
           line: 6,
           messageId: 'voidReturnInheritedMethod',

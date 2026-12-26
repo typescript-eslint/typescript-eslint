@@ -731,8 +731,7 @@ export default createRule<Options, MessageId>({
       nodeMember: ts.IndexSignatureDeclaration,
       heritageTypes: ts.Type[],
     ): void {
-      const valueType = checker.getTypeAtLocation(nodeMember.type);
-      if (!typeReturnsThenable(checker, nodeMember, valueType)) {
+      if (!returnsThenable(checker, nodeMember.type)) {
         return;
       }
       // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
@@ -750,20 +749,32 @@ export default createRule<Options, MessageId>({
         const overridesVoidReturn = [
           ...nodeIndexInfos,
           ...heritageIndexInfos,
-        ].some(
-          ({ keyType }) =>
-            getApplicableIndexInfos(checker, nodeIndexInfos, keyType).some(
-              indexInfo => indexInfo.declaration === nodeMember,
+        ].some(({ keyType }) => {
+          const nodeMemberApplies = getApplicableIndexInfos(
+            checker,
+            nodeIndexInfos,
+            keyType,
+          ).some(indexInfo => indexInfo.declaration === nodeMember);
+          if (!nodeMemberApplies) {
+            return false;
+          }
+
+          // TS intersects the types of all applicable index signatures, so one that
+          // returns a thenable makes a thenable return valid.
+          const heritageValueTypes = getApplicableIndexInfos(
+            checker,
+            heritageIndexInfos,
+            keyType,
+          ).map(indexInfo => indexInfo.type);
+          return (
+            heritageValueTypes.some(type =>
+              isVoidReturningFunctionType(checker, nodeMember, type),
             ) &&
-            getApplicableIndexInfos(checker, heritageIndexInfos, keyType).some(
-              indexInfo =>
-                isVoidReturningFunctionType(
-                  checker,
-                  nodeMember,
-                  indexInfo.type,
-                ),
-            ),
-        );
+            !heritageValueTypes.some(type =>
+              isThenableReturningFunctionType(checker, nodeMember, type),
+            )
+          );
+        });
 
         if (overridesVoidReturn) {
           context.report({
@@ -1135,16 +1146,9 @@ function isVoidReturningFunctionType(
  * @returns Whether expression is a function that returns a thenable.
  */
 function returnsThenable(checker: ts.TypeChecker, node: ts.Node): boolean {
-  return typeReturnsThenable(checker, node, checker.getTypeAtLocation(node));
-}
-
-function typeReturnsThenable(
-  checker: ts.TypeChecker,
-  node: ts.Node,
-  type: ts.Type,
-): boolean {
+  const type = checker.getApparentType(checker.getTypeAtLocation(node));
   return tsutils
-    .unionConstituents(checker.getApparentType(type))
+    .unionConstituents(type)
     .some(t => anySignatureIsThenableType(checker, node, t));
 }
 
