@@ -284,6 +284,16 @@ declare const value: never;
 declare function wrap<T>(input?: T | PromiseLike<T> | null): void;
 wrap(value);
     `,
+    `
+declare const arg: never[];
+const msg = \`arg = \${arg}\`;
+    `,
+    `
+type neverType = never;
+function test<T extends neverType>(arg: T) {
+  return \`arg = \${arg}\`;
+}
+    `,
   ],
   invalid: [
     {
@@ -1373,6 +1383,93 @@ function run(): Promise<void> {
           endColumn: 15,
           endLine: 4,
           line: 4,
+          messageId: 'unsafeValue',
+        },
+      ],
+    },
+    {
+      code: `
+const arg = 'hello';
+const msg = typeof arg === 'string' ? arg : \`arg = \${arg}\`;
+      `,
+      errors: [
+        {
+          column: 54,
+          data: { receiver: 'string' },
+          endColumn: 57,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeValue',
+        },
+      ],
+    },
+    {
+      code: `
+function test(arg: 'one' | 'two') {
+  switch (arg) {
+    case 'one':
+      return 1;
+    case 'two':
+      return 2;
+    default:
+      throw new Error(\`Unrecognised arg: \${arg}\`);
+  }
+}
+      `,
+      errors: [
+        {
+          column: 44,
+          data: { receiver: 'string' },
+          endColumn: 47,
+          endLine: 9,
+          line: 9,
+          messageId: 'unsafeValue',
+        },
+      ],
+    },
+    {
+      code: `
+// more variants may be added to Foo in the future
+type Foo = { type: 'a'; value: number };
+
+function checkFoosAreMatching(foo1: Foo, foo2: Foo) {
+  if (foo1.type !== foo2.type) {
+    // since Foo currently only has one variant, this code is never run, and \`foo1.type\` has type \`never\`.
+    throw new Error(\`expected \${foo1.type}, found \${foo2.type}\`);
+  }
+}
+      `,
+      errors: [
+        {
+          column: 33,
+          data: { receiver: 'string' },
+          endColumn: 42,
+          endLine: 8,
+          line: 8,
+          messageId: 'unsafeValue',
+        },
+        {
+          column: 53,
+          data: { receiver: 'string' },
+          endColumn: 62,
+          endLine: 8,
+          line: 8,
+          messageId: 'unsafeValue',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: never;
+const stringy = \`\${value}\`;
+      `,
+      errors: [
+        {
+          column: 20,
+          data: { receiver: 'string' },
+          endColumn: 25,
+          endLine: 3,
+          line: 3,
           messageId: 'unsafeValue',
         },
       ],
