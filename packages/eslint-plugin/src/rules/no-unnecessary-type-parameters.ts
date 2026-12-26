@@ -353,7 +353,10 @@ function collectTypeParameterUsageCounts(
   const visitedDefaults = new Map<Polarity, Set<ts.TypeNode>>();
   let functionLikeType = false;
 
-  if (ts.isCallSignatureDeclaration(node) || ts.isMethodDeclaration(node)) {
+  if (
+    ts.isCallSignatureDeclaration(node) ||
+    (initialPolarity !== 'root' && ts.isMethodDeclaration(node))
+  ) {
     functionLikeType = true;
     visitSignature(checker.getSignatureFromDeclaration(node), initialPolarity);
   }
@@ -958,7 +961,6 @@ function collectClassTypeParameterUsageCounts(
       member.body != null &&
       node.members.some(
         other =>
-          other !== member &&
           ts.isMethodDeclaration(other) &&
           !other.body &&
           checker.getSymbolAtLocation(other.name) ===

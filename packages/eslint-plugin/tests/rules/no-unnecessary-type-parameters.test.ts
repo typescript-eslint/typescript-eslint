@@ -827,6 +827,21 @@ class LazyStore<T> extends Store<() => T> {
   }
 }
     `,
+    `
+class Config {
+  get<T>(value: T): T;
+  get<T>(value: T, other: T): T;
+  get<T>(...args: any[]): T {
+    return args[0];
+  }
+}
+    `,
+    `
+class Pair<T> {
+  constructor(a: T, b: T);
+  constructor(...args: unknown[]) {}
+}
+    `,
   ],
 
   invalid: [
@@ -3682,6 +3697,26 @@ declare function g(): RO<{ a: unknown }>;
             {
               messageId: 'replaceUsagesWithConstraint',
               output: 'declare function f(): { get(): unknown };',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: 'declare function f<T>(x: { set value(next: T) }): void;',
+      errors: [
+        {
+          column: 20,
+          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 21,
+          endLine: 1,
+          line: 1,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output:
+                'declare function f(x: { set value(next: unknown) }): void;',
             },
           ],
         },
