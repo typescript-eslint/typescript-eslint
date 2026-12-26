@@ -582,6 +582,82 @@ type Target = (Target | Point)[];
 declare const source: Source;
 const target: Target = source;
     `,
+    `
+class Point {
+  constructor(
+    public x: number,
+    public y: number,
+  ) {}
+}
+declare const picked: Pick<Point, 'x' | 'y'>;
+const point: Point = picked;
+    `,
+    `
+class Point {
+  constructor(
+    public x: number,
+    public y: number,
+  ) {}
+}
+class Point3 extends Point {}
+declare const readonlyPoint: Readonly<Point3>;
+const point: Point = readonlyPoint;
+    `,
+    `
+class Base {
+  x: number = 0;
+}
+class Derived extends Base {
+  override x: number = 1;
+}
+declare const readonlyDerived: Readonly<Derived>;
+const base: Base = readonlyDerived;
+    `,
+    `
+class Base {
+  x: number = 0;
+}
+interface Derived extends Base {
+  x: 1;
+}
+declare const readonlyDerived: Readonly<Derived>;
+const base: Base = readonlyDerived;
+    `,
+    `
+class Base {
+  x: number = 0;
+}
+const Derived = class extends Base {
+  override x: number = 1;
+};
+declare const readonlyDerived: Readonly<InstanceType<typeof Derived>>;
+const base: Base = readonlyDerived;
+    `,
+    `
+class Point {
+  constructor(
+    public x: number,
+    public y: number,
+  ) {}
+}
+type Mutable<T> = { -readonly [K in Extract<keyof T, string>]: T[K] };
+declare const mutable: Mutable<Point>;
+const point: Point = mutable;
+    `,
+    `
+class Items {
+  *[Symbol.iterator]() {
+    yield 1;
+  }
+}
+declare const readonlyItems: Readonly<Items>;
+const items: Items = readonlyItems;
+    `,
+    `
+class Empty {}
+declare const mapped: Readonly<{ x: number }>;
+const empty: Empty = mapped;
+    `,
   ],
   invalid: [
     {
@@ -2514,6 +2590,101 @@ const target: Target = source;
           endColumn: 30,
           endLine: 11,
           line: 11,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class Point {
+  constructor(
+    public x: number,
+    public y: number,
+  ) {}
+}
+declare const plain: Readonly<{ x: number; y: number }>;
+const point: Point = plain;
+      `,
+      errors: [
+        {
+          column: 22,
+          data: { type: 'Point' },
+          endColumn: 27,
+          endLine: 9,
+          line: 9,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class Point {
+  constructor(
+    public x: number,
+    public y: number,
+  ) {}
+}
+declare const record: Record<'x' | 'y', number>;
+const point: Point = record;
+      `,
+      errors: [
+        {
+          column: 22,
+          data: { type: 'Point' },
+          endColumn: 28,
+          endLine: 9,
+          line: 9,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class Point {
+  constructor(
+    public x: number,
+    public y: number,
+  ) {}
+}
+class Other {
+  constructor(
+    public x: number,
+    public y: number,
+  ) {}
+}
+declare const picked: Pick<Other, 'x' | 'y'>;
+const point: Point = picked;
+      `,
+      errors: [
+        {
+          column: 22,
+          data: { type: 'Point' },
+          endColumn: 28,
+          endLine: 15,
+          line: 15,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class Point {
+  x = 0;
+  label?: string;
+}
+class Other {
+  x = 0;
+}
+declare const picked: Pick<Other, 'x'>;
+const point: Point = picked;
+      `,
+      errors: [
+        {
+          column: 22,
+          data: { type: 'Point' },
+          endColumn: 28,
+          endLine: 10,
+          line: 10,
           messageId: 'nonInstance',
         },
       ],
