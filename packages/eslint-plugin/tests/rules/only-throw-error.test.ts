@@ -262,6 +262,57 @@ function* foo(): Generator<number, void, Error> {
       `,
       options: [{ allowThrowingAny: false }],
     },
+    {
+      code: `
+interface Errors {
+  bad: string;
+}
+declare const errors: Errors;
+throw errors.bad;
+      `,
+      options: [
+        { allow: [{ from: 'file', name: 'Errors', properties: ['bad'] }] },
+      ],
+    },
+    {
+      code: `
+interface Ctx {
+  error: unknown;
+}
+declare const ctx: Ctx;
+throw ctx.error;
+      `,
+      options: [
+        {
+          allow: [{ from: 'file', name: 'Ctx', properties: ['error'] }],
+          allowThrowingUnknown: false,
+        },
+      ],
+    },
+    {
+      code: `
+interface Ctx {
+  error?: string;
+}
+declare const ctx: Ctx;
+throw ctx.error!;
+      `,
+      options: [
+        { allow: [{ from: 'file', name: 'Ctx', properties: ['error'] }] },
+      ],
+    },
+    {
+      code: `
+interface Ctx {
+  error: string;
+}
+declare const ctx: Ctx | undefined;
+throw ctx!.error;
+      `,
+      options: [
+        { allow: [{ from: 'file', name: 'Ctx', properties: ['error'] }] },
+      ],
+    },
   ],
   invalid: [
     {
@@ -1007,6 +1058,93 @@ async function foo() {
         },
       ],
       options: [{ allowThrowingAny: false }],
+    },
+    {
+      code: `
+interface Errors {
+  bad: string;
+  other: string;
+}
+declare const errors: Errors;
+throw errors.other;
+      `,
+      errors: [
+        {
+          column: 7,
+          endColumn: 19,
+          endLine: 7,
+          line: 7,
+          messageId: 'object',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'Errors', properties: ['bad'] }] },
+      ],
+    },
+    {
+      code: `
+interface Errors {
+  bad: string;
+}
+declare const errors: Errors | undefined;
+throw errors?.bad;
+      `,
+      errors: [
+        {
+          column: 7,
+          endColumn: 18,
+          endLine: 6,
+          line: 6,
+          messageId: 'object',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'Errors', properties: ['bad'] }] },
+      ],
+    },
+    {
+      code: `
+interface Errors {
+  bad?: string;
+}
+declare const errors: Errors;
+throw errors.bad;
+      `,
+      errors: [
+        {
+          column: 7,
+          endColumn: 17,
+          endLine: 6,
+          line: 6,
+          messageId: 'object',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'Errors', properties: ['bad'] }] },
+      ],
+    },
+    {
+      code: `
+class Ctx {
+  error = 'a';
+  #error = 'a';
+  run() {
+    throw this.#error;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 22,
+          endLine: 6,
+          line: 6,
+          messageId: 'object',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'Ctx', properties: ['error'] }] },
+      ],
     },
   ],
 });

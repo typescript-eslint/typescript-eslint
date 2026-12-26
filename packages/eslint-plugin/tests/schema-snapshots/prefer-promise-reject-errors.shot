@@ -36,6 +36,14 @@
                 },
                 "path": {
                   "type": "string"
+                },
+                "properties": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "type": "array",
+                  "uniqueItems": true
                 }
               },
               "required": ["from", "name"],
@@ -62,6 +70,14 @@
                       "uniqueItems": true
                     }
                   ]
+                },
+                "properties": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "type": "array",
+                  "uniqueItems": true
                 }
               },
               "required": ["from", "name"],
@@ -91,6 +107,14 @@
                 },
                 "package": {
                   "type": "string"
+                },
+                "properties": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "type": "array",
+                  "uniqueItems": true
                 }
               },
               "required": ["from", "name", "package"],
@@ -128,15 +152,18 @@ type Options = [
           from: 'file';
           name: string | string[];
           path?: string;
+          properties?: string[];
         }
       | {
           from: 'lib';
           name: string | string[];
+          properties?: string[];
         }
       | {
           from: 'package';
           name: string | string[];
           package: string;
+          properties?: string[];
         }
       | string
     )[];

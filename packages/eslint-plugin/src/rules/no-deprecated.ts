@@ -8,9 +8,13 @@ import type { TypeOrValueSpecifier } from '../util';
 
 import {
   createRule,
+  getConstrainedTypeAtLocation,
   getParserServices,
+  hasMatchingPropertySpecifier,
   isTypeLiteralType,
+  matchesSpecifierOrBaseType,
   nullThrows,
+  objectMatchesSomePropertySpecifier,
   typeOrValueSpecifiersSchema,
   typeMatchesSomeSpecifier,
   valueMatchesSomeSpecifier,
@@ -279,25 +283,57 @@ export default createRule<Options, MessageIds>({
       return displayParts ? ts.displayPartsToString(displayParts) : '';
     }
 
+    function isPropertySpecifierAllowed(
+      ownerType: ts.Type,
+      propertyName: string,
+      ownerNode?: TSESTree.Node,
+    ): boolean {
+      return ownerNode != null
+        ? objectMatchesSomePropertySpecifier(
+            ownerNode,
+            propertyName,
+            allow,
+            services,
+            ownerType,
+            true,
+          )
+        : matchesSpecifierOrBaseType(services, allow, propertyName, ownerType);
+    }
+
     function getPropertyDeprecation(
       type: ts.Type,
       propertyName: string,
-      skipNonObjectTypes = false,
-    ): { reason: string; type: ts.Type } | undefined {
-      const constituents = skipNonObjectTypes
-        ? tsutils
-            .unionConstituents(checker.getBaseConstraintOfType(type) ?? type)
-            .flatMap(t => tsutils.intersectionConstituents(t))
-            .filter(t => tsutils.isObjectType(t))
-        : tsutils.unionConstituents(type);
+      skipNonObjectTypes: boolean,
+      isAllowed: (constituent: ts.Type) => boolean,
+    ): string | undefined {
+      const unionConstituents = tsutils.unionConstituents(
+        skipNonObjectTypes
+          ? (checker.getBaseConstraintOfType(type) ?? type)
+          : type,
+      );
 
-      for (const constituent of constituents) {
-        const reason = getJsDocDeprecation(
-          constituent.getProperty(propertyName),
-        );
+      for (const unionConstituent of unionConstituents) {
+        const constituents = skipNonObjectTypes
+          ? tsutils
+              .intersectionConstituents(unionConstituent)
+              .filter(t => tsutils.isObjectType(t))
+          : [unionConstituent];
 
-        if (reason != null) {
-          return { type: constituent, reason };
+        for (const constituent of constituents) {
+          const reason = getJsDocDeprecation(
+            constituent.getProperty(propertyName),
+          );
+
+          if (
+            reason != null &&
+            !(
+              isAllowed(constituent) ||
+              (constituent !== unionConstituent &&
+                isPropertySpecifierAllowed(unionConstituent, propertyName))
+            )
+          ) {
+            return reason;
+          }
         }
       }
 
@@ -416,7 +452,14 @@ export default createRule<Options, MessageIds>({
         'Expected JSX opening element name to have contextualType',
       );
 
-      return getPropertyDeprecation(contextualType, propertyName, true)?.reason;
+      return getPropertyDeprecation(
+        contextualType,
+        propertyName,
+        true,
+        constituent =>
+          typeMatchesSomeSpecifier(constituent, allow, services.program) ||
+          isPropertySpecifierAllowed(constituent, propertyName),
+      );
     }
 
     function getDeprecationReason(node: IdentifierLike): string | undefined {
@@ -476,13 +519,56 @@ export default createRule<Options, MessageIds>({
         return;
       }
 
+      let reportedReason = reason;
+      if (
+        node.type !== AST_NODE_TYPES.Super &&
+        node.type !== AST_NODE_TYPES.PrivateIdentifier &&
+        hasMatchingPropertySpecifier(allow, node.name)
+      ) {
+        const ownerNode = getPropertyOwner(node);
+
+        if (ownerNode) {
+          const ownerSymbol =
+            node.parent.type === AST_NODE_TYPES.TSQualifiedName
+              ? services.getSymbolAtLocation(ownerNode)
+              : undefined;
+          const ownerType = ownerSymbol
+            ? checker.getTypeOfSymbolAtLocation(
+                ownerSymbol,
+                services.esTreeNodeToTSNodeMap.get(ownerNode),
+              )
+            : getConstrainedTypeAtLocation(services, ownerNode);
+          if (isPropertySpecifierAllowed(ownerType, node.name, ownerNode)) {
+            return;
+          }
+          if (ownerType.isUnion()) {
+            const remaining = getPropertyDeprecation(
+              ownerType,
+              node.name,
+              false,
+              constituent =>
+                isPropertySpecifierAllowed(constituent, node.name, ownerNode),
+            );
+            if (remaining != null) {
+              reportedReason = remaining;
+            } else if (
+              ownerType.types.some(constituent =>
+                isPropertySpecifierAllowed(constituent, node.name, ownerNode),
+              )
+            ) {
+              return;
+            }
+          }
+        }
+      }
+
       const name = getReportedNodeName(node);
 
       context.report({
-        ...(reason
+        ...(reportedReason
           ? {
               messageId: 'deprecatedWithReason',
-              data: { name, reason },
+              data: { name, reason: reportedReason },
             }
           : {
               messageId: 'deprecated',
@@ -532,17 +618,15 @@ export default createRule<Options, MessageIds>({
         return;
       }
 
-      const deprecation = getPropertyDeprecation(
+      const reason = getPropertyDeprecation(
         contextualType,
         propertyName,
         true,
+        constituent =>
+          typeMatchesSomeSpecifier(constituent, allow, services.program) ||
+          isPropertySpecifierAllowed(constituent, propertyName),
       );
-      if (!deprecation) {
-        return;
-      }
-
-      const { type, reason } = deprecation;
-      if (typeMatchesSomeSpecifier(type, allow, services.program)) {
+      if (reason == null) {
         return;
       }
 
@@ -568,20 +652,22 @@ export default createRule<Options, MessageIds>({
       const propertyType = services.getTypeAtLocation(node.property);
 
       if (isTypeLiteralType(propertyType)) {
-        const objectType = services.getTypeAtLocation(node.object);
+        const objectType = getConstrainedTypeAtLocation(services, node.object);
 
         const propertyName = propertyType.isStringLiteral()
           ? propertyType.value
           : // eslint-disable-next-line @typescript-eslint/no-base-to-string
             String(propertyType.value);
 
-        const deprecation = getPropertyDeprecation(objectType, propertyName);
-        if (!deprecation) {
-          return;
-        }
-
-        const { type, reason } = deprecation;
-        if (typeMatchesSomeSpecifier(type, allow, services.program)) {
+        const reason = getPropertyDeprecation(
+          objectType,
+          propertyName,
+          false,
+          constituent =>
+            typeMatchesSomeSpecifier(constituent, allow, services.program) ||
+            isPropertySpecifierAllowed(constituent, propertyName, node.object),
+        );
+        if (reason == null) {
           return;
         }
 
@@ -649,6 +735,38 @@ export default createRule<Options, MessageIds>({
     });
   },
 });
+
+function getPropertyOwner(node: IdentifierLike): TSESTree.Node | undefined {
+  const { parent } = node;
+  switch (parent.type) {
+    case AST_NODE_TYPES.JSXMemberExpression:
+    case AST_NODE_TYPES.MemberExpression:
+      return parent.property === node ? parent.object : undefined;
+    case AST_NODE_TYPES.Property:
+      if (
+        parent.parent.type === AST_NODE_TYPES.ObjectPattern &&
+        parent.key === node &&
+        !parent.computed
+      ) {
+        const pattern = parent.parent;
+        return pattern.parent.type === AST_NODE_TYPES.VariableDeclarator &&
+          pattern.parent.init != null &&
+          pattern.typeAnnotation == null
+          ? pattern.parent.init
+          : pattern;
+      }
+      return undefined;
+    case AST_NODE_TYPES.TSQualifiedName:
+      if (parent.right !== node) {
+        return undefined;
+      }
+      return parent.left.type === AST_NODE_TYPES.TSQualifiedName
+        ? parent.left.right
+        : parent.left;
+    default:
+      return undefined;
+  }
+}
 
 function getReportedNodeName(node: IdentifierLike): string {
   if (node.type === AST_NODE_TYPES.Super) {

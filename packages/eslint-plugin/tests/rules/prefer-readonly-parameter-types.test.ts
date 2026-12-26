@@ -743,6 +743,21 @@ function foo(arg: import('foo-lib').Foo) {}
         },
       ],
     },
+    {
+      code: `
+interface Foo {
+  mutableProp: string;
+  readonly ok: number;
+}
+
+function foo(arg: Foo) {}
+      `,
+      options: [
+        {
+          allow: [{ from: 'file', name: 'Foo', properties: ['mutableProp'] }],
+        },
+      ],
+    },
   ],
   invalid: [
     {
@@ -1687,6 +1702,55 @@ foo<string[]>(arg => {});
         },
       ],
       name: 'type inference with mutable type',
+    },
+    {
+      code: `
+interface Foo {
+  mutableProp: string;
+  otherMutable: number;
+}
+
+function foo(arg: Foo) {}
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 22,
+          endLine: 7,
+          line: 7,
+          messageId: 'shouldBeReadonly',
+        },
+      ],
+      options: [
+        {
+          allow: [{ from: 'file', name: 'Foo', properties: ['mutableProp'] }],
+        },
+      ],
+    },
+    {
+      code: `
+interface Base {
+  readonly id: string;
+}
+interface Sub extends Base {
+  items: string[];
+}
+function f(arg: Sub) {}
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 20,
+          endLine: 8,
+          line: 8,
+          messageId: 'shouldBeReadonly',
+        },
+      ],
+      options: [
+        {
+          allow: [{ from: 'file', name: 'Base', properties: ['items'] }],
+        },
+      ],
     },
   ],
 });

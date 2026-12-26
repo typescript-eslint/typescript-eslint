@@ -844,6 +844,212 @@ class Foo implements Foo {
 }
 new Foo().value;
     `,
+    {
+      code: `
+interface Foo {
+  /** @deprecated */
+  old: string;
+  /** @deprecated */
+  oldMethod(): void;
+  ok: number;
+}
+declare const foo: Foo;
+foo.old;
+foo['old'];
+foo.oldMethod();
+foo.ok;
+const { old } = foo;
+const obj: Foo = { old: 'a', oldMethod() {}, ok: 1 };
+      `,
+      options: [
+        {
+          allow: [
+            { from: 'file', name: 'Foo', properties: ['old', 'oldMethod'] },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+interface Base {
+  /** @deprecated */
+  old: string;
+}
+interface Sub extends Base {
+  extra: number;
+}
+declare const sub: Sub;
+sub.old;
+function f<T extends Base>(x: T) {
+  const { old } = x;
+  return [x.old, x['old'], old];
+}
+function g<T extends Base | undefined>(x: T) {
+  return x?.old;
+}
+      `,
+      options: [
+        { allow: [{ from: 'file', name: 'Base', properties: ['old'] }] },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  /** @deprecated */
+  old: string;
+}
+interface Bar {
+  old: string;
+}
+declare const x: Foo | Bar;
+x.old;
+const { old } = x;
+      `,
+      options: [
+        { allow: [{ from: 'file', name: 'Foo', properties: ['old'] }] },
+      ],
+    },
+    {
+      code: `
+enum E {
+  /** @deprecated */
+  Old,
+}
+type T = E.Old;
+
+const NS = {
+  /** @deprecated */
+  Old: () => null,
+};
+<NS.Old />;
+const { Old } = NS;
+      `,
+      options: [
+        {
+          allow: [{ from: 'file', name: ['E', 'NS'], properties: ['Old'] }],
+        },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  /** @deprecated */
+  old: string;
+}
+function f({ old }: Foo) {
+  return old;
+}
+const { old }: Foo = { old: 'a' };
+      `,
+      options: [
+        { allow: [{ from: 'file', name: 'Foo', properties: ['old'] }] },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  /** @deprecated */
+  run(): void;
+}
+interface Bar {
+  run(): void;
+}
+declare const x: Foo | Bar;
+x.run();
+      `,
+      options: [
+        { allow: [{ from: 'file', name: 'Foo', properties: ['run'] }] },
+      ],
+    },
+    {
+      code: `
+interface Props {
+  /** @deprecated */
+  old?: string;
+}
+declare function Foo(props: Props): any;
+const foo = <Foo old="a" />;
+      `,
+      options: [
+        { allow: [{ from: 'file', name: 'Props', properties: ['old'] }] },
+      ],
+    },
+    {
+      code: `
+import { ScriptTarget as ST } from 'typescript';
+type T = ST.ES3;
+      `,
+      options: [
+        {
+          allow: [
+            {
+              from: 'package',
+              name: 'ScriptTarget',
+              package: 'typescript',
+              properties: ['ES3'],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+interface Base {
+  id: string;
+}
+type Props = Base & {
+  /** @deprecated */
+  old?: string;
+};
+const props: Props = { id: '', old: 'a' };
+props.old;
+      `,
+      options: [
+        { allow: [{ from: 'file', name: 'Props', properties: ['old'] }] },
+      ],
+    },
+    {
+      code: `
+namespace A {
+  export namespace B {
+    /** @deprecated */
+    export type Old = string;
+  }
+}
+type T = A.B.Old;
+      `,
+      options: [{ allow: [{ from: 'file', name: 'B', properties: ['Old'] }] }],
+    },
+    {
+      code: `
+declare const text: string;
+text.substr(1);
+'abc'.substr(1);
+      `,
+      options: [
+        {
+          allow: [
+            {
+              from: 'lib',
+              // eslint-disable-next-line @typescript-eslint/internal/prefer-ast-types-enum
+              name: 'String',
+              properties: ['substr'],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+interface Props {
+  /** @deprecated */
+  old?: string;
+}
+declare function Foo(props: Props): any;
+const foo = <Foo old="a" />;
+      `,
+      options: [{ allow: [{ from: 'file', name: 'Props' }] }],
+    },
     `
 declare function f(a: number): void;
 /** @deprecated */
@@ -5100,6 +5306,343 @@ override.value;
           line: 10,
           messageId: 'deprecatedWithReason',
         },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  /** @deprecated */
+  allowed: string;
+  /** @deprecated */
+  disallowed: string;
+}
+declare const foo: Foo;
+foo.disallowed;
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { name: 'disallowed' },
+          endColumn: 15,
+          endLine: 9,
+          line: 9,
+          messageId: 'deprecated',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'Foo', properties: ['allowed'] }] },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  /** @deprecated from Foo */
+  old: string;
+}
+interface Bar {
+  /** @deprecated from Bar */
+  old: string;
+}
+declare const x: Foo | Bar;
+x.old;
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'old', reason: 'from Bar' },
+          endColumn: 6,
+          endLine: 11,
+          line: 11,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'Foo', properties: ['old'] }] },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  a: number;
+}
+declare const x: Foo & {
+  /** @deprecated */
+  items: string[];
+};
+x.items;
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'items' },
+          endColumn: 8,
+          endLine: 9,
+          line: 9,
+          messageId: 'deprecated',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'Foo', properties: ['items'] }] },
+      ],
+    },
+    {
+      code: `
+class Box {
+  /** @deprecated */
+  #secret = 1;
+  read() {
+    return this.#secret;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 17,
+          data: { name: '#secret' },
+          endColumn: 24,
+          endLine: 6,
+          line: 6,
+          messageId: 'deprecated',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'Box', properties: ['secret'] }] },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  /** @deprecated */
+  old: string;
+}
+declare const foo: Foo;
+foo.old;
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { name: 'old' },
+          endColumn: 8,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecated',
+        },
+      ],
+      options: [
+        {
+          allow: [
+            { from: 'file', name: 'Foo' },
+            { from: 'file', name: 'Other', properties: ['x'] },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+interface Base {
+  id: string;
+}
+interface Sub extends Base {
+  /** @deprecated */
+  items: string[];
+}
+declare const sub: Sub;
+sub.items;
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { name: 'items' },
+          endColumn: 10,
+          endLine: 10,
+          line: 10,
+          messageId: 'deprecated',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'Base', properties: ['items'] }] },
+      ],
+    },
+    {
+      code: `
+/** @deprecated */
+declare const old: number;
+void old;
+      `,
+      errors: [
+        {
+          column: 6,
+          data: { name: 'old' },
+          endColumn: 9,
+          endLine: 4,
+          line: 4,
+          messageId: 'deprecated',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'Foo', properties: ['old'] }] },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  a: number;
+  old: string;
+}
+/** @deprecated */
+declare const old: Foo;
+old.a;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { name: 'old' },
+          endColumn: 4,
+          endLine: 8,
+          line: 8,
+          messageId: 'deprecated',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'Foo', properties: ['old'] }] },
+      ],
+    },
+    {
+      code: `
+/** @deprecated */
+declare const old: number;
+const obj = { a: old };
+      `,
+      errors: [
+        {
+          column: 18,
+          data: { name: 'old' },
+          endColumn: 21,
+          endLine: 4,
+          line: 4,
+          messageId: 'deprecated',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'Foo', properties: ['old'] }] },
+      ],
+    },
+    {
+      code: `
+/** @deprecated */
+declare namespace Foo {
+  export type T = number;
+}
+type X = Foo.T;
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { name: 'Foo' },
+          endColumn: 13,
+          endLine: 6,
+          line: 6,
+          messageId: 'deprecated',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'Foo', properties: ['Foo'] }] },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  old: string;
+}
+interface Bar {
+  /** @deprecated */
+  old: string;
+}
+declare const foo: Foo;
+const { old }: Bar = foo;
+      `,
+      errors: [
+        {
+          column: 9,
+          data: { name: 'old' },
+          endColumn: 12,
+          endLine: 10,
+          line: 10,
+          messageId: 'deprecated',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'Foo', properties: ['old'] }] },
+      ],
+    },
+    {
+      code: `
+declare class Client {
+  send(a: string): void;
+  /** @deprecated */
+  send(a: number): void;
+}
+declare const client: Client | undefined;
+client?.send(1);
+      `,
+      errors: [
+        {
+          column: 9,
+          data: { name: 'send' },
+          endColumn: 13,
+          endLine: 8,
+          line: 8,
+          messageId: 'deprecated',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'lib', name: 'WebSocket', properties: ['send'] }] },
+      ],
+    },
+    {
+      code: "'abc'.substr(1);",
+      errors: [
+        {
+          column: 7,
+          data: {
+            name: 'substr',
+            reason: 'A legacy feature for browser compatibility',
+          },
+          endColumn: 13,
+          endLine: 1,
+          line: 1,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'lib', name: 'Array', properties: ['substr'] }] },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  /** @deprecated */
+  old: string;
+}
+interface Bar {
+  /** @deprecated */
+  old: string;
+}
+declare const x: Foo | Bar;
+x.old;
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'old' },
+          endColumn: 6,
+          endLine: 11,
+          line: 11,
+          messageId: 'deprecated',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'Foo', properties: ['old'] }] },
       ],
     },
   ],
