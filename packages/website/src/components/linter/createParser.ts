@@ -13,16 +13,18 @@ import type {
 
 import { defaultParseSettings } from './config';
 
+export type PlaygroundParser = {
+  updateConfig: (compilerOptions: ts.CompilerOptions) => void;
+  registerFile: RegisterFile;
+} & Parser.ParserModule;
+
 export function createParser(
   system: PlaygroundSystem,
   compilerOptions: ts.CompilerOptions,
   onUpdate: (filename: string, model: UpdateModel) => void,
   utils: WebLinterModule,
   vfs: typeof tsvfs,
-): {
-  updateConfig: (compilerOptions: ts.CompilerOptions) => void;
-  registerFile: RegisterFile;
-} & Parser.ParserModule {
+): PlaygroundParser {
   const createEnv = (
     compilerOptions: ts.CompilerOptions,
   ): tsvfs.VirtualTypeScriptEnvironment => {

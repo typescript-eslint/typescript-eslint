@@ -2,7 +2,7 @@ import type { AST_NODE_TYPES } from '../../ast-node-types';
 import type { ClassBase } from '../../base/ClassBase';
 import type { Identifier } from '../../expression/Identifier/spec';
 
-interface ClassDeclarationBase extends ClassBase {
+export interface ClassDeclarationBase extends ClassBase {
   type: AST_NODE_TYPES.ClassDeclaration;
 }
 
