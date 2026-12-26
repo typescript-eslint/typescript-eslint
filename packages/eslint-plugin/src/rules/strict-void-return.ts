@@ -6,6 +6,7 @@ import * as ts from 'typescript';
 
 import * as util from '../util';
 import { defineRuleListener } from '../util';
+import { getParentFunctionNode } from '../util/getParentFunctionNode';
 
 export type Options = [
   {
@@ -399,8 +400,11 @@ export default util.createRule<Options, MessageId>({
       if (funcNode.async) {
         // The provided function is an async function.
 
-        if (funcNode.body.type !== AST_NODE_TYPES.BlockStatement) {
-          // This async function is an arrow function shorthand without braces.
+        if (
+          funcNode.body.type !== AST_NODE_TYPES.BlockStatement &&
+          !hasAwaitInScope(funcNode)
+        ) {
+          // This async function is an arrow function shorthand without its own `await`.
 
           return context.report({
             loc: util.getFunctionHeadLoc(funcNode, sourceCode),
@@ -422,7 +426,7 @@ export default util.createRule<Options, MessageId>({
           });
         }
 
-        // This async function has a block body.
+        // This async function has a block body or an arrow shorthand with its own `await`.
         // Suggest wrapping its body in an async IIFE.
         return context.report({
           loc: util.getFunctionHeadLoc(funcNode, sourceCode),
@@ -510,6 +514,19 @@ export default util.createRule<Options, MessageId>({
       // No invalid returns found. The function is allowed.
     }
 
+    function hasAwaitInScope(
+      funcNode: TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression,
+    ): boolean {
+      return Boolean(
+        util.forEachChildESTree(
+          funcNode.body,
+          child =>
+            child.type === AST_NODE_TYPES.AwaitExpression &&
+            getParentFunctionNode(child) === funcNode,
+        ),
+      );
+    }
+
     /**
      * Removes the async keyword and replaces the return type with void.
      */
@@ -519,15 +536,16 @@ export default util.createRule<Options, MessageId>({
     ): Generator<TSESLint.RuleFix> {
       if (funcNode.async) {
         // Remove async keyword
-        const funcHeadNode =
-          funcNode.parent.type === AST_NODE_TYPES.Property ||
-          funcNode.parent.type === AST_NODE_TYPES.MethodDefinition
-            ? funcNode.parent
-            : funcNode;
+        const { parent } = funcNode;
         const asyncToken = util.nullThrows(
-          sourceCode.getFirstToken(funcHeadNode, {
-            filter: token => token.value === 'async',
-          }),
+          parent.type === AST_NODE_TYPES.MethodDefinition ||
+            (parent.type === AST_NODE_TYPES.Property && parent.method)
+            ? sourceCode.getTokenBefore(parent.key, {
+                filter: token => token.value === 'async',
+              })
+            : sourceCode.getFirstToken(funcNode, {
+                filter: token => token.value === 'async',
+              }),
           util.NullThrowsReasons.MissingToken('async keyword', funcNode.type),
         );
         yield fixer.remove(asyncToken);
