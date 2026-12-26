@@ -1,6 +1,9 @@
-import rule from '../../src/rules/no-unsafe-class-instance-assignment';
-import { createRuleTesterWithTypes } from '../RuleTester';
+import * as path from 'node:path';
 
+import rule from '../../src/rules/no-unsafe-class-instance-assignment';
+import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
+
+const rootDir = getFixturesRootDir();
 const ruleTester = createRuleTesterWithTypes();
 
 ruleTester.run('no-unsafe-class-instance-assignment', rule, {
@@ -581,6 +584,412 @@ type Source = Source[];
 type Target = (Target | Point)[];
 declare const source: Source;
 const target: Target = source;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Observer<T> {
+  lastSeen: User;
+  next(value: T): void;
+}
+declare const logName: Observer<{ name: string }>;
+const userObserver: Observer<User> = logName;
+    `,
+    `
+class User {
+  name = '';
+}
+interface RecursiveObserver<T> {
+  (value: T): void;
+  child?: RecursiveObserver<T | null>;
+}
+declare const logName: RecursiveObserver<{ name: string }>;
+const userObserver: RecursiveObserver<User> = logName;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Transformer<T, U> {
+  transform(input: T): U;
+}
+declare const toLen: Transformer<{ name: string }, number>;
+const userToLen: Transformer<User, number> = toLen;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Logger<T> {
+  log(...values: T[]): void;
+  logAll(values: T[]): void;
+  logReadonly(values: readonly T[]): void;
+}
+declare const plain: Logger<{ name: string }>;
+const users: Logger<User> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Registry<T> {
+  register(items: Record<string, T>): void;
+}
+declare const plain: Registry<{ name: string }>;
+const users: Registry<User> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Registry<T> {
+  register(meta: Readonly<{ primary: T }>): void;
+}
+declare const plain: Registry<{ name: string }>;
+const users: Registry<User> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Factory<T> {
+  new (value: T): object;
+}
+declare const plain: Factory<{ name: string }>;
+const factory: Factory<User> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Handler<T> {
+  handle(value: T): AsyncIterable<string>;
+  entries(value: T): ReadonlyMap<string, string>;
+  status(value: T): Promise<{ ok: boolean }>;
+  meta(value: T): Promise<Date>;
+  dict(value: T): Promise<Record<string, string>>;
+  run<U extends string>(fn: () => U): Promise<U>;
+  fallback<U = unknown>(fn: () => U): Promise<U>;
+}
+declare const plain: Handler<{ name: string }>;
+const users: Handler<User> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+interface AsyncTransformer<T, U> {
+  transform(input: T): Promise<U>;
+}
+declare const toLen: AsyncTransformer<{ name: string }, number>;
+const userToLen: AsyncTransformer<User, number> = toLen;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Emitter<A> {
+  emit<K extends string>(event: K, payload: A): void;
+}
+interface Service<T> {
+  emitter: Emitter<T>;
+}
+declare const plain: Service<{ name: string }>;
+const users: Service<User> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+class Scope<T> {
+  obs = class {
+    next(value: T): void {
+      void value;
+    }
+  };
+}
+declare const plain: Scope<{ name: string }>;
+const userObs: InstanceType<Scope<User>['obs']> = new plain.obs();
+    `,
+    `
+class User {
+  name = '';
+}
+interface Handler<T> {
+  handle(this: T): void;
+}
+declare const plain: Handler<{ name: string }>;
+const handler: Handler<User> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Logger<T> {
+  log<U extends T>(value: U): void;
+}
+declare const plain: Logger<{ name: string }>;
+const logger: Logger<User> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Logger<T> {
+  log(entry: [string, T]): void;
+}
+declare const plain: Logger<{ name: string }>;
+const logger: Logger<User> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+class Admin extends User {}
+interface Store<T, U extends T> {
+  get(): U;
+  set(value: T): void;
+}
+declare const plain: Store<{ name: string }, Admin>;
+const users: Store<User, Admin> = plain;
+    `,
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Picker<T> extends HTMLElement {
+  select(value: T): void;
+}
+declare const plain: Picker<{ name: string }>;
+const users: Picker<User> = plain;
+      `,
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(rootDir, 'lib-dom'),
+        },
+      },
+    },
+    `
+class User {
+  name = '';
+}
+interface Queue<T> {
+  push(value: Promise<T>): void;
+  load(fn: () => Promise<T>): void;
+  stream(items: AsyncIterable<T>): void;
+}
+declare const plain: Queue<{ name: string }>;
+const users: Queue<User> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Callback<T> {
+  (value: T): void;
+}
+interface Task<T> {
+  run(done: T): void;
+}
+declare const plain: Task<Callback<{ name: string }> | Callback<User>>;
+const users: Task<Callback<User>> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+interface MutableBox<T> {
+  get(): T;
+  set(value: T): void;
+}
+interface Callback<T> {
+  (value: T): void;
+}
+declare const plain: MutableBox<Callback<{ name: string }> | Callback<User>>;
+const users: MutableBox<Callback<User>> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+class Admin extends User {
+  role = '';
+}
+interface MutableBox<T> {
+  get(): T;
+  set(value: T): void;
+}
+declare const admin: MutableBox<MutableBox<Admin>>;
+const users: MutableBox<MutableBox<User>> = admin;
+    `,
+    `
+class NotFoundError extends Error {}
+class ForbiddenError extends Error {}
+interface MutableBox<T> {
+  get(): T;
+  set(value: T): void;
+}
+declare const notFound: MutableBox<NotFoundError>;
+const mixed: MutableBox<NotFoundError | ForbiddenError> = notFound;
+    `,
+    `
+class NotFoundError extends Error {}
+class ForbiddenError extends Error {}
+interface ErrorHandler<T> {
+  handle(error: T): void;
+}
+declare const notFound: ErrorHandler<NotFoundError>;
+const intersected: ErrorHandler<NotFoundError & ForbiddenError> = notFound;
+    `,
+    `
+class BaseError extends Error {}
+class SubError extends BaseError {}
+interface ErrorHandler<T> {
+  handle(error: T): void;
+}
+declare const base: ErrorHandler<BaseError>;
+const sub: ErrorHandler<SubError> = base;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Observer<T> {
+  next(value: T): void;
+}
+interface Resolver<T> {
+  resolve(value: T | PromiseLike<T>): void;
+}
+declare const plainReadonlyMap: ReadonlyMap<string, Observer<{ name: string }>>;
+declare const plainReadonlySet: ReadonlySet<Observer<{ name: string }>>;
+declare const plainMap: Map<string, Observer<{ name: string }>>;
+declare const plainSet: Set<Observer<{ name: string }>>;
+declare const plainResolver: Resolver<{ name: string }>;
+const readonlyObservers: ReadonlyMap<string, Observer<User>> = plainReadonlyMap;
+const readonlySetObservers: ReadonlySet<Observer<User>> = plainReadonlySet;
+const observers: Map<string, Observer<User>> = plainMap;
+const setObservers: Set<Observer<User>> = plainSet;
+const resolver: Resolver<User> = plainResolver;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Runner<T> {
+  run<Result>(value: T, task: () => Result): Promise<Awaited<Result>>;
+}
+interface Picker<T> {
+  pick<Key extends string>(value: T, keys: Key[]): Record<Key, string>;
+}
+declare const plainRunner: Runner<{ name: string }>;
+declare const plainPicker: Picker<{ name: string }>;
+const runner: Runner<User> = plainRunner;
+const picker: Picker<User> = plainPicker;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Sink<T> {
+  set value(value: T);
+}
+declare const plain: Sink<{ name: string }>;
+const users: Sink<User> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+declare const plain: WeakSet<{ name: string }>;
+const users: WeakSet<User> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Named {
+  name: string;
+}
+interface Callback<T> {
+  (value: T): void;
+}
+interface Task<T> {
+  run(done: T): void;
+}
+declare const plain: Task<Callback<Named> | Callback<User>>;
+const users: Task<Callback<User>> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Column<T> {
+  header: string;
+  key: keyof T;
+}
+declare const plain: Column<{ name: string }>;
+const users: Column<User> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+class Other {
+  other = 1;
+}
+interface Observer<T> {
+  next(value: T): void;
+}
+declare const plain: Observer<{ name: string } | Other>;
+const users: Observer<User> = plain;
+    `,
+    `
+class NotFoundError extends Error {}
+class ForbiddenError extends Error {}
+interface ErrorHandler<T> {
+  handle(error: T): void;
+}
+function f<T extends NotFoundError, U>(
+  notFound: ErrorHandler<NotFoundError>,
+  generic: ErrorHandler<U | NotFoundError>,
+) {
+  const intersected: ErrorHandler<T & ForbiddenError> = notFound;
+  const narrowed: ErrorHandler<NotFoundError> = generic;
+  return [intersected, narrowed];
+}
+    `,
+    `
+class User {
+  name = '';
+}
+interface Box<A, B> {
+  get label(): A;
+  set label(value: A);
+  run(value: B): void;
+}
+interface Task<T> {
+  box: Box<string, T>;
+}
+declare const plain: Task<{ name: string }>;
+const users: Task<User> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+type Loop<A> = {
+  get x(): number;
+  set x(value: Loop<number>);
+};
+interface Consumer<T> {
+  use(value: T): void;
+  loop: Loop<string>;
+  other<U>(x: { get a(): string; set a(v: U) }): void;
+}
+declare const plain: Consumer<{ name: string }>;
+const users: Consumer<User> = plain;
     `,
   ],
   invalid: [
@@ -2512,6 +2921,1085 @@ const target: Target = source;
           column: 24,
           data: { type: 'Point' },
           endColumn: 30,
+          endLine: 11,
+          line: 11,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Emitter<T> {
+  subscribe(cb: (value: T) => void): void;
+}
+declare const emitter: Emitter<{ name: string }>;
+const userEmitter: Emitter<User> = emitter;
+      `,
+      errors: [
+        {
+          column: 36,
+          data: { type: 'User' },
+          endColumn: 43,
+          endLine: 9,
+          line: 9,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Transformer<T, U> {
+  transform(input: T): U;
+}
+declare const makePlain: Transformer<{ name: string }, { name: string }>;
+const makeUser: Transformer<User, User> = makePlain;
+      `,
+      errors: [
+        {
+          column: 43,
+          data: { type: 'User' },
+          endColumn: 52,
+          endLine: 9,
+          line: 9,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Box<T> {
+  value: T;
+}
+interface Grid<T> {
+  rows: Box<Box<[T]>>;
+}
+declare const grid: Grid<{ name: string }>;
+const userGrid: Grid<User> = grid;
+      `,
+      errors: [
+        {
+          column: 30,
+          data: { type: 'User' },
+          endColumn: 34,
+          endLine: 12,
+          line: 12,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Consumer<T> {
+  accept(value: T): void;
+}
+interface DoubleConsumer<T> {
+  run: Consumer<Consumer<T>>;
+}
+declare const dc: DoubleConsumer<{ name: string }>;
+const userDc: DoubleConsumer<User> = dc;
+      `,
+      errors: [
+        {
+          column: 38,
+          data: { type: 'User' },
+          endColumn: 40,
+          endLine: 12,
+          line: 12,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Leaf<T> {
+  tree: Tree<T>;
+  value: T;
+}
+interface Tree<T> {
+  root: Leaf<T>;
+  insert(value: T): void;
+}
+declare const plainLeaf: Leaf<{ name: string }>;
+declare const plainTree: Tree<{ name: string }>;
+const leaf: Leaf<User> = plainLeaf;
+const tree: Tree<User> = plainTree;
+      `,
+      errors: [
+        {
+          column: 26,
+          data: { type: 'User' },
+          endColumn: 35,
+          endLine: 15,
+          line: 15,
+          messageId: 'nonInstance',
+        },
+        {
+          column: 26,
+          data: { type: 'User' },
+          endColumn: 35,
+          endLine: 16,
+          line: 16,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
+    {
+      code: `
+class User {
+  name = '';
+}
+type Query<T> = {
+  batch(): Query<T[]>;
+};
+interface Repository<T> {
+  query: Query<T>;
+}
+declare const plain: Repository<{ name: string }>;
+const users: Repository<User> = plain;
+      `,
+      errors: [
+        {
+          column: 33,
+          data: { type: 'User' },
+          endColumn: 38,
+          endLine: 12,
+          line: 12,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Store<T> {
+  get(): Readonly<T>;
+  set(value: T): void;
+}
+declare const plain: Store<{ name: string }>;
+const users: Store<User> = plain;
+      `,
+      errors: [
+        {
+          column: 28,
+          data: { type: 'User' },
+          endColumn: 33,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Store<T> {
+  get(): Awaited<T>;
+  set(value: T): void;
+}
+declare const plain: Store<{ name: string }>;
+const users: Store<User> = plain;
+      `,
+      errors: [
+        {
+          column: 28,
+          data: { type: 'User' },
+          endColumn: 33,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Store<T extends { name: string }> {
+  get(): Readonly<T>;
+  set(value: T): void;
+}
+declare const plain: Store<{ name: string }>;
+const users: Store<User> = plain;
+      `,
+      errors: [
+        {
+          column: 28,
+          data: { type: 'User' },
+          endColumn: 33,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Schema<T> {
+  is(value: unknown): value is T;
+  serialize(value: T): string;
+}
+declare const plain: Schema<{ name: string }>;
+const users: Schema<User> = plain;
+      `,
+      errors: [
+        {
+          column: 29,
+          data: { type: 'User' },
+          endColumn: 34,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Emitter<T> {
+  on(cb: (this: T) => void): void;
+  emit(value: T): void;
+}
+declare const plain: Emitter<{ name: string }>;
+const users: Emitter<User> = plain;
+      `,
+      errors: [
+        {
+          column: 30,
+          data: { type: 'User' },
+          endColumn: 35,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface A<T> {
+  callback(b: B<T>): void;
+  consume(value: T): void;
+}
+interface B<T> {
+  a: A<T>;
+}
+declare const plain: A<{ name: string }>;
+const userA: A<User> = plain;
+      `,
+      errors: [
+        {
+          column: 24,
+          data: { type: 'User' },
+          endColumn: 29,
+          endLine: 13,
+          line: 13,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+class Scope<T> {
+  box = class {
+    value!: T;
+  };
+}
+declare const plain: Scope<{ name: string }>;
+const userBox: InstanceType<Scope<User>['box']> = new plain.box();
+      `,
+      errors: [
+        {
+          column: 51,
+          data: { type: 'User' },
+          endColumn: 66,
+          endLine: 11,
+          line: 11,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Base<A> {
+  find<U extends A>(id: string): U;
+}
+interface Repository<T> extends Base<T> {
+  save(value: T): void;
+}
+declare const plain: Repository<{ name: string }>;
+const users: Repository<User> = plain;
+      `,
+      errors: [
+        {
+          column: 33,
+          data: { type: 'User' },
+          endColumn: 38,
+          endLine: 12,
+          line: 12,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface AsyncStore<T> {
+  get(): Promise<Readonly<T>>;
+  set(value: T): void;
+}
+declare const plain: AsyncStore<{ name: string }>;
+const users: AsyncStore<User> = plain;
+      `,
+      errors: [
+        {
+          column: 33,
+          data: { type: 'User' },
+          endColumn: 38,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+type Nested<T> = T | Nested<T[]>[];
+interface Handler<T> {
+  handle(value: T): Promise<Nested<string>>;
+}
+declare const plain: Handler<{ name: string }>;
+const users: Handler<User> = plain;
+      `,
+      errors: [
+        {
+          column: 30,
+          data: { type: 'User' },
+          endColumn: 35,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Sink<T> {
+  set value(v: T);
+}
+interface Holder<T> {
+  fill(sink: Sink<T>): void;
+}
+declare const plain: Holder<{ name: string }>;
+const users: Holder<User> = plain;
+      `,
+      errors: [
+        {
+          column: 29,
+          data: { type: 'User' },
+          endColumn: 34,
+          endLine: 12,
+          line: 12,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Store<T> {
+  get(): NoInfer<T>;
+  set(value: T): void;
+}
+declare const plain: Store<{ name: string }>;
+const users: Store<User> = plain;
+      `,
+      // NoInfer requires TS 5.4
+      dependencyConstraints: { typescript: '5.4' },
+      errors: [
+        {
+          column: 28,
+          data: { type: 'User' },
+          endColumn: 33,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Store<T> {
+  invert?: Store<(value: T) => void>;
+  consume(value: T): void;
+}
+declare const plain: Store<{ name: string }>;
+const users: Store<User> = plain;
+      `,
+      errors: [
+        {
+          column: 28,
+          data: { type: 'User' },
+          endColumn: 33,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Repository<T> {
+  find<U = T>(id: string): U;
+  save(item: T): void;
+}
+declare const plain: Repository<{ name: string }>;
+const users: Repository<User> = plain;
+      `,
+      errors: [
+        {
+          column: 33,
+          data: { type: 'User' },
+          endColumn: 38,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Node1<T> {
+  a: Node2<T | 1>;
+  b: Node2<T | 2>;
+  c: Node2<T | 3>;
+  d: Node2<T | 4>;
+}
+interface Node2<T> {
+  a: Node3<T | 1>;
+  b: Node3<T | 2>;
+  c: Node3<T | 3>;
+  d: Node3<T | 4>;
+}
+interface Node3<T> {
+  a: Node4<T | 1>;
+  b: Node4<T | 2>;
+  c: Node4<T | 3>;
+  d: Node4<T | 4>;
+}
+interface Node4<T> {
+  back: Node1<T>;
+  accept(value: T): void;
+}
+declare const plain: Node1<{ name: string }>;
+const node: Node1<User> = plain;
+      `,
+      errors: [
+        {
+          column: 27,
+          data: { type: 'User' },
+          endColumn: 32,
+          endLine: 28,
+          line: 28,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Callback<T> {
+  (value: T): void;
+}
+interface Task<T> {
+  run(done: T): void;
+}
+declare const plain: Task<Callback<{ name: string }>>;
+const users: Task<Callback<User>> = plain;
+      `,
+      errors: [
+        {
+          column: 37,
+          data: { type: 'User' },
+          endColumn: 42,
+          endLine: 12,
+          line: 12,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface MutableBox<T> {
+  get(): T;
+  set(value: T): void;
+}
+interface Task<T> {
+  run(box: T): void;
+}
+declare const plain: Task<MutableBox<{ name: string }>>;
+const users: Task<MutableBox<User>> = plain;
+      `,
+      errors: [
+        {
+          column: 39,
+          data: { type: 'User' },
+          endColumn: 44,
+          endLine: 13,
+          line: 13,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Box<T> {
+  get value(): T;
+  set value(value: T);
+}
+declare const plain: Box<{ name: string }>;
+const users: Box<User> = plain;
+      `,
+      errors: [
+        {
+          column: 26,
+          data: { type: 'User' },
+          endColumn: 31,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Box<T> {
+  get value(): T;
+  set value(value: T);
+}
+interface Task<T> {
+  run(box: T): void;
+}
+declare const plain: Task<Box<{ name: string }>>;
+const users: Task<Box<User>> = plain;
+      `,
+      errors: [
+        {
+          column: 32,
+          data: { type: 'User' },
+          endColumn: 37,
+          endLine: 13,
+          line: 13,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Callback<T> {
+  (value: T): void;
+}
+interface Task<T> {
+  run(done: T): void;
+}
+declare const plain: Set<Task<Callback<{ name: string }>>>;
+const users: Set<Task<Callback<User>>> = plain;
+      `,
+      errors: [
+        {
+          column: 42,
+          data: { type: 'User' },
+          endColumn: 47,
+          endLine: 12,
+          line: 12,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+  greet() {
+    return this.name;
+  }
+}
+interface MutableBox<T> {
+  get(): T;
+  set(value: T): void;
+}
+interface Callback<T> {
+  (value: T): void;
+}
+declare const plain: MutableBox<Callback<{ name: string }>>;
+const users: MutableBox<Callback<User>> = plain;
+      `,
+      errors: [
+        {
+          column: 43,
+          data: { type: 'User' },
+          endColumn: 48,
+          endLine: 16,
+          line: 16,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+  greet() {
+    return this.name;
+  }
+}
+interface Callback<T> {
+  (value: T): void;
+}
+interface Task<T> {
+  run(done: T): void;
+}
+declare const plain: Task<Callback<{ name: string }>>;
+const users: Task<Callback<User> | Callback<{ name: string }>> = plain;
+      `,
+      errors: [
+        {
+          column: 66,
+          data: { type: 'User' },
+          endColumn: 71,
+          endLine: 15,
+          line: 15,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+  greet() {
+    return this.name;
+  }
+}
+interface Callback<T> {
+  (value: T): void;
+}
+interface Task<T> {
+  run: (done: T) => void;
+}
+declare const plain: Task<
+  Callback<{ name: string; greet(): string; role: string }> | undefined
+>;
+const users: Task<Callback<User> | undefined> = plain;
+      `,
+      errors: [
+        {
+          column: 49,
+          data: { type: 'User' },
+          endColumn: 54,
+          endLine: 17,
+          line: 17,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+  greet() {
+    return this.name;
+  }
+}
+interface Callback<T> {
+  (value: T): void;
+}
+interface Task<T> {
+  run(done: T): void;
+}
+declare const plain: Task<Callback<{ name: string }> | undefined>;
+const users: Task<Callback<User> | undefined> = plain;
+      `,
+      errors: [
+        {
+          column: 49,
+          data: { type: 'User' },
+          endColumn: 54,
+          endLine: 15,
+          line: 15,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Deferred<T> extends Promise<T> {
+  resolve(value: T): void;
+}
+interface Task<T> {
+  run(deferred: T): void;
+}
+declare const plain: Task<Deferred<{ name: string }>>;
+const users: Task<Deferred<User>> = plain;
+      `,
+      errors: [
+        {
+          column: 37,
+          data: { type: 'User' },
+          endColumn: 42,
+          endLine: 12,
+          line: 12,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Reader<T> {
+  get<K extends keyof T>(k: K): T[K];
+  accept(x: T): void;
+}
+declare const plain: Reader<{ name: string }>;
+const users: Reader<User> = plain;
+      `,
+      errors: [
+        {
+          column: 29,
+          data: { type: 'User' },
+          endColumn: 34,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Lookup<T> {
+  get(): { a: number; b: string }[T extends string ? 'a' : 'b'];
+  accept(x: T): void;
+}
+declare const plain: Lookup<{ name: string }>;
+const users: Lookup<User> = plain;
+      `,
+      errors: [
+        {
+          column: 29,
+          data: { type: 'User' },
+          endColumn: 34,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class NotFoundError extends Error {}
+class ForbiddenError extends Error {}
+interface ErrorHandler<T> {
+  handle(error: T): void;
+}
+declare const notFound: ErrorHandler<NotFoundError>;
+const forbidden: ErrorHandler<ForbiddenError> = notFound;
+      `,
+      errors: [
+        {
+          column: 49,
+          data: { type: 'ForbiddenError' },
+          endColumn: 57,
+          endLine: 8,
+          line: 8,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Button<T> {
+  get onpress(): string;
+  set onpress(callback: (value: T) => void);
+  press(value: T): void;
+}
+declare const plain: Button<{ name: string }>;
+const users: Button<User> = plain;
+      `,
+      errors: [
+        {
+          column: 29,
+          data: { type: 'User' },
+          endColumn: 34,
+          endLine: 11,
+          line: 11,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Task<T> {
+  run(value: T): void;
+}
+type Plain = Task<Plain | { name: string }>;
+type Users = Task<Users | User>;
+declare const plain: Plain;
+const users: Users = plain;
+      `,
+      errors: [
+        {
+          column: 22,
+          data: { type: 'User' },
+          endColumn: 27,
+          endLine: 11,
+          line: 11,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Runner<T> {
+  run(value: T): Promise<Awaited<T>>;
+}
+declare const plain: Runner<{ name: string }>;
+const users: Runner<User> = plain;
+      `,
+      errors: [
+        {
+          column: 29,
+          data: { type: 'User' },
+          endColumn: 34,
+          endLine: 9,
+          line: 9,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class NotFoundError extends Error {}
+class ForbiddenError extends Error {}
+interface ErrorHandler<T> {
+  handle(error: T): void;
+}
+declare const notFound: ErrorHandler<NotFoundError | undefined>;
+const forbidden: ErrorHandler<ForbiddenError | undefined> = notFound;
+      `,
+      errors: [
+        {
+          column: 61,
+          data: { type: 'ForbiddenError' },
+          endColumn: 69,
+          endLine: 8,
+          line: 8,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class NotFoundError extends Error {}
+class User {
+  name = '';
+}
+interface Callback<T> {
+  (value: T): void;
+}
+interface Task<T> {
+  run(value: T): void;
+}
+declare const plain: Task<NotFoundError | Callback<{ name: string }>>;
+const users: Task<NotFoundError | Callback<User>> = plain;
+      `,
+      errors: [
+        {
+          column: 53,
+          data: { type: 'User' },
+          endColumn: 58,
+          endLine: 13,
+          line: 13,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Box<A> {
+  get value(): A;
+  set value(value: A);
+}
+interface Task<T> {
+  run(box: Box<T>): void;
+}
+declare const plain: Task<{ name: string }>;
+const users: Task<User> = plain;
+      `,
+      errors: [
+        {
+          column: 27,
+          data: { type: 'User' },
+          endColumn: 32,
+          endLine: 13,
+          line: 13,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface OnPress<A> {
+  get onpress(): string;
+  set onpress(callback: (value: A) => void);
+}
+interface SubOnPress<T> extends OnPress<T> {}
+declare const plain: SubOnPress<{ name: string }>;
+const users: SubOnPress<User> = plain;
+      `,
+      errors: [
+        {
+          column: 33,
+          data: { type: 'User' },
+          endColumn: 38,
+          endLine: 11,
+          line: 11,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class NotFoundError extends Error {}
+class ForbiddenError extends Error {}
+interface ErrorHandler<T> {
+  handle(error: T): void;
+}
+function f<T extends ForbiddenError>(
+  notFound: ErrorHandler<NotFoundError | undefined>,
+) {
+  const forbidden: ErrorHandler<T | undefined> = notFound;
+  return forbidden;
+}
+      `,
+      errors: [
+        {
+          column: 50,
+          data: { type: 'ForbiddenError' },
+          endColumn: 58,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Pair<A, B> {
+  get onpress(): string;
+  set onpress(value: A);
+  flip(pair: Pair<B, A>): void;
+}
+declare const plain: Pair<string, { name: string }>;
+const users: Pair<string, User> = plain;
+      `,
+      errors: [
+        {
+          column: 35,
+          data: { type: 'User' },
+          endColumn: 40,
           endLine: 11,
           line: 11,
           messageId: 'nonInstance',
