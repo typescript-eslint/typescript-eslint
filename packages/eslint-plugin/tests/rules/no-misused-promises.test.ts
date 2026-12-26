@@ -1030,8 +1030,6 @@ interface MyAsyncInterface extends MySyncInterfaceSignatures {
   (): Promise<void>;
   (arg: string): Promise<void>;
   new (): Promise<void>;
-  [key: string]: () => Promise<void>;
-  [key: number]: () => Promise<void>;
 }
       `,
       options: [{ checksVoidReturn: { inheritedMethods: true } }],
@@ -1338,6 +1336,83 @@ return console.log('foo');
     `,
     `
 return Promise.resolve();
+    `,
+    `
+interface Base {
+  [key: string]: () => void;
+}
+interface Derived extends Base {
+  [key: string]: () => void;
+}
+    `,
+    `
+interface Base {
+  [key: string]: () => Promise<void> | void;
+}
+interface Derived extends Base {
+  [key: string]: () => Promise<void>;
+}
+    `,
+    `
+interface Base {
+  [key: number]: () => void;
+}
+interface Derived extends Base {
+  [key: \`async\${string}\`]: () => Promise<void>;
+}
+    `,
+    `
+class Base {
+  [key: string]: () => void;
+}
+class Derived extends Base {
+  static [key: string]: () => Promise<void>;
+}
+    `,
+    `
+interface Base {
+  [key: string]: () => void;
+  [key: \`fetch\${string}\`]: () => Promise<void>;
+}
+interface Derived extends Base {
+  [key: \`fetch\${string}\`]: () => Promise<void>;
+}
+    `,
+    `
+interface Base {
+  [key: string]: () => Promise<void> | void;
+  [key: number]: () => void;
+}
+interface Derived extends Base {
+  [key: string]: () => Promise<void> | void;
+  [key: number]: () => void;
+}
+    `,
+    `
+interface Base {
+  [key: number]: () => void;
+}
+interface Derived extends Base {
+  [key: symbol | \`async\${string}\`]: () => Promise<void>;
+}
+    `,
+    `
+interface Base {
+  [key: string]: () => void;
+}
+interface Derived extends Base {
+  [key: symbol]: () => Promise<void>;
+}
+    `,
+    `
+interface Base {
+  [key: \`on\${string}\`]: () => void;
+  [key: \`on\${string}Async\`]: () => Promise<void>;
+}
+class Derived implements Base {
+  [key: \`on\${string}\`]: () => void;
+  [key: \`on\${string}Async\`]: () => Promise<void>;
+}
     `,
   ],
 
@@ -2985,8 +3060,8 @@ interface MyAsyncInterface extends MySyncInterface {
   (): Promise<void>;
   (arg: string): Promise<void>;
   new (): Promise<void>;
-  [key: string]: () => Promise<void>;
-  [key: number]: () => Promise<void>;
+  [key: string]: () => void;
+  [key: number]: () => void;
   myMethod(): Promise<void>;
 }
       `,
@@ -3027,7 +3102,7 @@ interface MyInterface extends MyCall, MyIndex, MyConstruct, MyMethods {
   (arg: string): Promise<void>;
   new (): void;
   new (arg: string): void;
-  [key: string]: () => Promise<void>;
+  [key: string]: () => void;
   [key: number]: () => void;
   doSyncThing(): Promise<void>;
   doAsyncThing(): Promise<void>;
@@ -3070,7 +3145,7 @@ interface MyInterface extends MyCall, MyIndex, MyConstruct, MyMethods {
   (arg: string): Promise<void>;
   new (): void;
   new (arg: string): void;
-  [key: string]: () => Promise<void>;
+  [key: string]: () => void;
   [key: number]: () => void;
   doAsyncThing(): Promise<void>;
   syncMethodProperty: () => Promise<void>;
@@ -3745,6 +3820,259 @@ if (f()) {
           checksConditionals: {
             flagUnions: 'all',
           },
+        },
+      ],
+    },
+    {
+      code: `
+interface Base {
+  [key: string]: () => void;
+}
+interface Derived extends Base {
+  [key: string]: () => Promise<void>;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { heritageTypeName: 'Base' },
+          endColumn: 38,
+          endLine: 6,
+          line: 6,
+          messageId: 'voidReturnInheritedMethod',
+        },
+      ],
+    },
+    {
+      code: `
+interface Base {
+  [key: string]: () => void;
+}
+interface Derived extends Base {
+  [key: \`fetch\${string}\`]: () => Promise<void>;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { heritageTypeName: 'Base' },
+          endColumn: 48,
+          endLine: 6,
+          line: 6,
+          messageId: 'voidReturnInheritedMethod',
+        },
+      ],
+    },
+    {
+      code: `
+class Base {
+  [key: string]: () => void;
+}
+const Derived = class extends Base {
+  [key: \`fetch\${string}\`]: () => Promise<void>;
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { heritageTypeName: 'Base' },
+          endColumn: 48,
+          endLine: 6,
+          line: 6,
+          messageId: 'voidReturnInheritedMethod',
+        },
+      ],
+    },
+    {
+      code: `
+interface EventHandlers {
+  [key: \`on\${string}\`]: () => void;
+}
+const AsyncHandlers = class implements EventHandlers {
+  [key: string]: () => Promise<void>;
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { heritageTypeName: 'EventHandlers' },
+          endColumn: 38,
+          endLine: 6,
+          line: 6,
+          messageId: 'voidReturnInheritedMethod',
+        },
+      ],
+    },
+    {
+      code: `
+type Handlers = Record<string, () => void>;
+class AsyncHandlers implements Handlers {
+  [key: string]: () => Promise<void>;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { heritageTypeName: 'Handlers' },
+          endColumn: 38,
+          endLine: 4,
+          line: 4,
+          messageId: 'voidReturnInheritedMethod',
+        },
+      ],
+    },
+    {
+      code: `
+interface EventHandlers {
+  [key: \`fetch\${string}\`]: () => Promise<void>;
+  [key: \`on\${string}\`]: () => void;
+}
+class AsyncHandlers implements EventHandlers {
+  [key: string]: () => Promise<void>;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { heritageTypeName: 'EventHandlers' },
+          endColumn: 38,
+          endLine: 7,
+          line: 7,
+          messageId: 'voidReturnInheritedMethod',
+        },
+      ],
+    },
+    {
+      code: `
+interface Handlers {
+  [key: string]: () => void;
+}
+type Constructor = new (...args: any[]) => Handlers;
+function Mixin<TBase extends Constructor>(Base: TBase) {
+  return class extends Base {
+    [key: string]: () => Promise<void>;
+  };
+}
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { heritageTypeName: 'Handlers' },
+          endColumn: 40,
+          endLine: 8,
+          line: 8,
+          messageId: 'voidReturnInheritedMethod',
+        },
+      ],
+    },
+    {
+      code: `
+interface StringHandlers {
+  [key: string]: () => void;
+}
+interface NumberHandlers {
+  [key: number]: () => void;
+}
+interface Derived extends StringHandlers, NumberHandlers {
+  [key: number]: () => Promise<void>;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { heritageTypeName: 'StringHandlers' },
+          endColumn: 38,
+          endLine: 9,
+          line: 9,
+          messageId: 'voidReturnInheritedMethod',
+        },
+        {
+          column: 3,
+          data: { heritageTypeName: 'NumberHandlers' },
+          endColumn: 38,
+          endLine: 9,
+          line: 9,
+          messageId: 'voidReturnInheritedMethod',
+        },
+      ],
+    },
+    {
+      code: `
+interface NumberHandlers {
+  [key: number]: () => void;
+}
+class AsyncHandlers implements NumberHandlers {
+  [key: string]: () => Promise<void>;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { heritageTypeName: 'NumberHandlers' },
+          endColumn: 38,
+          endLine: 6,
+          line: 6,
+          messageId: 'voidReturnInheritedMethod',
+        },
+      ],
+    },
+    {
+      code: `
+interface EventHandlers {
+  [key: \`on\${string}\`]: () => void;
+}
+class AsyncHandlers implements EventHandlers {
+  [key: string]: () => Promise<void>;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { heritageTypeName: 'EventHandlers' },
+          endColumn: 38,
+          endLine: 6,
+          line: 6,
+          messageId: 'voidReturnInheritedMethod',
+        },
+      ],
+    },
+    {
+      code: `
+interface StringHandlers {
+  [key: string]: () => void;
+}
+interface Derived extends StringHandlers {
+  [key: number | symbol]: () => Promise<void>;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { heritageTypeName: 'StringHandlers' },
+          endColumn: 47,
+          endLine: 6,
+          line: 6,
+          messageId: 'voidReturnInheritedMethod',
+        },
+      ],
+    },
+    {
+      code: `
+interface Base {
+  [key: \`on\${string}\`]: () => void;
+}
+interface Derived extends Base {
+  [key: \`onAsync\${string}\`]: () => Promise<void>;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { heritageTypeName: 'Base' },
+          endColumn: 50,
+          endLine: 6,
+          line: 6,
+          messageId: 'voidReturnInheritedMethod',
         },
       ],
     },
