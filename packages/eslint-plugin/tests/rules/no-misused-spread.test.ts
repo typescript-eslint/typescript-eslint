@@ -314,6 +314,18 @@ const copy = { ...box.fn };
       `,
       options: [{ allow: [{ from: 'file', name: 'Box', properties: ['fn'] }] }],
     },
+    {
+      code: `
+interface Ctx {
+  headers?: Map<string, string>;
+}
+declare const ctx: Ctx;
+const copy = { ...ctx.headers };
+      `,
+      options: [
+        { allow: [{ from: 'file', name: 'Ctx', properties: ['headers'] }] },
+      ],
+    },
   ],
 
   invalid: [

@@ -212,7 +212,6 @@ function typeMatchesSpecifierHelper(
   specifier: TypeOrValueSpecifier,
   program: ts.Program,
   propertyName: string | undefined,
-  seen?: Set<ts.Type>,
 ): boolean {
   if (tsutils.isUnionType(type)) {
     return type.types.every(t =>
@@ -221,10 +220,6 @@ function typeMatchesSpecifierHelper(
   }
 
   if (propertyName != null && type.getProperty(propertyName) == null) {
-    return false;
-  }
-
-  if (seen?.has(type)) {
     return false;
   }
 
@@ -254,13 +249,7 @@ function typeMatchesSpecifierHelper(
     tsutils
       .intersectionConstituents(type)
       .some(part =>
-        typeMatchesSpecifierHelper(
-          part,
-          specifier,
-          program,
-          propertyName,
-          seen,
-        ),
+        typeMatchesSpecifierHelper(part, specifier, program, propertyName),
       )
   ) {
     return true;
@@ -274,22 +263,12 @@ function typeMatchesSpecifierHelper(
         ts.ObjectFlags.Interface | ts.ObjectFlags.Class,
       )
     ) {
-      const baseTypes = program
+      return program
         .getTypeChecker()
-        .getBaseTypes(target as ts.InterfaceType);
-      if (baseTypes.length > 0) {
-        const nextSeen = seen ?? new Set<ts.Type>();
-        nextSeen.add(type);
-        return baseTypes.some(base =>
-          typeMatchesSpecifierHelper(
-            base,
-            specifier,
-            program,
-            propertyName,
-            nextSeen,
-          ),
+        .getBaseTypes(target as ts.InterfaceType)
+        .some(base =>
+          typeMatchesSpecifierHelper(base, specifier, program, propertyName),
         );
-      }
     }
   }
 

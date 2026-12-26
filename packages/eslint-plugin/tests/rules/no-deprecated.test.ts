@@ -992,6 +992,64 @@ type T = ST.ES3;
         },
       ],
     },
+    {
+      code: `
+interface Base {
+  id: string;
+}
+type Props = Base & {
+  /** @deprecated */
+  old?: string;
+};
+const props: Props = { id: '', old: 'a' };
+props.old;
+      `,
+      options: [
+        { allow: [{ from: 'file', name: 'Props', properties: ['old'] }] },
+      ],
+    },
+    {
+      code: `
+namespace A {
+  export namespace B {
+    /** @deprecated */
+    export type Old = string;
+  }
+}
+type T = A.B.Old;
+      `,
+      options: [{ allow: [{ from: 'file', name: 'B', properties: ['Old'] }] }],
+    },
+    {
+      code: `
+declare const text: string;
+text.substr(1);
+'abc'.substr(1);
+      `,
+      options: [
+        {
+          allow: [
+            {
+              from: 'lib',
+              // eslint-disable-next-line @typescript-eslint/internal/prefer-ast-types-enum
+              name: 'String',
+              properties: ['substr'],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+interface Props {
+  /** @deprecated */
+  old?: string;
+}
+declare function Foo(props: Props): any;
+const foo = <Foo old="a" />;
+      `,
+      options: [{ allow: [{ from: 'file', name: 'Props' }] }],
+    },
     `
 declare function f(a: number): void;
 /** @deprecated */
@@ -5510,6 +5568,76 @@ const { old }: Bar = foo;
           endColumn: 12,
           endLine: 10,
           line: 10,
+          messageId: 'deprecated',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'file', name: 'Foo', properties: ['old'] }] },
+      ],
+    },
+    {
+      code: `
+declare class Client {
+  send(a: string): void;
+  /** @deprecated */
+  send(a: number): void;
+}
+declare const client: Client | undefined;
+client?.send(1);
+      `,
+      errors: [
+        {
+          column: 9,
+          data: { name: 'send' },
+          endColumn: 13,
+          endLine: 8,
+          line: 8,
+          messageId: 'deprecated',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'lib', name: 'WebSocket', properties: ['send'] }] },
+      ],
+    },
+    {
+      code: "'abc'.substr(1);",
+      errors: [
+        {
+          column: 7,
+          data: {
+            name: 'substr',
+            reason: 'A legacy feature for browser compatibility',
+          },
+          endColumn: 13,
+          endLine: 1,
+          line: 1,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+      options: [
+        { allow: [{ from: 'lib', name: 'Array', properties: ['substr'] }] },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  /** @deprecated */
+  old: string;
+}
+interface Bar {
+  /** @deprecated */
+  old: string;
+}
+declare const x: Foo | Bar;
+x.old;
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'old' },
+          endColumn: 6,
+          endLine: 11,
+          line: 11,
           messageId: 'deprecated',
         },
       ],

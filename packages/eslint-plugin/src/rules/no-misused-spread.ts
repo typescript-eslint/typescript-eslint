@@ -193,6 +193,7 @@ export default createRule<Options, MessageIds>({
           options.allow,
           context,
           services,
+          { allowNullable: true },
         )
       ) {
         return;

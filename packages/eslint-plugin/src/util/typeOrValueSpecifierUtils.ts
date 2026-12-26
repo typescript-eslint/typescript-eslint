@@ -66,26 +66,44 @@ export function matchesSpecifierOrBaseType(
   propertyName: string,
   type: ts.Type,
 ): boolean {
-  const resolvedType =
-    services.program.getTypeChecker().getBaseConstraintOfType(type) ?? type;
+  if (!hasMatchingPropertySpecifier(specifiers, propertyName)) {
+    return false;
+  }
 
-  if (resolvedType.isUnion()) {
-    return resolvedType.types.every(constituent =>
-      matchesSpecifierOrBaseType(
-        services,
+  const checker = services.program.getTypeChecker();
+
+  function matchesType(currentType: ts.Type): boolean {
+    const resolvedType =
+      checker.getBaseConstraintOfType(currentType) ?? currentType;
+
+    if (resolvedType.isUnion()) {
+      return resolvedType.types.every(matchesType);
+    }
+
+    if (
+      typeMatchesSomeSpecifier(
+        resolvedType,
         specifiers,
+        services.program,
         propertyName,
-        constituent,
-      ),
+      )
+    ) {
+      return true;
+    }
+
+    const apparentType = checker.getApparentType(resolvedType);
+    return (
+      apparentType !== resolvedType &&
+      typeMatchesSomeSpecifier(
+        apparentType,
+        specifiers,
+        services.program,
+        propertyName,
+      )
     );
   }
 
-  return typeMatchesSomeSpecifier(
-    resolvedType,
-    specifiers,
-    services.program,
-    propertyName,
-  );
+  return matchesType(type);
 }
 
 export function objectMatchesSomePropertySpecifier(
