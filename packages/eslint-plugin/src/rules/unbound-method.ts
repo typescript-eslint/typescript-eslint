@@ -205,6 +205,7 @@ export default createRule<Options, MessageIds>({
 
       const { dangerous, firstParamIsThis } = checkIfMethod(
         symbol,
+        services.program,
         ignoreStatic,
       );
       if (dangerous) {
@@ -751,13 +752,47 @@ interface CheckMethodResult {
   firstParamIsThis?: boolean;
 }
 
+/**
+ * Mapped type properties have no `valueDeclaration`, and their declarations
+ * still point at the original member when the mapped type changes its type.
+ *
+ * Methods from the default library are skipped, because some of them are safe to
+ * unbind and the mapped type no longer tells which type they came from.
+ */
+function getMappedMethod(
+  symbol: ts.Symbol,
+  program: ts.Program,
+): MethodLike | undefined {
+  if (isSymbolFromDefaultLibrary(program, symbol)) {
+    return undefined;
+  }
+  const checker = program.getTypeChecker();
+  const mappedSignatures = getCallSignatures(
+    checker.getTypeOfSymbol(symbol),
+  ).map(signature => signature.getDeclaration());
+
+  // A property's signature may come from its type annotation, so this compares
+  // the types' signatures rather than looking for the method itself.
+  return symbol
+    .getDeclarations()
+    ?.filter(declaration =>
+      getCallSignatures(checker.getTypeAtLocation(declaration)).some(
+        signature => mappedSignatures.includes(signature.getDeclaration()),
+      ),
+    )
+    .map(getDeclaredMethod)
+    .find(method => method != null);
+}
+
 function checkIfMethod(
   symbol: ts.Symbol,
+  program: ts.Program,
   ignoreStatic: boolean | undefined,
 ): CheckMethodResult {
   // valueDeclaration may be missing: https://github.com/microsoft/TypeScript/issues/31294
-  const method =
-    symbol.valueDeclaration && getDeclaredMethod(symbol.valueDeclaration);
+  const method = symbol.valueDeclaration
+    ? getDeclaredMethod(symbol.valueDeclaration)
+    : getMappedMethod(symbol, program);
   return method ? checkMethod(method, ignoreStatic) : { dangerous: false };
 }
 

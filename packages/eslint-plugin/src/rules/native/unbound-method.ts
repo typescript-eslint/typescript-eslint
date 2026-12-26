@@ -124,8 +124,16 @@ function* mayBeMethod(
   );
 
   return properties.some(property => {
-    const kind = property?.valueDeclaration?.kind;
+    if (!property) {
+      return false;
+    }
 
-    return kind != null && METHOD_LIKE_KINDS.has(kind);
+    // Mapped type properties have no `valueDeclaration`, only the declarations
+    // of the members they map.
+    const { declarations, valueDeclaration } = property;
+
+    return (valueDeclaration ? [valueDeclaration] : declarations).some(
+      ({ kind }) => METHOD_LIKE_KINDS.has(kind),
+    );
   });
 }

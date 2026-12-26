@@ -1829,6 +1829,94 @@ declare const foo: Foo;
 declare const bazz: string;
 foo[bazz];
     `,
+    `
+interface Foo {
+  m(): void;
+}
+declare const foo: { [K in keyof Foo]: () => void };
+const m = foo.m;
+    `,
+    `
+interface Foo {
+  m(this: void): void;
+}
+declare const foo: Partial<Foo>;
+const m = foo.m;
+    `,
+    `
+interface Service {
+  fetch(): void;
+}
+declare const original: { callback: Service['fetch'] };
+const callback = original.callback;
+    `,
+    `
+interface Service {
+  fetch(): void;
+}
+declare const original: { callback: Service['fetch'] };
+declare const readonly: Readonly<typeof original>;
+const callback = readonly.callback;
+    `,
+    `
+const callback = function () {};
+const frozen = Object.freeze({ callback });
+const f = frozen.callback;
+    `,
+    `
+interface Props {
+  onClick?: { bivarianceHack(): void }['bivarianceHack'];
+  type?: string;
+}
+function button({ onClick }: Omit<Props, 'type'>) {
+  return onClick;
+}
+    `,
+    `
+interface Service {
+  fetch(): void;
+}
+type Flags<T> = { [K in keyof T]: boolean };
+declare const flags: Flags<Service>;
+const canFetch = flags.fetch;
+    `,
+    `
+class Foo {
+  arrow = () => {};
+  bound = function (this: void) {};
+}
+declare const foo: Readonly<Foo>;
+const { arrow, bound } = foo;
+    `,
+    `
+class Foo {
+  m: () => void = function () {};
+}
+declare const foo: { [K in keyof Foo]: () => void };
+const m = foo.m;
+    `,
+    {
+      code: `
+class Foo {
+  static m() {}
+}
+declare const foo: Readonly<typeof Foo>;
+const m = foo.m;
+      `,
+      options: [{ ignoreStatic: true }],
+    },
+    `
+declare const math: Pick<Math, 'floor'>;
+const floor = math.floor;
+    `,
+    `
+declare const collator: Pick<Intl.Collator, 'compare'>;
+const { compare } = collator;
+    `,
+    `
+declare const formatter: Readonly<Intl.NumberFormat>;
+[1].map(formatter.format);
+    `,
   ],
   invalid: [
     {
@@ -3322,6 +3410,167 @@ const f = o.m;
           endColumn: 14,
           endLine: 3,
           line: 3,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  m(): void;
+}
+declare const foo: Partial<Foo>;
+const m = foo.m;
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 16,
+          endLine: 6,
+          line: 6,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  m(): void;
+}
+declare const foo: Readonly<Foo>;
+const { m } = foo;
+      `,
+      errors: [
+        {
+          column: 9,
+          endColumn: 10,
+          endLine: 6,
+          line: 6,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+class Foo {
+  m = function () {};
+}
+declare const foo: Readonly<Foo>;
+const m = foo.m;
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 16,
+          endLine: 6,
+          line: 6,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+class Foo {
+  m: (this: Foo) => void = function (this: Foo) {};
+}
+declare const foo: Readonly<Foo>;
+const m = foo.m;
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 16,
+          endLine: 6,
+          line: 6,
+          messageId: 'unbound',
+        },
+      ],
+    },
+    {
+      code: `
+type Handler<T> = (value: T) => void;
+class Foo<T> {
+  m: Handler<T> = function () {};
+}
+declare const foo: Partial<Foo<string>>;
+const m = foo.m;
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 16,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+const foo = Object.freeze({ m: function () {} });
+const { m } = foo;
+      `,
+      errors: [
+        {
+          column: 9,
+          endColumn: 10,
+          endLine: 3,
+          line: 3,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+class Foo {
+  static m() {}
+}
+declare const foo: Readonly<typeof Foo>;
+const m = foo.m;
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 16,
+          endLine: 6,
+          line: 6,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  m(): void;
+  m(value: string): void;
+}
+declare const foo: Partial<Foo> | null;
+const m = foo?.m;
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 17,
+          endLine: 7,
+          line: 7,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+interface Foo extends Array<number> {
+  m(): void;
+}
+declare const foo: Pick<Foo, 'm'>;
+const m = foo.m;
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 16,
+          endLine: 6,
+          line: 6,
           messageId: 'unboundWithoutThisAnnotation',
         },
       ],
