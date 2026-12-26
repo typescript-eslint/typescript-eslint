@@ -7,9 +7,18 @@ import * as ts from 'typescript';
 import {
   createRule,
   getParserServices,
+  isSymbolFromDefaultLibrary,
   matchesTypeOrBaseType,
   defineRuleListener,
 } from '../util';
+
+const BUILTIN_MAPPED_TYPES = new Set([
+  'Omit',
+  'Partial',
+  'Pick',
+  'Readonly',
+  'Required',
+]);
 
 export default createRule({
   name: 'no-unsafe-class-instance-assignment',
@@ -65,7 +74,10 @@ export default createRule({
     }
 
     function resolveConstraint(type: ts.Type): ts.Type | undefined {
-      return tsutils.isTypeFlagSet(type, ts.TypeFlags.Instantiable)
+      return tsutils.isTypeFlagSet(
+        type,
+        ts.TypeFlags.Instantiable | ts.TypeFlags.Intersection,
+      )
         ? checker.getBaseConstraintOfType(type)
         : type;
     }
@@ -97,36 +109,54 @@ export default createRule({
       );
     }
 
-    // Mapped types such as `Readonly<Point>` have no link back to `Point`, but
-    // their properties usually keep the declarations of the original properties.
     function isMappedFromClass(source: ts.Type, classType: ts.Type): boolean {
-      const classProperties = checker.getPropertiesOfType(classType);
-      const sourceProperties = checker.getPropertiesOfType(source);
+      const originalType = getBuiltinMappedTypeArgument(source);
 
-      return (
-        classProperties.length === 0 ||
-        classProperties.some(classProperty => {
-          const sourceProperty = sourceProperties.find(
-            property => property.escapedName === classProperty.escapedName,
-          );
-          if (!sourceProperty) {
-            return false;
-          }
-
-          const declarations = sourceProperty.getDeclarations();
-          return declarations
-            ? declarations.some(
-                declaration =>
-                  classProperty.getDeclarations()?.includes(declaration) ||
-                  isDeclaredInSubtype(declaration, classType),
-              )
-            : hasIndexedAccessTemplate(source);
-        })
-      );
+      return originalType
+        ? !findViolation(originalType, classType, true)
+        : hasPropertiesFromClass(source, classType);
     }
 
-    // `[K in Extract<keyof T, string>]: T[K]` drops the declarations, so it
-    // can't be told apart from a type mapped from a class. `Record` can.
+    function getBuiltinMappedTypeArgument(type: ts.Type): ts.Type | undefined {
+      return type.aliasSymbol &&
+        BUILTIN_MAPPED_TYPES.has(type.aliasSymbol.getName()) &&
+        isSymbolFromDefaultLibrary(services.program, type.aliasSymbol)
+        ? type.aliasTypeArguments?.[0]
+        : undefined;
+    }
+
+    function hasPropertiesFromClass(
+      source: ts.Type,
+      classType: ts.Type,
+    ): boolean {
+      const classProperties = checker.getPropertiesOfType(classType);
+      const sourceProperties = new Map(
+        checker
+          .getPropertiesOfType(source)
+          .map(property => [property.escapedName, property]),
+      );
+      const sharedProperties = classProperties.filter(property =>
+        sourceProperties.has(property.escapedName),
+      );
+      if (sharedProperties.length === 0) {
+        return classProperties.length === 0;
+      }
+
+      return sharedProperties.every(classProperty => {
+        const declarations = sourceProperties
+          .get(classProperty.escapedName)
+          ?.getDeclarations();
+        return declarations
+          ? declarations.some(
+              declaration =>
+                classProperty.getDeclarations()?.includes(declaration) ||
+                isDeclaredInSubtype(declaration, classType),
+            )
+          : hasIndexedAccessTemplate(source);
+      });
+    }
+
+    // Mapping over `Extract<keyof T, string>` drops the property declarations.
     function hasIndexedAccessTemplate(type: ts.Type): boolean {
       return !!type
         .getSymbol()
@@ -135,8 +165,15 @@ export default createRule({
           declaration =>
             ts.isMappedTypeNode(declaration) &&
             !!declaration.type &&
-            ts.isIndexedAccessTypeNode(declaration.type),
+            containsIndexedAccess(declaration.type),
         );
+    }
+
+    function containsIndexedAccess(node: ts.Node): boolean {
+      return (
+        ts.isIndexedAccessTypeNode(node) ||
+        !!ts.forEachChild(node, containsIndexedAccess)
+      );
     }
 
     function isDeclaredInSubtype(
@@ -147,35 +184,36 @@ export default createRule({
         ? declaration.parent.parent
         : declaration.parent;
 
-      // The type of a class expression is its constructor, so get the instance
-      // type from the symbol.
       const symbol = checker.getTypeAtLocation(container).getSymbol();
 
       return (
         !!symbol &&
-        matchesTypeOrBaseType(
-          services,
-          type => getClassTarget(type) === getClassTarget(classType),
-          checker.getDeclaredTypeOfSymbol(symbol),
-        )
+        extendsClass(checker.getDeclaredTypeOfSymbol(symbol), classType)
+      );
+    }
+
+    function extendsClass(type: ts.Type, classType: ts.Type): boolean {
+      const classTarget = getClassTarget(classType);
+
+      return matchesTypeOrBaseType(
+        services,
+        candidate => getClassTarget(candidate) === classTarget,
+        type,
       );
     }
 
     function isInstanceOf(source: ts.Type, classType: ts.Type): boolean {
-      const classTarget = getClassTarget(classType);
-
       return tsutils
         .intersectionConstituents(source)
         .some(
           part =>
             (tsutils.isObjectType(part) &&
-              tsutils.isObjectFlagSet(part, ts.ObjectFlags.Mapped) &&
+              tsutils.isObjectFlagSet(
+                part,
+                ts.ObjectFlags.Mapped | ts.ObjectFlags.ReverseMapped,
+              ) &&
               isMappedFromClass(part, classType)) ||
-            matchesTypeOrBaseType(
-              services,
-              type => getClassTarget(type) === classTarget,
-              part,
-            ),
+            extendsClass(part, classType),
         );
     }
 

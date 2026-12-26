@@ -584,78 +584,81 @@ const target: Target = source;
     `,
     `
 class Point {
-  constructor(
-    public x: number,
-    public y: number,
-  ) {}
-}
-declare const picked: Pick<Point, 'x' | 'y'>;
-const point: Point = picked;
-    `,
-    `
-class Point {
-  constructor(
-    public x: number,
-    public y: number,
-  ) {}
+  x = 0;
 }
 class Point3 extends Point {}
-declare const readonlyPoint: Readonly<Point3>;
-const point: Point = readonlyPoint;
-    `,
-    `
-class Base {
-  x: number = 0;
-}
-class Derived extends Base {
-  override x: number = 1;
-}
-declare const readonlyDerived: Readonly<Derived>;
-const base: Base = readonlyDerived;
-    `,
-    `
-class Base {
-  x: number = 0;
-}
-interface Derived extends Base {
-  x: 1;
-}
-declare const readonlyDerived: Readonly<Derived>;
-const base: Base = readonlyDerived;
-    `,
-    `
-class Base {
-  x: number = 0;
-}
-const Derived = class extends Base {
-  override x: number = 1;
-};
-declare const readonlyDerived: Readonly<InstanceType<typeof Derived>>;
-const base: Base = readonlyDerived;
+declare const mapped: Readonly<Point3>;
+const point: Point = mapped;
     `,
     `
 class Point {
-  constructor(
-    public x: number,
-    public y: number,
-  ) {}
+  x = 0;
 }
-type Mutable<T> = { -readonly [K in Extract<keyof T, string>]: T[K] };
-declare const mutable: Mutable<Point>;
-const point: Point = mutable;
+declare const mapped: Pick<any, 'x'>;
+const point: Point = mapped;
     `,
     `
-class Items {
-  *[Symbol.iterator]() {
-    yield 1;
+export {};
+class Point {
+  x = 0;
+}
+type Readonly<T> = { [K in keyof Point]: Point[K] };
+declare const mapped: Readonly<{ y: number }>;
+const point: Point = mapped;
+    `,
+    `
+class Point {
+  x = 0;
+}
+declare function freeze<T>(value: Readonly<T>): Readonly<T>;
+const point: Point = freeze(new Point());
+    `,
+    `
+class Point {
+  x = 0;
+}
+function copy<T extends Point>(value: T & { y: number }) {
+  const point: Point = value;
+}
+    `,
+    `
+class Base {
+  id = '';
+}
+class Point extends Base {
+  x = 0;
+  toString() {
+    return 'point';
   }
 }
-declare const readonlyItems: Readonly<Items>;
-const items: Items = readonlyItems;
+type PointData = Pick<Point, 'id' | 'x'>;
+declare const mapped: PointData;
+const point: Point = mapped;
+    `,
+    `
+class Point {
+  x = 0;
+}
+const Point3 = class extends Point {
+  constructor(public override x: number) {
+    super();
+  }
+};
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+declare const mapped: Mutable<InstanceType<typeof Point3>>;
+const point: Point = mapped;
+    `,
+    `
+class Point {
+  x = 0;
+}
+type Data<T> = { [K in Extract<keyof T, string>]: NonNullable<T[K]> };
+declare const mapped: Data<Point>;
+const point: Point = mapped;
     `,
     `
 class Empty {}
-declare const mapped: Readonly<{ x: number }>;
+declare const mapped: { [K in keyof { x: number }]: number };
 const empty: Empty = mapped;
     `,
   ],
@@ -2597,71 +2600,18 @@ const target: Target = source;
     {
       code: `
 class Point {
-  constructor(
-    public x: number,
-    public y: number,
-  ) {}
+  x = 0;
 }
-declare const plain: Readonly<{ x: number; y: number }>;
-const point: Point = plain;
-      `,
-      errors: [
-        {
-          column: 22,
-          data: { type: 'Point' },
-          endColumn: 27,
-          endLine: 9,
-          line: 9,
-          messageId: 'nonInstance',
-        },
-      ],
-    },
-    {
-      code: `
-class Point {
-  constructor(
-    public x: number,
-    public y: number,
-  ) {}
-}
-declare const record: Record<'x' | 'y', number>;
-const point: Point = record;
+declare const mapped: Readonly<{ x: number }>;
+const point: Point = mapped;
       `,
       errors: [
         {
           column: 22,
           data: { type: 'Point' },
           endColumn: 28,
-          endLine: 9,
-          line: 9,
-          messageId: 'nonInstance',
-        },
-      ],
-    },
-    {
-      code: `
-class Point {
-  constructor(
-    public x: number,
-    public y: number,
-  ) {}
-}
-class Other {
-  constructor(
-    public x: number,
-    public y: number,
-  ) {}
-}
-declare const picked: Pick<Other, 'x' | 'y'>;
-const point: Point = picked;
-      `,
-      errors: [
-        {
-          column: 22,
-          data: { type: 'Point' },
-          endColumn: 28,
-          endLine: 15,
-          line: 15,
+          endLine: 6,
+          line: 6,
           messageId: 'nonInstance',
         },
       ],
@@ -2670,21 +2620,86 @@ const point: Point = picked;
       code: `
 class Point {
   x = 0;
+}
+type Data = Record<'x', number>;
+declare const mapped: Data;
+const point: Point = mapped;
+      `,
+      errors: [
+        {
+          column: 22,
+          data: { type: 'Point' },
+          endColumn: 28,
+          endLine: 7,
+          line: 7,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class Base {
+  id = '';
+}
+class First extends Base {
+  tag = '';
+}
+class Second extends Base {
+  tag = '';
+}
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+declare const mapped: Mutable<First>;
+const second: Second = mapped;
+      `,
+      errors: [
+        {
+          column: 24,
+          data: { type: 'Second' },
+          endColumn: 30,
+          endLine: 13,
+          line: 13,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class Base {
+  id?: string;
+}
+class First extends Base {}
+class Second extends Base {}
+type Nested<T> = Readonly<Required<Partial<Omit<Pick<T, keyof T>, 'x'>>>>;
+declare const mapped: Nested<First>;
+const second: Second = mapped;
+      `,
+      errors: [
+        {
+          column: 24,
+          data: { type: 'Second' },
+          endColumn: 30,
+          endLine: 9,
+          line: 9,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class Options {
   label?: string;
 }
-class Other {
-  x = 0;
-}
-declare const picked: Pick<Other, 'x'>;
-const point: Point = picked;
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+declare const mapped: Mutable<{}>;
+const options: Options = mapped;
       `,
       errors: [
         {
-          column: 22,
-          data: { type: 'Point' },
-          endColumn: 28,
-          endLine: 10,
-          line: 10,
+          column: 26,
+          data: { type: 'Options' },
+          endColumn: 32,
+          endLine: 7,
+          line: 7,
           messageId: 'nonInstance',
         },
       ],
