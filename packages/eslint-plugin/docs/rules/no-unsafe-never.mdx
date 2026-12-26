@@ -70,6 +70,13 @@ const { key } = impossible;
 const name: string = impossible;
 impossible['key'];
 impossible * 2;
+impossible + 2;
+`value: ${impossible}`;
+if (impossible) {
+  throw impossible;
+}
+const value = 'text' as never;
+const other = undefined!;
 ```
 
 </TabItem>
@@ -124,18 +131,7 @@ A union such as `string | void` isn't allowed, because the value might still be 
 
 It also allows calls to functions that return `never`, such as `return assertNever(value)` or `process.exit()`, since those calls never return.
 
-## Cases Handled by Other Rules
-
-This rule skips uses that other rules already report:
-
-- `never` values in template literals: [`restrict-template-expressions`](./restrict-template-expressions.mdx)
-- `+` and `+=`: [`restrict-plus-operands`](./restrict-plus-operands.mdx)
-- `throw`: [`only-throw-error`](./only-throw-error.mdx)
-- conditions: [`no-unnecessary-condition`](./no-unnecessary-condition.mdx)
-- type assertions to `never`, such as `text as never`: [`no-unsafe-type-assertion`](./no-unsafe-type-assertion.mdx)
-- non-null assertions that produce `never`, such as `undefined!`: [`no-non-null-assertion`](./no-non-null-assertion.mdx)
-
-It also doesn't check `never` inside other types, such as `Set<never>` or `never[]`, because TypeScript treats those as safe to assign.
+It doesn't check `never` inside other types, such as `Set<never>` or `never[]`, because TypeScript treats those as safe to assign.
 
 ## When Not To Use It
 

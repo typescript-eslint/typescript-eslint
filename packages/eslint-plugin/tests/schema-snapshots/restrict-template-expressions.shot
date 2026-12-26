@@ -112,10 +112,6 @@
         "description": "Whether to allow `boolean` typed values in template expressions.",
         "type": "boolean"
       },
-      "allowNever": {
-        "description": "Whether to allow `never` typed values in template expressions.",
-        "type": "boolean"
-      },
       "allowNullish": {
         "description": "Whether to allow `nullish` typed values in template expressions.",
         "type": "boolean"
@@ -162,8 +158,6 @@ type Options = [
     allowArray?: boolean;
     /** Whether to allow `boolean` typed values in template expressions. */
     allowBoolean?: boolean;
-    /** Whether to allow `never` typed values in template expressions. */
-    allowNever?: boolean;
     /** Whether to allow `nullish` typed values in template expressions. */
     allowNullish?: boolean;
     /** Whether to allow `number` typed values in template expressions. */

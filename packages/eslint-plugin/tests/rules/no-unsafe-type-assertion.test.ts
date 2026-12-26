@@ -293,24 +293,6 @@ _any_ as Function;
       },
       {
         code: `
-declare const _any_: any;
-_any_ as never;
-        `,
-        errors: [
-          {
-            column: 1,
-            data: {
-              type: '`any`',
-            },
-            endColumn: 15,
-            endLine: 3,
-            line: 3,
-            messageId: 'unsafeOfAnyTypeAssertion',
-          },
-        ],
-      },
-      {
-        code: `
 'foo' as any;
         `,
         errors: [
@@ -369,6 +351,18 @@ describe('never assertions', () => {
   ruleTester.run('no-unsafe-type-assertion', rule, {
     valid: [
       `
+declare const _function_: Function;
+_function_ as never;
+      `,
+      `
+declare const _string_: string;
+_string_ as never;
+      `,
+      `
+declare const _any_: any;
+_any_ as never;
+      `,
+      `
 declare const _never_: never;
 _never_ as never;
       `,
@@ -393,21 +387,6 @@ _never_ as any;
             endLine: 3,
             line: 3,
             messageId: 'unsafeToAnyTypeAssertion',
-          },
-        ],
-      },
-      {
-        code: `
-declare const _string_: string;
-_string_ as never;
-        `,
-        errors: [
-          {
-            column: 1,
-            endColumn: 18,
-            endLine: 3,
-            line: 3,
-            messageId: 'unsafeTypeAssertion',
           },
         ],
       },
@@ -458,21 +437,6 @@ _function_ as any;
             endLine: 3,
             line: 3,
             messageId: 'unsafeToAnyTypeAssertion',
-          },
-        ],
-      },
-      {
-        code: `
-declare const _function_: Function;
-_function_ as never;
-        `,
-        errors: [
-          {
-            column: 1,
-            endColumn: 20,
-            endLine: 3,
-            line: 3,
-            messageId: 'unsafeTypeAssertion',
           },
         ],
       },
