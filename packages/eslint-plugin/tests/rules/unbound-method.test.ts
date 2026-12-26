@@ -1888,6 +1888,13 @@ class Foo {
 declare const foo: Readonly<Foo>;
 const { arrow, bound } = foo;
     `,
+    `
+class Foo {
+  m: () => void = function () {};
+}
+declare const foo: { [K in keyof Foo]: () => void };
+const m = foo.m;
+    `,
     {
       code: `
 class Foo {
@@ -3457,6 +3464,43 @@ const m = foo.m;
           endColumn: 16,
           endLine: 6,
           line: 6,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
+    {
+      code: `
+class Foo {
+  m: (this: Foo) => void = function (this: Foo) {};
+}
+declare const foo: Readonly<Foo>;
+const m = foo.m;
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 16,
+          endLine: 6,
+          line: 6,
+          messageId: 'unbound',
+        },
+      ],
+    },
+    {
+      code: `
+type Handler<T> = (value: T) => void;
+class Foo<T> {
+  m: Handler<T> = function () {};
+}
+declare const foo: Partial<Foo<string>>;
+const m = foo.m;
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 16,
+          endLine: 7,
+          line: 7,
           messageId: 'unboundWithoutThisAnnotation',
         },
       ],

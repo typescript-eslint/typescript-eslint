@@ -766,14 +766,22 @@ function getMappedMethod(
   if (isSymbolFromDefaultLibrary(program, symbol)) {
     return undefined;
   }
-  const signatureDeclarations = getCallSignatures(
-    program.getTypeChecker().getTypeOfSymbol(symbol),
-  ).map((signature): ts.Node => signature.getDeclaration());
+  const checker = program.getTypeChecker();
+  const mappedSignatures = getCallSignatures(
+    checker.getTypeOfSymbol(symbol),
+  ).map(signature => signature.getDeclaration());
 
+  // A property's signature may come from its type annotation, so this compares
+  // the types' signatures rather than looking for the method itself.
   return symbol
     .getDeclarations()
-    ?.map(getDeclaredMethod)
-    .find(method => method && signatureDeclarations.includes(method));
+    ?.filter(declaration =>
+      getCallSignatures(checker.getTypeAtLocation(declaration)).some(
+        signature => mappedSignatures.includes(signature.getDeclaration()),
+      ),
+    )
+    .map(getDeclaredMethod)
+    .find(method => method != null);
 }
 
 function checkIfMethod(
