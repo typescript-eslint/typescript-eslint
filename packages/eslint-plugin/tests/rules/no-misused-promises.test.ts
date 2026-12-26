@@ -3748,5 +3748,34 @@ if (f()) {
         },
       ],
     },
+    {
+      code: `
+[1].filter(...[async () => true]);
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 33,
+          endLine: 2,
+          line: 2,
+          messageId: 'predicate',
+        },
+      ],
+    },
+    {
+      code: `
+declare const g: (() => void) | (() => Promise<void>);
+const f: () => void = g;
+      `,
+      errors: [
+        {
+          column: 23,
+          endColumn: 24,
+          endLine: 3,
+          line: 3,
+          messageId: 'voidReturnVariable',
+        },
+      ],
+    },
   ],
 });

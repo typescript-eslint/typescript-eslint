@@ -539,5 +539,22 @@ function callThis(this: NotKnown) {
         },
       ],
     },
+    {
+      code: `
+function foo<T extends Function>(cb: T) {
+  cb();
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { type: 'a `Function`' },
+          endColumn: 5,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeCall',
+        },
+      ],
+    },
   ],
 });

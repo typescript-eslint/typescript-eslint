@@ -348,6 +348,115 @@ Rules can retrieve their full backing TypeScript type checker with `services.pro
 This can be necessary for TypeScript APIs not wrapped by the parser services.
 :::
 
+### Experimental Native Implementations
+
+On the [native backends](../packages/Parser.mdx#experimental-native-backends) (tsgo and tsrs), the parser services above go through compatibility adapters over the native API, and each checker call goes over IPC.
+A rule created with `RuleCreator` can provide a native implementation for them in `EXPERIMENTAL_createNative`.
+`create` stays a regular ESLint `create` function and runs on every other backend.
+
+`EXPERIMENTAL_createNative` is only called when a file is parsed by a native backend, so the native implementation is only loaded for users who use one.
+It receives the rule's `create`, so the native implementation can reuse its listeners:
+
+```ts title="rules/no-any-member-access.ts"
+import type * as NativeNoAnyMemberAccess from './native/no-any-member-access';
+
+export default createRule({
+  // ...
+
+  create(context) {
+    const services = ESLintUtils.getParserServices(context);
+
+    return {
+      MemberExpression(node) {
+        const objectType = services.getTypeAtLocation(node.object);
+
+        if (objectType.flags & ts.TypeFlags.Any) {
+          context.report({ node, messageId: 'unsafeMemberAccess' });
+        }
+      },
+    };
+  },
+
+  EXPERIMENTAL_createNative: createDefault => {
+    const native =
+      require('./native/no-any-member-access') as typeof NativeNoAnyMemberAccess;
+
+    return native.createNative(createDefault);
+  },
+});
+```
+
+Import the native helpers from `@typescript-eslint/utils/native`.
+Its types need `@typescript/native` installed.
+Inside the native implementation, `EXPERIMENTAL_getNativeParserServices(context).native` provides:
+
+- `api`: the native API connection, whose `api.batch()` runs several checker requests in one IPC call.
+- `checker`: the native type checker.
+- `getTypesAtLocations(nodes)`: the types of several ESTree nodes in one IPC call, sharing a cache with the classic `getTypeAtLocation`.
+
+These are native objects, not the classic `ts.*` ones, and their flag enums have different values.
+Read the enums from `EXPERIMENTAL_getNativeModules().sync`, which works on either backend.
+Don't import them from `@typescript/native/sync` directly, since your users may have only tsrs installed.
+
+On a native backend, the classic `no-any-member-access` above makes an IPC call for every member access.
+To save those IPC calls, a native implementation can instead get all the objects' types in one IPC call at the end of the file, and run the classic listener only for the `any` ones:
+
+```ts title="rules/native/no-any-member-access.ts"
+import type { ESLintUtils, TSESTree } from '@typescript-eslint/utils';
+
+import {
+  EXPERIMENTAL_getNativeModules,
+  EXPERIMENTAL_getNativeParserServices,
+} from '@typescript-eslint/utils/native';
+
+import type { MessageIds, Options } from '../no-any-member-access';
+
+const { TypeFlags } = EXPERIMENTAL_getNativeModules().sync;
+
+type Create = ESLintUtils.RuleCreateAndOptions<Options, MessageIds>['create'];
+
+export function createNative(createDefault: Create): Create {
+  return (context, options) => {
+    const listeners = createDefault(context, options);
+    const services = EXPERIMENTAL_getNativeParserServices(context);
+    const memberExpressions: TSESTree.MemberExpression[] = [];
+
+    return {
+      ...listeners,
+
+      // Collect the nodes instead of checking each one's type on its own.
+      MemberExpression(node) {
+        memberExpressions.push(node);
+      },
+
+      'Program:exit'(node) {
+        // Get every object's type in one IPC call.
+        const objectTypes = services.native.getTypesAtLocations(
+          memberExpressions.map(({ object }) => object),
+        );
+
+        // Only `any` can be reported, so run the classic listener just for those.
+        memberExpressions.forEach((memberExpression, index) => {
+          if (objectTypes[index].flags & TypeFlags.Any) {
+            listeners.MemberExpression?.(memberExpression);
+          }
+        });
+
+        // Keep the classic `Program:exit`, if the rule has one.
+        listeners['Program:exit']?.(node);
+      },
+    };
+  };
+}
+```
+
+:::caution Caveats
+
+- Both implementations share the rule's `meta`, so they must report the same problems.
+- Deferring a classic listener to `Program:exit` only works when it doesn't depend on state that other listeners track during traversal.
+
+:::
+
 ### Conditional Type Information
 
 We recommend _against_ changing rule logic based solely on whether `services.program` exists.

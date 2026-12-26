@@ -12,6 +12,7 @@ import {
   nativeFilePath as filePath,
   nativeFixtures,
   nativePath,
+  withTemporaryProject,
 } from './nativeTestUtils';
 
 function withService<T>(callback: (service: NativeProjectService) => T) {
@@ -51,37 +52,35 @@ describe('native project service lifecycle', () => {
   });
 
   it('finds a file created after its project loaded', () => {
-    const createdPath = nativePath(nativeFixtures, 'createdAfterLoad.ts');
-    const code = 'export const created = true;';
+    withTemporaryProject(directory => {
+      const existingPath = nativePath(directory, 'existing.ts');
+      const createdPath = nativePath(directory, 'created.ts');
+      const code = 'export const created = true;';
+      fs.writeFileSync(existingPath, code);
 
-    withService(service => {
-      service.openFile(filePath, readFixture());
-      fs.writeFileSync(createdPath, code);
-      try {
+      withService(service => {
+        service.openFile(existingPath, code);
+        fs.writeFileSync(createdPath, code);
+
         expect(service.openFile(createdPath, code).sourceFile.text).toBe(code);
-      } finally {
-        fs.rmSync(createdPath);
-      }
+      });
     });
   });
 
   it('finds a file renamed after its project loaded', () => {
-    const originalPath = nativePath(nativeFixtures, 'beforeRename.ts');
-    const renamedPath = nativePath(nativeFixtures, 'afterRename.ts');
-    const code = 'export const renamed = true;';
+    withTemporaryProject(directory => {
+      const originalPath = nativePath(directory, 'beforeRename.ts');
+      const renamedPath = nativePath(directory, 'afterRename.ts');
+      const code = 'export const renamed = true;';
+      fs.writeFileSync(originalPath, code);
 
-    fs.writeFileSync(originalPath, code);
-    try {
       withService(service => {
         service.openFile(originalPath, code);
         fs.renameSync(originalPath, renamedPath);
 
         expect(service.openFile(renamedPath, code).sourceFile.text).toBe(code);
       });
-    } finally {
-      fs.rmSync(originalPath, { force: true });
-      fs.rmSync(renamedPath, { force: true });
-    }
+    });
   });
 
   it('discovers different configured projects', () => {
