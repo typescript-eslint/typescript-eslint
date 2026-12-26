@@ -7,6 +7,7 @@ import type {
   Symbol as NativeSymbol,
   SymbolFlags as NativeSymbolFlags,
   Type as NativeType,
+  TypeFormatFlags as NativeTypeFormatFlags,
 } from '@typescript/native/sync';
 
 import debug from 'debug';
@@ -653,7 +654,7 @@ export function createNativeChecker({
       checker.typeToString(
         unwrapType(type),
         enclosingDeclaration && unwrapNode(enclosingDeclaration),
-        flags as never,
+        flags as unknown as NativeTypeFormatFlags | undefined,
       ),
 
     typeToTypeNode: (type, enclosingDeclaration, flags) => {

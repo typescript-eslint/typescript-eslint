@@ -441,8 +441,9 @@ describe('convert', () => {
     it('allows writing to the deprecated getter property as a new enumerable value', () => {
       const tsMappedType = getEsTsMappedType();
 
+      // @ts-expect-error -- test writing an undefined value to the deprecated getter
       // eslint-disable-next-line @typescript-eslint/no-deprecated
-      tsMappedType.typeParameter = undefined!;
+      tsMappedType.typeParameter = undefined;
 
       // eslint-disable-next-line @typescript-eslint/no-deprecated
       expect(tsMappedType.typeParameter).toBeUndefined();

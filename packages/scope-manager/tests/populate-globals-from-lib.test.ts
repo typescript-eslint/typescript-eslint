@@ -111,7 +111,8 @@ describe('populateGlobalsFromLib – behavior snapshot', () => {
 describe('populateGlobalsFromLib – error handling', () => {
   it('throws error for invalid lib name', () => {
     expect(() => {
-      analyze(ast, { lib: ['invalid-lib-name' as never] });
+      // @ts-expect-error -- verify that invalid library names are rejected at runtime
+      analyze(ast, { lib: ['invalid-lib-name'] });
     }).toThrow('Invalid value for lib provided: invalid-lib-name');
   });
 });
