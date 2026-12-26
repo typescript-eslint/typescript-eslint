@@ -186,16 +186,9 @@ function isPrivateIdentifierProperty(property: ts.Symbol) {
 // `Readonly<T>` is shallow, so the lib's mutable `Symbol.unscopables` object
 // would otherwise make every `Readonly` type that extends an array mutable.
 function isLibUnscopablesProperty(program: ts.Program, property: ts.Symbol) {
-  if (!property.getName().startsWith('__@unscopables@')) {
-    return false;
-  }
-
-  const declarations = property.getDeclarations();
   return (
-    !!declarations?.length &&
-    declarations.every(declaration =>
-      program.isSourceFileDefaultLibrary(declaration.getSourceFile()),
-    )
+    property.getName().startsWith('__@unscopables@') &&
+    isSymbolFromDefaultLibrary(program, property)
   );
 }
 
