@@ -8,7 +8,6 @@ import {
   createRule,
   defineRuleListener,
   getParserServices,
-  isPromiseLike,
   isSymbolFromDefaultLibrary,
   matchesTypeOrBaseType,
 } from '../util';
@@ -22,6 +21,15 @@ enum Variance {
 
 const maximumVarianceDepth = 12;
 
+const covariantDefaultLibNames = new Set([
+  'Map',
+  'Promise',
+  'PromiseLike',
+  'ReadonlyMap',
+  'ReadonlySet',
+  'Set',
+]);
+
 function getTypeParameterVariance(
   program: ts.Program,
   rootType: ts.Type,
@@ -32,14 +40,31 @@ function getTypeParameterVariance(
   const seenCovariant = new Set<ts.Type>();
   const seenContravariant = new Set<ts.Type>();
   const localTypeParameters = new Set<ts.TypeParameter>();
-  const mentionsCache = new Map<ts.Type, boolean>();
 
   function visitChildren(
     type: ts.Type,
     shallowReferences: boolean,
     onChild: (child: ts.Type, flipVariance: boolean) => void,
     onOpaque: () => void,
+    checkingAnyTypeParameter = false,
   ): void {
+    function visitOpaque(opaqueType: ts.Type): void {
+      if (!opaqueType.aliasTypeArguments) {
+        onOpaque();
+        return;
+      }
+      if (shallowReferences) {
+        for (const arg of opaqueType.aliasTypeArguments) {
+          onChild(arg, false);
+        }
+      } else if (
+        opaqueType.aliasTypeArguments.some(arg =>
+          mentionsTypeParameter(arg, false),
+        )
+      ) {
+        onOpaque();
+      }
+    }
     if (tsutils.isUnionOrIntersectionType(type)) {
       for (const part of type.types) {
         onChild(part, false);
@@ -87,7 +112,7 @@ function getTypeParameterVariance(
     }
 
     if (tsutils.isTypeFlagSet(type, ts.TypeFlags.Conditional)) {
-      onOpaque();
+      visitOpaque(type);
       return;
     }
 
@@ -110,8 +135,8 @@ function getTypeParameterVariance(
         checker.isTupleType(type) ||
         checker.isArrayType(type) ||
         (tsutils.isTypeReference(type) &&
-          isSymbolFromDefaultLibrary(program, type.getSymbol()) &&
-          isPromiseLike(program, type))
+          isSymbolFromDefaultLibrary(program, type.symbol) &&
+          covariantDefaultLibNames.has(type.symbol.name))
       ) {
         for (const typeArgument of checker.getTypeArguments(type)) {
           onChild(typeArgument, false);
@@ -132,7 +157,7 @@ function getTypeParameterVariance(
       properties.length === 0 &&
       indexInfos.length === 0
     ) {
-      onOpaque();
+      visitOpaque(type);
       return;
     }
 
@@ -174,7 +199,27 @@ function getTypeParameterVariance(
         ts.SymbolFlags.GetAccessor,
       );
       if (isSetAccessor) {
-        onChild(propType, true);
+        let setType = propType;
+        const declarations = isGetAccessor ? prop.getDeclarations() : undefined;
+        const setDecl = declarations?.find(ts.isSetAccessorDeclaration);
+        const getDecl = declarations?.find(ts.isGetAccessorDeclaration);
+        if (setDecl && getDecl && setDecl.parameters.length > 0) {
+          const declaredSetType = checker.getTypeAtLocation(
+            setDecl.parameters[0],
+          );
+          if (checker.getTypeAtLocation(getDecl) !== declaredSetType) {
+            if (
+              !checkingAnyTypeParameter &&
+              checker.getTypeAtLocation(setDecl.parent) !== type &&
+              mentionsTypeParameter(declaredSetType, true)
+            ) {
+              onOpaque();
+              return;
+            }
+            setType = declaredSetType;
+          }
+        }
+        onChild(setType, true);
       }
       if (!isSetAccessor || isGetAccessor) {
         onChild(propType, false);
@@ -189,28 +234,18 @@ function getTypeParameterVariance(
     const seen = new Set<ts.Type>();
     let found = false;
 
-    function check(type: ts.Type, depth: number): boolean {
+    function check(type: ts.Type, depth: number): void {
       if (found || seen.has(type)) {
-        return found;
-      }
-      if (!anyTypeParameter) {
-        const cached = mentionsCache.get(type);
-        if (cached != null) {
-          found = cached;
-          return found;
-        }
+        return;
       }
       if (
-        anyTypeParameter
+        (anyTypeParameter
           ? tsutils.isTypeParameter(type)
-          : type === typeParameter
+          : type === typeParameter) ||
+        depth > maximumVarianceDepth
       ) {
         found = true;
-        return true;
-      }
-      if (depth > maximumVarianceDepth) {
-        found = true;
-        return true;
+        return;
       }
       seen.add(type);
       visitChildren(
@@ -222,21 +257,12 @@ function getTypeParameterVariance(
         () => {
           found = true;
         },
+        anyTypeParameter,
       );
-      return found;
     }
 
-    const result = check(startType, 0);
-    if (!anyTypeParameter) {
-      if (result) {
-        mentionsCache.set(startType, true);
-      } else {
-        for (const visited of seen) {
-          mentionsCache.set(visited, false);
-        }
-      }
-    }
-    return result;
+    check(startType, 0);
+    return found;
   }
 
   function visit(type: ts.Type, covariant: boolean, depth: number): void {
@@ -423,11 +449,55 @@ export default createRule({
       return variance;
     }
 
+    function getNominalClasses(type: ts.Type): ts.Type[] {
+      const resolved = resolveConstraint(type);
+      if (!resolved) {
+        return [];
+      }
+      if (tsutils.isUnionOrIntersectionType(resolved)) {
+        return resolved.types.flatMap(getNominalClasses);
+      }
+      const nominalClass = getNominalClass(resolved);
+      return nominalClass ? [nominalClass] : [];
+    }
+
+    function findContravariantClassViolation(
+      source: ts.Type,
+      target: ts.Type,
+    ): ts.Type | undefined {
+      const targetClasses = getNominalClasses(target);
+      const sourceClasses = getNominalClasses(source);
+      if (
+        targetClasses.length === 0 ||
+        sourceClasses.length === 0 ||
+        targetClasses.some(targetClass =>
+          sourceClasses.some(
+            sourceClass =>
+              isInstanceOf(sourceClass, targetClass) ||
+              isInstanceOf(targetClass, sourceClass),
+          ),
+        )
+      ) {
+        return undefined;
+      }
+
+      const nonClassSourceParts = tsutils
+        .unionConstituents(source)
+        .filter(sourcePart => getNominalClasses(sourcePart).length === 0);
+      return targetClasses.find(
+        targetClass =>
+          !nonClassSourceParts.some(sourcePart =>
+            checker.isTypeAssignableTo(targetClass, sourcePart),
+          ),
+      );
+    }
+
     function findViolation(
       source: ts.Type,
       target: ts.Type,
       shallow: boolean,
       contravariant = false,
+      checkContravariantClass = contravariant,
     ): ts.Type | undefined {
       const resolvedSource = resolveConstraint(source);
       const resolvedTarget = resolveConstraint(target);
@@ -443,6 +513,16 @@ export default createRule({
         !containsClass(resolvedTarget)
       ) {
         return undefined;
+      }
+
+      if (checkContravariantClass) {
+        const classViolation = findContravariantClassViolation(
+          resolvedSource,
+          resolvedTarget,
+        );
+        if (classViolation) {
+          return classViolation;
+        }
       }
 
       const polarityBit = contravariant ? 2 : 1;
@@ -518,7 +598,14 @@ export default createRule({
                   checker.isTypeAssignableTo(sourcePart, part),
                 ),
             ),
-            part => findViolation(resolvedSource, part, shallow, contravariant),
+            part =>
+              findViolation(
+                resolvedSource,
+                part,
+                shallow,
+                contravariant,
+                false,
+              ),
           );
         }
 
@@ -529,7 +616,13 @@ export default createRule({
           const violations = resolvedSource.types
             .filter(part => checker.isTypeAssignableTo(resolvedTarget, part))
             .map(candidate =>
-              findViolation(candidate, resolvedTarget, shallow, contravariant),
+              findViolation(
+                candidate,
+                resolvedTarget,
+                shallow,
+                contravariant,
+                false,
+              ),
             );
           return violations.every(Boolean) ? violations[0] : undefined;
         }
@@ -540,7 +633,8 @@ export default createRule({
           resolvedSource.types.filter(part =>
             checker.isTypeAssignableTo(part, resolvedTarget),
           ),
-          part => findViolation(part, resolvedTarget, shallow, contravariant),
+          part =>
+            findViolation(part, resolvedTarget, shallow, contravariant, false),
         );
       }
 
@@ -566,14 +660,20 @@ export default createRule({
         }
 
         const violations = candidates.map(candidate =>
-          findViolation(resolvedSource, candidate, shallow, contravariant),
+          findViolation(
+            resolvedSource,
+            candidate,
+            shallow,
+            contravariant,
+            false,
+          ),
         );
         return violations.every(Boolean) ? violations[0] : undefined;
       }
 
       if (resolvedTarget.isIntersection()) {
         return findFirstViolation(resolvedTarget.types, part =>
-          findViolation(resolvedSource, part, shallow, contravariant),
+          findViolation(resolvedSource, part, shallow, contravariant, false),
         );
       }
 
@@ -614,6 +714,9 @@ export default createRule({
                   typeParameters[i],
                 )
               : Variance.Covariant;
+            if (variance === Variance.None) {
+              return undefined;
+            }
             if (variance === Variance.Invariant) {
               return (
                 findViolation(sourceArgument, targetArgument, false, false) ??

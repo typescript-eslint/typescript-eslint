@@ -824,6 +824,173 @@ interface MutableBox<T> {
 declare const admin: MutableBox<MutableBox<Admin>>;
 const users: MutableBox<MutableBox<User>> = admin;
     `,
+    `
+class NotFoundError extends Error {}
+class ForbiddenError extends Error {}
+interface MutableBox<T> {
+  get(): T;
+  set(value: T): void;
+}
+declare const notFound: MutableBox<NotFoundError>;
+const mixed: MutableBox<NotFoundError | ForbiddenError> = notFound;
+    `,
+    `
+class NotFoundError extends Error {}
+class ForbiddenError extends Error {}
+interface ErrorHandler<T> {
+  handle(error: T): void;
+}
+declare const notFound: ErrorHandler<NotFoundError>;
+const intersected: ErrorHandler<NotFoundError & ForbiddenError> = notFound;
+    `,
+    `
+class BaseError extends Error {}
+class SubError extends BaseError {}
+interface ErrorHandler<T> {
+  handle(error: T): void;
+}
+declare const base: ErrorHandler<BaseError>;
+const sub: ErrorHandler<SubError> = base;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Observer<T> {
+  next(value: T): void;
+}
+interface Resolver<T> {
+  resolve(value: T | PromiseLike<T>): void;
+}
+declare const plainReadonlyMap: ReadonlyMap<string, Observer<{ name: string }>>;
+declare const plainReadonlySet: ReadonlySet<Observer<{ name: string }>>;
+declare const plainMap: Map<string, Observer<{ name: string }>>;
+declare const plainSet: Set<Observer<{ name: string }>>;
+declare const plainResolver: Resolver<{ name: string }>;
+const readonlyObservers: ReadonlyMap<string, Observer<User>> = plainReadonlyMap;
+const readonlySetObservers: ReadonlySet<Observer<User>> = plainReadonlySet;
+const observers: Map<string, Observer<User>> = plainMap;
+const setObservers: Set<Observer<User>> = plainSet;
+const resolver: Resolver<User> = plainResolver;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Runner<T> {
+  run<Result>(value: T, task: () => Result): Promise<Awaited<Result>>;
+}
+interface Picker<T> {
+  pick<Key extends string>(value: T, keys: Key[]): Record<Key, string>;
+}
+declare const plainRunner: Runner<{ name: string }>;
+declare const plainPicker: Picker<{ name: string }>;
+const runner: Runner<User> = plainRunner;
+const picker: Picker<User> = plainPicker;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Sink<T> {
+  set value(value: T);
+}
+declare const plain: Sink<{ name: string }>;
+const users: Sink<User> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+declare const plain: WeakSet<{ name: string }>;
+const users: WeakSet<User> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Named {
+  name: string;
+}
+interface Callback<T> {
+  (value: T): void;
+}
+interface Task<T> {
+  run(done: T): void;
+}
+declare const plain: Task<Callback<Named> | Callback<User>>;
+const users: Task<Callback<User>> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+interface Column<T> {
+  header: string;
+  key: keyof T;
+}
+declare const plain: Column<{ name: string }>;
+const users: Column<User> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+class Other {
+  other = 1;
+}
+interface Observer<T> {
+  next(value: T): void;
+}
+declare const plain: Observer<{ name: string } | Other>;
+const users: Observer<User> = plain;
+    `,
+    `
+class NotFoundError extends Error {}
+class ForbiddenError extends Error {}
+interface ErrorHandler<T> {
+  handle(error: T): void;
+}
+function f<T extends NotFoundError, U>(
+  notFound: ErrorHandler<NotFoundError>,
+  generic: ErrorHandler<U | NotFoundError>,
+) {
+  const intersected: ErrorHandler<T & ForbiddenError> = notFound;
+  const narrowed: ErrorHandler<NotFoundError> = generic;
+  return [intersected, narrowed];
+}
+    `,
+    `
+class User {
+  name = '';
+}
+interface Box<A, B> {
+  get label(): A;
+  set label(value: A);
+  run(value: B): void;
+}
+interface Task<T> {
+  box: Box<string, T>;
+}
+declare const plain: Task<{ name: string }>;
+const users: Task<User> = plain;
+    `,
+    `
+class User {
+  name = '';
+}
+type Loop<A> = {
+  get x(): number;
+  set x(value: Loop<number>);
+};
+interface Consumer<T> {
+  use(value: T): void;
+  loop: Loop<string>;
+  other<U>(x: { get a(): string; set a(v: U) }): void;
+}
+declare const plain: Consumer<{ name: string }>;
+const users: Consumer<User> = plain;
+    `,
   ],
   invalid: [
     {
@@ -3598,6 +3765,243 @@ const users: Lookup<User> = plain;
           endColumn: 34,
           endLine: 10,
           line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class NotFoundError extends Error {}
+class ForbiddenError extends Error {}
+interface ErrorHandler<T> {
+  handle(error: T): void;
+}
+declare const notFound: ErrorHandler<NotFoundError>;
+const forbidden: ErrorHandler<ForbiddenError> = notFound;
+      `,
+      errors: [
+        {
+          column: 49,
+          data: { type: 'ForbiddenError' },
+          endColumn: 57,
+          endLine: 8,
+          line: 8,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Button<T> {
+  get onpress(): string;
+  set onpress(callback: (value: T) => void);
+  press(value: T): void;
+}
+declare const plain: Button<{ name: string }>;
+const users: Button<User> = plain;
+      `,
+      errors: [
+        {
+          column: 29,
+          data: { type: 'User' },
+          endColumn: 34,
+          endLine: 11,
+          line: 11,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Task<T> {
+  run(value: T): void;
+}
+type Plain = Task<Plain | { name: string }>;
+type Users = Task<Users | User>;
+declare const plain: Plain;
+const users: Users = plain;
+      `,
+      errors: [
+        {
+          column: 22,
+          data: { type: 'User' },
+          endColumn: 27,
+          endLine: 11,
+          line: 11,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Runner<T> {
+  run(value: T): Promise<Awaited<T>>;
+}
+declare const plain: Runner<{ name: string }>;
+const users: Runner<User> = plain;
+      `,
+      errors: [
+        {
+          column: 29,
+          data: { type: 'User' },
+          endColumn: 34,
+          endLine: 9,
+          line: 9,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class NotFoundError extends Error {}
+class ForbiddenError extends Error {}
+interface ErrorHandler<T> {
+  handle(error: T): void;
+}
+declare const notFound: ErrorHandler<NotFoundError | undefined>;
+const forbidden: ErrorHandler<ForbiddenError | undefined> = notFound;
+      `,
+      errors: [
+        {
+          column: 61,
+          data: { type: 'ForbiddenError' },
+          endColumn: 69,
+          endLine: 8,
+          line: 8,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class NotFoundError extends Error {}
+class User {
+  name = '';
+}
+interface Callback<T> {
+  (value: T): void;
+}
+interface Task<T> {
+  run(value: T): void;
+}
+declare const plain: Task<NotFoundError | Callback<{ name: string }>>;
+const users: Task<NotFoundError | Callback<User>> = plain;
+      `,
+      errors: [
+        {
+          column: 53,
+          data: { type: 'User' },
+          endColumn: 58,
+          endLine: 13,
+          line: 13,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Box<A> {
+  get value(): A;
+  set value(value: A);
+}
+interface Task<T> {
+  run(box: Box<T>): void;
+}
+declare const plain: Task<{ name: string }>;
+const users: Task<User> = plain;
+      `,
+      errors: [
+        {
+          column: 27,
+          data: { type: 'User' },
+          endColumn: 32,
+          endLine: 13,
+          line: 13,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface OnPress<A> {
+  get onpress(): string;
+  set onpress(callback: (value: A) => void);
+}
+interface SubOnPress<T> extends OnPress<T> {}
+declare const plain: SubOnPress<{ name: string }>;
+const users: SubOnPress<User> = plain;
+      `,
+      errors: [
+        {
+          column: 33,
+          data: { type: 'User' },
+          endColumn: 38,
+          endLine: 11,
+          line: 11,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class NotFoundError extends Error {}
+class ForbiddenError extends Error {}
+interface ErrorHandler<T> {
+  handle(error: T): void;
+}
+function f<T extends ForbiddenError>(
+  notFound: ErrorHandler<NotFoundError | undefined>,
+) {
+  const forbidden: ErrorHandler<T | undefined> = notFound;
+  return forbidden;
+}
+      `,
+      errors: [
+        {
+          column: 50,
+          data: { type: 'ForbiddenError' },
+          endColumn: 58,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class User {
+  name = '';
+}
+interface Pair<A, B> {
+  get onpress(): string;
+  set onpress(value: A);
+  flip(pair: Pair<B, A>): void;
+}
+declare const plain: Pair<string, { name: string }>;
+const users: Pair<string, User> = plain;
+      `,
+      errors: [
+        {
+          column: 35,
+          data: { type: 'User' },
+          endColumn: 40,
+          endLine: 11,
+          line: 11,
           messageId: 'nonInstance',
         },
       ],
