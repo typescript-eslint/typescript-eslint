@@ -26,7 +26,7 @@ import {
 import { ClassFieldInitializerScope } from './scope/ClassFieldInitializerScope';
 import { ClassStaticBlockScope } from './scope/ClassStaticBlockScope';
 
-interface ScopeManagerOptions {
+export interface ScopeManagerOptions {
   globalReturn?: boolean;
   impliedStrict?: boolean;
   sourceType?: SourceType;

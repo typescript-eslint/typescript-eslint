@@ -17,15 +17,16 @@ import {
   readonlynessOptionsSchema,
   typeMatchesSomeSpecifier,
   isHigherPrecedenceThanAwait,
+  defineRuleListener,
 } from '../util';
 
-type Options = [
+export type Options = [
   {
     allow?: TypeOrValueSpecifier[];
   },
 ];
 
-type MessageIds =
+export type MessageIds =
   | 'addAwait'
   | 'noArraySpreadInObject'
   | 'noClassDeclarationSpreadInObject'
@@ -250,12 +251,12 @@ export default createRule<Options, MessageIds>({
       }
     }
 
-    return {
+    return defineRuleListener({
       'ArrayExpression > SpreadElement': checkArrayOrCallSpread,
       'CallExpression > SpreadElement': checkArrayOrCallSpread,
       JSXSpreadAttribute: checkObjectSpread,
       'ObjectExpression > SpreadElement': checkObjectSpread,
-    };
+    });
   },
 });
 

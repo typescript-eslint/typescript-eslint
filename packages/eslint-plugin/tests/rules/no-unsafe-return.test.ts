@@ -1,4 +1,5 @@
 import { RuleTester } from '@typescript-eslint/rule-tester';
+import * as path from 'node:path';
 
 import rule from '../../src/rules/no-unsafe-return';
 import { getFixturesRootDir } from '../RuleTester';
@@ -6,9 +7,8 @@ import { getFixturesRootDir } from '../RuleTester';
 const ruleTester = new RuleTester({
   languageOptions: {
     parserOptions: {
-      project: './tsconfig.noImplicitThis.json',
-      projectService: false,
-      tsconfigRootDir: getFixturesRootDir(),
+      projectService: true,
+      tsconfigRootDir: path.join(getFixturesRootDir(), 'noImplicitThis'),
     },
   },
 });
@@ -854,6 +854,24 @@ async function foo() {
           endColumn: 16,
           endLine: 8,
           line: 8,
+          messageId: 'unsafeReturn',
+        },
+      ],
+    },
+    {
+      code: `
+declare const p: Promise<{ then(cb: (value: any) => void): void }>;
+async function foo() {
+  return p;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { type: '`Promise<any>`' },
+          endColumn: 12,
+          endLine: 4,
+          line: 4,
           messageId: 'unsafeReturn',
         },
       ],

@@ -15,14 +15,15 @@ import {
   MemberNameType,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 
 export type MessageIds =
   'incorrectGroupOrder' | 'incorrectOrder' | 'incorrectRequiredMembersOrder';
 
-type ReadonlyType = 'readonly-field' | 'readonly-signature';
+export type ReadonlyType = 'readonly-field' | 'readonly-signature';
 
-type MemberKind =
+export type MemberKind =
   | 'accessor'
   | 'call-signature'
   | 'constructor'
@@ -34,7 +35,7 @@ type MemberKind =
   | 'static-initialization'
   | ReadonlyType;
 
-type DecoratedMemberKind =
+export type DecoratedMemberKind =
   | 'accessor'
   | 'field'
   | 'get'
@@ -42,16 +43,16 @@ type DecoratedMemberKind =
   | 'set'
   | Exclude<ReadonlyType, 'readonly-signature'>;
 
-type NonCallableMemberKind = Exclude<
+export type NonCallableMemberKind = Exclude<
   MemberKind,
   'constructor' | 'readonly-signature' | 'signature'
 >;
 
-type MemberScope = 'abstract' | 'instance' | 'static';
+export type MemberScope = 'abstract' | 'instance' | 'static';
 
-type Accessibility = '#private' | TSESTree.Accessibility;
+export type Accessibility = '#private' | TSESTree.Accessibility;
 
-type BaseMemberType =
+export type BaseMemberType =
   | `${Accessibility}-${Exclude<
       MemberKind,
       'readonly-signature' | 'signature' | 'static-initialization'
@@ -62,26 +63,26 @@ type BaseMemberType =
   | `decorated-${DecoratedMemberKind}`
   | MemberKind;
 
-type MemberType = BaseMemberType | BaseMemberType[];
+export type MemberType = BaseMemberType | BaseMemberType[];
 
-type AlphabeticalOrder =
+export type AlphabeticalOrder =
   | 'alphabetically'
   | 'alphabetically-case-insensitive'
   | 'natural'
   | 'natural-case-insensitive';
 
-type Order = 'as-written' | AlphabeticalOrder;
+export type Order = 'as-written' | AlphabeticalOrder;
 
-interface SortedOrderConfig {
+export interface SortedOrderConfig {
   memberTypes?: 'never' | MemberType[];
   optionalityOrder?: OptionalityOrder;
   order?: Order;
 }
 
-type OrderConfig = 'never' | MemberType[] | SortedOrderConfig;
+export type OrderConfig = 'never' | MemberType[] | SortedOrderConfig;
 type Member = TSESTree.ClassElement | TSESTree.TypeElement;
 
-type OptionalityOrder = 'optional-first' | 'required-first';
+export type OptionalityOrder = 'optional-first' | 'required-first';
 
 export type Options = [
   {
@@ -1184,7 +1185,7 @@ export default createRule<Options, MessageIds>({
 
     // https://github.com/typescript-eslint/typescript-eslint/issues/5439
     /* eslint-disable @typescript-eslint/no-non-null-assertion */
-    return {
+    return defineRuleListener({
       ClassDeclaration(node): void {
         validateMembersOrder(
           node.body.body,
@@ -1218,7 +1219,7 @@ export default createRule<Options, MessageIds>({
           false,
         );
       },
-    };
+    });
     /* eslint-enable @typescript-eslint/no-non-null-assertion */
   },
 });

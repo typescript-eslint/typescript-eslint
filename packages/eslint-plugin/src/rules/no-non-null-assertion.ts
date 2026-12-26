@@ -1,4 +1,4 @@
-import type { TSESLint } from '@typescript-eslint/utils';
+import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
@@ -8,9 +8,22 @@ import {
   isNonNullAssertionPunctuator,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 
 export type MessageIds = 'noNonNull' | 'suggestOptionalChain';
+
+/**
+ * `delete x?.y` is valid, unlike assigning to an optional chain.
+ */
+function isDeleteOperand(node: TSESTree.Node): boolean {
+  const { parent } = node;
+
+  return parent?.type === AST_NODE_TYPES.ChainExpression
+    ? isDeleteOperand(parent)
+    : parent?.type === AST_NODE_TYPES.UnaryExpression &&
+        parent.operator === 'delete';
+}
 
 export default createRule<[], MessageIds>({
   name: 'no-non-null-assertion',
@@ -32,7 +45,7 @@ export default createRule<[], MessageIds>({
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
   create(context) {
-    return {
+    return defineRuleListener({
       TSNonNullExpression(node): void {
         const suggest: TSESLint.ReportSuggestionArray<MessageIds> = [];
 
@@ -56,7 +69,7 @@ export default createRule<[], MessageIds>({
         if (
           node.parent.type === AST_NODE_TYPES.MemberExpression &&
           node.parent.object === node &&
-          !isAssignee(node.parent)
+          (!isAssignee(node.parent) || isDeleteOperand(node.parent))
         ) {
           if (!node.parent.optional) {
             if (node.parent.computed) {
@@ -115,6 +128,6 @@ export default createRule<[], MessageIds>({
           suggest,
         });
       },
-    };
+    });
   },
 });

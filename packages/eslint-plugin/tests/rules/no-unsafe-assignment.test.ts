@@ -1,10 +1,11 @@
 import { noFormat } from '@typescript-eslint/rule-tester';
+import * as path from 'node:path';
 
 import rule from '../../src/rules/no-unsafe-assignment';
-import { createRuleTesterWithTypes } from '../RuleTester';
+import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
 
 const ruleTester = createRuleTesterWithTypes({
-  project: './tsconfig.noImplicitThis.json',
+  tsconfigRootDir: path.join(getFixturesRootDir(), 'noImplicitThis'),
 });
 
 ruleTester.run('no-unsafe-assignment', rule, {
@@ -57,7 +58,6 @@ class Foo {
     // this is not checked, because there's no annotation to compare it with
     'const x = new Set<any>();',
     'const x = { y: 1 };',
-    'const x = { y = 1 };',
     noFormat`const x = { y(){} };`,
     'const x: { y: number } = { y: 1 };',
     'const x = [...[1, 2, 3]];',
@@ -98,6 +98,11 @@ declare function Foo(props: { a: string }): never;
 type Foo = { bar: unknown };
 const bar: any = 1;
 const foo: Foo = { bar };
+    `,
+    `
+type Nest<T> = Nest<Set<T>>[];
+declare const x: Nest<string>;
+export const y = x;
     `,
   ],
   invalid: [

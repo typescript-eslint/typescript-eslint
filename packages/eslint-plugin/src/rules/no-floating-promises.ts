@@ -5,6 +5,7 @@ import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 
 import type { TypeOrValueSpecifier } from '../util';
+import type * as NativeNoFloatingPromises from './native/no-floating-promises';
 
 import {
   createRule,
@@ -18,6 +19,7 @@ import {
   skipChainExpression,
   typeMatchesSomeSpecifier,
   valueMatchesSomeSpecifier,
+  defineRuleListener,
 } from '../util';
 import {
   parseCatchCall,
@@ -137,7 +139,7 @@ export default createRule<Options, MessageId>({
     const allowForKnownSafeCalls = options.allowForKnownSafeCalls!;
     /* eslint-enable @typescript-eslint/no-non-null-assertion */
 
-    return {
+    return defineRuleListener({
       ArrowFunctionExpression(node): void {
         if (node.body.type === AST_NODE_TYPES.UnaryExpression) {
           checkNode(node.body, node.body);
@@ -153,7 +155,7 @@ export default createRule<Options, MessageId>({
 
         checkNode(node, expression);
       },
-    };
+    });
 
     function checkNode(
       node: TSESTree.Expression | TSESTree.ExpressionStatement,
@@ -491,6 +493,14 @@ export default createRule<Options, MessageId>({
       }
       return false;
     }
+  },
+
+  EXPERIMENTAL_createNative: createDefault => {
+    const native =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when a native backend is in use
+      require('./native/no-floating-promises') as typeof NativeNoFloatingPromises;
+
+    return native.createNative(createDefault);
   },
 });
 

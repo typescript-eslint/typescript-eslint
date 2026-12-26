@@ -8,15 +8,11 @@ const rootDir = getFixturesRootDir();
 const ruleTester = createRuleTesterWithTypes();
 
 const optionsWithExactOptionalPropertyTypes = {
-  project: './tsconfig.exactOptionalPropertyTypes.json',
-  projectService: false,
-  tsconfigRootDir: rootDir,
+  tsconfigRootDir: path.join(rootDir, 'exactOptionalPropertyTypes'),
 };
 
 const optionsWithNoUncheckedIndexedAccess = {
-  project: './tsconfig.noUncheckedIndexedAccess.json',
-  projectService: false,
-  tsconfigRootDir: rootDir,
+  tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
 };
 
 ruleTester.run('no-unnecessary-condition', rule, {
@@ -532,9 +528,7 @@ arr[41]?.();
       `,
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.noUncheckedIndexedAccess.json',
-          projectService: false,
-          tsconfigRootDir: getFixturesRootDir(),
+          tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
         },
       },
     },
@@ -567,9 +561,7 @@ foo[index]?.toString();
       `,
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.noUncheckedIndexedAccess.json',
-          projectService: false,
-          tsconfigRootDir: getFixturesRootDir(),
+          tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
         },
       },
     },
@@ -881,9 +873,7 @@ foo?.[key].trim();
       `,
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.noUncheckedIndexedAccess.json',
-          projectService: false,
-          tsconfigRootDir: getFixturesRootDir(),
+          tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
         },
       },
     },
@@ -901,9 +891,7 @@ function Foo(outer: Outer, key: BrandedKey): number | undefined {
       `,
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.noUncheckedIndexedAccess.json',
-          projectService: false,
-          tsconfigRootDir: getFixturesRootDir(),
+          tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
         },
       },
     },
@@ -1207,9 +1195,7 @@ function getElem(dict: Record<string, { foo: string }>, key: string) {
       `,
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.noUncheckedIndexedAccess.json',
-          projectService: false,
-          tsconfigRootDir: getFixturesRootDir(),
+          tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
         },
       },
     },
@@ -1388,6 +1374,152 @@ interface Narrower {
 declare function isNarrower(x: unknown): x is Narrower;
 declare const w: Wider;
 if (isNarrower(w)) {
+}
+      `,
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isNumber(x: unknown): x is number;
+declare const s: string;
+if (isNumber(s)) {
+}
+      `,
+      options: [{ checkTypePredicates: false }],
+    },
+    {
+      code: `
+declare function isPrefixed<T extends string>(
+  x: unknown,
+  s: T,
+): x is \`foo-\${T}\`;
+declare function isUpper<T extends string>(x: unknown, s: T): x is Uppercase<T>;
+declare function isFooBar(x: unknown): x is 'foo-bar';
+function f<T extends string>(s: T, x: \`foo-\${T}\` | number) {
+  if (isPrefixed('foo-bar', s)) {
+  }
+  if (isUpper('FOO', s)) {
+  }
+  if (isFooBar(x)) {
+  }
+}
+      `,
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isNumber(x: unknown): x is number;
+declare const v: string | number;
+if (isNumber(v)) {
+}
+
+declare function isB(x: unknown): x is { b: number };
+declare const a: { a: string };
+if (isB(a)) {
+}
+
+type BrandedString = string & { __brand: 'id' };
+declare function isBranded(x: unknown): x is BrandedString;
+declare const s: string;
+if (isBranded(s)) {
+}
+
+declare function isSuffixBar(x: unknown): x is \`\${string}-bar\`;
+declare const tpl: \`foo-\${string}\`;
+if (isSuffixBar(tpl)) {
+}
+
+declare function isObj(x: unknown): x is { a: number };
+declare const voidVal: void;
+if (isObj(voidVal)) {
+}
+
+interface OptStr {
+  a?: string;
+}
+interface ReqNum {
+  a: number;
+}
+declare function isReqNum(x: unknown): x is ReqNum;
+declare const optStr: OptStr;
+if (isReqNum(optStr)) {
+}
+      `,
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+interface OptCat {
+  kind?: 'cat';
+}
+interface OptDog {
+  kind?: 'dog';
+}
+declare function isOptDog(x: unknown): x is OptDog;
+declare const cat: OptCat;
+if (isOptDog(cat)) {
+}
+      `,
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(rootDir, 'unstrict'),
+        },
+      },
+      options: [
+        {
+          allowRuleToRunWithoutStrictNullChecksIKnowWhatIAmDoing: true,
+          checkTypePredicates: true,
+        },
+      ],
+    },
+    {
+      code: `
+declare function isNumber(x: unknown): x is number;
+declare function isUnknown(x: unknown): x is unknown;
+function fn<T>(a: any, u: unknown, x: T, y: T | string, n: never, s: string) {
+  if (isNumber(a)) {
+  }
+  if (isNumber(u)) {
+  }
+  if (isNumber(x)) {
+  }
+  if (isNumber(y)) {
+  }
+  if (isNumber(n)) {
+  }
+  if (isUnknown(s)) {
+  }
+}
+      `,
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isT<T>(x: unknown, t: T): x is T;
+declare function isNull(x: unknown): x is null;
+
+function f<T>(t: T) {
+  if (isT(null, t)) {
+  }
+  if (isNull(t)) {
+  }
+}
+      `,
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+interface A {
+  kind: 'same';
+  a: string;
+}
+interface B {
+  kind: 'same';
+  b: string;
+}
+declare function isB(x: unknown): x is B;
+declare const a: A;
+if (isB(a)) {
 }
       `,
       options: [{ checkTypePredicates: true }],
@@ -5263,6 +5395,355 @@ if (isNarrower(w)) {
       ],
       options: [{ checkTypePredicates: true }],
     },
+    {
+      code: `
+declare function isNumber(x: unknown): x is number;
+declare const s: string;
+if (isNumber(s)) {
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 15,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function assertNumber(x: unknown): asserts x is number;
+declare const s: string;
+assertNumber(s);
+      `,
+      errors: [
+        {
+          column: 14,
+          data: { typeGuardOrAssertionFunction: 'assertion function' },
+          endColumn: 15,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isBar(x: unknown): x is 'bar';
+declare const foo: 'foo';
+if (isBar(foo)) {
+}
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 14,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isStringOrNumber(x: unknown): x is string | number;
+declare const v: boolean | bigint;
+if (isStringOrNumber(v)) {
+}
+      `,
+      errors: [
+        {
+          column: 22,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 23,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isFooTemplate(x: unknown): x is \`foo-\${string}\`;
+declare const s: 'hello';
+if (isFooTemplate(s)) {
+}
+      `,
+      errors: [
+        {
+          column: 19,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 20,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+enum EnumA {
+  A = 'a',
+}
+enum EnumB {
+  B = 'b',
+}
+declare function isEnumB(x: unknown): x is EnumB;
+declare const a: EnumA;
+if (isEnumB(a)) {
+}
+      `,
+      errors: [
+        {
+          column: 13,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 14,
+          endLine: 10,
+          line: 10,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isObj(x: unknown): x is { a: number };
+declare const n: null;
+if (isObj(n)) {
+}
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 12,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isNull(x: unknown): x is null;
+declare const o: { a: number };
+if (isNull(o)) {
+}
+      `,
+      errors: [
+        {
+          column: 12,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 13,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+type BrandA = string & { __brand: 'a' };
+type BrandB = string & { __brand: 'b' };
+declare function isBrandB(x: unknown): x is BrandB;
+declare const a: BrandA;
+if (isBrandB(a)) {
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 15,
+          endLine: 6,
+          line: 6,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+interface Cat {
+  kind: 'cat';
+}
+interface Dog {
+  kind: 'dog';
+}
+declare function isDog(x: unknown): x is Dog;
+declare const cat: Cat;
+if (isDog(cat)) {
+}
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 14,
+          endLine: 10,
+          line: 10,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+interface Dog {
+  kind: 'dog';
+}
+declare function isDog(x: unknown): x is Dog;
+declare const numKind: { kind: number };
+if (isDog(numKind)) {
+}
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 18,
+          endLine: 7,
+          line: 7,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+interface OptCat {
+  kind?: 'cat';
+}
+interface Dog {
+  kind: 'dog';
+}
+declare function isDog(x: unknown): x is Dog;
+declare const optCat: OptCat;
+if (isDog(optCat)) {
+}
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 17,
+          endLine: 10,
+          line: 10,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isT<T extends string>(x: unknown, t: T): x is T;
+
+function f<T extends string>(t: T, x: number) {
+  if (isT(x, t)) {
+  }
+}
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 12,
+          endLine: 5,
+          line: 5,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isNumber(x: unknown): x is number;
+declare const s: \`foo-\${string}\`;
+if (isNumber(s)) {
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 15,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function hasNumericKind(x: unknown): x is { kind: number };
+declare const dog: { kind: 'dog' };
+if (hasNumericKind(dog)) {
+}
+      `,
+      errors: [
+        {
+          column: 20,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 23,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isDog(x: unknown): x is { kind: 'dog' };
+
+function f<T extends 'bird' | 'cat'>(x: { kind: T }) {
+  if (isDog(x)) {
+  }
+}
+      `,
+      errors: [
+        {
+          column: 13,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 14,
+          endLine: 5,
+          line: 5,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isFooKind(x: unknown): x is { kind: \`foo-\${string}\` };
+declare const numKind: { kind: number };
+if (isFooKind(numKind)) {
+}
+      `,
+      errors: [
+        {
+          column: 15,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 22,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
 
     // "branded" types
     {
@@ -5632,9 +6113,7 @@ if (test[0]?.a) {
       ],
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.noUncheckedIndexedAccess.json',
-          projectService: false,
-          tsconfigRootDir: getFixturesRootDir(),
+          tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
         },
       },
     },
@@ -5679,9 +6158,7 @@ arr2[42]?.x?.y.z;
       ],
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.noUncheckedIndexedAccess.json',
-          projectService: false,
-          tsconfigRootDir: getFixturesRootDir(),
+          tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
         },
       },
     },
@@ -5704,9 +6181,7 @@ if (arr[0]) {
       ],
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.noUncheckedIndexedAccess.json',
-          projectService: false,
-          tsconfigRootDir: getFixturesRootDir(),
+          tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
         },
       },
     },
@@ -5728,9 +6203,7 @@ if (arr[42] && arr[42]) {
       ],
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.noUncheckedIndexedAccess.json',
-          projectService: false,
-          tsconfigRootDir: getFixturesRootDir(),
+          tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
         },
       },
     },

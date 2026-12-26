@@ -1,6 +1,7 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 import type { RuleListener } from '@typescript-eslint/utils/eslint-utils';
 
+import { DefinitionType } from '@typescript-eslint/scope-manager';
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
 import {
@@ -14,10 +15,11 @@ import {
   isTypeKeyword,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 
-type Prefer = 'no-type-imports' | 'type-imports';
-type FixStyle = 'inline-type-imports' | 'separate-type-imports';
+export type Prefer = 'no-type-imports' | 'type-imports';
+export type FixStyle = 'inline-type-imports' | 'separate-type-imports';
 
 export type Options = [
   {
@@ -116,11 +118,9 @@ export default createRule<Options, MessageIds>({
     }
 
     if (prefer === 'no-type-imports') {
-      return {
+      return defineRuleListener({
         ...selectors,
-        'ImportDeclaration[importKind = "type"]'(
-          node: TSESTree.ImportDeclaration,
-        ): void {
+        'ImportDeclaration[importKind = "type"]'(node): void {
           context.report({
             node,
             messageId: 'avoidImportType',
@@ -129,9 +129,7 @@ export default createRule<Options, MessageIds>({
             },
           });
         },
-        'ImportSpecifier[importKind = "type"]'(
-          node: TSESTree.ImportSpecifier,
-        ): void {
+        'ImportSpecifier[importKind = "type"]'(node): void {
           context.report({
             node,
             messageId: 'avoidImportType',
@@ -140,7 +138,7 @@ export default createRule<Options, MessageIds>({
             },
           });
         },
-      };
+      });
     }
 
     // prefer type imports
@@ -159,7 +157,7 @@ export default createRule<Options, MessageIds>({
       };
     }
 
-    return {
+    return defineRuleListener({
       ...selectors,
 
       ImportDeclaration(node): void {
@@ -218,6 +216,18 @@ export default createRule<Options, MessageIds>({
           const [variable] = context.sourceCode.getDeclaredVariables(specifier);
           if (variable.references.length === 0) {
             unusedSpecifiers.push(specifier);
+          } else if (
+            variable.defs.some(
+              def =>
+                def.type === DefinitionType.FunctionName ||
+                def.type === DefinitionType.Variable,
+            )
+          ) {
+            if (variable.references.some(ref => ref.isTypeReference)) {
+              typeSpecifiers.push(specifier);
+            } else {
+              unusedSpecifiers.push(specifier);
+            }
           } else {
             const onlyHasTypeReferences = variable.references.every(ref => {
               /**
@@ -380,33 +390,25 @@ export default createRule<Options, MessageIds>({
                 specifier => `"${specifier.local.name}"`,
               );
 
-              const message = ((): {
-                data: Record<string, unknown>;
-                messageId: MessageIds;
-              } => {
-                const typeImports = formatWordList(importNames);
-
-                if (importNames.length === 1) {
-                  return {
-                    messageId: 'someImportsAreOnlyTypes',
-                    data: {
-                      typeImports,
-                    },
-                  };
-                }
-                return {
-                  messageId: 'someImportsAreOnlyTypes',
-                  data: {
-                    typeImports,
-                  },
-                };
-              })();
+              const firstTypeSpecifier = report.typeSpecifiers[0];
+              const lastTypeSpecifier =
+                report.typeSpecifiers[report.typeSpecifiers.length - 1];
 
               context.report({
-                node: report.node,
-                ...message,
+                loc:
+                  report.node.specifiers.indexOf(lastTypeSpecifier) -
+                    report.node.specifiers.indexOf(firstTypeSpecifier) ===
+                  report.typeSpecifiers.length - 1
+                    ? {
+                        start: firstTypeSpecifier.loc.start,
+                        end: lastTypeSpecifier.loc.end,
+                      }
+                    : report.node.loc,
+                messageId: 'someImportsAreOnlyTypes',
+                data: {
+                  typeImports: formatWordList(importNames),
+                },
                 *fix(fixer) {
-                  // take all the typeSpecifiers and put them on a new line
                   yield* fixToTypeImportDeclaration(
                     fixer,
                     report,
@@ -418,7 +420,7 @@ export default createRule<Options, MessageIds>({
           }
         }
       },
-    };
+    });
 
     function classifySpecifier(node: TSESTree.ImportDeclaration): {
       defaultSpecifier: TSESTree.ImportDefaultSpecifier | null;
@@ -857,7 +859,17 @@ export default createRule<Options, MessageIds>({
         context.sourceCode.getFirstToken(node, isImportKeyword),
         NullThrowsReasons.MissingToken('import', node.type),
       );
-      yield fixer.insertTextAfter(importToken, ' type');
+      if (node.phase === 'defer') {
+        // import defer * as Foo from 'foo'
+        //        ^^^^^ replace with `type`, as `import type defer` is invalid
+        const deferToken = nullThrows(
+          context.sourceCode.getTokenAfter(importToken),
+          NullThrowsReasons.MissingToken('defer', node.type),
+        );
+        yield fixer.replaceText(deferToken, 'type');
+      } else {
+        yield fixer.insertTextAfter(importToken, ' type');
+      }
 
       if (isDefaultImport) {
         // Has default import

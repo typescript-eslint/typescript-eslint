@@ -584,15 +584,6 @@ foo = {
     },
     {
       code: `
-declare let foo: { cb: () => void };
-foo = {
-  // don't check this thing
-  cb = () => 1,
-};
-      `,
-    },
-    {
-      code: `
 declare let foo: { cb: (n: number) => void };
 let method = 'cb';
 foo = {
@@ -4132,6 +4123,318 @@ async function* cb() {
           endLine: 5,
           line: 5,
           messageId: 'nonVoidFunc',
+        },
+      ],
+    },
+    {
+      code: `
+declare function onClick(cb: () => void): void;
+declare function save(): Promise<void>;
+
+onClick(async () => await save());
+      `,
+      errors: [
+        {
+          column: 18,
+          endColumn: 20,
+          endLine: 5,
+          line: 5,
+          messageId: 'asyncFunc',
+          suggestions: [
+            {
+              messageId: 'suggestWrapInAsyncIIFE',
+              output: `
+declare function onClick(cb: () => void): void;
+declare function save(): Promise<void>;
+
+onClick( () => void (async () => await save())());
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare function onClick(cb: () => void): void;
+declare function loadCount(): Promise<number>;
+
+onClick(async (): Promise<void> => console.log(await loadCount()));
+      `,
+      errors: [
+        {
+          column: 33,
+          endColumn: 35,
+          endLine: 5,
+          line: 5,
+          messageId: 'asyncFunc',
+          suggestions: [
+            {
+              messageId: 'suggestWrapInAsyncIIFE',
+              output: `
+declare function onClick(cb: () => void): void;
+declare function loadCount(): Promise<number>;
+
+onClick( (): void => void (async () => console.log(await loadCount()))());
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare function onClick(cb: () => void): void;
+declare function run(...args: unknown[]): void;
+declare function save(): Promise<void>;
+
+onClick(async () =>
+  run(
+    async () => await save(),
+    async function () {
+      await save();
+    },
+    {
+      async m() {
+        await save();
+      },
+    },
+    class {
+      async m() {
+        await save();
+      }
+    },
+  ),
+);
+      `,
+      errors: [
+        {
+          column: 18,
+          endColumn: 20,
+          endLine: 6,
+          line: 6,
+          messageId: 'asyncFunc',
+          suggestions: [
+            {
+              messageId: 'suggestAddVoidOp',
+              output: `
+declare function onClick(cb: () => void): void;
+declare function run(...args: unknown[]): void;
+declare function save(): Promise<void>;
+
+onClick( () =>
+  void run(
+    async () => await save(),
+    async function () {
+      await save();
+    },
+    {
+      async m() {
+        await save();
+      },
+    },
+    class {
+      async m() {
+        await save();
+      }
+    },
+  ),
+);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare function onClick(cb: () => void): void;
+declare function getKey(): Promise<string>;
+
+onClick(async () => ({ [await getKey()]() {} }));
+      `,
+      errors: [
+        {
+          column: 18,
+          endColumn: 20,
+          endLine: 5,
+          line: 5,
+          messageId: 'asyncFunc',
+          suggestions: [
+            {
+              messageId: 'suggestWrapInAsyncIIFE',
+              output: `
+declare function onClick(cb: () => void): void;
+declare function getKey(): Promise<string>;
+
+onClick( () => void (async () => ({ [await getKey()]() {} }))());
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare function onClick(cb: () => void): void;
+declare function getDec(): Promise<
+  (target: () => void, context: ClassMethodDecoratorContext) => void
+>;
+
+onClick(
+  async () =>
+    class {
+      @(await getDec()) m() {}
+    },
+);
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 14,
+          endLine: 8,
+          line: 8,
+          messageId: 'asyncFunc',
+          suggestions: [
+            {
+              messageId: 'suggestWrapInAsyncIIFE',
+              output: `
+declare function onClick(cb: () => void): void;
+declare function getDec(): Promise<
+  (target: () => void, context: ClassMethodDecoratorContext) => void
+>;
+
+onClick(
+   () => void (async () =>
+    class {
+      @(await getDec()) m() {}
+    })(),
+);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare function trace(
+  fn: () => Promise<void>,
+): (target: () => void, context: ClassMethodDecoratorContext) => void;
+declare function save(): Promise<void>;
+
+interface Handler {
+  handle(): void;
+}
+
+class Controller implements Handler {
+  @trace(async () => {
+    await save();
+  })
+  async handle() {
+    await save();
+  }
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 15,
+          endLine: 15,
+          line: 15,
+          messageId: 'asyncFunc',
+          suggestions: [
+            {
+              messageId: 'suggestWrapInAsyncIIFE',
+              output: `
+declare function trace(
+  fn: () => Promise<void>,
+): (target: () => void, context: ClassMethodDecoratorContext) => void;
+declare function save(): Promise<void>;
+
+interface Handler {
+  handle(): void;
+}
+
+class Controller implements Handler {
+  @trace(async () => {
+    await save();
+  })
+   handle() { (async () => {
+    await save();
+  })(); }
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare function save(): Promise<void>;
+
+const obj: { async: () => void } = {
+  async: async () => {
+    await save();
+  },
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 16,
+          endLine: 5,
+          line: 5,
+          messageId: 'asyncFunc',
+          suggestions: [
+            {
+              messageId: 'suggestWrapInAsyncIIFE',
+              output: `
+declare function save(): Promise<void>;
+
+const obj: { async: () => void } = {
+  async:  () => void (async () => {
+    await save();
+  })(),
+};
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare function save(): Promise<void>;
+
+const obj: { async(): void } = {
+  async async() {
+    await save();
+  },
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 14,
+          endLine: 5,
+          line: 5,
+          messageId: 'asyncFunc',
+          suggestions: [
+            {
+              messageId: 'suggestWrapInAsyncIIFE',
+              output: `
+declare function save(): Promise<void>;
+
+const obj: { async(): void } = {
+   async() { (async () => {
+    await save();
+  })(); },
+};
+      `,
+            },
+          ],
         },
       ],
     },

@@ -13,14 +13,30 @@ import {
   createRule,
   getOperatorPrecedence,
   getParserServices,
+  isUndefinedIdentifier,
   OperatorPrecedence,
+  defineRuleListener,
 } from '../util';
-import { analyzeChain } from './prefer-optional-chain-utils/analyzeChain';
+import {
+  analyzeChain,
+  getOptionalChain,
+} from './prefer-optional-chain-utils/analyzeChain';
 import { checkNullishAndReport } from './prefer-optional-chain-utils/checkNullishAndReport';
+import {
+  compareNodes,
+  NodeComparisonResult,
+} from './prefer-optional-chain-utils/compareNodes';
 import {
   gatherLogicalOperands,
   OperandValidity,
 } from './prefer-optional-chain-utils/gatherLogicalOperands';
+
+function isNullOrUndefined(node: TSESTree.Node): boolean {
+  return (
+    (node.type === AST_NODE_TYPES.Literal && node.raw === 'null') ||
+    isUndefinedIdentifier(node)
+  );
+}
 
 export default createRule<
   [PreferOptionalChainOptions],
@@ -67,6 +83,11 @@ export default createRule<
             description:
               'Check operands that are typed as `boolean` when inspecting "loose boolean" operands.',
           },
+          checkIfStatements: {
+            type: 'boolean',
+            description:
+              'Check `if` statements that could be written as an optional chain.',
+          },
           checkNumber: {
             type: 'boolean',
             description:
@@ -98,6 +119,7 @@ export default createRule<
       checkAny: true,
       checkBigInt: true,
       checkBoolean: true,
+      checkIfStatements: false,
       checkNumber: true,
       checkString: true,
       checkUnknown: true,
@@ -109,10 +131,114 @@ export default createRule<
 
     const seenLogicals = new Set<TSESTree.LogicalExpression>();
 
-    return {
-      'LogicalExpression[operator!="??"]'(
-        node: TSESTree.LogicalExpression,
-      ): void {
+    return defineRuleListener({
+      // specific handling for `foo == null ? undefined : foo.bar`
+      ConditionalExpression(node): void {
+        const { test } = node;
+        if (
+          test.type !== AST_NODE_TYPES.BinaryExpression ||
+          (test.operator !== '==' && test.operator !== '!=')
+        ) {
+          return;
+        }
+
+        let comparedNode: TSESTree.Expression;
+        if (isNullOrUndefined(test.right)) {
+          comparedNode = test.left;
+        } else if (isNullOrUndefined(test.left)) {
+          comparedNode = test.right;
+        } else {
+          return;
+        }
+
+        const [nullishBranch, nonNullishBranch] =
+          test.operator === '=='
+            ? [node.consequent, node.alternate]
+            : [node.alternate, node.consequent];
+        if (!isUndefinedIdentifier(nullishBranch)) {
+          return;
+        }
+
+        const chain =
+          nonNullishBranch.type === AST_NODE_TYPES.ChainExpression
+            ? nonNullishBranch.expression
+            : nonNullishBranch;
+        if (
+          // the fix would drop the `!` of `foo.bar!`, which can change the type
+          chain.type === AST_NODE_TYPES.TSNonNullExpression ||
+          compareNodes(comparedNode, chain) !== NodeComparisonResult.Subset
+        ) {
+          return;
+        }
+
+        checkNullishAndReport(
+          context,
+          parserServices,
+          options,
+          [comparedNode],
+          {
+            node,
+            messageId: 'preferOptionalChain',
+            fix: (fixer): RuleFix | null => {
+              const { sourceCode } = context;
+              // rebuilding the chain would drop the comments
+              if (sourceCode.getCommentsInside(node).length > 0) {
+                return null;
+              }
+              return fixer.replaceText(
+                node,
+                getOptionalChain(sourceCode, [comparedNode, chain]).text,
+              );
+            },
+          },
+        );
+      },
+
+      IfStatement(node): void {
+        if (!options.checkIfStatements || node.alternate) {
+          return;
+        }
+
+        const body =
+          node.consequent.type === AST_NODE_TYPES.BlockStatement &&
+          node.consequent.body.length === 1
+            ? node.consequent.body[0]
+            : node.consequent;
+        if (body.type !== AST_NODE_TYPES.ExpressionStatement) {
+          return;
+        }
+
+        // `if (foo) { foo.bar(); }` is equivalent to `foo && foo.bar();`
+        const { newlySeenLogicals, operands } = gatherLogicalOperands(
+          { left: node.test, operator: '&&', right: body.expression },
+          parserServices,
+          context.sourceCode,
+          options,
+        );
+        if (
+          !operands.every(operand => operand.type === OperandValidity.Valid)
+        ) {
+          return;
+        }
+
+        const foundChain = analyzeChain(
+          context,
+          parserServices,
+          options,
+          node,
+          '&&',
+          operands,
+        );
+
+        // otherwise, the test and body might still have smaller chains to report
+        if (foundChain) {
+          for (const logical of newlySeenLogicals) {
+            seenLogicals.add(logical);
+          }
+        }
+      },
+
+      'LogicalExpression[operator!="??"]'(node): void {
         if (seenLogicals.has(node)) {
           return;
         }
@@ -170,7 +296,7 @@ export default createRule<
 
       // specific handling for `(foo ?? {}).bar` / `(foo || {}).bar`
       'LogicalExpression[operator="||"], LogicalExpression[operator="??"]'(
-        node: TSESTree.LogicalExpression,
+        node,
       ): void {
         const leftNode = node.left;
         const rightNode = node.right;
@@ -226,6 +352,6 @@ export default createRule<
           ],
         });
       },
-    };
+    });
   },
 });

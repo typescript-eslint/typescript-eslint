@@ -2,20 +2,20 @@ import * as eslintUtils from '@eslint-community/eslint-utils';
 
 import type { TSESTree } from '../../ts-estree';
 
-type IsSpecificTokenFunction<SpecificToken extends TSESTree.Token> = (
+export type IsSpecificTokenFunction<SpecificToken extends TSESTree.Token> = (
   token: TSESTree.Token,
 ) => token is SpecificToken;
 
-type IsNotSpecificTokenFunction<SpecificToken extends TSESTree.Token> = (
+export type IsNotSpecificTokenFunction<SpecificToken extends TSESTree.Token> = (
   token: TSESTree.Token,
 ) => token is Exclude<TSESTree.Token, SpecificToken>;
 
-type PunctuatorTokenWithValue<Value extends string> = {
+export type PunctuatorTokenWithValue<Value extends string> = {
   value: Value;
 } & TSESTree.PunctuatorToken;
-type IsPunctuatorTokenWithValueFunction<Value extends string> =
+export type IsPunctuatorTokenWithValueFunction<Value extends string> =
   IsSpecificTokenFunction<PunctuatorTokenWithValue<Value>>;
-type IsNotPunctuatorTokenWithValueFunction<Value extends string> =
+export type IsNotPunctuatorTokenWithValueFunction<Value extends string> =
   IsNotSpecificTokenFunction<PunctuatorTokenWithValue<Value>>;
 
 export const isArrowToken =

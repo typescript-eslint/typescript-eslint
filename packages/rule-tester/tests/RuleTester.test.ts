@@ -288,6 +288,67 @@ describe(RuleTester, () => {
       `);
     });
 
+    it('resolves relative tsconfigRootDir paths from the current working directory', () => {
+      const ruleTester = new RuleTester({
+        languageOptions: {
+          parser,
+          parserOptions: {
+            project: 'tsconfig.json',
+            tsconfigRootDir: './fixture',
+          },
+        },
+      });
+
+      ruleTester.run('my-rule', NOOP_RULE, {
+        invalid: [],
+        valid: [
+          'uses the default filename',
+          {
+            code: 'uses the JSX filename',
+            languageOptions: {
+              parserOptions: {
+                ecmaFeatures: { jsx: true },
+              },
+            },
+          },
+          {
+            code: 'keeps an explicit filename under tsconfigRootDir',
+            filename: 'nested/custom.ts',
+          },
+        ],
+      });
+
+      expect(getTestConfigFromCall()).toMatchObject([
+        { filename: windowsToPosixPath(path.resolve('./fixture/file.ts')) },
+        { filename: windowsToPosixPath(path.resolve('./fixture/react.tsx')) },
+        {
+          filename: windowsToPosixPath(
+            path.resolve('./fixture/nested/custom.ts'),
+          ),
+        },
+      ]);
+    });
+
+    it('resolves filenames from the current working directory when tsconfigRootDir is omitted', () => {
+      const ruleTester = new RuleTester({
+        languageOptions: {
+          parser,
+          parserOptions: {
+            project: 'tsconfig.json',
+          },
+        },
+      });
+
+      ruleTester.run('my-rule', NOOP_RULE, {
+        invalid: [],
+        valid: ['uses the default filename'],
+      });
+
+      expect(getTestConfigFromCall()).toMatchObject([
+        { filename: windowsToPosixPath(path.resolve('file.ts')) },
+      ]);
+    });
+
     it('allows the automated filenames to be overridden in the constructor', () => {
       const ruleTester = new RuleTester({
         defaultFilenames: {
@@ -959,6 +1020,44 @@ describe(RuleTester, () => {
       `);
     });
 
+    it('keeps an explicit skip when other tests have dependency constraints', () => {
+      satisfiesAllDependencyConstraintsMock.mockReturnValueOnce(true);
+      const ruleTester = new RuleTester({
+        languageOptions: { parser },
+      });
+
+      ruleTester.run('my-rule', NOOP_RULE, {
+        invalid: [
+          {
+            code: 'explicitly skipped with passing constraint',
+            dependencyConstraints: {
+              'totally-real-dependency': '10',
+            },
+            errors: [{ messageId: 'error' }],
+            skip: true,
+          },
+        ],
+        valid: [
+          {
+            code: 'explicitly skipped',
+            skip: true,
+          },
+          {
+            code: 'passing constraint',
+            dependencyConstraints: {
+              'totally-real-dependency': '10',
+            },
+          },
+        ],
+      });
+
+      expect(getTestConfigFromCall()).toMatchObject([
+        { code: 'explicitly skipped', skip: true },
+        { code: 'passing constraint', skip: false },
+        { code: 'explicitly skipped with passing constraint', skip: true },
+      ]);
+    });
+
     describe('constructor constraints', () => {
       it('skips all tests if a constructor constraint is not satisfied', () => {
         satisfiesAllDependencyConstraintsMock.mockReturnValueOnce(false);
@@ -1095,7 +1194,7 @@ describe('RuleTester - AssertionOptions', () => {
   > = {
     create(context) {
       return {
-        'Identifier[name=bothData]'(node): void {
+        'Identifier[name=bothData]'(node: TSESTree.Identifier): void {
           context.report({
             data: { bar: 'John', foo: 'Jane' },
             messageId: 'bothData',
@@ -1111,7 +1210,7 @@ describe('RuleTester - AssertionOptions', () => {
             ],
           });
         },
-        'Identifier[name=errorData]'(node): void {
+        'Identifier[name=errorData]'(node: TSESTree.Identifier): void {
           context.report({
             data: { bar: 'Jane', foo: 'John' },
             messageId: 'errorData',
@@ -1126,14 +1225,14 @@ describe('RuleTester - AssertionOptions', () => {
             ],
           });
         },
-        'Identifier[name=noEnd]'(node): void {
+        'Identifier[name=noEnd]'(node: TSESTree.Identifier): void {
           context.report({
             loc: { column: 0, line: 1 },
             messageId: 'noEnd',
             node,
           });
         },
-        'Identifier[name=suggestionData]'(node): void {
+        'Identifier[name=suggestionData]'(node: TSESTree.Identifier): void {
           context.report({
             messageId: 'suggestionData',
             node,
@@ -1148,7 +1247,7 @@ describe('RuleTester - AssertionOptions', () => {
             ],
           });
         },
-        'Identifier[name=withEnd]'(node): void {
+        'Identifier[name=withEnd]'(node: TSESTree.Identifier): void {
           context.report({
             loc: {
               end: { column: 1, line: 2 },
@@ -2167,7 +2266,7 @@ describe('RuleTester - hooks', () => {
   const noFooRule: RuleModule<'error'> = {
     create(context) {
       return {
-        'Identifier[name=foo]'(node): void {
+        'Identifier[name=foo]'(node: TSESTree.Identifier): void {
           context.report({
             messageId: 'error',
             node,
@@ -2389,7 +2488,7 @@ describe('RuleTester - multipass fixer', () => {
     const rule: RuleModule<'error'> = {
       create(context) {
         return {
-          'Identifier[name=foo]'(node): void {
+          'Identifier[name=foo]'(node: TSESTree.Identifier): void {
             context.report({
               messageId: 'error',
               node,
@@ -2471,7 +2570,7 @@ describe('RuleTester - multipass fixer', () => {
     const rule: RuleModule<'error'> = {
       create(context) {
         return {
-          'Identifier[name=foo]'(node): void {
+          'Identifier[name=foo]'(node: TSESTree.Identifier): void {
             context.report({
               fix: fixer => fixer.replaceText(node, 'bar'),
               messageId: 'error',
@@ -2585,14 +2684,14 @@ describe('RuleTester - multipass fixer', () => {
     const rule: RuleModule<'error'> = {
       create(context) {
         return {
-          'Identifier[name=bar]'(node): void {
+          'Identifier[name=bar]'(node: TSESTree.Identifier): void {
             context.report({
               fix: fixer => fixer.replaceText(node, 'baz'),
               messageId: 'error',
               node,
             });
           },
-          'Identifier[name=foo]'(node): void {
+          'Identifier[name=foo]'(node: TSESTree.Identifier): void {
             context.report({
               fix: fixer => fixer.replaceText(node, 'bar'),
               messageId: 'error',

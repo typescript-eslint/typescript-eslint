@@ -1,14 +1,19 @@
 import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
+import type * as NativeNoForInArray from './native/no-for-in-array';
+
 import {
   createRule,
   getConstrainedTypeAtLocation,
   getParserServices,
+  defineRuleListener,
 } from '../util';
 import { getForStatementHeadLoc } from '../util/getForStatementHeadLoc';
 
-export default createRule({
+export type MessageIds = 'forInViolation';
+
+export default createRule<[], MessageIds>({
   name: 'no-for-in-array',
   meta: {
     type: 'problem',
@@ -25,8 +30,9 @@ export default createRule({
   },
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
+
   create(context) {
-    return {
+    return defineRuleListener({
       ForInStatement(node): void {
         const services = getParserServices(context);
         const checker = services.program.getTypeChecker();
@@ -40,7 +46,15 @@ export default createRule({
           });
         }
       },
-    };
+    });
+  },
+
+  EXPERIMENTAL_createNative: createDefault => {
+    const native =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when a native backend is in use
+      require('./native/no-for-in-array') as typeof NativeNoForInArray;
+
+    return native.createNative(createDefault);
   },
 });
 

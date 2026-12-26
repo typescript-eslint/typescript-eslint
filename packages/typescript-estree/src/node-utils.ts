@@ -9,9 +9,9 @@ import { typescriptVersionIsAtLeast } from './version-check';
 
 const isAtLeast50 = typescriptVersionIsAtLeast['5.0'];
 
-const SyntaxKind = ts.SyntaxKind;
+const SyntaxKind: typeof ts.SyntaxKind = ts.SyntaxKind;
 
-type LogicalOperatorKind =
+export type LogicalOperatorKind =
   | ts.SyntaxKind.AmpersandAmpersandToken
   | ts.SyntaxKind.BarBarToken
   | ts.SyntaxKind.QuestionQuestionToken;
@@ -21,7 +21,7 @@ const LOGICAL_OPERATORS: ReadonlySet<LogicalOperatorKind> = new Set([
   SyntaxKind.QuestionQuestionToken,
 ]);
 
-interface TokenToText
+export interface TokenToText
   extends TSESTree.PunctuatorTokenToText, TSESTree.BinaryOperatorToText {
   [SyntaxKind.ImportKeyword]: 'import';
   [SyntaxKind.KeyOfKeyword]: 'keyof';
@@ -30,7 +30,7 @@ interface TokenToText
   [SyntaxKind.UniqueKeyword]: 'unique';
 }
 
-type AssignmentOperatorKind = keyof TSESTree.AssignmentOperatorToText;
+export type AssignmentOperatorKind = keyof TSESTree.AssignmentOperatorToText;
 const ASSIGNMENT_OPERATORS: ReadonlySet<AssignmentOperatorKind> = new Set([
   ts.SyntaxKind.AmpersandAmpersandEqualsToken,
   ts.SyntaxKind.AmpersandEqualsToken,
@@ -50,7 +50,7 @@ const ASSIGNMENT_OPERATORS: ReadonlySet<AssignmentOperatorKind> = new Set([
   ts.SyntaxKind.SlashEqualsToken,
 ]);
 
-type BinaryOperatorKind = keyof TSESTree.BinaryOperatorToText;
+export type BinaryOperatorKind = keyof TSESTree.BinaryOperatorToText;
 const BINARY_OPERATORS: ReadonlySet<BinaryOperatorKind> = new Set([
   SyntaxKind.AmpersandAmpersandToken,
   SyntaxKind.AmpersandToken,
@@ -78,12 +78,12 @@ const BINARY_OPERATORS: ReadonlySet<BinaryOperatorKind> = new Set([
   SyntaxKind.SlashToken,
 ]);
 
-type DeclarationKind = TSESTree.VariableDeclaration['kind'];
+export type DeclarationKind = TSESTree.VariableDeclaration['kind'];
 
 /**
  * Returns true if the given ts.Token is the assignment operator
  */
-function isAssignmentOperator(
+export function isAssignmentOperator(
   operator: ts.BinaryOperatorToken,
 ): operator is ts.Token<AssignmentOperatorKind> {
   return (ASSIGNMENT_OPERATORS as ReadonlySet<ts.SyntaxKind>).has(
@@ -106,9 +106,8 @@ export function isESTreeBinaryOperator(
   return (BINARY_OPERATORS as ReadonlySet<ts.SyntaxKind>).has(operator.kind);
 }
 
-type TokenForTokenKind<T extends ts.SyntaxKind> = T extends keyof TokenToText
-  ? TokenToText[T]
-  : string | undefined;
+export type TokenForTokenKind<T extends ts.SyntaxKind> =
+  T extends keyof TokenToText ? TokenToText[T] : string | undefined;
 /**
  * Returns the string form of the given TSToken SyntaxKind
  */
@@ -177,10 +176,7 @@ function isJSDocComment(node: ts.Node): node is ts.JSDoc {
   return node.kind === SyntaxKind.JSDocComment;
 }
 
-/**
- * Returns the binary expression type of the given ts.Token
- */
-export function getBinaryExpressionType(operator: ts.BinaryOperatorToken):
+export type BinaryExpressionType =
   | {
       operator: TokenForTokenKind<AssignmentOperatorKind>;
       type: AST_NODE_TYPES.AssignmentExpression;
@@ -192,7 +188,14 @@ export function getBinaryExpressionType(operator: ts.BinaryOperatorToken):
   | {
       operator: TokenForTokenKind<LogicalOperatorKind>;
       type: AST_NODE_TYPES.LogicalExpression;
-    } {
+    };
+
+/**
+ * Returns the binary expression type of the given ts.Token
+ */
+export function getBinaryExpressionType(
+  operator: ts.BinaryOperatorToken,
+): BinaryExpressionType {
   if (isAssignmentOperator(operator)) {
     return {
       type: AST_NODE_TYPES.AssignmentExpression,
@@ -430,13 +433,15 @@ export function isComputedProperty(
   return node.kind === SyntaxKind.ComputedPropertyName;
 }
 
+export interface NodeWithQuestionToken {
+  questionToken?: ts.QuestionToken | undefined;
+}
+
 /**
  * Returns true if a given ts.Node is optional (has QuestionToken)
  * @param node ts.Node to be checked
  */
-export function isOptional(node: {
-  questionToken?: ts.QuestionToken;
-}): boolean {
+export function isOptional(node: NodeWithQuestionToken): boolean {
   return !!node.questionToken;
 }
 
@@ -689,24 +694,24 @@ function addMissingLessThanToken(
   }
 }
 
+export interface TSErrorPosition {
+  column: number;
+  line: number;
+  offset: number;
+}
+
+export interface TSErrorLocation {
+  end: TSErrorPosition;
+  start: TSErrorPosition;
+}
+
 export class TSError extends Error {
   override name = 'TSError';
 
   constructor(
     message: string,
     public readonly fileName: string,
-    public readonly location: {
-      end: {
-        column: number;
-        line: number;
-        offset: number;
-      };
-      start: {
-        column: number;
-        line: number;
-        offset: number;
-      };
-    },
+    public readonly location: TSErrorLocation,
   ) {
     super(message);
   }
@@ -824,32 +829,35 @@ export function isThisInTypeQuery(node: ts.Node): boolean {
   return node.parent.kind === SyntaxKind.TypeQuery;
 }
 
-export function isValidAssignmentTarget(node: ts.Node): boolean {
+export function unwrapAssignmentTarget(node: ts.Node): ts.Node {
   switch (node.kind) {
-    case SyntaxKind.Identifier:
-      return true;
-    case SyntaxKind.PropertyAccessExpression:
-    case SyntaxKind.ElementAccessExpression:
-      if (node.flags & ts.NodeFlags.OptionalChain) {
-        return false;
-      }
-      return true;
     case SyntaxKind.ParenthesizedExpression:
     case SyntaxKind.TypeAssertionExpression:
     case SyntaxKind.AsExpression:
     case SyntaxKind.SatisfiesExpression:
-    case SyntaxKind.ExpressionWithTypeArguments:
     case SyntaxKind.NonNullExpression:
-      return isValidAssignmentTarget(
+      return unwrapAssignmentTarget(
         (
           node as
             | ts.AssertionExpression
-            | ts.ExpressionWithTypeArguments
             | ts.NonNullExpression
             | ts.ParenthesizedExpression
             | ts.SatisfiesExpression
         ).expression,
       );
+    default:
+      return node;
+  }
+}
+
+export function isValidAssignmentTarget(node: ts.Node): boolean {
+  const target = unwrapAssignmentTarget(node);
+  switch (target.kind) {
+    case SyntaxKind.Identifier:
+      return true;
+    case SyntaxKind.PropertyAccessExpression:
+    case SyntaxKind.ElementAccessExpression:
+      return !(target.flags & ts.NodeFlags.OptionalChain);
     default:
       return false;
   }

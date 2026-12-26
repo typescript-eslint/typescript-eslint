@@ -1,4 +1,5 @@
 import { noFormat, RuleTester } from '@typescript-eslint/rule-tester';
+import * as path from 'node:path';
 
 import rule from '../../../src/rules/no-unused-vars';
 import { collectVariables } from '../../../src/util';
@@ -15,9 +16,8 @@ const ruleTester = new RuleTester({
 });
 
 const withMetaParserOptions = {
-  project: './tsconfig-withmeta.json',
-  projectService: false,
-  tsconfigRootDir: getFixturesRootDir(),
+  projectService: true,
+  tsconfigRootDir: path.join(getFixturesRootDir(), 'withmeta'),
 };
 
 // this is used to ensure that the caching the utility does does not impact the results done by no-unused-vars
@@ -867,6 +867,24 @@ export type Test<U> = U extends (arg: {
   ? I
   : never;
     `,
+    // https://github.com/typescript-eslint/typescript-eslint/issues/6253
+    `
+export type Test<T> = T extends (T extends unknown ? infer R : never)
+  ? R
+  : never;
+    `,
+    `
+export type Test<T> = T extends (T extends {} ? NonNullable<infer R> : infer R)
+  ? { [P in keyof R]: R[P] }
+  : never;
+    `,
+    `
+export type Test<T> = T extends (
+  [infer A] extends [string] ? (arg: infer B) => void : never
+)
+  ? [A, B]
+  : never;
+    `,
     // https://github.com/typescript-eslint/typescript-eslint/issues/2455
     {
       code: `
@@ -903,6 +921,30 @@ export const ComponentFoo: Fragment = () => {
           ecmaFeatures: { jsx: true },
           jsxFragmentName: 'Fragment',
         },
+      },
+    },
+    {
+      code: `
+/* @jsx MD */
+/* @jsxFrag Fragment */
+import MD from '..';
+import { Fragment } from '.';
+<>Test</>;
+      `,
+      languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+    },
+    {
+      code: `
+/** @jsxRuntime classic */
+/** @jsx jsx */
+import { jsx } from '@emotion/react';
+
+export const ComponentFoo = () => {
+  return <div>Foo Foo</div>;
+};
+      `,
+      languageOptions: {
+        parserOptions: { ecmaFeatures: { jsx: true }, jsxPragma: null },
       },
     },
     `
@@ -1377,9 +1419,136 @@ export function g(a: string, b: unknown) {
       `,
       options: [{ args: 'after-used' }],
     },
+    `
+import type * as T from 'a.js';
+
+export class Bar<T> implements T.Foo {
+  someMethod(value: T): void {
+    console.log(value);
+  }
+}
+    `,
+    `
+export namespace B3 {
+  namespace T {
+    export interface I<U = 1> {
+      prop: U;
+    }
+  }
+
+  export class Foo<T> implements T.I<T> {}
+}
+    `,
+    `
+export namespace Three {
+  namespace T {
+    export type Foo<U = 1> = U;
+  }
+
+  export type Foo<T> = T.Foo<T>;
+}
+    `,
   ],
 
   invalid: [
+    {
+      code: `
+import type * as T from 'a.js';
+
+export class Bar<T> implements T.Foo {}
+      `,
+      errors: [
+        {
+          column: 18,
+          data: {
+            action: 'defined',
+            additional: '',
+            varName: 'T',
+          },
+          endColumn: 19,
+          endLine: 4,
+          line: 4,
+          messageId: 'unusedVar',
+        },
+      ],
+    },
+    {
+      code: `
+export namespace B1 {
+  namespace T {
+    export interface I<U = 1> {
+      prop: U;
+    }
+  }
+
+  export class Foo<T> implements T.I {}
+}
+      `,
+      errors: [
+        {
+          column: 20,
+          data: {
+            action: 'defined',
+            additional: '',
+            varName: 'T',
+          },
+          endColumn: 21,
+          endLine: 9,
+          line: 9,
+          messageId: 'unusedVar',
+        },
+      ],
+    },
+    {
+      code: `
+export namespace One {
+  namespace T {
+    export type Foo<U = 1> = U;
+  }
+
+  export type Foo<T> = T.Foo;
+}
+      `,
+      errors: [
+        {
+          column: 19,
+          data: {
+            action: 'defined',
+            additional: '',
+            varName: 'T',
+          },
+          endColumn: 20,
+          endLine: 7,
+          line: 7,
+          messageId: 'unusedVar',
+        },
+      ],
+    },
+    {
+      code: `
+export namespace Two {
+  namespace T {
+    export type Foo<U = 1> = U;
+  }
+
+  export type Foo<T> = T;
+}
+      `,
+      errors: [
+        {
+          column: 13,
+          data: {
+            action: 'defined',
+            additional: '',
+            varName: 'T',
+          },
+          endColumn: 14,
+          endLine: 3,
+          line: 3,
+          messageId: 'unusedVar',
+        },
+      ],
+    },
     {
       code: `
 import { ClassDecoratorFactory } from 'decorators';
@@ -1995,6 +2164,14 @@ interface Foo {
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'Foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
         },
       ],
     },
@@ -2010,6 +2187,14 @@ type Foo = Array<Foo>;
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'Foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
         },
       ],
     },
@@ -2121,6 +2306,40 @@ export const ComponentFoo = () => {
     },
     {
       code: `
+/** @jsxImportSource preact */
+import React from 'react';
+
+export const ComponentFoo = () => {
+  return <div>Foo Foo</div>;
+};
+      `,
+      errors: [
+        {
+          column: 8,
+          data: { action: 'defined', additional: '', varName: 'React' },
+          endColumn: 13,
+          endLine: 3,
+          line: 3,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'React' },
+              messageId: 'removeUnusedImportDeclaration',
+              output: `
+/** @jsxImportSource preact */
+
+export const ComponentFoo = () => {
+  return <div>Foo Foo</div>;
+};
+      `,
+            },
+          ],
+        },
+      ],
+      languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+    },
+    {
+      code: `
 declare module 'foo' {
   type Test = any;
   const x = 1;
@@ -2135,6 +2354,18 @@ declare module 'foo' {
           endLine: 3,
           line: 3,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'Test' },
+              messageId: 'removeUnusedVar',
+              output: `
+declare module 'foo' {
+  const x = 1;
+  export = x;
+}
+      `,
+            },
+          ],
         },
       ],
     },
@@ -2320,6 +2551,16 @@ export = Bar;
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'Foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+type Bar = 1;
+export = Bar;
+      `,
+            },
+          ],
         },
       ],
     },
@@ -2339,6 +2580,18 @@ export = Foo;
           endLine: 5,
           line: 5,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'Bar' },
+              messageId: 'removeUnusedVar',
+              output: `
+interface Foo {
+  bar: string;
+}
+export = Foo;
+      `,
+            },
+          ],
         },
       ],
     },
@@ -2446,6 +2699,68 @@ export const x: _Foo = 1;
           endLine: 2,
           line: 2,
           messageId: 'usedIgnoredVar',
+        },
+      ],
+      options: [{ reportUsedIgnorePattern: true, varsIgnorePattern: '^_' }],
+    },
+    {
+      code: `
+import _foo from 'foo';
+export const x = _foo;
+      `,
+      errors: [
+        {
+          column: 8,
+          data: {
+            additional: '. Used vars must not match /^_/u',
+            varName: '_foo',
+          },
+          endColumn: 12,
+          endLine: 2,
+          line: 2,
+          messageId: 'usedIgnoredVar',
+        },
+      ],
+      options: [{ reportUsedIgnorePattern: true, varsIgnorePattern: '^_' }],
+    },
+    {
+      code: `
+import { _foo, bar } from 'foo';
+_foo();
+      `,
+      errors: [
+        {
+          column: 10,
+          data: {
+            additional: '. Used vars must not match /^_/u',
+            varName: '_foo',
+          },
+          endColumn: 14,
+          endLine: 2,
+          line: 2,
+          messageId: 'usedIgnoredVar',
+        },
+        {
+          column: 16,
+          data: {
+            action: 'defined',
+            additional: '. Allowed unused vars must match /^_/u',
+            varName: 'bar',
+          },
+          endColumn: 19,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'bar' },
+              messageId: 'removeUnusedVar',
+              output: `
+import { _foo } from 'foo';
+_foo();
+      `,
+            },
+          ],
         },
       ],
       options: [{ reportUsedIgnorePattern: true, varsIgnorePattern: '^_' }],
@@ -3118,6 +3433,19 @@ namespace Foo {
           endLine: 3,
           line: 3,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'Foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+namespace Foo {
+  type Bar = 1;
+
+  export = Bar;
+}
+      `,
+            },
+          ],
         },
       ],
       filename: 'foo.d.ts',
@@ -3137,6 +3465,17 @@ export = Bar;
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'Foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+type Bar = 1;
+
+export = Bar;
+      `,
+            },
+          ],
         },
       ],
       filename: 'foo.d.ts',
@@ -3158,6 +3497,19 @@ declare module 'foo' {
           endLine: 3,
           line: 3,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'Foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+declare module 'foo' {
+  type Bar = 1;
+
+  export = Bar;
+}
+      `,
+            },
+          ],
         },
       ],
       filename: 'foo.d.ts',
@@ -3177,6 +3529,17 @@ declare module 'foo' {
           endLine: 3,
           line: 3,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'Test' },
+              messageId: 'removeUnusedVar',
+              output: `
+declare module 'foo' {
+  export {};
+}
+      `,
+            },
+          ],
         },
       ],
       filename: 'foo.d.ts',
@@ -3552,6 +3915,96 @@ export function g(a: string, b: unknown, c: string) {
         },
       ],
       options: [{ args: 'after-used' }],
+    },
+    {
+      code: `
+type Foo = string;
+      `,
+      errors: [
+        {
+          column: 6,
+          data: { action: 'defined', additional: '', varName: 'Foo' },
+          endColumn: 9,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'Foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+// leading comment
+interface Foo {
+  // inner comment
+  bar: string;
+}
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { action: 'defined', additional: '', varName: 'Foo' },
+          endColumn: 14,
+          endLine: 3,
+          line: 3,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'Foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+// leading comment
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare interface Foo {}
+      `,
+      errors: [
+        {
+          column: 19,
+          data: { action: 'defined', additional: '', varName: 'Foo' },
+          endColumn: 22,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'Foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+export type Foo<T> = string;
+      `,
+      errors: [
+        {
+          column: 17,
+          data: { action: 'defined', additional: '', varName: 'T' },
+          endColumn: 18,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedVar',
+          suggestions: [],
+        },
+      ],
     },
   ],
 });

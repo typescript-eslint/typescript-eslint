@@ -7,6 +7,8 @@ import type * as ts from 'typescript';
 import { TSESTree } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 
+import type * as NativeAwaitThenable from './native/await-thenable';
+
 import {
   Awaitable,
   createRule,
@@ -21,6 +23,7 @@ import {
   needsToBeAwaited,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 import { getForStatementHeadLoc } from '../util/getForStatementHeadLoc';
 import { isPromiseAggregatorMethod } from '../util/isPromiseAggregatorMethod';
@@ -81,7 +84,7 @@ export default createRule<Options, MessageId>({
     const services = getParserServices(context);
     const checker = services.program.getTypeChecker();
 
-    return {
+    return defineRuleListener({
       AwaitExpression(node): void {
         const awaitArgumentEsNode = node.argument;
         const awaitArgumentType =
@@ -149,7 +152,7 @@ export default createRule<Options, MessageId>({
         }
       },
 
-      CallExpression(node: TSESTree.CallExpression): void {
+      CallExpression(node): void {
         if (!isPromiseAggregatorMethod(context, services, node)) {
           return;
         }
@@ -203,7 +206,7 @@ export default createRule<Options, MessageId>({
         }
       },
 
-      'ForOfStatement[await=true]'(node: TSESTree.ForOfStatement): void {
+      'ForOfStatement[await=true]'(node): void {
         const type = services.getTypeAtLocation(node.right);
         if (isTypeAnyType(type)) {
           return;
@@ -245,9 +248,7 @@ export default createRule<Options, MessageId>({
         }
       },
 
-      'VariableDeclaration[kind="await using"]'(
-        node: TSESTree.VariableDeclaration,
-      ): void {
+      'VariableDeclaration[kind="await using"]'(node): void {
         for (const declarator of node.declarations) {
           const init = declarator.init;
           if (init == null) {
@@ -298,7 +299,15 @@ export default createRule<Options, MessageId>({
           }
         }
       },
-    };
+    });
+  },
+
+  EXPERIMENTAL_createNative: createDefault => {
+    const native =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when a native backend is in use
+      require('./native/await-thenable') as typeof NativeAwaitThenable;
+
+    return native.createNative(createDefault);
   },
 });
 

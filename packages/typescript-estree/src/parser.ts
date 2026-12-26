@@ -6,6 +6,7 @@ import type {
   ASTAndProgram,
   CanonicalPath,
 } from './create-program/shared';
+import type { NativeBackendName } from './nativeParserRegistry';
 import type {
   ParserServices,
   ParserServicesNodeMaps,
@@ -32,12 +33,21 @@ import {
   useProvidedPrograms,
 } from './create-program/useProvidedPrograms';
 import { createParserServices } from './createParserServices';
+import {
+  getNativeBackendLoadError,
+  getNativeParser,
+} from './nativeParserRegistry';
 import { createParseSettings } from './parseSettings/createParseSettings';
 import { getProjectConfigFiles } from './parseSettings/getProjectConfigFiles';
 import { getFirstSemanticOrSyntacticError } from './semantic-or-syntactic-errors';
 import { useProgramFromProjectService } from './useProgramFromProjectService';
 
 const log = debug('typescript-eslint:typescript-estree:parser');
+
+const nativeInstallHints: Record<NativeBackendName, string> = {
+  tsgo: 'Install a supported TypeScript 7.1 build aliased as @typescript/native.',
+  tsrs: 'Install a supported tsrs release.',
+};
 
 /**
  * Cache existing programs for the single run use-case.
@@ -268,6 +278,28 @@ export function parseAndGenerateServices<
    */
   const parseSettings = createParseSettings(code, tsestreeOptions);
 
+  if (
+    typeof tsestreeOptions.errorOnTypeScriptSyntacticAndSemanticIssues ===
+      'boolean' &&
+    tsestreeOptions.errorOnTypeScriptSyntacticAndSemanticIssues
+  ) {
+    parseSettings.errorOnTypeScriptSyntacticAndSemanticIssues = true;
+  }
+
+  if (parseSettings.backend !== 'classic') {
+    const nativeParser = getNativeParser(parseSettings.backend);
+    if (!nativeParser) {
+      const cause = getNativeBackendLoadError();
+      throw new Error(
+        `The experimental ${parseSettings.backend} backend could not be loaded${
+          cause instanceof Error ? `: ${cause.message}` : ''
+        }. ${nativeInstallHints[parseSettings.backend]}`,
+        { cause },
+      );
+    }
+    return nativeParser<T>(parseSettings);
+  }
+
   /**
    * If this is a single run in which the user has not provided any existing programs but there
    * are programs which need to be created from the provided "project" option,
@@ -302,14 +334,6 @@ export function parseAndGenerateServices<
     parseSettings.programs != null ||
     parseSettings.projects.size > 0 ||
     !!parseSettings.projectService;
-
-  if (
-    typeof tsestreeOptions.errorOnTypeScriptSyntacticAndSemanticIssues ===
-      'boolean' &&
-    tsestreeOptions.errorOnTypeScriptSyntacticAndSemanticIssues
-  ) {
-    parseSettings.errorOnTypeScriptSyntacticAndSemanticIssues = true;
-  }
 
   if (
     parseSettings.errorOnTypeScriptSyntacticAndSemanticIssues &&

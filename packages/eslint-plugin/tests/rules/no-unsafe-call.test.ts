@@ -1,10 +1,11 @@
 import { noFormat } from '@typescript-eslint/rule-tester';
+import * as path from 'node:path';
 
 import rule from '../../src/rules/no-unsafe-call';
-import { createRuleTesterWithTypes } from '../RuleTester';
+import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
 
 const ruleTester = createRuleTesterWithTypes({
-  project: './tsconfig.noImplicitThis.json',
+  tsconfigRootDir: path.join(getFixturesRootDir(), 'noImplicitThis'),
 });
 
 ruleTester.run('no-unsafe-call', rule, {
@@ -535,6 +536,23 @@ function callThis(this: NotKnown) {
           endLine: 3,
           line: 3,
           messageId: 'errorCallThis',
+        },
+      ],
+    },
+    {
+      code: `
+function foo<T extends Function>(cb: T) {
+  cb();
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { type: 'a `Function`' },
+          endColumn: 5,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeCall',
         },
       ],
     },
