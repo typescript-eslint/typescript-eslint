@@ -75,6 +75,7 @@ export default createRule<Options, MessageIds>({
             case AST_NODE_TYPES.AccessorProperty:
               return [node, node.value];
             case AST_NODE_TYPES.AssignmentPattern:
+              // Selector only matches function parameters, so `left` is a BindingName
               return [node.left as TSESTree.BindingName, node.right];
             default:
               throw new Error(
