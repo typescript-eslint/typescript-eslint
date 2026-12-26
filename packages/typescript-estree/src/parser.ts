@@ -1,4 +1,5 @@
 import debug from 'debug';
+import * as path from 'node:path';
 import * as ts from 'typescript';
 
 import type {
@@ -55,11 +56,7 @@ const nativeInstallHints: Record<NativeBackendName, string> = {
  * clearProgramCache() is only intended to be used in testing to ensure the parser is clean between tests.
  */
 const existingPrograms = new Map<CanonicalPath, ts.Program>();
-
-/**
- * Tsconfigs with project references, which single runs leave to the project service.
- */
-const configFilesWithReferences = new Set<CanonicalPath>();
+const configFileReferences = new Map<string, boolean>();
 
 /**
  * Directories' config files as the project service finds them, which unlike
@@ -69,8 +66,44 @@ const projectServiceConfigFileMatches = new Map<string, string>();
 
 export function clearProgramCache(): void {
   existingPrograms.clear();
-  configFilesWithReferences.clear();
+  configFileReferences.clear();
   projectServiceConfigFileMatches.clear();
+}
+
+function hasReferences(configFile: string): boolean {
+  let result = configFileReferences.get(configFile);
+  if (result == null) {
+    // References aren't inherited through extends, so the raw file is enough.
+    const rawConfig = ts.readConfigFile(configFile, ts.sys.readFile).config as
+      { references?: unknown[] } | undefined;
+    result = !!rawConfig?.references?.length;
+    configFileReferences.set(configFile, result);
+  }
+  return result;
+}
+
+function isInSolution(directory: string, rootDir: string): boolean {
+  const relative = path.relative(rootDir, directory);
+  const outsideRoot =
+    path.isAbsolute(relative) ||
+    relative === '..' ||
+    relative.startsWith(`..${path.sep}`);
+
+  // An ancestor solution can reference this project through another project.
+  for (;;) {
+    if (
+      hasReferences(path.join(directory, 'tsconfig.json')) ||
+      hasReferences(path.join(directory, 'jsconfig.json'))
+    ) {
+      return true;
+    }
+
+    if (outsideRoot || directory.length <= rootDir.length) {
+      return false;
+    }
+
+    directory = path.dirname(directory);
+  }
 }
 
 /**
@@ -110,23 +143,13 @@ function useSingleRunProgramForProjectService(
     return undefined;
   }
 
-  const canonicalConfigFile = getCanonicalFileName(configFile);
-  if (configFilesWithReferences.has(canonicalConfigFile)) {
+  if (isInSolution(path.dirname(configFile), parseSettings.tsconfigRootDir)) {
     return undefined;
   }
 
+  const canonicalConfigFile = getCanonicalFileName(configFile);
   let program = existingPrograms.get(canonicalConfigFile);
   if (!program) {
-    // The project service loads referenced projects from their source files,
-    // while a Program would use their built declaration files.
-    // References aren't inherited through extends, so the raw file is enough.
-    const rawConfig = ts.readConfigFile(configFile, ts.sys.readFile).config as
-      { references?: unknown[] } | undefined;
-    if (rawConfig?.references?.length) {
-      configFilesWithReferences.add(canonicalConfigFile);
-      return undefined;
-    }
-
     log('Creating single-run Program for project service: %s', configFile);
     program = createProgramFromConfigFile(
       configFile,
