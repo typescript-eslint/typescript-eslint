@@ -5,6 +5,9 @@ import rule from '../../src/rules/class-literal-property-style';
 const ruleTester = new RuleTester();
 
 ruleTester.run('class-literal-property-style', rule, {
+  assertionOptions: {
+    requireData: true,
+  },
   valid: [
     `
 class Mx {
@@ -235,6 +238,28 @@ class A {
   private readonly foo: string = 'bar';
   constructor(foo: string) {
     this['foo'] = foo;
+  }
+}
+      `,
+      options: ['getters'],
+    },
+    {
+      code: `
+class A {
+  private readonly foo: string = 'bar';
+  constructor(foos: string[]) {
+    for (this.foo of foos);
+  }
+}
+      `,
+      options: ['getters'],
+    },
+    {
+      code: `
+class A {
+  private readonly foo: string = 'bar';
+  constructor(obj: { foo: string }) {
+    ({ foo: this.foo } = obj);
   }
 }
       `,

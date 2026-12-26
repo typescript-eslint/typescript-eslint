@@ -7,7 +7,7 @@ import TabItem from '@theme/TabItem';
 
 > 🛑 This file is source code, not the primary documentation location! 🛑
 >
-> See **https://typescript-eslint.io/rules/no-unnecessary-condition** for documentation.
+> See **https://typescript-eslint.io/rules/no-unnecessary-condition/** for documentation.
 
 Any expression being used as a condition must be able to evaluate as truthy or falsy in order to be considered "necessary".
 Conversely, any expression that always evaluates to truthy or always evaluates to falsy, as determined by the type of the expression, is considered unnecessary and will be flagged by this rule.
@@ -176,9 +176,14 @@ function isString(value: unknown): value is string {
 }
 
 declare const s: string;
+declare const n: number;
 
 // Unnecessary; s is always a string.
 if (isString(s)) {
+}
+
+// Unnecessary; n can never be a string.
+if (isString(n)) {
 }
 
 function assertIsString(value: unknown): asserts value is string {
@@ -188,15 +193,21 @@ function assertIsString(value: unknown): asserts value is string {
 }
 
 assertIsString(s); // Unnecessary; s is always a string.
-
-declare const strings: string[];
-strings.filter(isString); // Unnecessary; each element is already a string.
+assertIsString(n); // Unnecessary; n can never be a string.
 ```
 
 Whether this option makes sense for your project may vary.
 Some projects may intentionally use type predicates to ensure that runtime values do indeed match the types according to TypeScript, especially in test code.
 Often, it makes sense to use eslint-disable comments in these cases, with a comment indicating why the condition should be checked at runtime, despite appearing unnecessary.
 However, in some contexts, it may be more appropriate to keep this option disabled entirely.
+
+:::note
+This option assumes that type predicates accurately describe their runtime behavior, according to TypeScript's semantics.
+
+For a type predicate such as `isString(value): value is string`, TypeScript's control-flow analysis assumes that the function returns `true` _if and only if_ `value` has the type `string`. If a predicate performs additional runtime checks that are not represented in its return type, this option may report conditions that are still meaningful at runtime.
+
+Similarly, this option also assumes that a well-formed assertion function follows the same if-and-only-if semantics as a type predicate. For example, given `assertIsString(value): asserts value is string`, it is assumed both that the function will throw if `value` is not a string, and that it will _not_ throw if `value` is _any_ string. Some assertion function typings in the wild, such as Node's `assert.strictEqual()`, do not follow the second assumption (see more discussion at [TypeScript#63635](https://github.com/microsoft/TypeScript/issues/63635)). In those cases, this option may report a runtime-meaningful assertion as unnecessary, so you may need to disable the option or suppress the report.
+:::
 
 ### `allowRuleToRunWithoutStrictNullChecksIKnowWhatIAmDoing`
 

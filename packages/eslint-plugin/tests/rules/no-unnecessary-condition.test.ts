@@ -8,18 +8,17 @@ const rootDir = getFixturesRootDir();
 const ruleTester = createRuleTesterWithTypes();
 
 const optionsWithExactOptionalPropertyTypes = {
-  project: './tsconfig.exactOptionalPropertyTypes.json',
-  projectService: false,
-  tsconfigRootDir: rootDir,
+  tsconfigRootDir: path.join(rootDir, 'exactOptionalPropertyTypes'),
 };
 
 const optionsWithNoUncheckedIndexedAccess = {
-  project: './tsconfig.noUncheckedIndexedAccess.json',
-  projectService: false,
-  tsconfigRootDir: rootDir,
+  tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
 };
 
 ruleTester.run('no-unnecessary-condition', rule, {
+  assertionOptions: {
+    requireData: true,
+  },
   valid: [
     `
 declare const b1: boolean;
@@ -223,6 +222,45 @@ function test<T>(t: T) {
 // Naked type param in union
 function test<T>(t: T | []) {
   return t ? 'yes' : 'no';
+}
+    `,
+    `
+const truthy = <T,>(value: Awaited<T>) => (value ? 1 : 2);
+    `,
+    `
+const nullish = <T,>(value: Awaited<T>) => value ?? 1;
+    `,
+    `
+const fromPromise = async <T,>(promise: Promise<T>) => {
+  const value = await promise;
+  return value ? 1 : 2;
+};
+    `,
+    `
+type Id<T> = T extends unknown ? T : never;
+function test<T>(t: Id<T>) {
+  return t ? 'yes' : 'no';
+}
+    `,
+    `
+const truthyUnion = <T,>(value: Awaited<T> | string) => (value ? 1 : 2);
+    `,
+    `
+const truthy = <T extends string>(value: Awaited<T>) => (value ? 1 : 2);
+    `,
+    `
+const nullish = <T extends Promise<string | null>>(value: Awaited<T>) =>
+  value ?? 1;
+    `,
+    `
+const isUndefined = <T,>(value: Awaited<T>) => value === undefined;
+    `,
+    `
+const isNull = <T,>(value: Awaited<T>) => value === null;
+    `,
+    `
+function test<T, K extends keyof T>(value: Awaited<T[K]>) {
+  return value ?? 1;
 }
     `,
     `
@@ -490,9 +528,7 @@ arr[41]?.();
       `,
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.noUncheckedIndexedAccess.json',
-          projectService: false,
-          tsconfigRootDir: getFixturesRootDir(),
+          tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
         },
       },
     },
@@ -525,9 +561,7 @@ foo[index]?.toString();
       `,
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.noUncheckedIndexedAccess.json',
-          projectService: false,
-          tsconfigRootDir: getFixturesRootDir(),
+          tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
         },
       },
     },
@@ -556,6 +590,16 @@ declare const b2: true;
 const x = b1 && b2;
       `,
     },
+    `
+function test(foo?: boolean, bar?: boolean) {
+  return (foo && 'foo') || (bar && 'bar');
+}
+    `,
+    `
+declare const b1: boolean;
+declare const b2: boolean;
+const x = (b1 && 'b1') || b2;
+    `,
     {
       code: `
 while (true) {}
@@ -829,9 +873,7 @@ foo?.[key].trim();
       `,
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.noUncheckedIndexedAccess.json',
-          projectService: false,
-          tsconfigRootDir: getFixturesRootDir(),
+          tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
         },
       },
     },
@@ -849,9 +891,7 @@ function Foo(outer: Outer, key: BrandedKey): number | undefined {
       `,
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.noUncheckedIndexedAccess.json',
-          projectService: false,
-          tsconfigRootDir: getFixturesRootDir(),
+          tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
         },
       },
     },
@@ -925,6 +965,8 @@ declare const a: A;
 
 a.a?.a?.a;
       `,
+      // `Lowercase<string>` and `Uppercase<string>` index signatures require TS 4.9
+      dependencyConstraints: { typescript: '4.9' },
       languageOptions: {
         parserOptions: optionsWithNoUncheckedIndexedAccess,
       },
@@ -1025,6 +1067,66 @@ declare const key: Key;
 foo.bar[key] ??= 1;
     `,
     `
+type Fields = {
+  hello?: number;
+  world?: boolean;
+};
+
+let fields: Fields = {};
+
+for (const key of ['hello', 'world'] as const) {
+  fields[key] ??= undefined;
+}
+    `,
+    `
+type Fields = {
+  hello?: boolean | number;
+  world?: boolean;
+};
+
+let fields: Fields = {};
+
+for (const key of ['hello', 'world'] as const) {
+  fields[key] ??= undefined;
+}
+    `,
+    `
+type Fields = {
+  hello?: number;
+  world?: 1 | 2 | 3;
+};
+
+let fields: Fields = {};
+
+for (const key of ['hello', 'world'] as const) {
+  fields[key] ??= undefined;
+}
+    `,
+    `
+type Fields = {
+  hello?: 1 | 2 | 4;
+  world?: 1 | 3 | 5;
+};
+
+let fields: Fields = {};
+
+for (const key of ['hello', 'world'] as const) {
+  fields[key] ??= undefined;
+}
+    `,
+    `
+interface Foo {
+  bizz?: number;
+  buzz?: boolean;
+}
+
+let fields: Fields = {};
+
+for (const key of ['bizz', 'buzz'] as const) {
+  fields[key] ??= undefined;
+}
+    `,
+    `
 enum Keys {
   A = 'A',
   B = 'B',
@@ -1093,9 +1195,7 @@ function getElem(dict: Record<string, { foo: string }>, key: string) {
       `,
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.noUncheckedIndexedAccess.json',
-          projectService: false,
-          tsconfigRootDir: getFixturesRootDir(),
+          tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
         },
       },
     },
@@ -1327,12 +1427,163 @@ if (isNarrower(w)) {
       `,
       options: [{ checkTypePredicates: true }],
     },
-    `
+    {
+      code: `
+declare function isNumber(x: unknown): x is number;
+declare const s: string;
+if (isNumber(s)) {
+}
+      `,
+      options: [{ checkTypePredicates: false }],
+    },
+    {
+      code: `
+declare function isPrefixed<T extends string>(
+  x: unknown,
+  s: T,
+): x is \`foo-\${T}\`;
+declare function isUpper<T extends string>(x: unknown, s: T): x is Uppercase<T>;
+declare function isFooBar(x: unknown): x is 'foo-bar';
+function f<T extends string>(s: T, x: \`foo-\${T}\` | number) {
+  if (isPrefixed('foo-bar', s)) {
+  }
+  if (isUpper('FOO', s)) {
+  }
+  if (isFooBar(x)) {
+  }
+}
+      `,
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isNumber(x: unknown): x is number;
+declare const v: string | number;
+if (isNumber(v)) {
+}
+
+declare function isB(x: unknown): x is { b: number };
+declare const a: { a: string };
+if (isB(a)) {
+}
+
+type BrandedString = string & { __brand: 'id' };
+declare function isBranded(x: unknown): x is BrandedString;
+declare const s: string;
+if (isBranded(s)) {
+}
+
+declare function isSuffixBar(x: unknown): x is \`\${string}-bar\`;
+declare const tpl: \`foo-\${string}\`;
+if (isSuffixBar(tpl)) {
+}
+
+declare function isObj(x: unknown): x is { a: number };
+declare const voidVal: void;
+if (isObj(voidVal)) {
+}
+
+interface OptStr {
+  a?: string;
+}
+interface ReqNum {
+  a: number;
+}
+declare function isReqNum(x: unknown): x is ReqNum;
+declare const optStr: OptStr;
+if (isReqNum(optStr)) {
+}
+      `,
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+interface OptCat {
+  kind?: 'cat';
+}
+interface OptDog {
+  kind?: 'dog';
+}
+declare function isOptDog(x: unknown): x is OptDog;
+declare const cat: OptCat;
+if (isOptDog(cat)) {
+}
+      `,
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(rootDir, 'unstrict'),
+        },
+      },
+      options: [
+        {
+          allowRuleToRunWithoutStrictNullChecksIKnowWhatIAmDoing: true,
+          checkTypePredicates: true,
+        },
+      ],
+    },
+    {
+      code: `
+declare function isNumber(x: unknown): x is number;
+declare function isUnknown(x: unknown): x is unknown;
+function fn<T>(a: any, u: unknown, x: T, y: T | string, n: never, s: string) {
+  if (isNumber(a)) {
+  }
+  if (isNumber(u)) {
+  }
+  if (isNumber(x)) {
+  }
+  if (isNumber(y)) {
+  }
+  if (isNumber(n)) {
+  }
+  if (isUnknown(s)) {
+  }
+}
+      `,
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isT<T>(x: unknown, t: T): x is T;
+declare function isNull(x: unknown): x is null;
+
+function f<T>(t: T) {
+  if (isT(null, t)) {
+  }
+  if (isNull(t)) {
+  }
+}
+      `,
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+interface A {
+  kind: 'same';
+  a: string;
+}
+interface B {
+  kind: 'same';
+  b: string;
+}
+declare function isB(x: unknown): x is B;
+declare const a: A;
+if (isB(a)) {
+}
+      `,
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
 type A = { [name in Lowercase<string>]?: A };
 declare const a: A;
 a.a?.a?.a;
-    `,
-    `
+      `,
+      // `Lowercase<string>` and `Uppercase<string>` index signatures require TS 4.9
+      dependencyConstraints: { typescript: '4.9' },
+    },
+    {
+      code: `
 interface T {
   [name: Lowercase<string>]: {
     [name: Lowercase<string>]: {
@@ -1354,7 +1605,10 @@ declare const t: T;
 
 t.a.a.a.value;
 t.A?.A?.A?.VALUE;
-    `,
+      `,
+      // `Lowercase<string>` and `Uppercase<string>` index signatures require TS 4.9
+      dependencyConstraints: { typescript: '4.9' },
+    },
   ],
 
   invalid: [
@@ -1364,33 +1618,158 @@ t.A?.A?.A?.VALUE;
 const b1 = true;
 declare const b2: boolean;
 const t1 = b1 && b2;
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 14,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysTruthy',
+        },
+      ],
+    },
+    {
+      code: `
+const b1 = true;
+declare const b2: boolean;
 const t2 = b1 || b2;
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 14,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysTruthy',
+        },
+      ],
+    },
+    {
+      code: `
+const b1 = true;
+declare const b2: boolean;
 if (b1 && b2) {
 }
+      `,
+      errors: [
+        {
+          column: 5,
+          endColumn: 7,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysTruthy',
+        },
+      ],
+    },
+    {
+      code: `
+const b1 = true;
+declare const b2: boolean;
 if (b2 && b1) {
 }
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 13,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysTruthy',
+        },
+      ],
+    },
+    {
+      code: `
+const b1 = true;
+declare const b2: boolean;
 while (b1 && b2) {}
+      `,
+      errors: [
+        {
+          column: 8,
+          endColumn: 10,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysTruthy',
+        },
+      ],
+    },
+    {
+      code: `
+const b1 = true;
+declare const b2: boolean;
 while (b2 && b1) {}
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 16,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysTruthy',
+        },
+      ],
+    },
+    {
+      code: `
+const b1 = true;
+declare const b2: boolean;
 for (let i = 0; b1 && b2; i++) {
   break;
 }
+      `,
+      errors: [
+        {
+          column: 17,
+          endColumn: 19,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysTruthy',
+        },
+      ],
+    },
+    {
+      code: `
+const b1 = true;
+declare const b2: boolean;
 const t1 = b1 && b2 ? 'yes' : 'no';
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 14,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysTruthy',
+        },
+      ],
+    },
+    {
+      code: `
+const b1 = true;
+declare const b2: boolean;
 const t1 = b2 && b1 ? 'yes' : 'no';
+      `,
+      errors: [
+        {
+          column: 18,
+          endColumn: 20,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysTruthy',
+        },
+      ],
+    },
+    {
+      code: `
+const b1 = true;
 switch (b1) {
   case true:
   default:
 }
       `,
       errors: [
-        { column: 12, line: 4, messageId: 'alwaysTruthy' },
-        { column: 12, line: 5, messageId: 'alwaysTruthy' },
-        { column: 5, line: 6, messageId: 'alwaysTruthy' },
-        { column: 11, line: 8, messageId: 'alwaysTruthy' },
-        { column: 8, line: 10, messageId: 'alwaysTruthy' },
-        { column: 14, line: 11, messageId: 'alwaysTruthy' },
-        { column: 17, line: 12, messageId: 'alwaysTruthy' },
-        { column: 12, line: 15, messageId: 'alwaysTruthy' },
-        { column: 18, line: 16, messageId: 'alwaysTruthy' },
         {
           column: 8,
           data: {
@@ -1399,7 +1778,9 @@ switch (b1) {
             right: 'true',
             trueOrFalse: 'true',
           },
-          line: 18,
+          endColumn: 12,
+          endLine: 4,
+          line: 4,
           messageId: 'comparisonBetweenLiteralTypes',
         },
       ],
@@ -1567,7 +1948,15 @@ declare const falseyBigInt: 0n;
 if (falseyBigInt) {
 }
       `,
-      errors: [{ column: 5, line: 3, messageId: 'alwaysFalsy' }],
+      errors: [
+        {
+          column: 5,
+          endColumn: 17,
+          endLine: 3,
+          line: 3,
+          messageId: 'alwaysFalsy',
+        },
+      ],
     },
     {
       code: `
@@ -1575,7 +1964,15 @@ declare const posbigInt: 1n;
 if (posbigInt) {
 }
       `,
-      errors: [{ column: 5, line: 3, messageId: 'alwaysTruthy' }],
+      errors: [
+        {
+          column: 5,
+          endColumn: 14,
+          endLine: 3,
+          line: 3,
+          messageId: 'alwaysTruthy',
+        },
+      ],
     },
     {
       code: `
@@ -1583,7 +1980,15 @@ declare const negBigInt: -2n;
 if (negBigInt) {
 }
       `,
-      errors: [{ column: 5, line: 3, messageId: 'alwaysTruthy' }],
+      errors: [
+        {
+          column: 5,
+          endColumn: 14,
+          endLine: 3,
+          line: 3,
+          messageId: 'alwaysTruthy',
+        },
+      ],
     },
     {
       code: `
@@ -1591,15 +1996,131 @@ declare const b1: boolean;
 declare const b2: boolean;
 if (true && b1 && b2) {
 }
+      `,
+      errors: [
+        {
+          column: 5,
+          endColumn: 9,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysTruthy',
+        },
+      ],
+    },
+    {
+      code: `
+declare const b1: boolean;
+declare const b2: boolean;
 if (b1 && false && b2) {
 }
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 16,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysFalsy',
+        },
+      ],
+    },
+    {
+      code: `
+declare const b1: boolean;
+declare const b2: boolean;
 if (b1 || b2 || true) {
 }
       `,
       errors: [
-        { column: 5, line: 4, messageId: 'alwaysTruthy' },
-        { column: 11, line: 6, messageId: 'alwaysFalsy' },
-        { column: 17, line: 8, messageId: 'alwaysTruthy' },
+        {
+          column: 17,
+          endColumn: 21,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysTruthy',
+        },
+      ],
+    },
+    {
+      code: `
+declare const b1: boolean;
+declare const b2: boolean;
+if ((b1 && 'b1') || b2) {
+}
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 16,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysTruthy',
+        },
+      ],
+    },
+    {
+      code: `
+declare const b1: boolean;
+declare const b2: boolean;
+do {} while ((b1 && 'b1') || b2);
+      `,
+      errors: [
+        {
+          column: 21,
+          endColumn: 25,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysTruthy',
+        },
+      ],
+    },
+    {
+      code: `
+declare const b1: boolean;
+declare const b2: boolean;
+for (; (b1 && 'b1') || b2;) {}
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 19,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysTruthy',
+        },
+      ],
+    },
+    {
+      code: `
+declare const b1: boolean;
+declare const b2: boolean;
+if (!((b1 && 'b1') || b2)) {
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 18,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysTruthy',
+        },
+      ],
+    },
+    {
+      code: `
+declare const b1: boolean;
+declare const b2: boolean;
+const t1 = b1 && 'b1' && b2;
+      `,
+      errors: [
+        {
+          column: 18,
+          endColumn: 22,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysTruthy',
+        },
       ],
     },
 
@@ -1610,7 +2131,15 @@ function test<T extends object>(t: T) {
   return t ? 'yes' : 'no';
 }
       `,
-      errors: [{ column: 10, line: 3, messageId: 'alwaysTruthy' }],
+      errors: [
+        {
+          column: 10,
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'alwaysTruthy',
+        },
+      ],
     },
     {
       code: `
@@ -1618,7 +2147,15 @@ function test<T extends false>(t: T) {
   return t ? 'yes' : 'no';
 }
       `,
-      errors: [{ column: 10, line: 3, messageId: 'alwaysFalsy' }],
+      errors: [
+        {
+          column: 10,
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'alwaysFalsy',
+        },
+      ],
     },
     {
       code: `
@@ -1626,7 +2163,15 @@ function test<T extends 'a' | 'b'>(t: T) {
   return t ? 'yes' : 'no';
 }
       `,
-      errors: [{ column: 10, line: 3, messageId: 'alwaysTruthy' }],
+      errors: [
+        {
+          column: 10,
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'alwaysTruthy',
+        },
+      ],
     },
 
     // Boolean expressions
@@ -1645,6 +2190,8 @@ function test(a: 'a') {
             right: '"a"',
             trueOrFalse: 'true',
           },
+          endColumn: 19,
+          endLine: 3,
           line: 3,
           messageId: 'comparisonBetweenLiteralTypes',
         },
@@ -1658,12 +2205,15 @@ a > b;
       `,
       errors: [
         {
+          column: 1,
           data: {
             left: '"34"',
             operator: '>',
             right: '"56"',
             trueOrFalse: 'false',
           },
+          endColumn: 6,
+          endLine: 4,
           line: 4,
           messageId: 'comparisonBetweenLiteralTypes',
         },
@@ -1677,12 +2227,15 @@ if (y === 0) {
       `,
       errors: [
         {
+          column: 5,
           data: {
             left: '1',
             operator: '===',
             right: '0',
             trueOrFalse: 'false',
           },
+          endColumn: 12,
+          endLine: 3,
           line: 3,
           messageId: 'comparisonBetweenLiteralTypes',
         },
@@ -1696,12 +2249,15 @@ if (1 == '1') {
       `,
       errors: [
         {
+          column: 5,
           data: {
             left: '1',
             operator: '==',
             right: '"1"',
             trueOrFalse: 'true',
           },
+          endColumn: 13,
+          endLine: 3,
           line: 3,
           messageId: 'comparisonBetweenLiteralTypes',
         },
@@ -1713,12 +2269,15 @@ if (1 == '1') {
       `,
       errors: [
         {
+          column: 1,
           data: {
             left: '2.3',
             operator: '>',
             right: '2.3',
             trueOrFalse: 'false',
           },
+          endColumn: 10,
+          endLine: 2,
           line: 2,
           messageId: 'comparisonBetweenLiteralTypes',
         },
@@ -1730,12 +2289,15 @@ if (1 == '1') {
       `,
       errors: [
         {
+          column: 1,
           data: {
             left: '2.3',
             operator: '>=',
             right: '2.3',
             trueOrFalse: 'true',
           },
+          endColumn: 11,
+          endLine: 2,
           line: 2,
           messageId: 'comparisonBetweenLiteralTypes',
         },
@@ -1747,12 +2309,15 @@ if (1 == '1') {
       `,
       errors: [
         {
+          column: 1,
           data: {
             left: '2n',
             operator: '<',
             right: '2n',
             trueOrFalse: 'false',
           },
+          endColumn: 8,
+          endLine: 2,
           line: 2,
           messageId: 'comparisonBetweenLiteralTypes',
         },
@@ -1764,12 +2329,15 @@ if (1 == '1') {
       `,
       errors: [
         {
+          column: 1,
           data: {
             left: '2n',
             operator: '<=',
             right: '2n',
             trueOrFalse: 'true',
           },
+          endColumn: 9,
+          endLine: 2,
           line: 2,
           messageId: 'comparisonBetweenLiteralTypes',
         },
@@ -1781,12 +2349,15 @@ if (1 == '1') {
       `,
       errors: [
         {
+          column: 1,
           data: {
             left: '-2n',
             operator: '!==',
             right: '2n',
             trueOrFalse: 'true',
           },
+          endColumn: 11,
+          endLine: 2,
           line: 2,
           messageId: 'comparisonBetweenLiteralTypes',
         },
@@ -1800,12 +2371,15 @@ if (1 == '2') {
       `,
       errors: [
         {
+          column: 5,
           data: {
             left: '1',
             operator: '==',
             right: '"2"',
             trueOrFalse: 'false',
           },
+          endColumn: 13,
+          endLine: 3,
           line: 3,
           messageId: 'comparisonBetweenLiteralTypes',
         },
@@ -1819,12 +2393,15 @@ if (1 != '2') {
       `,
       errors: [
         {
+          column: 5,
           data: {
             left: '1',
             operator: '!=',
             right: '"2"',
             trueOrFalse: 'true',
           },
+          endColumn: 13,
+          endLine: 3,
           line: 3,
           messageId: 'comparisonBetweenLiteralTypes',
         },
@@ -1850,6 +2427,8 @@ if (x === Foo.a) {
             right: 'Foo.a',
             trueOrFalse: 'true',
           },
+          endColumn: 16,
+          endLine: 8,
           line: 8,
           messageId: 'comparisonBetweenLiteralTypes',
         },
@@ -1875,6 +2454,8 @@ if (x === 1) {
             right: 1,
             trueOrFalse: 'true',
           },
+          endColumn: 12,
+          endLine: 8,
           line: 8,
           messageId: 'comparisonBetweenLiteralTypes',
         },
@@ -1986,12 +2567,16 @@ true === false;
       `,
       errors: [
         {
+          column: 1,
           data: {
             left: 'true',
             operator: '===',
             right: 'false',
             trueOrFalse: 'false',
           },
+          endColumn: 15,
+          endLine: 2,
+          line: 2,
           messageId: 'comparisonBetweenLiteralTypes',
         },
       ],
@@ -2002,12 +2587,16 @@ true === true;
       `,
       errors: [
         {
+          column: 1,
           data: {
             left: 'true',
             operator: '===',
             right: 'true',
             trueOrFalse: 'true',
           },
+          endColumn: 14,
+          endLine: 2,
+          line: 2,
           messageId: 'comparisonBetweenLiteralTypes',
         },
       ],
@@ -2018,12 +2607,16 @@ true === undefined;
       `,
       errors: [
         {
+          column: 1,
           data: {
             left: 'true',
             operator: '===',
             right: 'undefined',
             trueOrFalse: 'false',
           },
+          endColumn: 19,
+          endLine: 2,
+          line: 2,
           messageId: 'comparisonBetweenLiteralTypes',
         },
       ],
@@ -2033,24 +2626,128 @@ true === undefined;
       code: `
 function test(a: string) {
   const t1 = a === undefined;
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 29,
+          endLine: 3,
+          line: 3,
+          messageId: 'noOverlapBooleanExpression',
+        },
+      ],
+    },
+    {
+      code: `
+function test(a: string) {
   const t2 = undefined === a;
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 29,
+          endLine: 3,
+          line: 3,
+          messageId: 'noOverlapBooleanExpression',
+        },
+      ],
+    },
+    {
+      code: `
+function test(a: string) {
   const t3 = a !== undefined;
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 29,
+          endLine: 3,
+          line: 3,
+          messageId: 'noOverlapBooleanExpression',
+        },
+      ],
+    },
+    {
+      code: `
+function test(a: string) {
   const t4 = undefined !== a;
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 29,
+          endLine: 3,
+          line: 3,
+          messageId: 'noOverlapBooleanExpression',
+        },
+      ],
+    },
+    {
+      code: `
+function test(a: string) {
   const t5 = a === null;
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 24,
+          endLine: 3,
+          line: 3,
+          messageId: 'noOverlapBooleanExpression',
+        },
+      ],
+    },
+    {
+      code: `
+function test(a: string) {
   const t6 = null === a;
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 24,
+          endLine: 3,
+          line: 3,
+          messageId: 'noOverlapBooleanExpression',
+        },
+      ],
+    },
+    {
+      code: `
+function test(a: string) {
   const t7 = a !== null;
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 24,
+          endLine: 3,
+          line: 3,
+          messageId: 'noOverlapBooleanExpression',
+        },
+      ],
+    },
+    {
+      code: `
+function test(a: string) {
   const t8 = null !== a;
 }
       `,
       errors: [
-        { column: 14, line: 3, messageId: 'noOverlapBooleanExpression' },
-        { column: 14, line: 4, messageId: 'noOverlapBooleanExpression' },
-        { column: 14, line: 5, messageId: 'noOverlapBooleanExpression' },
-        { column: 14, line: 6, messageId: 'noOverlapBooleanExpression' },
-        { column: 14, line: 7, messageId: 'noOverlapBooleanExpression' },
-        { column: 14, line: 8, messageId: 'noOverlapBooleanExpression' },
-        { column: 14, line: 9, messageId: 'noOverlapBooleanExpression' },
-        { column: 14, line: 10, messageId: 'noOverlapBooleanExpression' },
+        {
+          column: 14,
+          endColumn: 24,
+          endLine: 3,
+          line: 3,
+          messageId: 'noOverlapBooleanExpression',
+        },
       ],
     },
     {
@@ -2061,24 +2758,141 @@ function test(a?: string) {
   const t3 = a !== undefined;
   const t4 = undefined !== a;
   const t5 = a === null;
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 24,
+          endLine: 7,
+          line: 7,
+          messageId: 'noOverlapBooleanExpression',
+        },
+      ],
+    },
+    {
+      code: `
+function test(a?: string) {
+  const t1 = a === undefined;
+  const t2 = undefined === a;
+  const t3 = a !== undefined;
+  const t4 = undefined !== a;
   const t6 = null === a;
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 24,
+          endLine: 7,
+          line: 7,
+          messageId: 'noOverlapBooleanExpression',
+        },
+      ],
+    },
+    {
+      code: `
+function test(a?: string) {
+  const t1 = a === undefined;
+  const t2 = undefined === a;
+  const t3 = a !== undefined;
+  const t4 = undefined !== a;
   const t7 = a !== null;
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 24,
+          endLine: 7,
+          line: 7,
+          messageId: 'noOverlapBooleanExpression',
+        },
+      ],
+    },
+    {
+      code: `
+function test(a?: string) {
+  const t1 = a === undefined;
+  const t2 = undefined === a;
+  const t3 = a !== undefined;
+  const t4 = undefined !== a;
   const t8 = null !== a;
 }
       `,
       errors: [
-        { column: 14, line: 7, messageId: 'noOverlapBooleanExpression' },
-        { column: 14, line: 8, messageId: 'noOverlapBooleanExpression' },
-        { column: 14, line: 9, messageId: 'noOverlapBooleanExpression' },
-        { column: 14, line: 10, messageId: 'noOverlapBooleanExpression' },
+        {
+          column: 14,
+          endColumn: 24,
+          endLine: 7,
+          line: 7,
+          messageId: 'noOverlapBooleanExpression',
+        },
       ],
     },
     {
       code: `
 function test(a: null | string) {
   const t1 = a === undefined;
+  const t5 = a === null;
+  const t6 = null === a;
+  const t7 = a !== null;
+  const t8 = null !== a;
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 29,
+          endLine: 3,
+          line: 3,
+          messageId: 'noOverlapBooleanExpression',
+        },
+      ],
+    },
+    {
+      code: `
+function test(a: null | string) {
   const t2 = undefined === a;
+  const t5 = a === null;
+  const t6 = null === a;
+  const t7 = a !== null;
+  const t8 = null !== a;
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 29,
+          endLine: 3,
+          line: 3,
+          messageId: 'noOverlapBooleanExpression',
+        },
+      ],
+    },
+    {
+      code: `
+function test(a: null | string) {
   const t3 = a !== undefined;
+  const t5 = a === null;
+  const t6 = null === a;
+  const t7 = a !== null;
+  const t8 = null !== a;
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 29,
+          endLine: 3,
+          line: 3,
+          messageId: 'noOverlapBooleanExpression',
+        },
+      ],
+    },
+    {
+      code: `
+function test(a: null | string) {
   const t4 = undefined !== a;
   const t5 = a === null;
   const t6 = null === a;
@@ -2087,50 +2901,269 @@ function test(a: null | string) {
 }
       `,
       errors: [
-        { column: 14, line: 3, messageId: 'noOverlapBooleanExpression' },
-        { column: 14, line: 4, messageId: 'noOverlapBooleanExpression' },
-        { column: 14, line: 5, messageId: 'noOverlapBooleanExpression' },
-        { column: 14, line: 6, messageId: 'noOverlapBooleanExpression' },
+        {
+          column: 14,
+          endColumn: 29,
+          endLine: 3,
+          line: 3,
+          messageId: 'noOverlapBooleanExpression',
+        },
       ],
     },
     {
       code: `
 function test<T extends object>(a: T) {
   const t1 = a == null;
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 23,
+          endLine: 3,
+          line: 3,
+          messageId: 'noOverlapBooleanExpression',
+        },
+      ],
+    },
+    {
+      code: `
+function test<T extends object>(a: T) {
   const t2 = null == a;
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 23,
+          endLine: 3,
+          line: 3,
+          messageId: 'noOverlapBooleanExpression',
+        },
+      ],
+    },
+    {
+      code: `
+function test<T extends object>(a: T) {
   const t3 = a != null;
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 23,
+          endLine: 3,
+          line: 3,
+          messageId: 'noOverlapBooleanExpression',
+        },
+      ],
+    },
+    {
+      code: `
+function test<T extends object>(a: T) {
   const t4 = null != a;
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 23,
+          endLine: 3,
+          line: 3,
+          messageId: 'noOverlapBooleanExpression',
+        },
+      ],
+    },
+    {
+      code: `
+function test<T extends object>(a: T) {
   const t5 = a == undefined;
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 28,
+          endLine: 3,
+          line: 3,
+          messageId: 'noOverlapBooleanExpression',
+        },
+      ],
+    },
+    {
+      code: `
+function test<T extends object>(a: T) {
   const t6 = undefined == a;
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 28,
+          endLine: 3,
+          line: 3,
+          messageId: 'noOverlapBooleanExpression',
+        },
+      ],
+    },
+    {
+      code: `
+function test<T extends object>(a: T) {
   const t7 = a != undefined;
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 28,
+          endLine: 3,
+          line: 3,
+          messageId: 'noOverlapBooleanExpression',
+        },
+      ],
+    },
+    {
+      code: `
+function test<T extends object>(a: T) {
   const t8 = undefined != a;
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 28,
+          endLine: 3,
+          line: 3,
+          messageId: 'noOverlapBooleanExpression',
+        },
+      ],
+    },
+    {
+      code: `
+function test<T extends object>(a: T) {
   const t9 = a === null;
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 24,
+          endLine: 3,
+          line: 3,
+          messageId: 'noOverlapBooleanExpression',
+        },
+      ],
+    },
+    {
+      code: `
+function test<T extends object>(a: T) {
   const t10 = null === a;
+}
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 25,
+          endLine: 3,
+          line: 3,
+          messageId: 'noOverlapBooleanExpression',
+        },
+      ],
+    },
+    {
+      code: `
+function test<T extends object>(a: T) {
   const t11 = a !== null;
+}
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 25,
+          endLine: 3,
+          line: 3,
+          messageId: 'noOverlapBooleanExpression',
+        },
+      ],
+    },
+    {
+      code: `
+function test<T extends object>(a: T) {
   const t12 = null !== a;
+}
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 25,
+          endLine: 3,
+          line: 3,
+          messageId: 'noOverlapBooleanExpression',
+        },
+      ],
+    },
+    {
+      code: `
+function test<T extends object>(a: T) {
   const t13 = a === undefined;
+}
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 30,
+          endLine: 3,
+          line: 3,
+          messageId: 'noOverlapBooleanExpression',
+        },
+      ],
+    },
+    {
+      code: `
+function test<T extends object>(a: T) {
   const t14 = undefined === a;
+}
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 30,
+          endLine: 3,
+          line: 3,
+          messageId: 'noOverlapBooleanExpression',
+        },
+      ],
+    },
+    {
+      code: `
+function test<T extends object>(a: T) {
   const t15 = a !== undefined;
+}
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 30,
+          endLine: 3,
+          line: 3,
+          messageId: 'noOverlapBooleanExpression',
+        },
+      ],
+    },
+    {
+      code: `
+function test<T extends object>(a: T) {
   const t16 = undefined !== a;
 }
       `,
       errors: [
-        { column: 14, line: 3, messageId: 'noOverlapBooleanExpression' },
-        { column: 14, line: 4, messageId: 'noOverlapBooleanExpression' },
-        { column: 14, line: 5, messageId: 'noOverlapBooleanExpression' },
-        { column: 14, line: 6, messageId: 'noOverlapBooleanExpression' },
-        { column: 14, line: 7, messageId: 'noOverlapBooleanExpression' },
-        { column: 14, line: 8, messageId: 'noOverlapBooleanExpression' },
-        { column: 14, line: 9, messageId: 'noOverlapBooleanExpression' },
-        { column: 14, line: 10, messageId: 'noOverlapBooleanExpression' },
-        { column: 14, line: 11, messageId: 'noOverlapBooleanExpression' },
-        { column: 15, line: 12, messageId: 'noOverlapBooleanExpression' },
-        { column: 15, line: 13, messageId: 'noOverlapBooleanExpression' },
-        { column: 15, line: 14, messageId: 'noOverlapBooleanExpression' },
-        { column: 15, line: 15, messageId: 'noOverlapBooleanExpression' },
-        { column: 15, line: 16, messageId: 'noOverlapBooleanExpression' },
-        { column: 15, line: 17, messageId: 'noOverlapBooleanExpression' },
-        { column: 15, line: 18, messageId: 'noOverlapBooleanExpression' },
+        {
+          column: 15,
+          endColumn: 30,
+          endLine: 3,
+          line: 3,
+          messageId: 'noOverlapBooleanExpression',
+        },
       ],
     },
     // Nullish coalescing operator
@@ -2140,7 +3173,15 @@ function test(a: string) {
   return a ?? 'default';
 }
       `,
-      errors: [{ column: 10, line: 3, messageId: 'neverNullish' }],
+      errors: [
+        {
+          column: 10,
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'neverNullish',
+        },
+      ],
     },
     {
       code: `
@@ -2148,7 +3189,15 @@ function test(a: string | false) {
   return a ?? 'default';
 }
       `,
-      errors: [{ column: 10, line: 3, messageId: 'neverNullish' }],
+      errors: [
+        {
+          column: 10,
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'neverNullish',
+        },
+      ],
     },
     {
       code: `
@@ -2156,7 +3205,79 @@ function test<T extends string>(a: T) {
   return a ?? 'default';
 }
       `,
-      errors: [{ column: 10, line: 3, messageId: 'neverNullish' }],
+      errors: [
+        {
+          column: 10,
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'neverNullish',
+        },
+      ],
+    },
+    {
+      code: `
+function test<T extends string>(a: Awaited<T>) {
+  return a ?? 'default';
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'neverNullish',
+        },
+      ],
+    },
+    {
+      code: `
+function test<T extends Promise<object>>(a: Awaited<T>) {
+  return a ? 'yes' : 'no';
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'alwaysTruthy',
+        },
+      ],
+    },
+    {
+      code: `
+function test<T>(a: T extends string ? 'a' : 'b') {
+  return a ? 'yes' : 'no';
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'alwaysTruthy',
+        },
+      ],
+    },
+    {
+      code: `
+function test<T>(a: T extends string ? 'a' : 'b') {
+  return a ?? 'default';
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'neverNullish',
+        },
+      ],
     },
     // nullish + array index without optional chaining
     {
@@ -2165,7 +3286,15 @@ function test(a: { foo: string }[]) {
   return a[0].foo ?? 'default';
 }
       `,
-      errors: [{ column: 10, line: 3, messageId: 'neverNullish' }],
+      errors: [
+        {
+          column: 10,
+          endColumn: 18,
+          endLine: 3,
+          line: 3,
+          messageId: 'neverNullish',
+        },
+      ],
     },
     {
       code: `
@@ -2173,7 +3302,15 @@ function test(a: null) {
   return a ?? 'default';
 }
       `,
-      errors: [{ column: 10, line: 3, messageId: 'alwaysNullish' }],
+      errors: [
+        {
+          column: 10,
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'alwaysNullish',
+        },
+      ],
     },
     {
       code: `
@@ -2181,7 +3318,15 @@ function test(a: null[]) {
   return a[0] ?? 'default';
 }
       `,
-      errors: [{ column: 10, line: 3, messageId: 'alwaysNullish' }],
+      errors: [
+        {
+          column: 10,
+          endColumn: 14,
+          endLine: 3,
+          line: 3,
+          messageId: 'alwaysNullish',
+        },
+      ],
     },
     {
       code: `
@@ -2189,7 +3334,15 @@ function test<T extends null>(a: T) {
   return a ?? 'default';
 }
       `,
-      errors: [{ column: 10, line: 3, messageId: 'alwaysNullish' }],
+      errors: [
+        {
+          column: 10,
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'alwaysNullish',
+        },
+      ],
     },
     {
       code: `
@@ -2197,7 +3350,15 @@ function test(a: never) {
   return a ?? 'default';
 }
       `,
-      errors: [{ column: 10, line: 3, messageId: 'never' }],
+      errors: [
+        {
+          column: 10,
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'never',
+        },
+      ],
     },
     {
       code: `
@@ -2205,35 +3366,96 @@ function test<T extends { foo: number }, K extends 'foo'>(num: T[K]) {
   num ?? 'default';
 }
       `,
-      errors: [{ column: 3, line: 3, messageId: 'neverNullish' }],
+      errors: [
+        {
+          column: 3,
+          endColumn: 6,
+          endLine: 3,
+          line: 3,
+          messageId: 'neverNullish',
+        },
+      ],
     },
     // Predicate functions
     {
       code: `
 [1, 3, 5].filter(() => true);
+      `,
+      errors: [
+        {
+          column: 24,
+          endColumn: 28,
+          endLine: 2,
+          line: 2,
+          messageId: 'alwaysTruthy',
+        },
+      ],
+    },
+    {
+      code: `
 [1, 2, 3].find(() => {
   return false;
 });
-
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 15,
+          endLine: 3,
+          line: 3,
+          messageId: 'alwaysFalsy',
+        },
+      ],
+    },
+    {
+      code: `
 // with non-literal array
 function nothing(x: string[]) {
   return x.filter(() => false);
 }
+      `,
+      errors: [
+        {
+          column: 25,
+          endColumn: 30,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysFalsy',
+        },
+      ],
+    },
+    {
+      code: `
 // with readonly array
 function nothing2(x: readonly string[]) {
   return x.filter(() => false);
 }
+      `,
+      errors: [
+        {
+          column: 25,
+          endColumn: 30,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysFalsy',
+        },
+      ],
+    },
+    {
+      code: `
 // with tuple
 function nothing3(x: [string, string]) {
   return x.filter(() => false);
 }
       `,
       errors: [
-        { column: 24, line: 2, messageId: 'alwaysTruthy' },
-        { column: 10, line: 4, messageId: 'alwaysFalsy' },
-        { column: 25, line: 9, messageId: 'alwaysFalsy' },
-        { column: 25, line: 13, messageId: 'alwaysFalsy' },
-        { column: 25, line: 17, messageId: 'alwaysFalsy' },
+        {
+          column: 25,
+          endColumn: 30,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysFalsy',
+        },
       ],
     },
     {
@@ -2242,7 +3464,15 @@ declare const test: <T extends true>() => T;
 
 [1, null].filter(test);
       `,
-      errors: [{ column: 18, line: 4, messageId: 'alwaysTruthyFunc' }],
+      errors: [
+        {
+          column: 18,
+          endColumn: 22,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysTruthyFunc',
+        },
+      ],
     },
     // Indexing cases
     {
@@ -2253,35 +3483,52 @@ declare const dict: Record<string, object>;
 if (dict['mightNotExist']) {
 }
       `,
-      errors: [{ column: 5, line: 3, messageId: 'alwaysTruthy' }],
+      errors: [
+        {
+          column: 5,
+          endColumn: 26,
+          endLine: 3,
+          line: 3,
+          messageId: 'alwaysTruthy',
+        },
+      ],
     },
+    // Should still check tuples when accessed with literal numbers, since they don't have
+    //   unsound index signatures
     {
-      // Should still check tuples when accessed with literal numbers, since they don't have
-      //   unsound index signatures
       code: `
 const x = [{}] as [{ foo: string }];
 if (x[0]) {
-}
-if (x[0]?.foo) {
 }
       `,
       errors: [
         {
           column: 5,
+          endColumn: 9,
+          endLine: 3,
           line: 3,
           messageId: 'alwaysTruthy',
         },
+      ],
+    },
+    {
+      code: `
+const x = [{}] as [{ foo: string }];
+if (x[0]?.foo) {
+}
+      `,
+      errors: [
         {
           column: 9,
-          line: 5,
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
           messageId: 'neverOptionalChain',
           suggestions: [
             {
               messageId: 'suggestRemoveOptionalChain',
               output: `
 const x = [{}] as [{ foo: string }];
-if (x[0]) {
-}
 if (x[0].foo) {
 }
       `,
@@ -2297,22 +3544,61 @@ declare const arr: object[];
 if (arr.filter) {
 }
       `,
-      errors: [{ column: 5, line: 3, messageId: 'alwaysTruthy' }],
+      errors: [
+        {
+          column: 5,
+          endColumn: 15,
+          endLine: 3,
+          line: 3,
+          messageId: 'alwaysTruthy',
+        },
+      ],
     },
     {
       code: `
 function truthy() {
   return [];
 }
-function falsy() {}
 [1, 3, 5].filter(truthy);
+      `,
+      errors: [
+        {
+          column: 18,
+          endColumn: 24,
+          endLine: 5,
+          line: 5,
+          messageId: 'alwaysTruthyFunc',
+        },
+      ],
+    },
+    {
+      code: `
+function falsy() {}
 [1, 2, 3].find(falsy);
+      `,
+      errors: [
+        {
+          column: 16,
+          endColumn: 21,
+          endLine: 3,
+          line: 3,
+          messageId: 'alwaysFalsyFunc',
+        },
+      ],
+    },
+    {
+      code: `
+function falsy() {}
 [1, 2, 3].findLastIndex(falsy);
       `,
       errors: [
-        { column: 18, line: 6, messageId: 'alwaysTruthyFunc' },
-        { column: 16, line: 7, messageId: 'alwaysFalsyFunc' },
-        { column: 25, line: 8, messageId: 'alwaysFalsyFunc' },
+        {
+          column: 25,
+          endColumn: 30,
+          endLine: 3,
+          line: 3,
+          messageId: 'alwaysFalsyFunc',
+        },
       ],
     },
     // Supports generics
@@ -2333,7 +3619,15 @@ declare const test: true;
 
 while (test) {}
       `,
-      errors: [{ column: 8, line: 4, messageId: 'alwaysTruthy' }],
+      errors: [
+        {
+          column: 8,
+          endColumn: 12,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysTruthy',
+        },
+      ],
       options: [{ allowConstantLoopConditions: false }],
     },
     {
@@ -2342,7 +3636,15 @@ declare const test: true;
 
 for (; test;) {}
       `,
-      errors: [{ column: 8, line: 4, messageId: 'alwaysTruthy' }],
+      errors: [
+        {
+          column: 8,
+          endColumn: 12,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysTruthy',
+        },
+      ],
       options: [{ allowConstantLoopConditions: false }],
     },
     {
@@ -2351,7 +3653,15 @@ declare const test: true;
 
 do {} while (test);
       `,
-      errors: [{ column: 14, line: 4, messageId: 'alwaysTruthy' }],
+      errors: [
+        {
+          column: 14,
+          endColumn: 18,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysTruthy',
+        },
+      ],
       options: [{ allowConstantLoopConditions: false }],
     },
     {
@@ -2360,7 +3670,15 @@ declare const test: true;
 
 while (test) {}
       `,
-      errors: [{ column: 8, line: 4, messageId: 'alwaysTruthy' }],
+      errors: [
+        {
+          column: 8,
+          endColumn: 12,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysTruthy',
+        },
+      ],
       options: [{ allowConstantLoopConditions: 'never' }],
     },
     {
@@ -2369,7 +3687,15 @@ declare const test: true;
 
 for (; test;) {}
       `,
-      errors: [{ column: 8, line: 4, messageId: 'alwaysTruthy' }],
+      errors: [
+        {
+          column: 8,
+          endColumn: 12,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysTruthy',
+        },
+      ],
       options: [{ allowConstantLoopConditions: 'never' }],
     },
     {
@@ -2378,7 +3704,15 @@ declare const test: true;
 
 do {} while (test);
       `,
-      errors: [{ column: 14, line: 4, messageId: 'alwaysTruthy' }],
+      errors: [
+        {
+          column: 14,
+          endColumn: 18,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysTruthy',
+        },
+      ],
       options: [{ allowConstantLoopConditions: 'never' }],
     },
     {
@@ -2387,7 +3721,15 @@ declare const test: true;
 
 while (test) {}
       `,
-      errors: [{ column: 8, line: 4, messageId: 'alwaysTruthy' }],
+      errors: [
+        {
+          column: 8,
+          endColumn: 12,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysTruthy',
+        },
+      ],
       options: [{ allowConstantLoopConditions: 'only-allowed-literals' }],
     },
     {
@@ -2396,7 +3738,15 @@ declare const test: 1;
 
 while (test) {}
       `,
-      errors: [{ column: 8, line: 4, messageId: 'alwaysTruthy' }],
+      errors: [
+        {
+          column: 8,
+          endColumn: 12,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysTruthy',
+        },
+      ],
       options: [{ allowConstantLoopConditions: 'only-allowed-literals' }],
     },
     {
@@ -2405,7 +3755,15 @@ declare const test: true;
 
 for (; test;) {}
       `,
-      errors: [{ column: 8, line: 4, messageId: 'alwaysTruthy' }],
+      errors: [
+        {
+          column: 8,
+          endColumn: 12,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysTruthy',
+        },
+      ],
       options: [{ allowConstantLoopConditions: 'only-allowed-literals' }],
     },
     {
@@ -2414,7 +3772,15 @@ declare const test: true;
 
 do {} while (test);
       `,
-      errors: [{ column: 14, line: 4, messageId: 'alwaysTruthy' }],
+      errors: [
+        {
+          column: 14,
+          endColumn: 18,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysTruthy',
+        },
+      ],
       options: [{ allowConstantLoopConditions: 'only-allowed-literals' }],
     },
     {
@@ -2423,32 +3789,51 @@ let shouldRun = true;
 
 while ((shouldRun = true)) {}
       `,
-      errors: [{ column: 9, line: 4, messageId: 'alwaysTruthy' }],
+      errors: [
+        {
+          column: 9,
+          endColumn: 25,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysTruthy',
+        },
+      ],
       options: [{ allowConstantLoopConditions: 'only-allowed-literals' }],
     },
     {
       code: `
 while (2) {}
       `,
-      errors: [{ column: 8, line: 2, messageId: 'alwaysTruthy' }],
+      errors: [
+        {
+          column: 8,
+          endColumn: 9,
+          endLine: 2,
+          line: 2,
+          messageId: 'alwaysTruthy',
+        },
+      ],
       options: [{ allowConstantLoopConditions: 'only-allowed-literals' }],
     },
     {
       code: `
 while ('truthy') {}
       `,
-      errors: [{ column: 8, line: 2, messageId: 'alwaysTruthy' }],
+      errors: [
+        {
+          column: 8,
+          endColumn: 16,
+          endLine: 2,
+          line: 2,
+          messageId: 'alwaysTruthy',
+        },
+      ],
       options: [{ allowConstantLoopConditions: 'only-allowed-literals' }],
     },
     {
-      code: noFormat`
+      code: `
 let foo = { bar: true };
 foo?.bar;
-foo ?. bar;
-foo ?.
-  bar;
-foo
-  ?. bar;
       `,
       errors: [
         {
@@ -2463,18 +3848,72 @@ foo
               output: `
 let foo = { bar: true };
 foo.bar;
-foo ?. bar;
-foo ?.
-  bar;
-foo
-  ?. bar;
       `,
             },
           ],
         },
+      ],
+    },
+    {
+      code: noFormat`
+let foo = { bar: true };
+foo ?. bar;
+      `,
+      errors: [
         {
           column: 5,
           endColumn: 7,
+          endLine: 3,
+          line: 3,
+          messageId: 'neverOptionalChain',
+          suggestions: [
+            {
+              messageId: 'suggestRemoveOptionalChain',
+              output: `
+let foo = { bar: true };
+foo . bar;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: noFormat`
+let foo = { bar: true };
+foo ?.
+  bar;
+      `,
+      errors: [
+        {
+          column: 5,
+          endColumn: 7,
+          endLine: 3,
+          line: 3,
+          messageId: 'neverOptionalChain',
+          suggestions: [
+            {
+              messageId: 'suggestRemoveOptionalChain',
+              output: `
+let foo = { bar: true };
+foo .
+  bar;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: noFormat`
+let foo = { bar: true };
+foo
+  ?. bar;
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 5,
           endLine: 4,
           line: 4,
           messageId: 'neverOptionalChain',
@@ -2483,52 +3922,6 @@ foo
               messageId: 'suggestRemoveOptionalChain',
               output: `
 let foo = { bar: true };
-foo?.bar;
-foo . bar;
-foo ?.
-  bar;
-foo
-  ?. bar;
-      `,
-            },
-          ],
-        },
-        {
-          column: 5,
-          endColumn: 7,
-          endLine: 5,
-          line: 5,
-          messageId: 'neverOptionalChain',
-          suggestions: [
-            {
-              messageId: 'suggestRemoveOptionalChain',
-              output: `
-let foo = { bar: true };
-foo?.bar;
-foo ?. bar;
-foo .
-  bar;
-foo
-  ?. bar;
-      `,
-            },
-          ],
-        },
-        {
-          column: 3,
-          endColumn: 5,
-          endLine: 8,
-          line: 8,
-          messageId: 'neverOptionalChain',
-          suggestions: [
-            {
-              messageId: 'suggestRemoveOptionalChain',
-              output: `
-let foo = { bar: true };
-foo?.bar;
-foo ?. bar;
-foo ?.
-  bar;
 foo
   . bar;
       `,
@@ -2538,14 +3931,9 @@ foo
       ],
     },
     {
-      code: noFormat`
+      code: `
 let foo = () => {};
 foo?.();
-foo ?. ();
-foo ?.
-  ();
-foo
-  ?. ();
       `,
       errors: [
         {
@@ -2560,74 +3948,6 @@ foo
               output: `
 let foo = () => {};
 foo();
-foo ?. ();
-foo ?.
-  ();
-foo
-  ?. ();
-      `,
-            },
-          ],
-        },
-        {
-          column: 5,
-          endColumn: 7,
-          endLine: 4,
-          line: 4,
-          messageId: 'neverOptionalChain',
-          suggestions: [
-            {
-              messageId: 'suggestRemoveOptionalChain',
-              output: `
-let foo = () => {};
-foo?.();
-foo  ();
-foo ?.
-  ();
-foo
-  ?. ();
-      `,
-            },
-          ],
-        },
-        {
-          column: 5,
-          endColumn: 7,
-          endLine: 5,
-          line: 5,
-          messageId: 'neverOptionalChain',
-          suggestions: [
-            {
-              messageId: 'suggestRemoveOptionalChain',
-              output: `
-let foo = () => {};
-foo?.();
-foo ?. ();
-foo${' '}
-  ();
-foo
-  ?. ();
-      `,
-            },
-          ],
-        },
-        {
-          column: 3,
-          endColumn: 5,
-          endLine: 8,
-          line: 8,
-          messageId: 'neverOptionalChain',
-          suggestions: [
-            {
-              messageId: 'suggestRemoveOptionalChain',
-              output: `
-let foo = () => {};
-foo?.();
-foo ?. ();
-foo ?.
-  ();
-foo
-   ();
       `,
             },
           ],
@@ -2637,12 +3957,83 @@ foo
     {
       code: noFormat`
 let foo = () => {};
-foo?.(bar);
-foo ?. (bar);
+foo ?. ();
+      `,
+      errors: [
+        {
+          column: 5,
+          endColumn: 7,
+          endLine: 3,
+          line: 3,
+          messageId: 'neverOptionalChain',
+          suggestions: [
+            {
+              messageId: 'suggestRemoveOptionalChain',
+              output: `
+let foo = () => {};
+foo  ();
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: noFormat`
+let foo = () => {};
 foo ?.
-  (bar);
+  ();
+      `,
+      errors: [
+        {
+          column: 5,
+          endColumn: 7,
+          endLine: 3,
+          line: 3,
+          messageId: 'neverOptionalChain',
+          suggestions: [
+            {
+              messageId: 'suggestRemoveOptionalChain',
+              output: `
+let foo = () => {};
+foo\u0020
+  ();
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: noFormat`
+let foo = () => {};
 foo
-  ?. (bar);
+  ?. ();
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 5,
+          endLine: 4,
+          line: 4,
+          messageId: 'neverOptionalChain',
+          suggestions: [
+            {
+              messageId: 'suggestRemoveOptionalChain',
+              output: `
+let foo = () => {};
+foo
+   ();
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+let foo = () => {};
+foo?.(bar);
       `,
       errors: [
         {
@@ -2657,18 +4048,72 @@ foo
               output: `
 let foo = () => {};
 foo(bar);
-foo ?. (bar);
-foo ?.
-  (bar);
-foo
-  ?. (bar);
       `,
             },
           ],
         },
+      ],
+    },
+    {
+      code: noFormat`
+let foo = () => {};
+foo ?. (bar);
+      `,
+      errors: [
         {
           column: 5,
           endColumn: 7,
+          endLine: 3,
+          line: 3,
+          messageId: 'neverOptionalChain',
+          suggestions: [
+            {
+              messageId: 'suggestRemoveOptionalChain',
+              output: `
+let foo = () => {};
+foo  (bar);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: noFormat`
+let foo = () => {};
+foo ?.
+  (bar);
+      `,
+      errors: [
+        {
+          column: 5,
+          endColumn: 7,
+          endLine: 3,
+          line: 3,
+          messageId: 'neverOptionalChain',
+          suggestions: [
+            {
+              messageId: 'suggestRemoveOptionalChain',
+              output: `
+let foo = () => {};
+foo\u0020
+  (bar);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: noFormat`
+let foo = () => {};
+foo
+  ?. (bar);
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 5,
           endLine: 4,
           line: 4,
           messageId: 'neverOptionalChain',
@@ -2677,52 +4122,6 @@ foo
               messageId: 'suggestRemoveOptionalChain',
               output: `
 let foo = () => {};
-foo?.(bar);
-foo  (bar);
-foo ?.
-  (bar);
-foo
-  ?. (bar);
-      `,
-            },
-          ],
-        },
-        {
-          column: 5,
-          endColumn: 7,
-          endLine: 5,
-          line: 5,
-          messageId: 'neverOptionalChain',
-          suggestions: [
-            {
-              messageId: 'suggestRemoveOptionalChain',
-              output: `
-let foo = () => {};
-foo?.(bar);
-foo ?. (bar);
-foo${' '}
-  (bar);
-foo
-  ?. (bar);
-      `,
-            },
-          ],
-        },
-        {
-          column: 3,
-          endColumn: 5,
-          endLine: 8,
-          line: 8,
-          messageId: 'neverOptionalChain',
-          suggestions: [
-            {
-              messageId: 'suggestRemoveOptionalChain',
-              output: `
-let foo = () => {};
-foo?.(bar);
-foo ?. (bar);
-foo ?.
-  (bar);
 foo
    (bar);
       `,
@@ -3147,6 +4546,8 @@ x[0].a?.b;
       errors: [
         {
           column: 7,
+          endColumn: 9,
+          endLine: 3,
           line: 3,
           messageId: 'neverOptionalChain',
           suggestions: [
@@ -3331,7 +4732,15 @@ const a = null;
 if (!a) {
 }
       `,
-      errors: [{ column: 5, line: 3, messageId: 'alwaysTruthy' }],
+      errors: [
+        {
+          column: 5,
+          endColumn: 7,
+          endLine: 3,
+          line: 3,
+          messageId: 'alwaysTruthy',
+        },
+      ],
     },
     {
       code: `
@@ -3339,7 +4748,15 @@ const a = true;
 if (!a) {
 }
       `,
-      errors: [{ column: 5, line: 3, messageId: 'alwaysFalsy' }],
+      errors: [
+        {
+          column: 5,
+          endColumn: 7,
+          endLine: 3,
+          line: 3,
+          messageId: 'alwaysFalsy',
+        },
+      ],
     },
     {
       code: `
@@ -3351,8 +4768,18 @@ let speech: never = sayHi();
 if (!speech) {
 }
       `,
-      errors: [{ column: 5, line: 7, messageId: 'never' }],
+      errors: [
+        {
+          column: 5,
+          endColumn: 12,
+          endLine: 7,
+          line: 7,
+          messageId: 'never',
+        },
+      ],
     },
+    // Unstrict
+    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
     {
       code: `
 declare const x: string[] | null;
@@ -3362,11 +4789,15 @@ if (x) {
       errors: [
         {
           column: 1,
+          endColumn: 1,
+          endLine: 0,
           line: 0,
           messageId: 'noStrictNullCheck',
         },
         {
           column: 5,
+          endColumn: 6,
+          endLine: 3,
           line: 3,
           messageId: 'alwaysTruthy',
         },
@@ -3377,6 +4808,7 @@ if (x) {
         },
       },
     },
+    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
     {
       code: `
 interface Foo {
@@ -3499,6 +4931,83 @@ foo ??= null;
           endColumn: 4,
           endLine: 3,
           line: 3,
+          messageId: 'alwaysNullish',
+        },
+      ],
+    },
+    {
+      code: `
+declare const foo: { bar: null };
+foo.bar ??= null;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 8,
+          endLine: 3,
+          line: 3,
+          messageId: 'alwaysNullish',
+        },
+      ],
+    },
+    {
+      code: `
+declare const foo: Record<string, undefined>;
+declare const key: string;
+foo[key] ??= undefined;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 9,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysNullish',
+        },
+      ],
+    },
+    {
+      code: `
+type Fields = {
+  hello?: undefined;
+  world?: null;
+};
+
+let fields: Fields = {};
+
+for (const key of ['hello', 'world'] as const) {
+  fields[key] ??= undefined;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 14,
+          endLine: 10,
+          line: 10,
+          messageId: 'alwaysNullish',
+        },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  bizz?: undefined;
+  buzz?: null;
+}
+
+let fields: Foo = {};
+
+for (const key of ['buzz', 'bizz'] as const) {
+  fields[key] ??= undefined;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 14,
+          endLine: 10,
+          line: 10,
           messageId: 'alwaysNullish',
         },
       ],
@@ -3732,7 +5241,15 @@ const a = true;
 if (!!a) {
 }
       `,
-      errors: [{ column: 5, line: 3, messageId: 'alwaysTruthy' }],
+      errors: [
+        {
+          column: 5,
+          endColumn: 8,
+          endLine: 3,
+          line: 3,
+          messageId: 'alwaysTruthy',
+        },
+      ],
     },
     {
       code: `
@@ -3741,6 +5258,9 @@ assert(true);
       `,
       errors: [
         {
+          column: 8,
+          endColumn: 12,
+          endLine: 3,
           line: 3,
           messageId: 'alwaysTruthy',
         },
@@ -3755,6 +5275,8 @@ assert(false);
       errors: [
         {
           column: 8,
+          endColumn: 13,
+          endLine: 3,
           line: 3,
           messageId: 'alwaysFalsy',
         },
@@ -3770,6 +5292,8 @@ assert(true, Math.random() > 0.5);
       errors: [
         {
           column: 8,
+          endColumn: 12,
+          endLine: 4,
           line: 4,
           messageId: 'alwaysTruthy',
         },
@@ -3784,6 +5308,8 @@ assert({});
       errors: [
         {
           column: 8,
+          endColumn: 10,
+          endLine: 3,
           line: 3,
           messageId: 'alwaysTruthy',
         },
@@ -3798,6 +5324,10 @@ assertsString(a);
       `,
       errors: [
         {
+          column: 15,
+          data: { typeGuardOrAssertionFunction: 'assertion function' },
+          endColumn: 16,
+          endLine: 4,
           line: 4,
           messageId: 'typeGuardAlreadyIsType',
         },
@@ -3812,6 +5342,10 @@ isString(a);
       `,
       errors: [
         {
+          column: 10,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 11,
+          endLine: 4,
           line: 4,
           messageId: 'typeGuardAlreadyIsType',
         },
@@ -3826,6 +5360,10 @@ isString('fa' + 'lafel');
       `,
       errors: [
         {
+          column: 10,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 24,
+          endLine: 4,
           line: 4,
           messageId: 'typeGuardAlreadyIsType',
         },
@@ -3842,6 +5380,10 @@ if (isStringOrNumber(s)) {
       `,
       errors: [
         {
+          column: 22,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 23,
+          endLine: 4,
           line: 4,
           messageId: 'typeGuardAlreadyIsType',
         },
@@ -3864,6 +5406,10 @@ if (isWider(n)) {
       `,
       errors: [
         {
+          column: 13,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 14,
+          endLine: 11,
           line: 11,
           messageId: 'typeGuardAlreadyIsType',
         },
@@ -3888,171 +5434,361 @@ if (isNarrower(w)) {
       `,
       errors: [
         {
+          column: 16,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 17,
+          endLine: 11,
           line: 11,
           messageId: 'typeGuardAlreadyIsType',
         },
       ],
       options: [{ checkTypePredicates: true }],
     },
-    // https://github.com/typescript-eslint/typescript-eslint/issues/12343
     {
       code: `
-declare function isNotNil<T>(value: T | null | undefined): value is T;
-declare const arr: string[];
-arr.filter(isNotNil);
-      `,
-      errors: [
-        {
-          column: 12,
-          data: { typeGuardOrAssertionFunction: 'type guard' },
-          endColumn: 20,
-          endLine: 4,
-          line: 4,
-          messageId: 'typeGuardAlreadyIsType',
-        },
-      ],
-      options: [{ checkTypePredicates: true }],
-    },
-    {
-      code: `
-declare function isNotNil<T>(value: T | null | undefined): value is T;
-declare const arr: string[];
-arr.find(isNotNil);
-      `,
-      errors: [
-        {
-          column: 10,
-          data: { typeGuardOrAssertionFunction: 'type guard' },
-          endColumn: 18,
-          endLine: 4,
-          line: 4,
-          messageId: 'typeGuardAlreadyIsType',
-        },
-      ],
-      options: [{ checkTypePredicates: true }],
-    },
-    {
-      code: `
-declare function isString(value: unknown): value is string;
-declare const arr: string[];
-arr.every(isString);
-      `,
-      errors: [
-        {
-          column: 11,
-          data: { typeGuardOrAssertionFunction: 'type guard' },
-          endColumn: 19,
-          endLine: 4,
-          line: 4,
-          messageId: 'typeGuardAlreadyIsType',
-        },
-      ],
-      options: [{ checkTypePredicates: true }],
-    },
-    {
-      code: `
-declare function isString(value: unknown): value is string;
-declare const arr: string[];
-arr.some(isString);
-      `,
-      errors: [
-        {
-          column: 10,
-          data: { typeGuardOrAssertionFunction: 'type guard' },
-          endColumn: 18,
-          endLine: 4,
-          line: 4,
-          messageId: 'typeGuardAlreadyIsType',
-        },
-      ],
-      options: [{ checkTypePredicates: true }],
-    },
-    {
-      code: `
-declare function isString(value: unknown): value is string;
-declare const arr: string[];
-arr.findIndex(isString);
-      `,
-      errors: [
-        {
-          column: 15,
-          data: { typeGuardOrAssertionFunction: 'type guard' },
-          endColumn: 23,
-          endLine: 4,
-          line: 4,
-          messageId: 'typeGuardAlreadyIsType',
-        },
-      ],
-      options: [{ checkTypePredicates: true }],
-    },
-    {
-      code: `
-declare function isString(value: unknown): value is string;
-declare const arr: string[];
-arr.findLast(isString);
+declare function isNumber(x: unknown): x is number;
+declare const s: string;
+if (isNumber(s)) {
+}
       `,
       errors: [
         {
           column: 14,
           data: { typeGuardOrAssertionFunction: 'type guard' },
-          endColumn: 22,
+          endColumn: 15,
           endLine: 4,
           line: 4,
-          messageId: 'typeGuardAlreadyIsType',
+          messageId: 'typeGuardNeverIsType',
         },
       ],
       options: [{ checkTypePredicates: true }],
     },
     {
       code: `
-declare function isString(value: unknown): value is string;
-declare const arr: string[];
-arr.findLastIndex(isString);
+declare function assertNumber(x: unknown): asserts x is number;
+declare const s: string;
+assertNumber(s);
+      `,
+      errors: [
+        {
+          column: 14,
+          data: { typeGuardOrAssertionFunction: 'assertion function' },
+          endColumn: 15,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isBar(x: unknown): x is 'bar';
+declare const foo: 'foo';
+if (isBar(foo)) {
+}
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 14,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isStringOrNumber(x: unknown): x is string | number;
+declare const v: boolean | bigint;
+if (isStringOrNumber(v)) {
+}
+      `,
+      errors: [
+        {
+          column: 22,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 23,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isFooTemplate(x: unknown): x is \`foo-\${string}\`;
+declare const s: 'hello';
+if (isFooTemplate(s)) {
+}
       `,
       errors: [
         {
           column: 19,
           data: { typeGuardOrAssertionFunction: 'type guard' },
-          endColumn: 27,
+          endColumn: 20,
           endLine: 4,
           line: 4,
-          messageId: 'typeGuardAlreadyIsType',
+          messageId: 'typeGuardNeverIsType',
         },
       ],
       options: [{ checkTypePredicates: true }],
     },
     {
       code: `
-declare function isNotNil<T>(value: T | null | undefined): value is T;
-declare const pair: [string, string];
-pair.filter(isNotNil);
+enum EnumA {
+  A = 'a',
+}
+enum EnumB {
+  B = 'b',
+}
+declare function isEnumB(x: unknown): x is EnumB;
+declare const a: EnumA;
+if (isEnumB(a)) {
+}
       `,
       errors: [
         {
           column: 13,
           data: { typeGuardOrAssertionFunction: 'type guard' },
-          endColumn: 21,
-          endLine: 4,
-          line: 4,
-          messageId: 'typeGuardAlreadyIsType',
+          endColumn: 14,
+          endLine: 10,
+          line: 10,
+          messageId: 'typeGuardNeverIsType',
         },
       ],
       options: [{ checkTypePredicates: true }],
     },
     {
       code: `
-declare function isString(value: unknown): value is string;
-declare const intersection: string[] & { extra: true };
-intersection.filter(isString);
+declare function isObj(x: unknown): x is { a: number };
+declare const n: null;
+if (isObj(n)) {
+}
       `,
       errors: [
         {
-          column: 21,
+          column: 11,
           data: { typeGuardOrAssertionFunction: 'type guard' },
-          endColumn: 29,
+          endColumn: 12,
           endLine: 4,
           line: 4,
-          messageId: 'typeGuardAlreadyIsType',
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isNull(x: unknown): x is null;
+declare const o: { a: number };
+if (isNull(o)) {
+}
+      `,
+      errors: [
+        {
+          column: 12,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 13,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+type BrandA = string & { __brand: 'a' };
+type BrandB = string & { __brand: 'b' };
+declare function isBrandB(x: unknown): x is BrandB;
+declare const a: BrandA;
+if (isBrandB(a)) {
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 15,
+          endLine: 6,
+          line: 6,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+interface Cat {
+  kind: 'cat';
+}
+interface Dog {
+  kind: 'dog';
+}
+declare function isDog(x: unknown): x is Dog;
+declare const cat: Cat;
+if (isDog(cat)) {
+}
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 14,
+          endLine: 10,
+          line: 10,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+interface Dog {
+  kind: 'dog';
+}
+declare function isDog(x: unknown): x is Dog;
+declare const numKind: { kind: number };
+if (isDog(numKind)) {
+}
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 18,
+          endLine: 7,
+          line: 7,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+interface OptCat {
+  kind?: 'cat';
+}
+interface Dog {
+  kind: 'dog';
+}
+declare function isDog(x: unknown): x is Dog;
+declare const optCat: OptCat;
+if (isDog(optCat)) {
+}
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 17,
+          endLine: 10,
+          line: 10,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isT<T extends string>(x: unknown, t: T): x is T;
+
+function f<T extends string>(t: T, x: number) {
+  if (isT(x, t)) {
+  }
+}
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 12,
+          endLine: 5,
+          line: 5,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isNumber(x: unknown): x is number;
+declare const s: \`foo-\${string}\`;
+if (isNumber(s)) {
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 15,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function hasNumericKind(x: unknown): x is { kind: number };
+declare const dog: { kind: 'dog' };
+if (hasNumericKind(dog)) {
+}
+      `,
+      errors: [
+        {
+          column: 20,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 23,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isDog(x: unknown): x is { kind: 'dog' };
+
+function f<T extends 'bird' | 'cat'>(x: { kind: T }) {
+  if (isDog(x)) {
+  }
+}
+      `,
+      errors: [
+        {
+          column: 13,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 14,
+          endLine: 5,
+          line: 5,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isFooKind(x: unknown): x is { kind: \`foo-\${string}\` };
+declare const numKind: { kind: number };
+if (isFooKind(numKind)) {
+}
+      `,
+      errors: [
+        {
+          column: 15,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 22,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardNeverIsType',
         },
       ],
       options: [{ checkTypePredicates: true }],
@@ -4235,6 +5971,8 @@ declare const a: A;
 
 a.a?.a?.a;
       `,
+      // `Lowercase<string>` and `Uppercase<string>` index signatures require TS 4.9
+      dependencyConstraints: { typescript: '4.9' },
       errors: [
         {
           column: 7,
@@ -4286,6 +6024,8 @@ declare const t: T;
 
 t.a?.a?.a?.value;
       `,
+      // `Lowercase<string>` and `Uppercase<string>` index signatures require TS 4.9
+      dependencyConstraints: { typescript: '4.9' },
       errors: [
         {
           column: 4,
@@ -4422,9 +6162,7 @@ if (test[0]?.a) {
       ],
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.noUncheckedIndexedAccess.json',
-          projectService: false,
-          tsconfigRootDir: getFixturesRootDir(),
+          tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
         },
       },
     },
@@ -4469,9 +6207,7 @@ arr2[42]?.x?.y.z;
       ],
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.noUncheckedIndexedAccess.json',
-          projectService: false,
-          tsconfigRootDir: getFixturesRootDir(),
+          tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
         },
       },
     },
@@ -4494,9 +6230,7 @@ if (arr[0]) {
       ],
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.noUncheckedIndexedAccess.json',
-          projectService: false,
-          tsconfigRootDir: getFixturesRootDir(),
+          tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
         },
       },
     },
@@ -4518,9 +6252,7 @@ if (arr[42] && arr[42]) {
       ],
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.noUncheckedIndexedAccess.json',
-          projectService: false,
-          tsconfigRootDir: getFixturesRootDir(),
+          tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
         },
       },
     },

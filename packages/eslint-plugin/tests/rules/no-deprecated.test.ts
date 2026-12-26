@@ -1,3 +1,6 @@
+import { noFormat } from '@typescript-eslint/rule-tester';
+import * as path from 'node:path';
+
 import rule from '../../src/rules/no-deprecated';
 import { getFixturesRootDir, createRuleTesterWithTypes } from '../RuleTester';
 
@@ -6,11 +9,50 @@ const ruleTester = createRuleTesterWithTypes({
   ecmaFeatures: {
     jsx: true,
   },
-  project: './tsconfig.json',
 });
 
 ruleTester.run('no-deprecated', rule, {
+  assertionOptions: {
+    requireData: true,
+  },
   valid: [
+    `
+type Brand = string & { __brand: 'x' };
+declare function f(sel: { anchor: number } | Brand): void;
+f({ anchor: 1 });
+    `,
+    `
+declare function f(sel: { anchor: number } | string): void;
+f({ anchor: 1 });
+    `,
+    `
+declare function f(sel: { anchor: number } | \`a\${string}\`): void;
+f({ anchor: 1 });
+    `,
+    `
+enum E {
+  A = 'a',
+}
+declare function f(sel: { anchor: number } | E): void;
+f({ anchor: 1 });
+    `,
+    `
+function g<T extends string>() {
+  const x: { anchor: number } | T = { anchor: 1 };
+}
+    `,
+    `
+const x: { anchor: number } | string | number = { anchor: 1 };
+    `,
+    `
+interface Props {
+  anchor: number;
+}
+function A(props: Props | string) {
+  return <div />;
+}
+const a = <A anchor={1} />;
+    `,
     '/** @deprecated */ var a;',
     '/** @deprecated */ var a = 1;',
     '/** @deprecated */ let a;',
@@ -171,22 +213,30 @@ class A {
 
 new A()['b']();
     `,
-    `
+    {
+      code: `
 class A {
   accessor b: 1;
   /** @deprecated */ accessor c: 2;
 }
 
 new A().b;
-    `,
-    `
+      `,
+      // `accessor` keyword requires TS 4.9
+      dependencyConstraints: { typescript: '4.9' },
+    },
+    {
+      code: `
 class A {
   accessor b: 1;
   /** @deprecated */ accessor c: 2;
 }
 
 new A()['b'];
-    `,
+      `,
+      // `accessor` keyword requires TS 4.9
+      dependencyConstraints: { typescript: '4.9' },
+    },
     `
 declare class A {
   /** @deprecated */
@@ -205,7 +255,8 @@ declare class A {
 
 A['c'];
     `,
-    `
+    {
+      code: `
 declare class A {
   /** @deprecated */
   static accessor b: string;
@@ -213,8 +264,12 @@ declare class A {
 }
 
 A.c;
-    `,
-    `
+      `,
+      // `accessor` keyword requires TS 4.9
+      dependencyConstraints: { typescript: '4.9' },
+    },
+    {
+      code: `
 declare class A {
   /** @deprecated */
   static accessor b: string;
@@ -222,7 +277,10 @@ declare class A {
 }
 
 A['c'];
-    `,
+      `,
+      // `accessor` keyword requires TS 4.9
+      dependencyConstraints: { typescript: '4.9' },
+    },
     `
 namespace A {
   /** @deprecated */
@@ -374,11 +432,23 @@ export {
   default as ts,
 } from 'typescript';
     `,
-    `
+    {
+      code: `
 export { deprecatedFunction as 'bur' } from './deprecated';
-    `,
-    `
+      `,
+      // Arbitrary module namespace identifier names require TS 5.6
+      dependencyConstraints: { typescript: '5.6' },
+    },
+    {
+      code: `
 export { 'deprecatedFunction' } from './deprecated';
+      `,
+      // Arbitrary module namespace identifier names require TS 5.6
+      dependencyConstraints: { typescript: '5.6' },
+    },
+    // https://github.com/typescript-eslint/typescript-eslint/issues/13116
+    `
+export { circular } from './react';
     `,
     `
 namespace A {
@@ -432,15 +502,13 @@ const [{ anchor = 'bar' }] = x;
     {
       code: `
 async function fn() {
-  const d = await import('./deprecated.js');
+  const d = await import('../deprecated.js');
   d.default;
 }
       `,
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.moduleResolution-node16.json',
-          projectService: false,
-          tsconfigRootDir: rootDir,
+          tsconfigRootDir: path.join(rootDir, 'moduleResolution-node16'),
         },
       },
     },
@@ -721,6 +789,44 @@ declare const a: Foo;
 const { notDeprecatedProperty: deprecatedProperty } = a;
     `,
     `
+interface A {
+  /** @deprecated */
+  deprecatedField: string;
+}
+declare let key: string;
+const x: A = { [key]: 'string' };
+    `,
+    `
+interface A {
+  /** @deprecated */
+  deprecatedField: string;
+  notDeprecatedField: string;
+}
+const x: A = { notDeprecatedField: 'string' };
+    `,
+    `
+interface A {
+  /** @deprecated */
+  deprecatedField: string;
+  notDeprecatedField: string;
+}
+const x: A = { ['notDeprecatedField']: 'string' };
+    `,
+    {
+      code: `
+interface A {
+  /** @deprecated */
+  deprecatedField: string;
+}
+const x: A = { deprecatedField: 'string' };
+      `,
+      options: [
+        {
+          allow: [{ from: 'file', name: 'A' }],
+        },
+      ],
+    },
+    `
 interface Foo {
   /** @deprecated */
   deprecatedProperty: string;
@@ -732,8 +838,191 @@ const {
   foo: { notDeprecatedProperty: deprecatedProperty },
 } = a;
     `,
+    `
+class Foo implements Foo {
+  value = 1;
+}
+new Foo().value;
+    `,
+    `
+declare function f(a: number): void;
+/** @deprecated */
+declare function f(): void;
+declare namespace f {
+  function g(): number;
+}
+
+f.g();
+    `,
+    `
+declare function f(a: number): void;
+/** @deprecated */
+declare function f(): void;
+
+const g = f;
+    `,
+    `
+interface Api {
+  send(options: string): void;
+  /** @deprecated */
+  send(options: string, flag: true): void;
+}
+declare const api: Api;
+
+const send = api.send;
+    `,
+    `
+declare class Api {
+  send(options: string): void;
+  /** @deprecated */
+  send(options: string, flag: true): void;
+}
+declare const api: Api;
+
+const send = api.send;
+    `,
+    `
+declare function f(): void;
+/** @deprecated */
+declare namespace f {
+  const g: string;
+}
+
+f.g;
+    `,
+    `
+/** @deprecated */
+declare namespace f {
+  const g: string;
+}
+declare function f(): void;
+
+f.g;
+    `,
   ],
   invalid: [
+    {
+      code: `
+/** @deprecated */
+declare function f(a: number): void;
+/** @deprecated */
+declare function f(): void;
+
+const g = f;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { name: 'f' },
+          endColumn: 12,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+/** @deprecated */
+declare function f(): void;
+declare namespace f {
+  const g: number;
+}
+
+f.g;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { name: 'f' },
+          endColumn: 2,
+          endLine: 8,
+          line: 8,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+interface Brand {
+  /** @deprecated */
+  legacy: number;
+}
+declare function f(value: (string & Brand) | { legacy: number }): void;
+f({ legacy: 1 });
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { name: 'legacy' },
+          endColumn: 11,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+interface Options {
+  /** @deprecated */
+  anchor?: number;
+}
+declare function f(sel: Options | string): void;
+f({ anchor: 1 });
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { name: 'anchor' },
+          endColumn: 11,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+interface Options {
+  /** @deprecated */
+  anchor?: number;
+}
+declare function f(x: NoInfer<Options>): void;
+f({ anchor: 1 });
+      `,
+      // NoInfer requires TS 5.4
+      dependencyConstraints: { typescript: '5.4' },
+      errors: [
+        {
+          column: 5,
+          data: { name: 'anchor' },
+          endColumn: 11,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+declare const s: { anchor: number } | string;
+s['anchor'];
+      `,
+      errors: [
+        {
+          column: 3,
+          data: {
+            name: 'anchor',
+            reason: 'A legacy feature for browser compatibility',
+          },
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+    },
     {
       code: `
 interface AProps {
@@ -1192,9 +1481,6 @@ const { c } = a.b;
 declare const test: string;
 const myObj = {
   prop: test,
-  deep: {
-    prop: test,
-  },
 };
       `,
       errors: [
@@ -1206,12 +1492,25 @@ const myObj = {
           line: 5,
           messageId: 'deprecated',
         },
+      ],
+    },
+    {
+      code: `
+/** @deprecated */
+declare const test: string;
+const myObj = {
+  deep: {
+    prop: test,
+  },
+};
+      `,
+      errors: [
         {
           column: 11,
           data: { name: 'test' },
           endColumn: 15,
-          endLine: 7,
-          line: 7,
+          endLine: 6,
+          line: 6,
           messageId: 'deprecated',
         },
       ],
@@ -2704,6 +3003,8 @@ const foo = deprecatedVariable;
         },
       ],
     },
+    // Verify deprecation propagates
+    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
     {
       code: `
 import { DeprecatedClass } from './deprecated';
@@ -2731,6 +3032,7 @@ const { foo } = x;
         },
       ],
     },
+    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
     {
       code: `
 import { deprecatedFunction } from './deprecated';
@@ -3339,7 +3641,7 @@ imported;
     {
       code: `
 async function fn() {
-  const d = await import('./deprecated.js');
+  const d = await import('../deprecated.js');
   d.default.default;
 }
       `,
@@ -3355,9 +3657,7 @@ async function fn() {
       ],
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.moduleResolution-node16.json',
-          projectService: false,
-          tsconfigRootDir: rootDir,
+          tsconfigRootDir: path.join(rootDir, 'moduleResolution-node16'),
         },
       },
     },
@@ -3638,6 +3938,8 @@ declare const a: A;
 
 a.b;
       `,
+      // `accessor` keyword requires TS 4.9
+      dependencyConstraints: { typescript: '4.9' },
       errors: [
         {
           column: 3,
@@ -3660,6 +3962,8 @@ declare const a: A;
 
 a['b'];
       `,
+      // `accessor` keyword requires TS 4.9
+      dependencyConstraints: { typescript: '4.9' },
       errors: [
         {
           column: 3,
@@ -3682,6 +3986,8 @@ declare const a: A;
 
 a.b();
       `,
+      // `accessor` keyword requires TS 4.9
+      dependencyConstraints: { typescript: '4.9' },
       errors: [
         {
           column: 3,
@@ -3704,6 +4010,8 @@ declare const a: A;
 
 a['b']();
       `,
+      // `accessor` keyword requires TS 4.9
+      dependencyConstraints: { typescript: '4.9' },
       errors: [
         {
           column: 3,
@@ -3728,6 +4036,8 @@ declare const a: A;
 
 a.b();
       `,
+      // `accessor` keyword requires TS 4.9
+      dependencyConstraints: { typescript: '4.9' },
       errors: [
         {
           column: 3,
@@ -3748,6 +4058,8 @@ declare class A {
 
 A.b();
       `,
+      // `accessor` keyword requires TS 4.9
+      dependencyConstraints: { typescript: '4.9' },
       errors: [
         {
           column: 3,
@@ -3777,6 +4089,642 @@ class A {
           endColumn: 12,
           endLine: 7,
           line: 7,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated */
+  deprecatedField: string;
+}
+const x: A = { deprecatedField: 'string' };
+      `,
+      errors: [
+        {
+          column: 16,
+          data: { name: 'deprecatedField' },
+          endColumn: 31,
+          endLine: 6,
+          line: 6,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated use newField instead */
+  deprecatedField: string;
+}
+const x: A = { deprecatedField: 'string' };
+      `,
+      errors: [
+        {
+          column: 16,
+          data: { name: 'deprecatedField', reason: 'use newField instead' },
+          endColumn: 31,
+          endLine: 6,
+          line: 6,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated */
+  deprecatedField: string;
+}
+let x: A;
+x = { deprecatedField: 'string' };
+      `,
+      errors: [
+        {
+          column: 7,
+          data: { name: 'deprecatedField' },
+          endColumn: 22,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated */
+  deprecatedField: string;
+}
+interface B {
+  nested: A;
+}
+const y: B = { nested: { deprecatedField: 'string' } };
+      `,
+      errors: [
+        {
+          column: 26,
+          data: { name: 'deprecatedField' },
+          endColumn: 41,
+          endLine: 9,
+          line: 9,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated */
+  deprecatedField: string;
+}
+declare function func(x: A): void;
+func({ deprecatedField: 'string' });
+      `,
+      errors: [
+        {
+          column: 8,
+          data: { name: 'deprecatedField' },
+          endColumn: 23,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated */
+  deprecatedField: string;
+}
+function func(): A {
+  return { deprecatedField: 'string' };
+}
+      `,
+      errors: [
+        {
+          column: 12,
+          data: { name: 'deprecatedField' },
+          endColumn: 27,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated */
+  deprecatedField: string;
+}
+const x: A[] = [{ deprecatedField: 'string' }];
+      `,
+      errors: [
+        {
+          column: 19,
+          data: { name: 'deprecatedField' },
+          endColumn: 34,
+          endLine: 6,
+          line: 6,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated */
+  deprecatedField: string;
+}
+const x = { deprecatedField: 'string' } as A;
+      `,
+      errors: [
+        {
+          column: 13,
+          data: { name: 'deprecatedField' },
+          endColumn: 28,
+          endLine: 6,
+          line: 6,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated */
+  deprecatedField: string;
+}
+const x = { deprecatedField: 'string' } satisfies A;
+      `,
+      // `satisfies` requires TS 4.9
+      dependencyConstraints: { typescript: '4.9' },
+      errors: [
+        {
+          column: 13,
+          data: { name: 'deprecatedField' },
+          endColumn: 28,
+          endLine: 6,
+          line: 6,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+class C {
+  /** @deprecated */
+  deprecatedField = 'x';
+}
+const x: C = { deprecatedField: 'string' };
+      `,
+      errors: [
+        {
+          column: 16,
+          data: { name: 'deprecatedField' },
+          endColumn: 31,
+          endLine: 6,
+          line: 6,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated */
+  deprecatedField: string;
+}
+interface B extends A {}
+const b: B = { deprecatedField: 'x' };
+      `,
+      errors: [
+        {
+          column: 16,
+          data: { name: 'deprecatedField' },
+          endColumn: 31,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated */
+  deprecatedField: string;
+}
+const deprecatedField = 'string';
+const x: A = { deprecatedField };
+      `,
+      errors: [
+        {
+          column: 16,
+          data: { name: 'deprecatedField' },
+          endColumn: 31,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated */
+  deprecatedMethod(): void;
+}
+const x: A = { deprecatedMethod() {} };
+      `,
+      errors: [
+        {
+          column: 16,
+          data: { name: 'deprecatedMethod' },
+          endColumn: 32,
+          endLine: 6,
+          line: 6,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: noFormat`
+interface A {
+  /** @deprecated */
+  deprecatedField: string;
+  notDeprecatedField: string;
+}
+const x: A = { 'deprecatedField': 'string' };
+      `,
+      errors: [
+        {
+          column: 16,
+          data: { name: 'deprecatedField' },
+          endColumn: 33,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated */
+  deprecatedField: string;
+  notDeprecatedField: string;
+}
+const x: A = { ['deprecatedField']: 'string' };
+      `,
+      errors: [
+        {
+          column: 17,
+          data: { name: 'deprecatedField' },
+          endColumn: 34,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated */
+  deprecatedField: string;
+  notDeprecatedField: string;
+}
+declare const key: 'deprecatedField';
+const x: A = { [key]: 'string' };
+      `,
+      errors: [
+        {
+          column: 17,
+          data: { name: 'deprecatedField' },
+          endColumn: 20,
+          endLine: 8,
+          line: 8,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated */
+  deprecatedField: string;
+  notDeprecatedField: string;
+}
+const x: A = { ['deprecatedField' as const]: 'string' };
+      `,
+      errors: [
+        {
+          column: 17,
+          data: { name: 'deprecatedField' },
+          endColumn: 43,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated */
+  deprecatedField: string;
+  notDeprecatedField: string;
+}
+const x: A = { ['deprecatedField' satisfies string]: 'string' };
+      `,
+      // `satisfies` requires TS 4.9
+      dependencyConstraints: { typescript: '4.9' },
+      errors: [
+        {
+          column: 17,
+          data: { name: 'deprecatedField' },
+          endColumn: 51,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated */
+  deprecatedField: string;
+  notDeprecatedField: string;
+}
+const x: A = { ['notDeprecatedField' as 'deprecatedField']: 'string' };
+      `,
+      errors: [
+        {
+          column: 17,
+          data: { name: 'deprecatedField' },
+          endColumn: 58,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated */
+  deprecatedField: string;
+  notDeprecatedField: string;
+}
+const x: A = { [\`\${'deprecated'}Field\`]: 'string' };
+      `,
+      // `satisfies` requires TS 4.9
+      dependencyConstraints: { typescript: '5.2' },
+      errors: [
+        {
+          column: 17,
+          data: { name: 'deprecatedField' },
+          endColumn: 39,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+interface Options {
+  /** @deprecated Use \`b\` instead. */
+  a?: string;
+  b?: string;
+}
+declare function optional(options?: Options): void;
+optional({ a: 'x' });
+      `,
+      errors: [
+        {
+          column: 12,
+          data: { name: 'a', reason: 'Use `b` instead.' },
+          endColumn: 13,
+          endLine: 8,
+          line: 8,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+    },
+    {
+      code: `
+interface Options {
+  /** @deprecated Use \`b\` instead. */
+  a?: string;
+  b?: string;
+}
+const x: Options | undefined = { a: 'x' };
+      `,
+      errors: [
+        {
+          column: 34,
+          data: { name: 'a', reason: 'Use `b` instead.' },
+          endColumn: 35,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+    },
+    {
+      code: `
+interface Options {
+  /** @deprecated Use \`b\` instead. */
+  a?: string;
+  b?: string;
+}
+const x: Options | { c: string } = { a: 'x' };
+      `,
+      errors: [
+        {
+          column: 38,
+          data: { name: 'a', reason: 'Use `b` instead.' },
+          endColumn: 39,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  a?: string;
+}
+interface B {
+  /** @deprecated Use \`b\` instead. */
+  a?: string;
+}
+const x: A | B = { a: 'x' };
+      `,
+      errors: [
+        {
+          column: 20,
+          data: { name: 'a', reason: 'Use `b` instead.' },
+          endColumn: 21,
+          endLine: 9,
+          line: 9,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated Use \`b\` instead. */
+  a?: string;
+}
+interface B {
+  /** @deprecated Use \`c\` instead. */
+  a?: string;
+}
+const x: A | B = { a: 'x' };
+      `,
+      errors: [
+        {
+          column: 20,
+          data: { name: 'a', reason: 'Use `b` instead.' },
+          endColumn: 21,
+          endLine: 10,
+          line: 10,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  a?: string;
+}
+interface B {
+  /** @deprecated Use \`b\` instead. */
+  a?: string;
+}
+const x: A & B = { a: 'x' };
+      `,
+      errors: [
+        {
+          column: 20,
+          data: { name: 'a', reason: 'Use `b` instead.' },
+          endColumn: 21,
+          endLine: 9,
+          line: 9,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated Use \`b\` instead. */
+  a?: string;
+}
+interface B {
+  /** @deprecated Use \`c\` instead. */
+  a?: string;
+}
+const x: A & B = { a: 'x' };
+      `,
+      errors: [
+        {
+          column: 20,
+          data: { name: 'a', reason: 'Use `b` instead.' },
+          endColumn: 21,
+          endLine: 10,
+          line: 10,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+    },
+    {
+      code: `
+interface Options {
+  /** @deprecated */
+  a?: string;
+}
+declare const o: Options | undefined;
+o?.['a'];
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { name: 'a' },
+          endColumn: 8,
+          endLine: 7,
+          line: 7,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+interface AProps {
+  /** @deprecated Use \`c\` instead. */
+  b?: string;
+}
+
+function A(props: AProps | { c: string }) {
+  return <div />;
+}
+
+const a = <A b="" />;
+      `,
+      errors: [
+        {
+          column: 14,
+          data: { name: 'b', reason: 'Use `c` instead.' },
+          endColumn: 15,
+          endLine: 11,
+          line: 11,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  /** @deprecated */
+  1: string;
+}
+const a: Foo = { 1: '' };
+      `,
+      errors: [
+        {
+          column: 18,
+          data: { name: '1' },
+          endColumn: 19,
+          endLine: 6,
+          line: 6,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  /** @deprecated */
+  1: string;
+}
+const a: Foo = { [1]: '' };
+      `,
+      errors: [
+        {
+          column: 19,
+          data: { name: '1' },
+          endColumn: 20,
+          endLine: 6,
+          line: 6,
           messageId: 'deprecated',
         },
       ],
@@ -4007,6 +4955,7 @@ export { deprecatedFunction };
       errors: [
         {
           column: 10,
+          data: { name: 'deprecatedFunction' },
           endColumn: 28,
           endLine: 4,
           line: 4,
@@ -4021,6 +4970,7 @@ export { deprecatedFunction } from './deprecated';
       errors: [
         {
           column: 10,
+          data: { name: 'deprecatedFunction' },
           endColumn: 28,
           endLine: 2,
           line: 2,
@@ -4035,6 +4985,7 @@ export type { T, U } from './deprecated';
       errors: [
         {
           column: 15,
+          data: { name: 'T', reason: 'Reason' },
           endColumn: 16,
           endLine: 2,
           line: 2,
@@ -4049,6 +5000,7 @@ export { default as foo } from './deprecated';
       errors: [
         {
           column: 21,
+          data: { name: 'foo' },
           endColumn: 24,
           endLine: 2,
           line: 2,
@@ -4063,10 +5015,90 @@ export { deprecatedFunction as bar } from './deprecated';
       errors: [
         {
           column: 32,
+          data: { name: 'bar' },
           endColumn: 35,
           endLine: 2,
           line: 2,
           messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+import { deprecatedVariable } from './deprecated';
+
+void { deprecatedVariable };
+      `,
+      errors: [
+        {
+          column: 8,
+          data: { name: 'deprecatedVariable' },
+          endColumn: 26,
+          endLine: 4,
+          line: 4,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+import { normalVariable } from './deprecated';
+
+void { normalVariable };
+      `,
+      errors: [
+        {
+          column: 8,
+          data: { name: 'normalVariable' },
+          endColumn: 22,
+          endLine: 4,
+          line: 4,
+          messageId: 'deprecated',
+        },
+      ],
+    },
+    {
+      code: `
+class Base {
+  /** @deprecated Use other. */
+  method(): void {}
+}
+class Sub extends Base {
+  override method(): void {}
+}
+new Sub().method();
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { name: 'method', reason: 'Use other.' },
+          endColumn: 17,
+          endLine: 9,
+          line: 9,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+    },
+    {
+      code: `
+interface Base {
+  /** @deprecated Use other. */
+  value: number;
+}
+interface Override extends Base {
+  value: number;
+}
+declare const override: Override;
+override.value;
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { name: 'value', reason: 'Use other.' },
+          endColumn: 15,
+          endLine: 10,
+          line: 10,
+          messageId: 'deprecatedWithReason',
         },
       ],
     },

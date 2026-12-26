@@ -8,6 +8,7 @@ export const detailTabs: { label: string; value: ConfigShowAst }[] = [
   { label: 'TypeScript', value: 'ts' },
   { label: 'Scope', value: 'scope' },
   { label: 'Types', value: 'types' },
+  { label: 'Code Path', value: 'codePath' },
 ];
 
 /**
@@ -42,6 +43,7 @@ export const defaultConfig: ConfigModel = {
   ts: process.env.TS_VERSION,
   tsconfig: toJson({
     compilerOptions: {
+      allowJs: true,
       strictNullChecks: true,
     },
   }),

@@ -7,7 +7,7 @@ import TabItem from '@theme/TabItem';
 
 > 🛑 This file is source code, not the primary documentation location! 🛑
 >
-> See **https://typescript-eslint.io/rules/no-base-to-string** for documentation.
+> See **https://typescript-eslint.io/rules/no-base-to-string/** for documentation.
 
 JavaScript will call `toString()` on an object when it is converted to a string, such as when concatenated with a string (`expr + ''`), when interpolated into template literals (`${expr}`), or when passed as an argument to the String constructor (`String(expr)`).
 The default Object `.toString()` and `toLocaleString()` use the format `"[object Object]"`, which is often not what was intended.
@@ -64,6 +64,63 @@ const literalWithToString = {
 };
 
 `Value: ${literalWithToString}`;
+```
+
+</TabItem>
+</Tabs>
+
+## Assigning to Types That Expect a Custom `toString()`
+
+TypeScript lets any object satisfy a `toString()` declared on a type, because every object inherits one from `Object.prototype`.
+Once a value is assigned to such a type, this rule can no longer tell that it would be stringified as `"[object Object]"`.
+So this rule also reports values that use Object's default stringification where the expected type declares its own `toString()`, `toLocaleString()`, or `valueOf()`.
+
+<Tabs>
+<TabItem value="❌ Incorrect">
+
+```ts
+interface Printable {
+  toString(): string;
+}
+
+function log(value: Printable) {
+  console.log(`Value: ${value}`);
+}
+
+class MyClass {}
+log(new MyClass());
+
+const value: Printable = {};
+
+class Implementation implements Printable {}
+```
+
+</TabItem>
+<TabItem value="✅ Correct">
+
+```ts
+interface Printable {
+  toString(): string;
+}
+
+function log(value: Printable) {
+  console.log(`Value: ${value}`);
+}
+
+class MyClass {
+  toString() {
+    return 'MyClass';
+  }
+}
+log(new MyClass());
+
+const value: Printable = { toString: () => 'Hello, world!' };
+
+class Implementation implements Printable {
+  toString() {
+    return 'Implementation';
+  }
+}
 ```
 
 </TabItem>

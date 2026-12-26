@@ -8,6 +8,8 @@ const deprecationWarningMessages = {
     "The 'ecmaFeatures' config file property is deprecated and has no effect.",
 } as const;
 
+export type DeprecationWarningCode = keyof typeof deprecationWarningMessages;
+
 const sourceFileErrorCache = new Set<string>();
 
 /**
@@ -19,7 +21,7 @@ const sourceFileErrorCache = new Set<string>();
  */
 export function emitDeprecationWarning(
   source: string,
-  errorCode: keyof typeof deprecationWarningMessages,
+  errorCode: DeprecationWarningCode,
 ): void {
   const cacheKey = JSON.stringify({ errorCode, source });
 

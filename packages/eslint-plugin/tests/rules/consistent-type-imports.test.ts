@@ -1,6 +1,7 @@
 import { noFormat, RuleTester } from '@typescript-eslint/rule-tester';
 
 import rule from '../../src/rules/consistent-type-imports';
+import { createRuleTesterWithTypes } from '../RuleTester';
 
 const PARSER_OPTION_COMBOS = [
   {
@@ -25,14 +26,25 @@ describe.for(PARSER_OPTION_COMBOS)(
     });
 
     ruleTester.run('consistent-type-imports', rule, {
+      assertionOptions: {
+        requireData: true,
+      },
       valid: [
         `
 import Foo from 'foo';
 const foo: Foo = new Foo();
         `,
+        {
+          code: `
+import defer * as foo from './foo';
+foo.bar();
+          `,
+          // `import defer` requires TS 5.9
+          dependencyConstraints: { typescript: '5.9' },
+        },
         `
 import foo from 'foo';
-const foo: foo.Foo = foo.fn();
+const bar: foo.Foo = foo.fn();
         `,
         `
 import { A, B } from 'foo';
@@ -379,6 +391,20 @@ const x = T;
 import { type T } from 'mod';
 const x = T;
         `,
+
+        // https://github.com/typescript-eslint/typescript-eslint/issues/8315
+        `
+import { Foo } from 'foo';
+function Foo() {}
+Foo();
+        `,
+        `
+import { Foo } from 'foo';
+namespace Foo {
+  export type T = string;
+}
+Foo();
+        `,
       ],
       invalid: [
         {
@@ -571,6 +597,29 @@ let foo: A.Foo;
           `,
         },
         {
+          code: `
+import * as A from 'foo';
+export class Foo<A> implements A.Bar {
+  baz: A;
+}
+          `,
+          errors: [
+            {
+              column: 1,
+              endColumn: 26,
+              endLine: 2,
+              line: 2,
+              messageId: 'typeOverValue',
+            },
+          ],
+          output: `
+import type * as A from 'foo';
+export class Foo<A> implements A.Bar {
+  baz: A;
+}
+          `,
+        },
+        {
           // default and named
           code: `
 import A, { B } from 'foo';
@@ -619,9 +668,9 @@ const foo: A = B();
           `,
           errors: [
             {
-              column: 1,
+              column: 10,
               data: { typeImports: '"A"' },
-              endColumn: 28,
+              endColumn: 11,
               endLine: 2,
               line: 2,
               messageId: 'someImportsAreOnlyTypes',
@@ -711,9 +760,9 @@ type T = A;
           `,
           errors: [
             {
-              column: 1,
+              column: 8,
               data: { typeImports: '"A"' },
-              endColumn: 28,
+              endColumn: 9,
               endLine: 2,
               line: 2,
               messageId: 'someImportsAreOnlyTypes',
@@ -731,25 +780,15 @@ type T = A;
 import type Already1Def from 'foo';
 import type { Already1 } from 'foo';
 import A, { B } from 'foo';
-import { C, D, E } from 'bar';
-import type { Already2 } from 'bar';
-type T = { b: B; c: C; d: D };
+type T = { b: B };
           `,
           errors: [
             {
-              column: 1,
+              column: 13,
               data: { typeImports: '"B"' },
-              endColumn: 28,
+              endColumn: 14,
               endLine: 4,
               line: 4,
-              messageId: 'someImportsAreOnlyTypes',
-            },
-            {
-              column: 1,
-              data: { typeImports: '"C" and "D"' },
-              endColumn: 31,
-              endLine: 5,
-              line: 5,
               messageId: 'someImportsAreOnlyTypes',
             },
           ],
@@ -757,9 +796,29 @@ type T = { b: B; c: C; d: D };
 import type Already1Def from 'foo';
 import type { Already1 , B } from 'foo';
 import A from 'foo';
+type T = { b: B };
+          `,
+        },
+        {
+          code: `
+import { C, D, E } from 'bar';
+import type { Already2 } from 'bar';
+type T = { c: C; d: D };
+          `,
+          errors: [
+            {
+              column: 10,
+              data: { typeImports: '"C" and "D"' },
+              endColumn: 14,
+              endLine: 2,
+              line: 2,
+              messageId: 'someImportsAreOnlyTypes',
+            },
+          ],
+          output: `
 import { E } from 'bar';
 import type { Already2 , C, D} from 'bar';
-type T = { b: B; c: C; d: D };
+type T = { c: C; d: D };
           `,
         },
         {
@@ -769,9 +828,9 @@ type T = B;
           `,
           errors: [
             {
-              column: 1,
+              column: 27,
               data: { typeImports: '"B"' },
-              endColumn: 42,
+              endColumn: 28,
               endLine: 2,
               line: 2,
               messageId: 'someImportsAreOnlyTypes',
@@ -783,6 +842,8 @@ import A from 'foo';
 type T = B;
           `,
         },
+        // Verifying multiple wrong imports
+        /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
         {
           code: noFormat`
 import { A, B, C } from 'foo';
@@ -791,17 +852,17 @@ type T = A | D;
           `,
           errors: [
             {
-              column: 1,
+              column: 10,
               data: { typeImports: '"A"' },
-              endColumn: 31,
+              endColumn: 11,
               endLine: 2,
               line: 2,
               messageId: 'someImportsAreOnlyTypes',
             },
             {
-              column: 1,
+              column: 10,
               data: { typeImports: '"D"' },
-              endColumn: 32,
+              endColumn: 11,
               endLine: 3,
               line: 3,
               messageId: 'someImportsAreOnlyTypes',
@@ -823,17 +884,17 @@ type T = B | E;
           `,
           errors: [
             {
-              column: 1,
+              column: 13,
               data: { typeImports: '"B"' },
-              endColumn: 31,
+              endColumn: 14,
               endLine: 2,
               line: 2,
               messageId: 'someImportsAreOnlyTypes',
             },
             {
-              column: 1,
+              column: 13,
               data: { typeImports: '"E"' },
-              endColumn: 32,
+              endColumn: 14,
               endLine: 3,
               line: 3,
               messageId: 'someImportsAreOnlyTypes',
@@ -855,17 +916,17 @@ type T = C | F;
           `,
           errors: [
             {
-              column: 1,
+              column: 16,
               data: { typeImports: '"C"' },
-              endColumn: 31,
+              endColumn: 17,
               endLine: 2,
               line: 2,
               messageId: 'someImportsAreOnlyTypes',
             },
             {
-              column: 1,
+              column: 16,
               data: { typeImports: '"F"' },
-              endColumn: 32,
+              endColumn: 17,
               endLine: 3,
               line: 3,
               messageId: 'someImportsAreOnlyTypes',
@@ -938,33 +999,33 @@ type T = Type1 | Type2 | Type3 | Type4 | Type5;
           `,
           errors: [
             {
-              column: 1,
+              column: 18,
               data: { typeImports: '"Type1"' },
-              endColumn: 46,
+              endColumn: 23,
               endLine: 2,
               line: 2,
               messageId: 'someImportsAreOnlyTypes',
             },
             {
-              column: 1,
+              column: 8,
               data: { typeImports: '"Type2"' },
-              endColumn: 48,
+              endColumn: 13,
               endLine: 3,
               line: 3,
               messageId: 'someImportsAreOnlyTypes',
             },
             {
-              column: 1,
+              column: 18,
               data: { typeImports: '"Type3"' },
-              endColumn: 49,
+              endColumn: 23,
               endLine: 4,
               line: 4,
               messageId: 'someImportsAreOnlyTypes',
             },
             {
-              column: 1,
+              column: 8,
               data: { typeImports: '"Type4" and "Type5"' },
-              endColumn: 65,
+              endColumn: 22,
               endLine: 5,
               line: 5,
               messageId: 'someImportsAreOnlyTypes',
@@ -983,25 +1044,18 @@ import { Value4 } from 'default_and_named_import';
 type T = Type1 | Type2 | Type3 | Type4 | Type5;
           `,
         },
+        /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
         // type annotations
         {
           code: `
-let foo: import('foo');
 let bar: import('foo').Bar;
           `,
           errors: [
             {
               column: 10,
-              endColumn: 23,
+              endColumn: 27,
               endLine: 2,
               line: 2,
-              messageId: 'noImportTypeAnnotations',
-            },
-            {
-              column: 10,
-              endColumn: 27,
-              endLine: 3,
-              line: 3,
               messageId: 'noImportTypeAnnotations',
             },
           ],
@@ -1131,6 +1185,97 @@ import type * as Type from 'foo';
 
 type T = typeof Type;
 type T = typeof Type.foo;
+          `,
+        },
+        {
+          code: `
+import defer * as foo from './foo';
+
+export type Bar = foo.Bar;
+          `,
+          // `import defer` requires TS 5.9
+          dependencyConstraints: { typescript: '5.9' },
+          errors: [
+            {
+              column: 1,
+              endColumn: 36,
+              endLine: 2,
+              line: 2,
+              messageId: 'typeOverValue',
+            },
+          ],
+          output: `
+import type * as foo from './foo';
+
+export type Bar = foo.Bar;
+          `,
+        },
+        {
+          code: `
+import defer * as foo from './foo';
+
+export type Bar = foo.Bar;
+          `,
+          // `import defer` requires TS 5.9
+          dependencyConstraints: { typescript: '5.9' },
+          errors: [
+            {
+              column: 1,
+              endColumn: 36,
+              endLine: 2,
+              line: 2,
+              messageId: 'typeOverValue',
+            },
+          ],
+          options: [{ fixStyle: 'inline-type-imports' }],
+          output: `
+import type * as foo from './foo';
+
+export type Bar = foo.Bar;
+          `,
+        },
+        {
+          code: `
+import defer * as Type from 'foo';
+
+type T = typeof Type;
+          `,
+          // `import defer` requires TS 5.9
+          dependencyConstraints: { typescript: '5.9' },
+          errors: [
+            {
+              column: 1,
+              endColumn: 35,
+              endLine: 2,
+              line: 2,
+              messageId: 'typeOverValue',
+            },
+          ],
+          output: `
+import type * as Type from 'foo';
+
+type T = typeof Type;
+          `,
+        },
+        {
+          code: `
+import defer from 'foo';
+
+type T = defer;
+          `,
+          errors: [
+            {
+              column: 1,
+              endColumn: 25,
+              endLine: 2,
+              line: 2,
+              messageId: 'typeOverValue',
+            },
+          ],
+          output: `
+import type defer from 'foo';
+
+type T = defer;
           `,
         },
         {
@@ -1349,13 +1494,10 @@ export type { Type }; // is a type-only export
         },
         {
           // type with comments
-          code: noFormat`
+          code: `
 import type /*comment*/ * as AllType from 'foo';
-import type // comment
-DefType from 'foo';
-import type /*comment*/ { Type } from 'foo';
 
-type T = { a: AllType; b: DefType; c: Type };
+type T = { a: AllType };
           `,
           errors: [
             {
@@ -1365,29 +1507,60 @@ type T = { a: AllType; b: DefType; c: Type };
               line: 2,
               messageId: 'avoidImportType',
             },
+          ],
+          options: [{ prefer: 'no-type-imports' }],
+          output: `
+import /*comment*/ * as AllType from 'foo';
+
+type T = { a: AllType };
+          `,
+        },
+        {
+          // type with comments
+          code: `
+import type // comment
+DefType from 'foo';
+
+type T = { b: DefType };
+          `,
+          errors: [
             {
               column: 1,
               endColumn: 20,
-              endLine: 4,
-              line: 3,
-              messageId: 'avoidImportType',
-            },
-            {
-              column: 1,
-              endColumn: 45,
-              endLine: 5,
-              line: 5,
+              endLine: 3,
+              line: 2,
               messageId: 'avoidImportType',
             },
           ],
           options: [{ prefer: 'no-type-imports' }],
           output: `
-import /*comment*/ * as AllType from 'foo';
 import // comment
 DefType from 'foo';
+
+type T = { b: DefType };
+          `,
+        },
+        {
+          // type with comments
+          code: noFormat`
+import type /*comment*/ { Type } from 'foo';
+
+type T = { c: Type };
+          `,
+          errors: [
+            {
+              column: 1,
+              endColumn: 45,
+              endLine: 2,
+              line: 2,
+              messageId: 'avoidImportType',
+            },
+          ],
+          options: [{ prefer: 'no-type-imports' }],
+          output: `
 import /*comment*/ { Type } from 'foo';
 
-type T = { a: AllType; b: DefType; c: Type };
+type T = { c: Type };
           `,
         },
         {
@@ -1398,8 +1571,9 @@ const a: Rest.A = '';
           `,
           errors: [
             {
-              column: 1,
-              endColumn: 41,
+              column: 17,
+              data: { typeImports: '"Rest"' },
+              endColumn: 26,
               endLine: 2,
               line: 2,
               messageId: 'someImportsAreOnlyTypes',
@@ -1419,8 +1593,9 @@ const a: Default = '';
           `,
           errors: [
             {
-              column: 1,
-              endColumn: 41,
+              column: 8,
+              data: { typeImports: '"Default"' },
+              endColumn: 15,
               endLine: 2,
               line: 2,
               messageId: 'someImportsAreOnlyTypes',
@@ -1464,8 +1639,9 @@ const a: Default = '';
           `,
           errors: [
             {
-              column: 1,
-              endColumn: 53,
+              column: 8,
+              data: { typeImports: '"Default"' },
+              endColumn: 15,
               endLine: 2,
               line: 2,
               messageId: 'someImportsAreOnlyTypes',
@@ -1486,8 +1662,9 @@ const a: Default = '';
           `,
           errors: [
             {
-              column: 1,
-              endColumn: 66,
+              column: 8,
+              data: { typeImports: '"Default"' },
+              endColumn: 15,
               endLine: 2,
               line: 2,
               messageId: 'someImportsAreOnlyTypes',
@@ -1522,6 +1699,39 @@ type T = A;
 const b = B;
           `,
         },
+        // Splitting multiple type-only imports reports the entire declaration.
+        {
+          code: noFormat`
+import {
+  A,
+  B,
+  C,
+} from 'foo';
+type T = A | C;
+B();
+          `,
+          errors: [
+            {
+              column: 1,
+              data: { typeImports: '"A" and "C"' },
+              endColumn: 14,
+              endLine: 6,
+              line: 2,
+              messageId: 'someImportsAreOnlyTypes',
+            },
+          ],
+          options: [{ prefer: 'type-imports' }],
+          output: `
+import type {
+  A,
+  C} from 'foo';
+import {
+  B
+} from 'foo';
+type T = A | C;
+B();
+          `,
+        },
         {
           code: `
 import { A, B, type C } from 'foo';
@@ -1530,9 +1740,9 @@ const b = B;
           `,
           errors: [
             {
-              column: 1,
+              column: 10,
               data: { typeImports: '"A"' },
-              endColumn: 36,
+              endColumn: 11,
               endLine: 2,
               line: 2,
               messageId: 'someImportsAreOnlyTypes',
@@ -1581,8 +1791,9 @@ B();
           `,
           errors: [
             {
-              column: 1,
-              endColumn: 28,
+              column: 10,
+              data: { typeImports: '"A"' },
+              endColumn: 11,
               endLine: 2,
               line: 2,
               messageId: 'someImportsAreOnlyTypes',
@@ -1606,8 +1817,9 @@ B();
           `,
           errors: [
             {
-              column: 1,
-              endColumn: 28,
+              column: 10,
+              data: { typeImports: '"A"' },
+              endColumn: 11,
               endLine: 2,
               line: 2,
               messageId: 'someImportsAreOnlyTypes',
@@ -1622,6 +1834,8 @@ type T = A;
 B();
           `,
         },
+        // Verify multiple instances of error
+        /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
         {
           code: `
 import { A } from 'foo';
@@ -1688,6 +1902,7 @@ type T = A;
 type U = B;
           `,
         },
+        /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
         {
           code: `
 import A, { B, C } from 'foo';
@@ -1697,8 +1912,9 @@ A();
           `,
           errors: [
             {
-              column: 1,
-              endColumn: 31,
+              column: 13,
+              data: { typeImports: '"B" and "C"' },
+              endColumn: 17,
               endLine: 2,
               line: 2,
               messageId: 'someImportsAreOnlyTypes',
@@ -1775,8 +1991,9 @@ type T = A;
           `,
           errors: [
             {
-              column: 1,
-              endColumn: 42,
+              column: 24,
+              data: { typeImports: '"A"' },
+              endColumn: 25,
               endLine: 2,
               line: 2,
               messageId: 'someImportsAreOnlyTypes',
@@ -1797,8 +2014,9 @@ type T = A;
           `,
           errors: [
             {
-              column: 1,
-              endColumn: 42,
+              column: 27,
+              data: { typeImports: '"A"' },
+              endColumn: 28,
               endLine: 2,
               line: 2,
               messageId: 'someImportsAreOnlyTypes',
@@ -1824,6 +2042,7 @@ let baz: D;
           errors: [
             {
               column: 1,
+              data: { typeImports: '"A" and "C"' },
               endColumn: 31,
               endLine: 2,
               line: 2,
@@ -1852,8 +2071,9 @@ let baz: D;
           `,
           errors: [
             {
-              column: 1,
-              endColumn: 36,
+              column: 10,
+              data: { typeImports: '"A"' },
+              endColumn: 11,
               endLine: 2,
               line: 2,
               messageId: 'someImportsAreOnlyTypes',
@@ -2154,8 +2374,9 @@ function test(foo: Foo) {}
           `,
           errors: [
             {
-              column: 1,
-              endColumn: 32,
+              column: 10,
+              data: { typeImports: '"Foo"' },
+              endColumn: 13,
               endLine: 3,
               line: 3,
               messageId: 'someImportsAreOnlyTypes',
@@ -2176,8 +2397,9 @@ function test(foo: Foo) {}
           `,
           errors: [
             {
-              column: 1,
-              endColumn: 32,
+              column: 10,
+              data: { typeImports: '"Foo"' },
+              endColumn: 13,
               endLine: 3,
               line: 3,
               messageId: 'someImportsAreOnlyTypes',
@@ -2188,6 +2410,128 @@ import {} from 'foo';
 import type { Foo} from 'foo';
 import { Bar } from 'foo';
 function test(foo: Foo) {}
+          `,
+        },
+        // https://github.com/typescript-eslint/typescript-eslint/issues/8315
+        {
+          code: `
+import { Placeholder } from 'placeholder';
+
+export type Config = {
+  placeholder: Placeholder;
+};
+
+function Placeholder() {
+  return null;
+}
+
+export function Main() {
+  return <Placeholder />;
+}
+          `,
+          errors: [
+            {
+              column: 1,
+              endColumn: 43,
+              endLine: 2,
+              line: 2,
+              messageId: 'typeOverValue',
+            },
+          ],
+          languageOptions: {
+            parserOptions: {
+              ecmaFeatures: {
+                jsx: true,
+              },
+            },
+          },
+          output: `
+import type { Placeholder } from 'placeholder';
+
+export type Config = {
+  placeholder: Placeholder;
+};
+
+function Placeholder() {
+  return null;
+}
+
+export function Main() {
+  return <Placeholder />;
+}
+          `,
+        },
+        {
+          code: `
+import { Foo } from 'foo';
+let foo: Foo;
+const Foo = 1;
+console.log(Foo);
+          `,
+          errors: [
+            {
+              column: 1,
+              endColumn: 27,
+              endLine: 2,
+              line: 2,
+              messageId: 'typeOverValue',
+            },
+          ],
+          output: `
+import type { Foo } from 'foo';
+let foo: Foo;
+const Foo = 1;
+console.log(Foo);
+          `,
+        },
+        {
+          code: `
+import { Foo } from 'foo';
+export type T = Foo;
+declare function Foo(): void;
+export { Foo };
+          `,
+          errors: [
+            {
+              column: 1,
+              endColumn: 27,
+              endLine: 2,
+              line: 2,
+              messageId: 'typeOverValue',
+            },
+          ],
+          output: `
+import type { Foo } from 'foo';
+export type T = Foo;
+declare function Foo(): void;
+export { Foo };
+          `,
+        },
+        {
+          code: `
+import { Foo, Bar } from 'foo';
+type T = Foo;
+function Foo() {}
+Foo();
+Bar();
+          `,
+          errors: [
+            {
+              column: 10,
+              data: { typeImports: '"Foo"' },
+              endColumn: 13,
+              endLine: 2,
+              line: 2,
+              messageId: 'someImportsAreOnlyTypes',
+            },
+          ],
+          output: `
+import type { Foo} from 'foo';
+import { Bar } from 'foo';
+type T = Foo;
+function Foo() {}
+Foo();
+Bar();
           `,
         },
       ],
@@ -2207,6 +2551,9 @@ describe('experimentalDecorators: true + emitDecoratorMetadata: true', () => {
   });
 
   ruleTester.run('consistent-type-imports', rule, {
+    assertionOptions: {
+      requireData: true,
+    },
     valid: [
       `
 import Foo from 'foo';
@@ -2372,5 +2719,92 @@ export type T = Foo;
         `,
       },
     ],
+  });
+});
+
+// https://github.com/typescript-eslint/typescript-eslint/issues/8324
+describe('jsxPragma detected from the program', () => {
+  describe('jsx: react-jsx', () => {
+    const ruleTester = createRuleTesterWithTypes({
+      project: './tsconfig.jsx-react-jsx.json',
+    });
+
+    ruleTester.run('consistent-type-imports', rule, {
+      assertionOptions: {
+        requireData: true,
+      },
+      valid: [],
+      invalid: [
+        {
+          code: `
+import React from 'react';
+
+export type T = React.Component;
+export const el = <div />;
+          `,
+          errors: [
+            {
+              column: 1,
+              endColumn: 27,
+              endLine: 2,
+              line: 2,
+              messageId: 'typeOverValue',
+            },
+          ],
+          filename: 'react.tsx',
+          output: `
+import type React from 'react';
+
+export type T = React.Component;
+export const el = <div />;
+          `,
+        },
+        {
+          code: `
+import React, { useCallback, useEffect } from 'react';
+
+useCallback(() => {}, []);
+declare const useEffectTwo: typeof useEffect;
+          `,
+          errors: [
+            {
+              column: 30,
+              data: { typeImports: '"useEffect"' },
+              endColumn: 39,
+              endLine: 2,
+              line: 2,
+              messageId: 'someImportsAreOnlyTypes',
+            },
+          ],
+          filename: 'react.tsx',
+          output: `
+import type { useEffect } from 'react';
+import React, { useCallback } from 'react';
+
+useCallback(() => {}, []);
+declare const useEffectTwo: typeof useEffect;
+          `,
+        },
+      ],
+    });
+  });
+
+  describe('jsx: preserve', () => {
+    const ruleTester = createRuleTesterWithTypes();
+
+    ruleTester.run('consistent-type-imports', rule, {
+      valid: [
+        {
+          code: `
+import React from 'react';
+
+export type T = React.Component;
+export const el = <div />;
+          `,
+          filename: 'react.tsx',
+        },
+      ],
+      invalid: [],
+    });
   });
 });

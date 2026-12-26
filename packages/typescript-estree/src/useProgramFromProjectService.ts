@@ -3,7 +3,6 @@ import type { ProjectServiceAndMetadata } from '@typescript-eslint/project-servi
 import debug from 'debug';
 import { minimatch } from 'minimatch';
 import path from 'node:path';
-import util from 'node:util';
 import * as ts from 'typescript';
 
 import type {
@@ -15,7 +14,11 @@ import type { MutableParseSettings } from './parseSettings';
 
 import { createProjectProgram } from './create-program/createProjectProgram';
 import { createNoProgram } from './create-program/createSourceFile';
-import { DEFAULT_EXTRA_FILE_EXTENSIONS } from './create-program/shared';
+import {
+  createSymlinkedDirectories,
+  DEFAULT_EXTRA_FILE_EXTENSIONS,
+  getPathToSameFile,
+} from './create-program/shared';
 import { DEFAULT_PROJECT_FILES_ERROR_EXPLANATION } from './create-program/validateDefaultProjectForFilesGlob';
 
 const RELOAD_THROTTLE_MS = 250;
@@ -31,25 +34,46 @@ const updateExtraFileExtensions = (
   extraFileExtensions: string[],
 ): void => {
   const currentServiceFileExtensions = serviceFileExtensions.get(service) ?? [];
-  if (
-    !util.isDeepStrictEqual(currentServiceFileExtensions, extraFileExtensions)
-  ) {
-    log(
-      'Updating extra file extensions: before=%s: after=%s',
-      currentServiceFileExtensions,
-      extraFileExtensions,
-    );
-    service.setHostConfiguration({
-      extraFileExtensions: extraFileExtensions.map(extension => ({
-        extension,
-        isMixedContent: false,
-        scriptKind: ts.ScriptKind.Deferred,
-      })),
-    });
-    serviceFileExtensions.set(service, extraFileExtensions);
-    log('Extra file extensions updated: %o', extraFileExtensions);
+
+  // Only add missing extensions, never remove them. Files with different
+  // `extraFileExtensions` (e.g. `.ts` and `.vue`) would otherwise reload the
+  // project service every time the lint order switches between them.
+  const missingFileExtensions = extraFileExtensions.filter(
+    extension => !currentServiceFileExtensions.includes(extension),
+  );
+
+  if (missingFileExtensions.length === 0) {
+    return;
   }
+
+  const updatedFileExtensions = [
+    ...currentServiceFileExtensions,
+    ...missingFileExtensions,
+  ];
+
+  log(
+    'Updating extra file extensions: before=%s: after=%s',
+    currentServiceFileExtensions,
+    updatedFileExtensions,
+  );
+
+  service.setHostConfiguration({
+    extraFileExtensions: updatedFileExtensions.map(extension => ({
+      extension,
+      isMixedContent: false,
+      scriptKind: ts.ScriptKind.Deferred,
+    })),
+  });
+
+  serviceFileExtensions.set(service, updatedFileExtensions);
+
+  log('Extra file extensions updated: %o', updatedFileExtensions);
 };
+
+interface OpenedClientFile {
+  filePathAbsolute: string;
+  opened: ts.server.OpenConfiguredProjectResult;
+}
 
 function openClientFileFromProjectService(
   defaultProjectMatchedFiles: Set<string>,
@@ -57,7 +81,7 @@ function openClientFileFromProjectService(
   filePathAbsolute: string,
   parseSettings: Readonly<MutableParseSettings>,
   serviceAndSettings: ProjectServiceAndMetadata,
-): ts.server.OpenConfiguredProjectResult {
+): OpenedClientFile {
   const opened = openClientFileAndMaybeReload();
 
   log('Result from attempting to open client file: %o', opened);
@@ -75,6 +99,11 @@ function openClientFileFromProjectService(
       );
     }
   } else {
+    const fromSymlinkedPath = openFromSymlinkedPath();
+    if (fromSymlinkedPath) {
+      return fromSymlinkedPath;
+    }
+
     const wasNotFound = `${parseSettings.filePath} was not found by the project service`;
 
     const fileExtension = path.extname(parseSettings.filePath);
@@ -145,15 +174,47 @@ If you absolutely need more files included, set parserOptions.projectService.max
     }
   }
 
-  return opened;
+  return { filePathAbsolute, opened };
 
-  function openClientFile(): ts.server.OpenConfiguredProjectResult {
+  function openClientFile(
+    fileName = filePathAbsolute,
+  ): ts.server.OpenConfiguredProjectResult {
     return serviceAndSettings.service.openClientFile(
-      filePathAbsolute,
+      fileName,
       parseSettings.codeFullText,
       /* scriptKind */ undefined,
       parseSettings.tsconfigRootDir,
     );
+  }
+
+  /**
+   * A file reachable through a symlink can be in a project only under the
+   * symlinked path, in which case the project service doesn't know it by the
+   * path it's being linted under.
+   * @see https://github.com/typescript-eslint/typescript-eslint/issues/2987
+   */
+  function openFromSymlinkedPath(): OpenedClientFile | undefined {
+    if (isDefaultProjectAllowed) {
+      return undefined;
+    }
+
+    const symlinkedFilePath = getSymlinkedFilePathInProjects(
+      serviceAndSettings.service,
+      filePathAbsolute,
+    );
+    if (symlinkedFilePath == null) {
+      return undefined;
+    }
+
+    log(
+      'Retrying with the path a project knows the file by: %s',
+      symlinkedFilePath,
+    );
+    const reopened = openClientFile(symlinkedFilePath);
+
+    return reopened.configFileName
+      ? { filePathAbsolute: symlinkedFilePath, opened: reopened }
+      : undefined;
   }
 
   function openClientFileAndMaybeReload(): ts.server.OpenConfiguredProjectResult {
@@ -180,6 +241,33 @@ If you absolutely need more files included, set parserOptions.projectService.max
 
     return opened;
   }
+}
+
+/**
+ * Searches the loaded projects for a path that refers to the same file on disk
+ * as `filePathAbsolute`, but that a project knows the file by.
+ */
+function getSymlinkedFilePathInProjects(
+  service: ts.server.ProjectService,
+  filePathAbsolute: string,
+): string | undefined {
+  for (const project of service.configuredProjects.values()) {
+    const symlinkedDirectories = createSymlinkedDirectories(
+      project.getFileNames(
+        /* excludeFilesFromExternalLibraries */ true,
+        /* excludeConfigFiles */ true,
+      ),
+    );
+    const symlinkedFilePath = getPathToSameFile(
+      symlinkedDirectories,
+      filePathAbsolute,
+    );
+    if (symlinkedFilePath != null) {
+      return symlinkedFilePath;
+    }
+  }
+
+  return undefined;
 }
 
 function createNoProgramWithProjectService(
@@ -310,7 +398,7 @@ export function useProgramFromProjectService(
   log('Opened project service file: %o', opened);
 
   return retrieveASTAndProgramFor(
-    filePathAbsolute,
+    opened ? opened.filePathAbsolute : filePathAbsolute,
     parseSettings,
     serviceAndSettings,
   );

@@ -16,6 +16,7 @@ import {
   getParserServices,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 import { getParentFunctionNode } from '../util/getParentFunctionNode';
 
@@ -98,6 +99,7 @@ export default createRule<Options, MessageId>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [
     {
       ignoreArrowShorthand: false,
@@ -109,13 +111,8 @@ export default createRule<Options, MessageId>({
   create(context, [options]) {
     const services = getParserServices(context);
 
-    return {
-      'AwaitExpression, CallExpression, TaggedTemplateExpression'(
-        node:
-          | TSESTree.AwaitExpression
-          | TSESTree.CallExpression
-          | TSESTree.TaggedTemplateExpression,
-      ): void {
+    return defineRuleListener({
+      'AwaitExpression, CallExpression, TaggedTemplateExpression'(node): void {
         const invalidAncestor = findInvalidAncestor(node);
         if (invalidAncestor == null) {
           // void expression is in valid position
@@ -270,7 +267,7 @@ export default createRule<Options, MessageId>({
           messageId: 'invalidVoidExpr',
         });
       },
-    };
+    });
 
     type ReturnStatementWithArgument = MakeRequired<
       TSESTree.ReturnStatement,
@@ -407,7 +404,45 @@ export default createRule<Options, MessageId>({
           : node.body;
 
       const type = getConstrainedTypeAtLocation(services, targetNode);
-      return tsutils.isTypeFlagSet(type, ts.TypeFlags.VoidLike);
+      if (!tsutils.isTypeFlagSet(type, ts.TypeFlags.VoidLike)) {
+        return false;
+      }
+
+      const functionNode = nullThrows(
+        node.type === AST_NODE_TYPES.ArrowFunctionExpression
+          ? node
+          : getParentFunctionNode(node),
+        'Expected a return statement to be inside a function.',
+      );
+      return functionDeclarationAllowsEmptyReturn(functionNode);
+    }
+
+    function functionDeclarationAllowsEmptyReturn(
+      functionNode:
+        | TSESTree.ArrowFunctionExpression
+        | TSESTree.FunctionDeclaration
+        | TSESTree.FunctionExpression,
+    ): boolean {
+      if (!functionNode.returnType) {
+        return true;
+      }
+
+      const declaredReturnType = services.getTypeFromTypeNode(
+        functionNode.returnType.typeAnnotation,
+      );
+
+      const checker = services.program.getTypeChecker();
+      const resolvedReturnType = functionNode.async
+        ? (checker.getAwaitedType(declaredReturnType) ?? declaredReturnType)
+        : declaredReturnType;
+
+      return tsutils
+        .unionConstituents(resolvedReturnType)
+        .some(
+          part =>
+            tsutils.isTypeFlagSet(part, ts.TypeFlags.Any) ||
+            tsutils.isTypeFlagSet(part, ts.TypeFlags.VoidLike),
+        );
     }
 
     function isFunctionReturnTypeIncludesVoid(functionType: ts.Type): boolean {

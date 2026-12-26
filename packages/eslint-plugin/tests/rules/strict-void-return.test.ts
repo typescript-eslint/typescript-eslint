@@ -6,6 +6,9 @@ import { createRuleTesterWithTypes } from '../RuleTester';
 const ruleTester = createRuleTesterWithTypes();
 
 ruleTester.run('strict-void-return', rule, {
+  assertionOptions: {
+    requireData: true,
+  },
   valid: [
     {
       code: `
@@ -581,15 +584,6 @@ foo = {
     },
     {
       code: `
-declare let foo: { cb: () => void };
-foo = {
-  // don't check this thing
-  cb = () => 1,
-};
-      `,
-    },
-    {
-      code: `
 declare let foo: { cb: (n: number) => void };
 let method = 'cb';
 foo = {
@@ -970,6 +964,8 @@ foo(() => null);
       errors: [
         {
           column: 11,
+          endColumn: 15,
+          endLine: 3,
           line: 3,
           messageId: 'nonVoidReturn',
         },
@@ -983,6 +979,8 @@ foo(() => null);
       errors: [
         {
           column: 22,
+          endColumn: 26,
+          endLine: 3,
           line: 3,
           messageId: 'nonVoidReturn',
         },
@@ -1080,6 +1078,8 @@ foo(
       errors: [
         {
           column: 13,
+          endColumn: 19,
+          endLine: 5,
           line: 5,
           messageId: 'nonVoidReturn',
         },
@@ -1093,6 +1093,8 @@ foo(0, () => 0);
       errors: [
         {
           column: 14,
+          endColumn: 15,
+          endLine: 3,
           line: 3,
           messageId: 'nonVoidReturn',
         },
@@ -1106,6 +1108,8 @@ foo(() => () => {});
       errors: [
         {
           column: 11,
+          endColumn: 19,
+          endLine: 3,
           line: 3,
           messageId: 'nonVoidReturn',
         },
@@ -1142,6 +1146,8 @@ obj?.foo(() => void JSON.parse('{}'));
       errors: [
         {
           column: 35,
+          endColumn: 36,
+          endLine: 2,
           line: 2,
           messageId: 'nonVoidReturn',
         },
@@ -1156,6 +1162,8 @@ foo(cb);
       errors: [
         {
           column: 5,
+          endColumn: 7,
+          endLine: 4,
           line: 4,
           messageId: 'nonVoidFunc',
         },
@@ -1171,6 +1179,8 @@ foo<() => void>(async () => ({}));
       errors: [
         {
           column: 26,
+          endColumn: 28,
+          endLine: 5,
           line: 5,
           messageId: 'asyncFunc',
         },
@@ -1301,6 +1311,8 @@ f(undefined, () => 'test');
       errors: [
         {
           column: 20,
+          endColumn: 26,
+          endLine: 4,
           line: 4,
           messageId: 'nonVoidReturn',
         },
@@ -1315,6 +1327,8 @@ async function cb() {}
       errors: [
         {
           column: 5,
+          endColumn: 7,
+          endLine: 3,
           line: 3,
           messageId: 'nonVoidFunc',
         },
@@ -1331,6 +1345,8 @@ foo(() => {
       errors: [
         {
           column: 3,
+          endColumn: 9,
+          endLine: 5,
           line: 5,
           messageId: 'nonVoidReturn',
         },
@@ -1346,6 +1362,8 @@ function bar<Cb extends () => number>(cb: Cb) {
       errors: [
         {
           column: 7,
+          endColumn: 9,
+          endLine: 4,
           line: 4,
           messageId: 'nonVoidFunc',
         },
@@ -1360,6 +1378,8 @@ foo!(cb);
       errors: [
         {
           column: 6,
+          endColumn: 8,
+          endLine: 4,
           line: 4,
           messageId: 'nonVoidFunc',
         },
@@ -1451,7 +1471,7 @@ foo(() => {
   label: while (maybe) {
     for (const i of [1, 2, 3]) {
       if (maybe) return null;
-      else return null;
+      else return void 0;
     }
   }
   return void 0;
@@ -1460,11 +1480,31 @@ foo(() => {
       errors: [
         {
           column: 18,
+          endColumn: 24,
+          endLine: 6,
           line: 6,
           messageId: 'nonVoidReturn',
         },
+      ],
+    },
+    {
+      code: `
+declare function foo(cb: () => void): void;
+foo(() => {
+  label: while (maybe) {
+    for (const i of [1, 2, 3]) {
+      if (maybe) return void 0;
+      else return null;
+    }
+  }
+  return void 0;
+});
+      `,
+      errors: [
         {
           column: 12,
+          endColumn: 18,
+          endLine: 7,
           line: 7,
           messageId: 'nonVoidReturn',
         },
@@ -1488,6 +1528,8 @@ foo(() => {
       errors: [
         {
           column: 7,
+          endColumn: 13,
+          endLine: 8,
           line: 8,
           messageId: 'nonVoidReturn',
         },
@@ -1540,6 +1582,8 @@ new Foo(() => false);
       errors: [
         {
           column: 15,
+          endColumn: 20,
+          endLine: 6,
           line: 6,
           messageId: 'nonVoidReturn',
         },
@@ -1556,6 +1600,8 @@ Foo(() => false);
       errors: [
         {
           column: 11,
+          endColumn: 16,
+          endLine: 6,
           line: 6,
           messageId: 'nonVoidReturn',
         },
@@ -1576,6 +1622,8 @@ function cb() {
       errors: [
         {
           column: 5,
+          endColumn: 7,
+          endLine: 7,
           line: 7,
           messageId: 'nonVoidFunc',
         },
@@ -1594,6 +1642,8 @@ function cb() {
       errors: [
         {
           column: 5,
+          endColumn: 7,
+          endLine: 5,
           line: 5,
           messageId: 'nonVoidFunc',
         },
@@ -1608,6 +1658,8 @@ foo(cb);
       errors: [
         {
           column: 5,
+          endColumn: 7,
+          endLine: 4,
           line: 4,
           messageId: 'nonVoidFunc',
         },
@@ -1619,35 +1671,60 @@ declare function foo(...cbs: Array<() => void>): void;
 foo(
   () => {},
   () => false,
-  () => 0,
-  () => '',
 );
       `,
       errors: [
         {
           column: 9,
+          endColumn: 14,
+          endLine: 5,
           line: 5,
-          messageId: 'nonVoidReturn',
-        },
-        {
-          column: 9,
-          line: 6,
-          messageId: 'nonVoidReturn',
-        },
-        {
-          column: 9,
-          line: 7,
           messageId: 'nonVoidReturn',
         },
       ],
     },
     {
       code: `
-declare function foo(...cbs: [() => void, () => void, (() => void)?]): void;
+declare function foo(...cbs: Array<() => void>): void;
+foo(
+  () => {},
+  () => 0,
+);
+      `,
+      errors: [
+        {
+          column: 9,
+          endColumn: 10,
+          endLine: 5,
+          line: 5,
+          messageId: 'nonVoidReturn',
+        },
+      ],
+    },
+    {
+      code: `
+declare function foo(...cbs: Array<() => void>): void;
+foo(
+  () => {},
+  () => '',
+);
+      `,
+      errors: [
+        {
+          column: 9,
+          endColumn: 11,
+          endLine: 5,
+          line: 5,
+          messageId: 'nonVoidReturn',
+        },
+      ],
+    },
+    {
+      code: `
+declare function foo(...cbs: [() => void, (() => void)?]): void;
 foo(
   () => {},
   () => Math.random(),
-  () => (1).toString(),
 );
       `,
       errors: [
@@ -1661,30 +1738,39 @@ foo(
             {
               messageId: 'suggestAddVoidOp',
               output: `
-declare function foo(...cbs: [() => void, () => void, (() => void)?]): void;
+declare function foo(...cbs: [() => void, (() => void)?]): void;
 foo(
   () => {},
   () => void Math.random(),
-  () => (1).toString(),
 );
       `,
             },
           ],
         },
+      ],
+    },
+    {
+      code: `
+declare function foo(...cbs: [() => void, (() => void)?]): void;
+foo(
+  () => {},
+  () => (1).toString(),
+);
+      `,
+      errors: [
         {
           column: 9,
           endColumn: 23,
-          endLine: 6,
-          line: 6,
+          endLine: 5,
+          line: 5,
           messageId: 'nonVoidReturn',
           suggestions: [
             {
               messageId: 'suggestAddVoidOp',
               output: `
-declare function foo(...cbs: [() => void, () => void, (() => void)?]): void;
+declare function foo(...cbs: [() => void, (() => void)?]): void;
 foo(
   () => {},
-  () => Math.random(),
   () => void (1).toString(),
 );
       `,
@@ -1715,17 +1801,46 @@ interface Win {
 }
 declare const win: Win;
 win.addEventListener('DOMContentLoaded', ev => ev);
-win.addEventListener('custom', ev => ev);
       `,
       errors: [
         {
           column: 48,
+          endColumn: 50,
+          endLine: 21,
           line: 21,
           messageId: 'nonVoidReturn',
         },
+      ],
+    },
+    {
+      code: `
+interface Ev {}
+interface EvMap {
+  DOMContentLoaded: Ev;
+}
+type EvListOrEvListObj = EvList | EvListObj;
+interface EvList {
+  (evt: Event): void;
+}
+interface EvListObj {
+  handleEvent(object: Ev): void;
+}
+interface Win {
+  addEventListener<K extends keyof EvMap>(
+    type: K,
+    listener: (ev: EvMap[K]) => any,
+  ): void;
+  addEventListener(type: string, listener: EvListOrEvListObj): void;
+}
+declare const win: Win;
+win.addEventListener('custom', ev => ev);
+      `,
+      errors: [
         {
           column: 38,
-          line: 22,
+          endColumn: 40,
+          endLine: 21,
+          line: 21,
           messageId: 'nonVoidReturn',
         },
       ],
@@ -1813,6 +1928,8 @@ const foo: () => void = () => false;
       errors: [
         {
           column: 31,
+          endColumn: 36,
+          endLine: 2,
           line: 2,
           messageId: 'nonVoidReturn',
         },
@@ -1824,14 +1941,30 @@ const { name }: () => void = function foo() {
   return false;
 };
       `,
-      errors: [{ column: 3, line: 3, messageId: 'nonVoidReturn' }],
+      errors: [
+        {
+          column: 3,
+          endColumn: 9,
+          endLine: 3,
+          line: 3,
+          messageId: 'nonVoidReturn',
+        },
+      ],
     },
     {
       code: `
 declare const foo: Record<string, () => void>;
 foo['a' + 'b'] = () => true;
       `,
-      errors: [{ column: 24, line: 3, messageId: 'nonVoidReturn' }],
+      errors: [
+        {
+          column: 24,
+          endColumn: 28,
+          endLine: 3,
+          line: 3,
+          messageId: 'nonVoidReturn',
+        },
+      ],
     },
     {
       code: `
@@ -1860,6 +1993,8 @@ const foo: () => void =  () => void Promise.resolve(true);
       errors: [
         {
           column: 45,
+          endColumn: 47,
+          endLine: 1,
           line: 1,
           messageId: 'nonVoidReturn',
         },
@@ -1874,6 +2009,8 @@ const cb: () => void = (): Array<number> => {
       errors: [
         {
           column: 28,
+          endColumn: 41,
+          endLine: 2,
           line: 2,
           messageId: 'nonVoidFunc',
         },
@@ -1884,6 +2021,8 @@ const cb: () => void = (): Array<number> => {
       errors: [
         {
           column: 24,
+          endColumn: 36,
+          endLine: 1,
           line: 1,
           messageId: 'nonVoidFunc',
         },
@@ -2059,6 +2198,8 @@ const foo: () => void =  () => void (async () => {
       errors: [
         {
           column: 29,
+          endColumn: 35,
+          endLine: 1,
           line: 1,
           messageId: 'nonVoidFunc',
         },
@@ -2072,6 +2213,8 @@ const foo: () => void = cb;
       errors: [
         {
           column: 25,
+          endColumn: 27,
+          endLine: 3,
           line: 3,
           messageId: 'nonVoidFunc',
         },
@@ -2083,6 +2226,26 @@ const foo: () => void = function () {
   if (maybe) {
     return null;
   } else {
+    return;
+  }
+};
+      `,
+      errors: [
+        {
+          column: 5,
+          endColumn: 11,
+          endLine: 4,
+          line: 4,
+          messageId: 'nonVoidReturn',
+        },
+      ],
+    },
+    {
+      code: `
+const foo: () => void = function () {
+  if (maybe) {
+    return;
+  } else {
     return null;
   }
 };
@@ -2090,11 +2253,8 @@ const foo: () => void = function () {
       errors: [
         {
           column: 5,
-          line: 4,
-          messageId: 'nonVoidReturn',
-        },
-        {
-          column: 5,
+          endColumn: 11,
+          endLine: 6,
           line: 6,
           messageId: 'nonVoidReturn',
         },
@@ -2112,6 +2272,8 @@ const foo: () => void = function () {
       errors: [
         {
           column: 5,
+          endColumn: 11,
+          endLine: 5,
           line: 5,
           messageId: 'nonVoidReturn',
         },
@@ -2125,6 +2287,28 @@ const foo: { (arg: number): void; (arg: string): void } = arg => {
     case 'number':
       return 0;
     case 'string':
+      return;
+  }
+};
+      `,
+      errors: [
+        {
+          column: 7,
+          endColumn: 13,
+          endLine: 6,
+          line: 6,
+          messageId: 'nonVoidReturn',
+        },
+      ],
+    },
+    {
+      code: `
+const foo: { (arg: number): void; (arg: string): void } = arg => {
+  console.log('foo');
+  switch (typeof arg) {
+    case 'number':
+      return;
+    case 'string':
       return '';
   }
 };
@@ -2132,11 +2316,8 @@ const foo: { (arg: number): void; (arg: string): void } = arg => {
       errors: [
         {
           column: 7,
-          line: 6,
-          messageId: 'nonVoidReturn',
-        },
-        {
-          column: 7,
+          endColumn: 13,
+          endLine: 8,
           line: 8,
           messageId: 'nonVoidReturn',
         },
@@ -2179,6 +2360,8 @@ function cb() {
       errors: [
         {
           column: 18,
+          endColumn: 20,
+          endLine: 3,
           line: 3,
           messageId: 'nonVoidFunc',
         },
@@ -2197,6 +2380,8 @@ function cb() {
       errors: [
         {
           column: 18,
+          endColumn: 20,
+          endLine: 5,
           line: 5,
           messageId: 'nonVoidFunc',
         },
@@ -2211,6 +2396,8 @@ foo = cb;
       errors: [
         {
           column: 7,
+          endColumn: 9,
+          endLine: 4,
           line: 4,
           messageId: 'nonVoidFunc',
         },
@@ -2227,6 +2414,8 @@ foo.cb = () => {
       errors: [
         {
           column: 3,
+          endColumn: 9,
+          endLine: 4,
           line: 4,
           messageId: 'nonVoidReturn',
         },
@@ -2241,6 +2430,8 @@ foo ??= cb;
       errors: [
         {
           column: 9,
+          endColumn: 11,
+          endLine: 4,
           line: 4,
           messageId: 'nonVoidFunc',
         },
@@ -2255,6 +2446,8 @@ foo ||= cb;
       errors: [
         {
           column: 9,
+          endColumn: 11,
+          endLine: 4,
           line: 4,
           messageId: 'nonVoidFunc',
         },
@@ -2269,6 +2462,8 @@ foo &&= cb;
       errors: [
         {
           column: 9,
+          endColumn: 11,
+          endLine: 4,
           line: 4,
           messageId: 'nonVoidFunc',
         },
@@ -2282,7 +2477,55 @@ return <Foo cb={() => 1} />;
       errors: [
         {
           column: 23,
+          endColumn: 24,
+          endLine: 3,
           line: 3,
+          messageId: 'nonVoidReturn',
+        },
+      ],
+      filename: 'react.tsx',
+    },
+    {
+      code: `
+declare function Foo(props: { cb: () => void }): unknown;
+return (
+  <Foo
+    cb={() => {
+      if (maybe) return Math.random();
+      else return;
+    }}
+  />
+);
+      `,
+      errors: [
+        {
+          column: 18,
+          endColumn: 24,
+          endLine: 6,
+          line: 6,
+          messageId: 'nonVoidReturn',
+        },
+      ],
+      filename: 'react.tsx',
+    },
+    {
+      code: `
+declare function Foo(props: { cb: () => void }): unknown;
+return (
+  <Foo
+    cb={() => {
+      if (maybe) return;
+      else return Math.random();
+    }}
+  />
+);
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 18,
+          endLine: 7,
+          line: 7,
           messageId: 'nonVoidReturn',
         },
       ],
@@ -2295,8 +2538,8 @@ declare function getNull(): null;
 return (
   <Foo
     cb={() => {
-      if (maybe) return Math.random();
-      else return getNull();
+      if (maybe) return getNull();
+      else return;
     }}
   />
 );
@@ -2304,11 +2547,32 @@ return (
       errors: [
         {
           column: 18,
+          endColumn: 24,
+          endLine: 7,
           line: 7,
           messageId: 'nonVoidReturn',
         },
+      ],
+      filename: 'react.tsx',
+    },
+    {
+      code: `
+declare function Foo(props: { cb: () => void }): unknown;
+declare function getNull(): null;
+return (
+  <Foo
+    cb={() => {
+      if (maybe) return;
+      else return getNull();
+    }}
+  />
+);
+      `,
+      errors: [
         {
           column: 12,
+          endColumn: 18,
+          endLine: 8,
           line: 8,
           messageId: 'nonVoidReturn',
         },
@@ -2404,6 +2668,8 @@ return <Foo n={2137} cb={function* () {}} />;
       errors: [
         {
           column: 26,
+          endColumn: 36,
+          endLine: 4,
           line: 4,
           messageId: 'nonVoidFunc',
         },
@@ -2426,6 +2692,8 @@ return (
       errors: [
         {
           column: 9,
+          endColumn: 25,
+          endLine: 6,
           line: 6,
           messageId: 'nonVoidFunc',
         },
@@ -2443,6 +2711,8 @@ return <Foo cb={x => x} />;
       errors: [
         {
           column: 22,
+          endColumn: 23,
+          endLine: 6,
           line: 6,
           messageId: 'nonVoidReturn',
         },
@@ -2463,6 +2733,8 @@ function App() {
       errors: [
         {
           column: 32,
+          endColumn: 33,
+          endLine: 8,
           line: 8,
           messageId: 'nonVoidReturn',
         },
@@ -2477,6 +2749,8 @@ foo({ arg: 1, cb: () => 1 });
       errors: [
         {
           column: 25,
+          endColumn: 26,
+          endLine: 3,
           line: 3,
           messageId: 'nonVoidReturn',
         },
@@ -2495,6 +2769,8 @@ foo = {
       errors: [
         {
           column: 5,
+          endColumn: 11,
+          endLine: 6,
           line: 6,
           messageId: 'nonVoidReturn',
         },
@@ -2512,6 +2788,8 @@ foo = {
       errors: [
         {
           column: 5,
+          endColumn: 11,
+          endLine: 5,
           line: 5,
           messageId: 'nonVoidReturn',
         },
@@ -2529,6 +2807,8 @@ foo = {
       errors: [
         {
           column: 5,
+          endColumn: 11,
+          endLine: 5,
           line: 5,
           messageId: 'nonVoidReturn',
         },
@@ -2544,6 +2824,8 @@ foo = {
       errors: [
         {
           column: 40,
+          endColumn: 41,
+          endLine: 4,
           line: 4,
           messageId: 'nonVoidReturn',
         },
@@ -2585,6 +2867,8 @@ foo = {
         },
       ],
     },
+    // Multiple errors
+    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
     {
       code: `
 declare function cb(): number;
@@ -2597,16 +2881,21 @@ const foo: Record<string, () => void> = {
       errors: [
         {
           column: 8,
+          endColumn: 10,
+          endLine: 4,
           line: 4,
           messageId: 'nonVoidFunc',
         },
         {
           column: 8,
+          endColumn: 10,
+          endLine: 5,
           line: 5,
           messageId: 'nonVoidFunc',
         },
       ],
     },
+    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
     {
       code: `
 declare function cb(): number;
@@ -2643,7 +2932,15 @@ const foo: Array<(() => void) | false> = [false, cb, () => void cb()];
 declare function cb(): number;
 const foo: [string, () => void, (() => void)?] = ['asd', cb];
       `,
-      errors: [{ column: 58, line: 3, messageId: 'nonVoidFunc' }],
+      errors: [
+        {
+          column: 58,
+          endColumn: 60,
+          endLine: 3,
+          line: 3,
+          messageId: 'nonVoidFunc',
+        },
+      ],
     },
     {
       code: `
@@ -2651,9 +2948,6 @@ const foo: { cbs: Array<() => void> | null } = {
   cbs: [
     function* () {
       yield 1;
-    },
-    async () => {
-      await 1;
     },
     null,
   ],
@@ -2667,11 +2961,25 @@ const foo: { cbs: Array<() => void> | null } = {
           line: 4,
           messageId: 'nonVoidFunc',
         },
+      ],
+    },
+    {
+      code: `
+const foo: { cbs: Array<() => void> | null } = {
+  cbs: [
+    async () => {
+      await 1;
+    },
+    null,
+  ],
+};
+      `,
+      errors: [
         {
           column: 14,
           endColumn: 16,
-          endLine: 7,
-          line: 7,
+          endLine: 4,
+          line: 4,
           messageId: 'asyncFunc',
           suggestions: [
             {
@@ -2679,9 +2987,6 @@ const foo: { cbs: Array<() => void> | null } = {
               output: `
 const foo: { cbs: Array<() => void> | null } = {
   cbs: [
-    function* () {
-      yield 1;
-    },
      () => void (async () => {
       await 1;
     })(),
@@ -2703,6 +3008,8 @@ const foo: { cb: () => void } = class {
       errors: [
         {
           column: 22,
+          endColumn: 24,
+          endLine: 3,
           line: 3,
           messageId: 'nonVoidReturn',
         },
@@ -2717,6 +3024,8 @@ class Foo {
       errors: [
         {
           column: 27,
+          endColumn: 29,
+          endLine: 3,
           line: 3,
           messageId: 'nonVoidReturn',
         },
@@ -2731,6 +3040,8 @@ class Foo {
       errors: [
         {
           column: 28,
+          endColumn: 39,
+          endLine: 3,
           line: 3,
           messageId: 'nonVoidFunc',
         },
@@ -2748,6 +3059,8 @@ class Bar extends Foo {
       errors: [
         {
           column: 8,
+          endColumn: 19,
+          endLine: 6,
           line: 6,
           messageId: 'nonVoidFunc',
         },
@@ -2766,6 +3079,8 @@ class Bar extends foo() {
       errors: [
         {
           column: 8,
+          endColumn: 19,
+          endLine: 7,
           line: 7,
           messageId: 'nonVoidFunc',
         },
@@ -2788,6 +3103,8 @@ class Bar extends Foo {
       errors: [
         {
           column: 5,
+          endColumn: 11,
+          endLine: 10,
           line: 10,
           messageId: 'nonVoidReturn',
         },
@@ -2807,6 +3124,8 @@ class Foo extends Bar {
       errors: [
         {
           column: 5,
+          endColumn: 11,
+          endLine: 7,
           line: 7,
           messageId: 'nonVoidReturn',
         },
@@ -2826,6 +3145,8 @@ void class extends Foo {
       errors: [
         {
           column: 5,
+          endColumn: 11,
+          endLine: 7,
           line: 7,
           messageId: 'nonVoidReturn',
         },
@@ -2842,7 +3163,7 @@ class Bar extends Foo {
 class Baz extends Bar {
   cb1 = () => Math.random();
   cb2() {
-    return Math.random();
+    return void Math.random();
   }
 }
       `,
@@ -2866,13 +3187,31 @@ class Bar extends Foo {
 class Baz extends Bar {
   cb1 = () => void Math.random();
   cb2() {
-    return Math.random();
+    return void Math.random();
   }
 }
       `,
             },
           ],
         },
+      ],
+    },
+    {
+      code: `
+class Foo {
+  cb1 = () => {};
+}
+class Bar extends Foo {
+  cb2() {}
+}
+class Baz extends Bar {
+  cb1 = () => void Math.random();
+  cb2() {
+    return Math.random();
+  }
+}
+      `,
+      errors: [
         {
           column: 5,
           endColumn: 11,
@@ -2898,6 +3237,8 @@ class Baz extends Bar implements Foo {
       errors: [
         {
           column: 20,
+          endColumn: 21,
+          endLine: 10,
           line: 10,
           messageId: 'nonVoidFunc',
         },
@@ -2916,6 +3257,34 @@ class Bar extends Foo {
     if (maybe) {
       return Promise.resolve('siema');
     } else {
+      return void Promise.resolve('nara');
+    }
+  }
+}
+      `,
+      errors: [
+        {
+          column: 7,
+          endColumn: 13,
+          endLine: 11,
+          line: 11,
+          messageId: 'nonVoidReturn',
+        },
+      ],
+    },
+    {
+      code: `
+class Foo {
+  fn() {
+    return 'a';
+  }
+  cb() {}
+}
+class Bar extends Foo {
+  cb() {
+    if (maybe) {
+      return void Promise.resolve('siema');
+    } else {
       return Promise.resolve('nara');
     }
   }
@@ -2924,11 +3293,8 @@ class Bar extends Foo {
       errors: [
         {
           column: 7,
-          line: 11,
-          messageId: 'nonVoidReturn',
-        },
-        {
-          column: 7,
+          endColumn: 13,
+          endLine: 13,
           line: 13,
           messageId: 'nonVoidReturn',
         },
@@ -2981,6 +3347,8 @@ class Bar extends Foo {
       errors: [
         {
           column: 3,
+          endColumn: 6,
+          endLine: 9,
           line: 9,
           messageId: 'nonVoidFunc',
         },
@@ -2998,6 +3366,8 @@ class Bar implements Foo {
       errors: [
         {
           column: 8,
+          endColumn: 19,
+          endLine: 6,
           line: 6,
           messageId: 'nonVoidFunc',
         },
@@ -3014,6 +3384,8 @@ class Bar implements O {
       errors: [
         {
           column: 8,
+          endColumn: 19,
+          endLine: 5,
           line: 5,
           messageId: 'nonVoidFunc',
         },
@@ -3031,6 +3403,8 @@ class Bar implements O {
       errors: [
         {
           column: 11,
+          endColumn: 19,
+          endLine: 6,
           line: 6,
           messageId: 'nonVoidFunc',
         },
@@ -3170,6 +3544,8 @@ class Bar implements Foo {
       errors: [
         {
           column: 7,
+          endColumn: 13,
+          endLine: 8,
           line: 8,
           messageId: 'nonVoidReturn',
         },
@@ -3187,7 +3563,7 @@ class Bar implements Foo1, Foo2 {
   async cb1() {
     console.log('a');
   }
-  async *cb2() {
+  cb2() {
     console.log('b');
   }
 }
@@ -3213,7 +3589,7 @@ class Bar implements Foo1, Foo2 {
    cb1() { (async () => {
     console.log('a');
   })(); }
-  async *cb2() {
+  cb2() {
     console.log('b');
   }
 }
@@ -3221,6 +3597,26 @@ class Bar implements Foo1, Foo2 {
             },
           ],
         },
+      ],
+    },
+    {
+      code: `
+interface Foo1 {
+  cb1(): void;
+}
+interface Foo2 {
+  cb2: () => void;
+}
+class Bar implements Foo1, Foo2 {
+  cb1() {
+    console.log('a');
+  }
+  async *cb2() {
+    console.log('b');
+  }
+}
+      `,
+      errors: [
         {
           column: 3,
           endColumn: 13,
@@ -3243,9 +3639,9 @@ class Baz {
 }
 class Bar extends Baz implements Foo1, Foo2 {
   async cb1() {}
-  async *cb2() {}
+  cb2() {}
   cb3() {
-    return Math.random();
+    return void Math.random();
   }
 }
       `,
@@ -3271,15 +3667,37 @@ class Baz {
 }
 class Bar extends Baz implements Foo1, Foo2 {
    cb1() { (async () => {})(); }
-  async *cb2() {}
+  cb2() {}
   cb3() {
-    return Math.random();
+    return void Math.random();
   }
 }
       `,
             },
           ],
         },
+      ],
+    },
+    {
+      code: `
+interface Foo1 {
+  cb1(): void;
+}
+interface Foo2 {
+  cb2: () => void;
+}
+class Baz {
+  cb3() {}
+}
+class Bar extends Baz implements Foo1, Foo2 {
+  cb1() {}
+  async *cb2() {}
+  cb3() {
+    return void Math.random();
+  }
+}
+      `,
+      errors: [
         {
           column: 3,
           endColumn: 13,
@@ -3287,6 +3705,28 @@ class Bar extends Baz implements Foo1, Foo2 {
           line: 13,
           messageId: 'nonVoidFunc',
         },
+      ],
+    },
+    {
+      code: `
+interface Foo1 {
+  cb1(): void;
+}
+interface Foo2 {
+  cb2: () => void;
+}
+class Baz {
+  cb3() {}
+}
+class Bar extends Baz implements Foo1, Foo2 {
+  cb1() {}
+  cb2() {}
+  cb3() {
+    return Math.random();
+  }
+}
+      `,
+      errors: [
         {
           column: 5,
           endColumn: 11,
@@ -3309,6 +3749,8 @@ class A extends class {
       errors: [
         {
           column: 5,
+          endColumn: 11,
+          endLine: 6,
           line: 6,
           messageId: 'nonVoidReturn',
         },
@@ -3327,6 +3769,8 @@ class A extends class B {
       errors: [
         {
           column: 5,
+          endColumn: 11,
+          endLine: 6,
           line: 6,
           messageId: 'nonVoidReturn',
         },
@@ -3344,7 +3788,7 @@ class Bar implements Foo2 {
   async cb1() {
     console.log('a');
   }
-  async *cb2() {
+  cb2() {
     console.log('b');
   }
 }
@@ -3370,7 +3814,7 @@ class Bar implements Foo2 {
    cb1() { (async () => {
     console.log('a');
   })(); }
-  async *cb2() {
+  cb2() {
     console.log('b');
   }
 }
@@ -3378,6 +3822,26 @@ class Bar implements Foo2 {
             },
           ],
         },
+      ],
+    },
+    {
+      code: `
+interface Foo1 {
+  cb1(): void;
+}
+interface Foo2 extends Foo1 {
+  cb2: () => void;
+}
+class Bar implements Foo2 {
+  cb1() {
+    console.log('a');
+  }
+  async *cb2() {
+    console.log('b');
+  }
+}
+      `,
+      errors: [
         {
           column: 3,
           endColumn: 13,
@@ -3392,7 +3856,15 @@ class Bar implements Foo2 {
 declare let foo: () => () => void;
 foo = () => () => 1 + 1;
       `,
-      errors: [{ column: 19, line: 3, messageId: 'nonVoidReturn' }],
+      errors: [
+        {
+          column: 19,
+          endColumn: 24,
+          endLine: 3,
+          line: 3,
+          messageId: 'nonVoidReturn',
+        },
+      ],
     },
     {
       code: `
@@ -3424,7 +3896,15 @@ declare let foo: () => () => void;
 declare const cb: () => null | false;
 foo = () => cb;
       `,
-      errors: [{ column: 13, line: 4, messageId: 'nonVoidFunc' }],
+      errors: [
+        {
+          column: 13,
+          endColumn: 15,
+          endLine: 4,
+          line: 4,
+          messageId: 'nonVoidFunc',
+        },
+      ],
     },
     {
       code: `
@@ -3436,7 +3916,15 @@ foo = {
 };
 function cb() {}
       `,
-      errors: [{ column: 18, line: 5, messageId: 'nonVoidReturn' }],
+      errors: [
+        {
+          column: 18,
+          endColumn: 20,
+          endLine: 5,
+          line: 5,
+          messageId: 'nonVoidReturn',
+        },
+      ],
     },
     {
       code: `
@@ -3447,7 +3935,15 @@ foo.f = function () {
   };
 };
       `,
-      errors: [{ column: 5, line: 5, messageId: 'nonVoidReturn' }],
+      errors: [
+        {
+          column: 5,
+          endColumn: 11,
+          endLine: 5,
+          line: 5,
+          messageId: 'nonVoidReturn',
+        },
+      ],
     },
     {
       code: `
@@ -3456,7 +3952,15 @@ foo = () => () => {
   return 'asd' + 'zxc';
 };
       `,
-      errors: [{ column: 3, line: 4, messageId: 'nonVoidReturn' }],
+      errors: [
+        {
+          column: 3,
+          endColumn: 9,
+          endLine: 4,
+          line: 4,
+          messageId: 'nonVoidReturn',
+        },
+      ],
     },
     {
       code: `
@@ -3477,28 +3981,127 @@ foo(function () {
     },
     {
       code: noFormat`
-        declare function foo(cb: () => () => void): void;
-        foo(() => () => {
-          if (n == 1) {
-            console.log('asd')
-            return [1].map(x => x)
-          }
-          if (n == 2) {
-            console.log('asd')
-            return -Math.random()
-          }
-          if (n == 3) {
-            console.log('asd')
-            return \`x\`.toUpperCase()
-          }
-          return <i>{Math.random()}</i>
-        });
+declare function foo(cb: () => () => void): void;
+foo(() => () => {
+  if (n == 1) {
+    console.log('asd')
+    return [1].map(x => x)
+  }
+  if (n == 2) {
+    console.log('asd')
+    return void -Math.random()
+  }
+  if (n == 3) {
+    console.log('asd')
+    return void \`x\`.toUpperCase()
+  }
+  return void <i>{Math.random()}</i>
+});
+      `,
+      // TS < 5.0 can't parse JSX after `void`
+      dependencyConstraints: { typescript: '5.0' },
+      errors: [
+        {
+          column: 5,
+          endColumn: 11,
+          endLine: 6,
+          line: 6,
+          messageId: 'nonVoidReturn',
+        },
+      ],
+      filename: 'react.tsx',
+    },
+    {
+      code: noFormat`
+declare function foo(cb: () => () => void): void;
+foo(() => () => {
+  if (n == 1) {
+    console.log('asd')
+    return void [1].map(x => x)
+  }
+  if (n == 2) {
+    console.log('asd')
+    return -Math.random()
+  }
+  if (n == 3) {
+    console.log('asd')
+    return void \`x\`.toUpperCase()
+  }
+  return void <i>{Math.random()}</i>
+});
+      `,
+      // TS < 5.0 can't parse JSX after `void`
+      dependencyConstraints: { typescript: '5.0' },
+      errors: [
+        {
+          column: 5,
+          endColumn: 11,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonVoidReturn',
+        },
+      ],
+      filename: 'react.tsx',
+    },
+    {
+      code: noFormat`
+declare function foo(cb: () => () => void): void;
+foo(() => () => {
+  if (n == 1) {
+    console.log('asd')
+    return void [1].map(x => x)
+  }
+  if (n == 2) {
+    console.log('asd')
+    return void -Math.random()
+  }
+  if (n == 3) {
+    console.log('asd')
+    return \`x\`.toUpperCase()
+  }
+  return void <i>{Math.random()}</i>
+});
+      `,
+      // TS < 5.0 can't parse JSX after `void`
+      dependencyConstraints: { typescript: '5.0' },
+      errors: [
+        {
+          column: 5,
+          endColumn: 11,
+          endLine: 14,
+          line: 14,
+          messageId: 'nonVoidReturn',
+        },
+      ],
+      filename: 'react.tsx',
+    },
+    {
+      code: noFormat`
+declare function foo(cb: () => () => void): void;
+foo(() => () => {
+  if (n == 1) {
+    console.log('asd')
+    return void [1].map(x => x)
+  }
+  if (n == 2) {
+    console.log('asd')
+    return void -Math.random()
+  }
+  if (n == 3) {
+    console.log('asd')
+    return void \`x\`.toUpperCase()
+  }
+  return <i>{Math.random()}</i>
+});
       `,
       errors: [
-        { column: 13, line: 6, messageId: 'nonVoidReturn' },
-        { column: 13, line: 10, messageId: 'nonVoidReturn' },
-        { column: 13, line: 14, messageId: 'nonVoidReturn' },
-        { column: 11, line: 16, messageId: 'nonVoidReturn' },
+        {
+          column: 3,
+          endColumn: 9,
+          endLine: 16,
+          line: 16,
+          messageId: 'nonVoidReturn',
+        },
       ],
       filename: 'react.tsx',
     },
@@ -3513,7 +4116,327 @@ async function* cb() {
   yield true;
 }
       `,
-      errors: [{ column: 10, line: 5, messageId: 'nonVoidFunc' }],
+      errors: [
+        {
+          column: 10,
+          endColumn: 12,
+          endLine: 5,
+          line: 5,
+          messageId: 'nonVoidFunc',
+        },
+      ],
+    },
+    {
+      code: `
+declare function onClick(cb: () => void): void;
+declare function save(): Promise<void>;
+
+onClick(async () => await save());
+      `,
+      errors: [
+        {
+          column: 18,
+          endColumn: 20,
+          endLine: 5,
+          line: 5,
+          messageId: 'asyncFunc',
+          suggestions: [
+            {
+              messageId: 'suggestWrapInAsyncIIFE',
+              output: `
+declare function onClick(cb: () => void): void;
+declare function save(): Promise<void>;
+
+onClick( () => void (async () => await save())());
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare function onClick(cb: () => void): void;
+declare function loadCount(): Promise<number>;
+
+onClick(async (): Promise<void> => console.log(await loadCount()));
+      `,
+      errors: [
+        {
+          column: 33,
+          endColumn: 35,
+          endLine: 5,
+          line: 5,
+          messageId: 'asyncFunc',
+          suggestions: [
+            {
+              messageId: 'suggestWrapInAsyncIIFE',
+              output: `
+declare function onClick(cb: () => void): void;
+declare function loadCount(): Promise<number>;
+
+onClick( (): void => void (async () => console.log(await loadCount()))());
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare function onClick(cb: () => void): void;
+declare function run(...args: unknown[]): void;
+declare function save(): Promise<void>;
+
+onClick(async () =>
+  run(
+    async () => await save(),
+    async function () {
+      await save();
+    },
+    {
+      async m() {
+        await save();
+      },
+    },
+    class {
+      async m() {
+        await save();
+      }
+    },
+  ),
+);
+      `,
+      errors: [
+        {
+          column: 18,
+          endColumn: 20,
+          endLine: 6,
+          line: 6,
+          messageId: 'asyncFunc',
+          suggestions: [
+            {
+              messageId: 'suggestAddVoidOp',
+              output: `
+declare function onClick(cb: () => void): void;
+declare function run(...args: unknown[]): void;
+declare function save(): Promise<void>;
+
+onClick( () =>
+  void run(
+    async () => await save(),
+    async function () {
+      await save();
+    },
+    {
+      async m() {
+        await save();
+      },
+    },
+    class {
+      async m() {
+        await save();
+      }
+    },
+  ),
+);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare function onClick(cb: () => void): void;
+declare function getKey(): Promise<string>;
+
+onClick(async () => ({ [await getKey()]() {} }));
+      `,
+      errors: [
+        {
+          column: 18,
+          endColumn: 20,
+          endLine: 5,
+          line: 5,
+          messageId: 'asyncFunc',
+          suggestions: [
+            {
+              messageId: 'suggestWrapInAsyncIIFE',
+              output: `
+declare function onClick(cb: () => void): void;
+declare function getKey(): Promise<string>;
+
+onClick( () => void (async () => ({ [await getKey()]() {} }))());
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare function onClick(cb: () => void): void;
+declare function getDec(): Promise<
+  (target: () => void, context: ClassMethodDecoratorContext) => void
+>;
+
+onClick(
+  async () =>
+    class {
+      @(await getDec()) m() {}
+    },
+);
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 14,
+          endLine: 8,
+          line: 8,
+          messageId: 'asyncFunc',
+          suggestions: [
+            {
+              messageId: 'suggestWrapInAsyncIIFE',
+              output: `
+declare function onClick(cb: () => void): void;
+declare function getDec(): Promise<
+  (target: () => void, context: ClassMethodDecoratorContext) => void
+>;
+
+onClick(
+   () => void (async () =>
+    class {
+      @(await getDec()) m() {}
+    })(),
+);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare function trace(
+  fn: () => Promise<void>,
+): (target: () => void, context: ClassMethodDecoratorContext) => void;
+declare function save(): Promise<void>;
+
+interface Handler {
+  handle(): void;
+}
+
+class Controller implements Handler {
+  @trace(async () => {
+    await save();
+  })
+  async handle() {
+    await save();
+  }
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 15,
+          endLine: 15,
+          line: 15,
+          messageId: 'asyncFunc',
+          suggestions: [
+            {
+              messageId: 'suggestWrapInAsyncIIFE',
+              output: `
+declare function trace(
+  fn: () => Promise<void>,
+): (target: () => void, context: ClassMethodDecoratorContext) => void;
+declare function save(): Promise<void>;
+
+interface Handler {
+  handle(): void;
+}
+
+class Controller implements Handler {
+  @trace(async () => {
+    await save();
+  })
+   handle() { (async () => {
+    await save();
+  })(); }
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare function save(): Promise<void>;
+
+const obj: { async: () => void } = {
+  async: async () => {
+    await save();
+  },
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 16,
+          endLine: 5,
+          line: 5,
+          messageId: 'asyncFunc',
+          suggestions: [
+            {
+              messageId: 'suggestWrapInAsyncIIFE',
+              output: `
+declare function save(): Promise<void>;
+
+const obj: { async: () => void } = {
+  async:  () => void (async () => {
+    await save();
+  })(),
+};
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare function save(): Promise<void>;
+
+const obj: { async(): void } = {
+  async async() {
+    await save();
+  },
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 14,
+          endLine: 5,
+          line: 5,
+          messageId: 'asyncFunc',
+          suggestions: [
+            {
+              messageId: 'suggestWrapInAsyncIIFE',
+              output: `
+declare function save(): Promise<void>;
+
+const obj: { async(): void } = {
+   async() { (async () => {
+    await save();
+  })(); },
+};
+      `,
+            },
+          ],
+        },
+      ],
     },
   ],
 });

@@ -6,16 +6,17 @@ import * as ts from 'typescript';
 import {
   Awaitable,
   createRule,
+  getAwaitTokenRemovalRange,
   getFixOrSuggest,
   getParserServices,
   isAwaitExpression,
   isAwaitKeyword,
-  isOpeningBraceToken,
-  isStartOfArrowFunctionBody,
+  isStartOfArrowFunctionBodyNeedingParentheses,
   needsToBeAwaited,
   nullThrows,
   NullThrowsReasons,
   isHigherPrecedenceThanAwait,
+  defineRuleListener,
 } from '../util';
 
 type FunctionNode =
@@ -87,6 +88,7 @@ export default createRule({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: ['in-try-catch'],
 
   create(context, [option]) {
@@ -251,26 +253,23 @@ export default createRule({
         return null;
       }
 
-      const startAt = awaitToken.range[0];
-      let endAt = awaitToken.range[1];
-      // Also remove any extraneous whitespace after `await`, if there is any.
-      const nextToken = context.sourceCode.getTokenAfter(awaitToken, {
-        includeComments: true,
-      });
-      if (nextToken) {
-        endAt = nextToken.range[0];
-      }
-
-      const awaitRemovalFix = fixer.removeRange([startAt, endAt]);
+      const awaitTokenRemovalRange = getAwaitTokenRemovalRange(
+        context.sourceCode,
+        awaitToken,
+      );
+      const awaitRemovalFix = fixer.removeRange(awaitTokenRemovalRange);
 
       const firstOperandToken = nullThrows(
         context.sourceCode.getTokenAfter(awaitToken),
         NullThrowsReasons.MissingToken('operand', 'await expression'),
       );
-      const shouldWrapInParentheses =
-        isOpeningBraceToken(firstOperandToken) &&
-        isStartOfArrowFunctionBody(node, context.sourceCode);
-      if (shouldWrapInParentheses) {
+      if (
+        isStartOfArrowFunctionBodyNeedingParentheses(
+          node,
+          firstOperandToken,
+          context.sourceCode,
+        )
+      ) {
         return [
           awaitRemovalFix,
           fixer.insertTextBefore(node.argument, '('),
@@ -391,7 +390,7 @@ export default createRule({
       return [node];
     }
 
-    return {
+    return defineRuleListener({
       ArrowFunctionExpression: enterFunction,
       'ArrowFunctionExpression:exit': exitFunction,
       FunctionDeclaration: enterFunction,
@@ -401,9 +400,7 @@ export default createRule({
       'FunctionExpression:exit': exitFunction,
 
       // executes after less specific handler, so exitFunction is called
-      'ArrowFunctionExpression[async = true]:exit'(
-        node: TSESTree.ArrowFunctionExpression,
-      ): void {
+      'ArrowFunctionExpression[async = true]:exit'(node): void {
         if (node.body.type !== AST_NODE_TYPES.BlockStatement) {
           findPossiblyReturnedNodes(node.body).forEach(node => {
             const tsNode = services.esTreeNodeToTSNodeMap.get(node);
@@ -421,7 +418,7 @@ export default createRule({
           test(node, tsNode);
         });
       },
-    };
+    });
   },
 });
 

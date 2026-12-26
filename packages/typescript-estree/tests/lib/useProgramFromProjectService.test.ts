@@ -35,6 +35,7 @@ function createMockProjectService() {
   const setHostConfiguration = vi.fn();
   const reloadProjects = vi.fn();
   const service = {
+    configuredProjects: new Map<string, ts.server.ConfiguredProject>(),
     getDefaultProjectForFile: () => ({
       getLanguageService: () => ({
         getProgram: mockGetProgram,
@@ -52,6 +53,8 @@ function createMockProjectService() {
   return {
     openClientFile,
     reloadProjects,
+    // The mock service is a plain object, not a real ProjectService.
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment
     service: service as typeof service & TypeScriptProjectService,
   };
 }
@@ -70,12 +73,16 @@ const createProjectServiceSettings = <
 >(
   settings: T,
 ) => ({
-  lastReloadTimestamp: 0,
+  lastReloadTimestamp: -Infinity,
   maximumDefaultProjectFileMatchCount: 8,
   ...settings,
 });
 
 describe(useProgramFromProjectService, () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('creates a standalone AST with no program when hasFullTypeInformation is false and allowDefaultProject is falsy', () => {
     const { service } = createMockProjectService();
 
@@ -176,7 +183,7 @@ describe(useProgramFromProjectService, () => {
       useProgramFromProjectService(
         createProjectServiceSettings({
           allowDefaultProject: [],
-          lastReloadTimestamp: 0,
+          lastReloadTimestamp: -Infinity,
           service,
         }),
         mockParseSettings,
@@ -199,14 +206,14 @@ describe(useProgramFromProjectService, () => {
       useProgramFromProjectService(
         createProjectServiceSettings({
           allowDefaultProject,
-          lastReloadTimestamp: 0,
+          lastReloadTimestamp: -Infinity,
           service,
         }),
         {
           ...mockParseSettings,
           projectService: {
             allowDefaultProject,
-            lastReloadTimestamp: 0,
+            lastReloadTimestamp: -Infinity,
             maximumDefaultProjectFileMatchCount: 8,
             service,
           },
@@ -223,6 +230,48 @@ describe(useProgramFromProjectService, () => {
     expect(service.reloadProjects).toHaveBeenCalledOnce();
   });
 
+  it('throws when a project no longer includes a file found through a symlinked path', () => {
+    const { service } = createMockProjectService();
+    const realDirectory = path.join(
+      currentDirectory,
+      'path',
+      'PascalCaseDirectory',
+    );
+    const symlinkedDirectory = path.join(currentDirectory, 'symlinked');
+    const symlinkedFilePath = path.join(symlinkedDirectory, mockFileName);
+
+    vi.spyOn(ts.sys, 'realpath').mockImplementation(filePath =>
+      filePath === symlinkedDirectory ? realDirectory : filePath,
+    );
+    // The mock project is a plain object, not a real ConfiguredProject.
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment
+    service.configuredProjects.set('tsconfig.json', {
+      getFileNames: () => [symlinkedFilePath],
+    } as ts.server.ConfiguredProject);
+    service.openClientFile.mockReturnValue({});
+
+    expect(() =>
+      useProgramFromProjectService(
+        createProjectServiceSettings({
+          allowDefaultProject: [],
+          lastReloadTimestamp: Infinity,
+          service,
+        }),
+        mockParseSettings,
+        true,
+        new Set(),
+      ),
+    ).toThrow(
+      `${mockParseSettings.filePath} was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject.`,
+    );
+    expect(service.openClientFile).toHaveBeenLastCalledWith(
+      symlinkedFilePath,
+      undefined,
+      undefined,
+      currentDirectory,
+    );
+  });
+
   it('returns a created program after reloading projects when hasFullTypeInformation is enabled, the file is only in the project service after reload, and the last reload was recent', () => {
     const { service } = createMockProjectService();
     const program = { getSourceFile: vi.fn() };
@@ -237,7 +286,7 @@ describe(useProgramFromProjectService, () => {
     const actual = useProgramFromProjectService(
       createProjectServiceSettings({
         allowDefaultProject: [],
-        lastReloadTimestamp: 0,
+        lastReloadTimestamp: -Infinity,
         service,
       }),
       mockParseSettings,
@@ -529,7 +578,7 @@ If you absolutely need more files included, set parserOptions.projectService.max
     expect(service.setHostConfiguration).toHaveBeenCalledOnce();
   });
 
-  it('calls setHostConfiguration on the service to use extraFileExtensions when changed', () => {
+  it('does not call setHostConfiguration on the service to remove extraFileExtensions', () => {
     const { service } = createMockProjectService();
     const settings = createProjectServiceSettings({
       allowDefaultProject: [mockParseSettings.filePath],
@@ -566,13 +615,10 @@ If you absolutely need more files included, set parserOptions.projectService.max
       new Set(),
     );
 
-    expect(service.setHostConfiguration).toHaveBeenCalledTimes(2);
-    expect(service.setHostConfiguration).toHaveBeenLastCalledWith({
-      extraFileExtensions: [],
-    });
+    expect(service.setHostConfiguration).toHaveBeenCalledOnce();
   });
 
-  it('calls setHostConfiguration on the service with non-default extensions to use defaults when extraFileExtensions are not provided', () => {
+  it('does not call setHostConfiguration on the service when extraFileExtensions are a subset of the current ones', () => {
     const { service } = createMockProjectService();
     const settings = createProjectServiceSettings({
       allowDefaultProject: [mockParseSettings.filePath],
@@ -583,27 +629,101 @@ If you absolutely need more files included, set parserOptions.projectService.max
       settings,
       {
         ...mockParseSettings,
-        extraFileExtensions: ['.vue'],
+        extraFileExtensions: ['.vue', '.svelte'],
       },
       false,
       new Set(),
     );
 
-    expect(service.setHostConfiguration).toHaveBeenCalledExactlyOnceWith({
+    useProgramFromProjectService(
+      settings,
+      {
+        ...mockParseSettings,
+        extraFileExtensions: ['.svelte'],
+      },
+      false,
+      new Set(),
+    );
+
+    expect(service.setHostConfiguration).toHaveBeenCalledOnce();
+  });
+
+  it('does not call setHostConfiguration on the service when extraFileExtensions are reordered', () => {
+    const { service } = createMockProjectService();
+    const settings = createProjectServiceSettings({
+      allowDefaultProject: [mockParseSettings.filePath],
+      service,
+    });
+
+    useProgramFromProjectService(
+      settings,
+      {
+        ...mockParseSettings,
+        extraFileExtensions: ['.vue', '.svelte'],
+      },
+      false,
+      new Set(),
+    );
+
+    useProgramFromProjectService(
+      settings,
+      {
+        ...mockParseSettings,
+        extraFileExtensions: ['.svelte', '.vue'],
+      },
+      false,
+      new Set(),
+    );
+
+    expect(service.setHostConfiguration).toHaveBeenCalledOnce();
+  });
+
+  it('calls setHostConfiguration on the service with only the missing extraFileExtensions appended', () => {
+    const { service } = createMockProjectService();
+    const settings = createProjectServiceSettings({
+      allowDefaultProject: [mockParseSettings.filePath],
+      service,
+    });
+
+    useProgramFromProjectService(
+      settings,
+      {
+        ...mockParseSettings,
+        extraFileExtensions: ['.vue', '.svelte'],
+      },
+      false,
+      new Set(),
+    );
+
+    useProgramFromProjectService(
+      settings,
+      {
+        ...mockParseSettings,
+        extraFileExtensions: ['.svelte', '.astro'],
+      },
+      false,
+      new Set(),
+    );
+
+    expect(service.setHostConfiguration).toHaveBeenCalledTimes(2);
+    expect(service.setHostConfiguration).toHaveBeenLastCalledWith({
       extraFileExtensions: [
         {
           extension: '.vue',
           isMixedContent: false,
           scriptKind: ts.ScriptKind.Deferred,
         },
+        {
+          extension: '.svelte',
+          isMixedContent: false,
+          scriptKind: ts.ScriptKind.Deferred,
+        },
+        {
+          extension: '.astro',
+          isMixedContent: false,
+          scriptKind: ts.ScriptKind.Deferred,
+        },
       ],
-    });
-
-    useProgramFromProjectService(settings, mockParseSettings, false, new Set());
-
-    expect(service.setHostConfiguration).toHaveBeenCalledTimes(2);
-    expect(service.setHostConfiguration).toHaveBeenLastCalledWith({
-      extraFileExtensions: [],
     });
   });
 

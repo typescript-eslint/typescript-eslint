@@ -6,7 +6,10 @@ import * as ts from 'typescript';
 
 import {
   createRule,
+  getConstrainedTypeAtLocation,
+  getLiteralPropertyNames,
   getParserServices,
+  getStaticStringValue,
   isFunction,
   isRestParameterDeclaration,
   isTypeAnyType,
@@ -14,19 +17,25 @@ import {
   isTypeUnknownType,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 
-type MessageId =
+export type MessageId =
   | 'noStrictNullCheck'
   | 'preferOptionalSyntax'
+  | 'removeDefaultAssignment'
   | 'uselessDefaultAssignment'
-  | 'uselessUndefined';
+  | 'uselessUndefined'
+  | 'useOptionalSyntax';
 
-type Options = [
+export type Options = [
   {
     allowRuleToRunWithoutStrictNullChecksIKnowWhatIAmDoing?: boolean;
   },
 ];
+
+type PatternStep =
+  { index: number; type: 'element' } | { name: string; type: 'property' };
 
 export default createRule<Options, MessageId>({
   name: 'no-useless-default-assignment',
@@ -37,16 +46,18 @@ export default createRule<Options, MessageId>({
       recommended: 'strict',
       requiresTypeChecking: true,
     },
-    fixable: 'code',
+    hasSuggestions: true,
     messages: {
       noStrictNullCheck:
         'This rule requires the `strictNullChecks` compiler option to be turned on to function correctly.',
       preferOptionalSyntax:
-        'Using `= undefined` to make a parameter optional adds unnecessary runtime logic. Use the `?` optional syntax instead.',
+        'Using `= undefined` to make a parameter optional adds unnecessary runtime logic.',
+      removeDefaultAssignment: 'Remove the default value.',
       uselessDefaultAssignment:
         'Default value is useless because the {{ type }} is not optional.',
       uselessUndefined:
         'Default value is useless because it is undefined. Optional {{ type }}s are already undefined by default.',
+      useOptionalSyntax: 'Use the `?` optional syntax instead.',
     },
     schema: [
       {
@@ -62,6 +73,7 @@ export default createRule<Options, MessageId>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [
     {
       allowRuleToRunWithoutStrictNullChecksIKnowWhatIAmDoing: false,
@@ -202,12 +214,12 @@ export default createRule<Options, MessageId>({
       }
 
       if (parent.type === AST_NODE_TYPES.Property) {
-        const propertyType = getTypeOfProperty(parent);
-        if (!propertyType) {
-          return;
-        }
+        // A computed key can point to more than one property, so we need to check all of them.
+        const propertyTypes = getPropertyNames(parent)?.map(propertyName =>
+          getTypeOfProperty(parent, propertyName),
+        );
 
-        if (!canBeUndefined(propertyType)) {
+        if (propertyTypes?.every(type => type && !canBeUndefined(type))) {
           reportUselessDefaultAssignment(node, 'property');
         }
       } else if (parent.type === AST_NODE_TYPES.ArrayPattern) {
@@ -225,22 +237,30 @@ export default createRule<Options, MessageId>({
         if (elementIndex < 0 || elementIndex >= tupleArgs.length) {
           return;
         }
-        const elementType = tupleArgs[elementIndex];
-        if (!canBeUndefined(elementType)) {
+        const { fixedLength, minLength } = sourceType.target;
+
+        if (elementIndex >= minLength) {
+          return;
+        }
+
+        const elementTypes =
+          elementIndex < fixedLength
+            ? [tupleArgs[elementIndex]]
+            : tupleArgs.slice(fixedLength);
+
+        if (!elementTypes.some(canBeUndefined)) {
           reportUselessDefaultAssignment(node, 'property');
         }
       }
     }
 
-    function getTypeOfProperty(node: TSESTree.Property): ts.Type | null {
+    function getTypeOfProperty(
+      node: TSESTree.Property,
+      propertyName: string,
+    ): ts.Type | null {
       const objectPattern = node.parent as TSESTree.ObjectPattern;
       const sourceType = getSourceTypeForPattern(objectPattern);
       if (!sourceType) {
-        return null;
-      }
-
-      const propertyName = getPropertyName(node.key);
-      if (!propertyName) {
         return null;
       }
 
@@ -249,39 +269,58 @@ export default createRule<Options, MessageId>({
         return null;
       }
 
-      if (tsutils.isSymbolFlagSet(symbol, ts.SymbolFlags.Optional)) {
-        const parent = objectPattern.parent;
-        if (
-          parent.type === AST_NODE_TYPES.VariableDeclarator &&
-          parent.init &&
-          hasConditionalInitializer(objectPattern)
-        ) {
-          const propertyName = getPropertyName(node.key);
-
-          if (
-            !propertyName ||
-            !hasPropertyInAllBranches(parent.init, propertyName)
-          ) {
-            return null;
-          }
-        }
+      if (
+        tsutils.isSymbolFlagSet(symbol, ts.SymbolFlags.Optional) &&
+        !hasConditionalPropertyInAllBranches(objectPattern, propertyName)
+      ) {
+        return null;
       }
 
       return checker.getTypeOfSymbol(symbol);
     }
 
-    function hasConditionalInitializer(node: TSESTree.Node): boolean {
-      const parent = node.parent;
-      if (!parent) {
-        return false;
+    function hasConditionalPropertyInAllBranches(
+      objectPattern: TSESTree.ObjectPattern,
+      propertyName: string,
+    ): boolean {
+      const steps: PatternStep[] = [{ name: propertyName, type: 'property' }];
+      let current: TSESTree.DestructuringPattern = objectPattern;
+
+      while (true) {
+        const parent: TSESTree.Node = current.parent;
+        if (parent.type === AST_NODE_TYPES.Property) {
+          steps.unshift({
+            name: nullThrows(
+              getStaticPropertyName(parent),
+              NullThrowsReasons.MissingToken('property name', 'property'),
+            ),
+            type: 'property',
+          });
+          current = parent.parent as TSESTree.ObjectPattern;
+        } else if (parent.type === AST_NODE_TYPES.ArrayPattern) {
+          const index = parent.elements.indexOf(current);
+          steps.unshift({ type: 'element', index });
+          current = parent;
+        } else if (parent.type === AST_NODE_TYPES.AssignmentPattern) {
+          if (
+            hasConditionalAlongPath(parent.right, steps, 0) &&
+            !hasPropertyAlongPath(parent.right, steps, 0)
+          ) {
+            return false;
+          }
+          current = parent;
+        } else if (
+          parent.type === AST_NODE_TYPES.VariableDeclarator &&
+          parent.init
+        ) {
+          return (
+            !hasConditionalAlongPath(parent.init, steps, 0) ||
+            hasPropertyAlongPath(parent.init, steps, 0)
+          );
+        } else {
+          return true;
+        }
       }
-      if (parent.type === AST_NODE_TYPES.VariableDeclarator && parent.init) {
-        return (
-          parent.init.type === AST_NODE_TYPES.ConditionalExpression ||
-          parent.init.type === AST_NODE_TYPES.LogicalExpression
-        );
-      }
-      return hasConditionalInitializer(parent);
     }
 
     function getSourceTypeForPattern(pattern: TSESTree.Node): ts.Type | null {
@@ -317,7 +356,9 @@ export default createRule<Options, MessageId>({
       }
 
       if (parent.type === AST_NODE_TYPES.Property) {
-        return getTypeOfProperty(parent);
+        const propertyName = getStaticPropertyName(parent);
+
+        return propertyName ? getTypeOfProperty(parent, propertyName) : null;
       }
 
       if (parent.type === AST_NODE_TYPES.ArrayPattern) {
@@ -334,19 +375,20 @@ export default createRule<Options, MessageId>({
       return null;
     }
 
-    function getPropertyName(
-      key: TSESTree.Expression | TSESTree.PrivateIdentifier,
-    ): string | null {
-      switch (key.type) {
-        case AST_NODE_TYPES.Identifier:
-          return key.name;
-        case AST_NODE_TYPES.Literal:
-          return String(key.value);
-        case AST_NODE_TYPES.TemplateLiteral:
-          return key.expressions.length ? null : key.quasis[0].value.cooked;
-        default:
-          return null;
-      }
+    function getPropertyNames(node: TSESTree.Property): string[] | null {
+      const staticName = getStaticPropertyName(node);
+
+      return staticName
+        ? [staticName]
+        : getLiteralPropertyNames(
+            getConstrainedTypeAtLocation(services, node.key),
+          );
+    }
+
+    function getStaticPropertyName(node: TSESTree.Property): string | null {
+      return !node.computed && node.key.type === AST_NODE_TYPES.Identifier
+        ? node.key.name
+        : getStaticStringValue(node.key);
     }
 
     function reportUselessDefaultAssignment(
@@ -357,7 +399,7 @@ export default createRule<Options, MessageId>({
         node: node.right,
         messageId: 'uselessDefaultAssignment',
         data: { type },
-        fix: fixer => removeDefault(fixer, node),
+        suggest: [removeDefaultSuggestion(node)],
       });
     }
 
@@ -369,7 +411,7 @@ export default createRule<Options, MessageId>({
         node: node.right,
         messageId: 'uselessUndefined',
         data: { type },
-        fix: fixer => removeDefault(fixer, node),
+        suggest: [removeDefaultSuggestion(node)],
       });
     }
 
@@ -379,6 +421,15 @@ export default createRule<Options, MessageId>({
       context.report({
         node: node.right,
         messageId: 'preferOptionalSyntax',
+        suggest: [useOptionalSyntaxSuggestion(node)],
+      });
+    }
+
+    function useOptionalSyntaxSuggestion(
+      node: TSESTree.AssignmentPattern,
+    ): TSESLint.SuggestionReportDescriptor<MessageId> {
+      return {
+        messageId: 'useOptionalSyntax',
         *fix(fixer) {
           yield removeDefault(fixer, node);
 
@@ -390,7 +441,16 @@ export default createRule<Options, MessageId>({
             );
           }
         },
-      });
+      };
+    }
+
+    function removeDefaultSuggestion(
+      node: TSESTree.AssignmentPattern,
+    ): TSESLint.SuggestionReportDescriptor<MessageId> {
+      return {
+        messageId: 'removeDefaultAssignment',
+        fix: fixer => removeDefault(fixer, node),
+      };
     }
 
     function removeDefault(
@@ -402,25 +462,87 @@ export default createRule<Options, MessageId>({
       return fixer.removeRange([start, end]);
     }
 
-    function hasPropertyInAllBranches(
+    function hasConditionalAlongPath(
       expression: TSESTree.Expression,
-      propertyName: string,
+      steps: PatternStep[],
+      stepIndex: number,
     ): boolean {
-      return (
-        (expression.type === AST_NODE_TYPES.ObjectExpression &&
+      if (
+        expression.type === AST_NODE_TYPES.ConditionalExpression ||
+        expression.type === AST_NODE_TYPES.LogicalExpression
+      ) {
+        return true;
+      }
+
+      if (stepIndex >= steps.length - 1) {
+        return false;
+      }
+
+      const step = steps[stepIndex];
+
+      if (step.type === 'property') {
+        return (
+          expression.type === AST_NODE_TYPES.ObjectExpression &&
           expression.properties.some(
             prop =>
               prop.type === AST_NODE_TYPES.Property &&
-              getPropertyName(prop.key) === propertyName,
-          )) ||
-        (expression.type === AST_NODE_TYPES.ConditionalExpression &&
-          hasPropertyInAllBranches(expression.consequent, propertyName) &&
-          hasPropertyInAllBranches(expression.alternate, propertyName))
+              getStaticPropertyName(prop) === step.name &&
+              hasConditionalAlongPath(prop.value, steps, stepIndex + 1),
+          )
+        );
+      }
+
+      const element =
+        expression.type === AST_NODE_TYPES.ArrayExpression
+          ? expression.elements[step.index]
+          : null;
+      return (
+        element != null &&
+        element.type !== AST_NODE_TYPES.SpreadElement &&
+        hasConditionalAlongPath(element, steps, stepIndex + 1)
       );
     }
 
-    return {
+    function hasPropertyAlongPath(
+      expression: TSESTree.Expression,
+      steps: PatternStep[],
+      stepIndex: number,
+    ): boolean {
+      if (expression.type === AST_NODE_TYPES.ConditionalExpression) {
+        return (
+          hasPropertyAlongPath(expression.consequent, steps, stepIndex) &&
+          hasPropertyAlongPath(expression.alternate, steps, stepIndex)
+        );
+      }
+
+      const step = steps[stepIndex];
+
+      if (step.type === 'property') {
+        return (
+          expression.type === AST_NODE_TYPES.ObjectExpression &&
+          expression.properties.some(
+            prop =>
+              prop.type === AST_NODE_TYPES.Property &&
+              getStaticPropertyName(prop) === step.name &&
+              (stepIndex === steps.length - 1 ||
+                hasPropertyAlongPath(prop.value, steps, stepIndex + 1)),
+          )
+        );
+      }
+
+      const element =
+        expression.type === AST_NODE_TYPES.ArrayExpression
+          ? expression.elements[step.index]
+          : null;
+      return (
+        element != null &&
+        element.type !== AST_NODE_TYPES.SpreadElement &&
+        hasPropertyAlongPath(element, steps, stepIndex + 1)
+      );
+    }
+
+    return defineRuleListener({
       AssignmentPattern: checkAssignmentPattern,
-    };
+    });
   },
 });

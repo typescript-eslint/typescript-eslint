@@ -33,7 +33,8 @@
     "format": "pnpm -w run format",
     "lint": "pnpm -w exec nx lint",
     "typecheck": "pnpm -w exec nx typecheck",
-    "typecheck:tsgo": "pnpm -w exec nx typecheck:tsgo"
+    "typecheck:tsc6": "pnpm -w exec nx typecheck:tsc6",
+    "typecheck:tsrs": "pnpm -w exec nx typecheck:tsrs"
   },
   "devDependencies": {
     "@eslint/js": "catalog:",
@@ -66,13 +67,15 @@
           "{projectRoot}/dist"
         ],
         "options": {
-          "cwd": "{projectRoot}"
+          "cwd": "{projectRoot}",
+          "args": []
         }
       },
       "lint": {
         "command": "eslint"
       },
-      "typecheck:tsgo": {}
+      "typecheck:tsc6": {},
+      "typecheck:tsrs": {}
     }
   }
 }

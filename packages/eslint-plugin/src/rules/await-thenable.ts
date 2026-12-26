@@ -1,20 +1,29 @@
-import type { TSESLint } from '@typescript-eslint/utils';
+import type {
+  ParserServicesWithTypeInformation,
+  TSESLint,
+} from '@typescript-eslint/utils';
 import type * as ts from 'typescript';
 
 import { TSESTree } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 
+import type * as NativeAwaitThenable from './native/await-thenable';
+
 import {
   Awaitable,
   createRule,
+  getAwaitTokenRemovalRange,
   getConstrainedTypeAtLocation,
   getFixOrSuggest,
   getParserServices,
   isAwaitKeyword,
+  isStartOfArrowFunctionBodyNeedingParentheses,
+  isStartOfExpressionStatementNeedingParentheses,
   isTypeAnyType,
   needsToBeAwaited,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 import { getForStatementHeadLoc } from '../util/getForStatementHeadLoc';
 import { isPromiseAggregatorMethod } from '../util/isPromiseAggregatorMethod';
@@ -27,7 +36,13 @@ export type MessageId =
   | 'invalidPromiseAggregatorInput'
   | 'removeAwait';
 
-export default createRule<[], MessageId>({
+export type Options = [
+  {
+    allowMixedPromiseArrays?: boolean;
+  },
+];
+
+export default createRule<Options, MessageId>({
   name: 'await-thenable',
   meta: {
     type: 'problem',
@@ -48,15 +63,28 @@ export default createRule<[], MessageId>({
         'Unexpected iterable of non-Promise (non-"Thenable") values passed to promise aggregator.',
       removeAwait: 'Remove unnecessary `await`.',
     },
-    schema: [],
+    schema: [
+      {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          allowMixedPromiseArrays: {
+            type: 'boolean',
+            description:
+              'Whether to allow promise aggregators to receive iterables mixing Promise and non-Promise values, as long as at least one value may be a Promise.',
+          },
+        },
+      },
+    ],
   },
-  defaultOptions: [],
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
+  defaultOptions: [{ allowMixedPromiseArrays: false }],
 
-  create(context) {
+  create(context, [{ allowMixedPromiseArrays = false }]) {
     const services = getParserServices(context);
     const checker = services.program.getTypeChecker();
 
-    return {
+    return defineRuleListener({
       AwaitExpression(node): void {
         const awaitArgumentEsNode = node.argument;
         const awaitArgumentType =
@@ -77,13 +105,46 @@ export default createRule<[], MessageId>({
             suggest: [
               {
                 messageId: 'removeAwait',
-                fix(fixer): TSESLint.RuleFix {
+                fix(fixer) {
                   const awaitKeyword = nullThrows(
                     context.sourceCode.getFirstToken(node, isAwaitKeyword),
                     NullThrowsReasons.MissingToken('await', 'await expression'),
                   );
 
-                  return fixer.remove(awaitKeyword);
+                  const awaitTokenRemovalRange = getAwaitTokenRemovalRange(
+                    context.sourceCode,
+                    awaitKeyword,
+                  );
+                  const awaitRemovalFix = fixer.removeRange(
+                    awaitTokenRemovalRange,
+                  );
+
+                  const firstOperandToken = nullThrows(
+                    context.sourceCode.getTokenAfter(awaitKeyword),
+                    NullThrowsReasons.MissingToken(
+                      'operand',
+                      'await expression',
+                    ),
+                  );
+                  if (
+                    isStartOfArrowFunctionBodyNeedingParentheses(
+                      node,
+                      firstOperandToken,
+                      context.sourceCode,
+                    ) ||
+                    isStartOfExpressionStatementNeedingParentheses(
+                      node,
+                      firstOperandToken,
+                    )
+                  ) {
+                    return [
+                      awaitRemovalFix,
+                      fixer.insertTextBefore(awaitArgumentEsNode, '('),
+                      fixer.insertTextAfter(awaitArgumentEsNode, ')'),
+                    ];
+                  }
+
+                  return awaitRemovalFix;
                 },
               },
             ],
@@ -91,7 +152,7 @@ export default createRule<[], MessageId>({
         }
       },
 
-      CallExpression(node: TSESTree.CallExpression): void {
+      CallExpression(node): void {
         if (!isPromiseAggregatorMethod(context, services, node)) {
           return;
         }
@@ -99,6 +160,13 @@ export default createRule<[], MessageId>({
         const argument = node.arguments.at(0);
 
         if (argument == null) {
+          return;
+        }
+
+        if (
+          allowMixedPromiseArrays &&
+          hasMaybeAwaitableValue(services, argument)
+        ) {
           return;
         }
 
@@ -138,7 +206,7 @@ export default createRule<[], MessageId>({
         }
       },
 
-      'ForOfStatement[await=true]'(node: TSESTree.ForOfStatement): void {
+      'ForOfStatement[await=true]'(node): void {
         const type = services.getTypeAtLocation(node.right);
         if (isTypeAnyType(type)) {
           return;
@@ -169,7 +237,10 @@ export default createRule<[], MessageId>({
                     context.sourceCode.getFirstToken(node, isAwaitKeyword),
                     NullThrowsReasons.MissingToken('await', 'for await loop'),
                   );
-                  return fixer.remove(awaitToken);
+
+                  return fixer.removeRange(
+                    getAwaitTokenRemovalRange(context.sourceCode, awaitToken),
+                  );
                 },
               },
             ],
@@ -177,9 +248,7 @@ export default createRule<[], MessageId>({
         }
       },
 
-      'VariableDeclaration[kind="await using"]'(
-        node: TSESTree.VariableDeclaration,
-      ): void {
+      'VariableDeclaration[kind="await using"]'(node): void {
         for (const declarator of node.declarations) {
           const init = declarator.init;
           if (init == null) {
@@ -219,7 +288,10 @@ export default createRule<[], MessageId>({
                       context.sourceCode.getFirstToken(node, isAwaitKeyword),
                       NullThrowsReasons.MissingToken('await', 'await using'),
                     );
-                    return fixer.remove(awaitToken);
+
+                    return fixer.removeRange(
+                      getAwaitTokenRemovalRange(context.sourceCode, awaitToken),
+                    );
                   },
                 },
               }),
@@ -227,7 +299,15 @@ export default createRule<[], MessageId>({
           }
         }
       },
-    };
+    });
+  },
+
+  EXPERIMENTAL_createNative: createDefault => {
+    const native =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when a native backend is in use
+      require('./native/await-thenable') as typeof NativeAwaitThenable;
+
+    return native.createNative(createDefault);
   },
 });
 
@@ -254,6 +334,22 @@ function isInvalidPromiseAggregatorInput(
   }
 
   return false;
+}
+
+function hasMaybeAwaitableValue(
+  services: ParserServicesWithTypeInformation,
+  node: TSESTree.Node,
+): boolean {
+  const checker = services.program.getTypeChecker();
+  const tsNode = services.esTreeNodeToTSNodeMap.get(node);
+
+  return tsutils
+    .unionConstituents(getConstrainedTypeAtLocation(services, node))
+    .some(part =>
+      getValueTypesOfArrayLike(part, checker)?.some(
+        valueType => !isAlwaysNonAwaitableType(valueType, tsNode, checker),
+      ),
+    );
 }
 
 function getValueTypesOfArrayLike(

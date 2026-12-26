@@ -10,6 +10,7 @@ import {
   isNodeEqual,
   isParenthesized,
   nullThrows,
+  defineRuleListener,
 } from '../util';
 
 export type MessageIds =
@@ -46,6 +47,7 @@ export default createRule<Options, MessageIds>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: ['record'],
   create(context, [mode]) {
     // The fixers rebuild the type from the text of a few sub-nodes, so a
@@ -141,7 +143,7 @@ export default createRule<Options, MessageIds>({
       });
     }
 
-    return {
+    return defineRuleListener({
       ...(mode === 'index-signature' && {
         TSTypeReference(node): void {
           const typeName = node.typeName;
@@ -301,7 +303,7 @@ export default createRule<Options, MessageIds>({
           checkMembers(node.members, node, parent?.id, '', '');
         },
       }),
-    };
+    });
   },
 });
 

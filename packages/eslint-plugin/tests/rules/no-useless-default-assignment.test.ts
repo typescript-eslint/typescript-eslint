@@ -7,6 +7,9 @@ const rootDir = getFixturesRootDir();
 const ruleTester = createRuleTesterWithTypes();
 
 ruleTester.run('no-useless-default-assignment', rule, {
+  assertionOptions: {
+    requireData: true,
+  },
   valid: [
     `
 function Bar({ foo = '' }: { foo?: string }) {
@@ -154,9 +157,7 @@ const [foo = ''] = g;
       `,
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.noUncheckedIndexedAccess.json',
-          projectService: false,
-          tsconfigRootDir: rootDir,
+          tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
         },
       },
     },
@@ -167,9 +168,7 @@ const { foo = '' } = g;
       `,
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.noUncheckedIndexedAccess.json',
-          projectService: false,
-          tsconfigRootDir: rootDir,
+          tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
         },
       },
     },
@@ -180,9 +179,7 @@ const { bar = '' } = h;
       `,
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.noUncheckedIndexedAccess.json',
-          projectService: false,
-          tsconfigRootDir: rootDir,
+          tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
         },
       },
     },
@@ -225,6 +222,26 @@ useCallback((value: number[] = []) => {});
     `
 declare const tuple: [string];
 const [a, b = 'default'] = tuple;
+    `,
+    // https://github.com/typescript-eslint/typescript-eslint/issues/12767
+    `
+declare const commands: [string, ...string[]];
+const [cmd, arg = 'run'] = commands;
+    `,
+    `
+declare const commands: readonly [string, ...string[]];
+const [cmd, arg = 'run'] = commands;
+    `,
+    `
+function run([cmd, arg = 'run']: [string, ...string[]]) {}
+    `,
+    `
+declare const mixed: [boolean, ...number[], string];
+const [a, b, c = 0] = mixed;
+    `,
+    `
+declare const items: [...string[], string | undefined];
+const [first = 'fallback'] = items;
     `,
     // https://github.com/typescript-eslint/typescript-eslint/issues/11911
     `
@@ -273,6 +290,15 @@ const { a = 'baz' } = cond ? { ...foo } : { a: 'bar' };
     `
 const key = Math.random() > 0.5 ? 'a' : 'b';
 const { a = 'baz' } = cond ? { [key]: 'foo' } : { [key]: 'bar' };
+    `,
+    `
+function getValue(
+  obj: { key: string; other?: string },
+  key: 'key' | 'other',
+): string {
+  const { [key]: value = 'default' } = obj;
+  return value;
+}
     `,
     `
 const { a = 'baz' } = cond ? foo && { a: 'bar' } : { a: 'baz' };
@@ -350,8 +376,174 @@ const fn: Fn = (value = 'default') => {
   return value;
 };
     `,
+    `
+const {
+  nested: { a = 'default' },
+} = Math.random() > 0.5 ? { nested: { a: 'Hello' } } : { nested: {} };
+    `,
+    `
+const { nested: { a = 'default' } = {} } =
+  Math.random() > 0.5 ? { nested: { a: 'Hello' } } : {};
+    `,
+    `
+const {
+  nested: { a = 'default' },
+} = {
+  nested: Math.random() > 0.5 ? { a: 'Hello' } : {},
+};
+    `,
+    `
+const [{ b = 'default' }] = Math.random() > 0.5 ? [{ b: 'Hello' }] : [{}];
+    `,
+    `
+declare const otherTuple: [{ b?: string }];
+const [{ b = 'default' }] = otherTuple;
+const [{ b: b2 = 'default' }] =
+  Math.random() > 0.5 ? [{ b: 'Hello' }] : otherTuple;
+    `,
+    `
+const [{ b = 'default' }] = [Math.random() > 0.5 ? { b: 'Hello' } : {}];
+    `,
+    `
+function foo({ c = 'default' } = Math.random() > 0.5 ? { c: 'Hello' } : {}) {
+  return c;
+}
+    `,
+    `
+function foo({ c = 'default' } = Math.random() > 0.5 && { c: 'Hello' }) {
+  return c;
+}
+    `,
   ],
   invalid: [
+    {
+      code: `
+function getValue(
+  obj: { key: string; other: string },
+  key: 'key' | 'other',
+): string {
+  const { [key]: value = 'default' } = obj;
+  return value;
+}
+      `,
+      errors: [
+        {
+          column: 26,
+          data: { type: 'property' },
+          endColumn: 35,
+          endLine: 6,
+          line: 6,
+          messageId: 'uselessDefaultAssignment',
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
+function getValue(
+  obj: { key: string; other: string },
+  key: 'key' | 'other',
+): string {
+  const { [key]: value } = obj;
+  return value;
+}
+      `,
+            },
+          ],
+        },
+      ],
+      output: null,
+    },
+    {
+      code: `
+function getValue<K extends 'key' | 'other'>(
+  obj: { key: string; other: string },
+  key: K,
+): string {
+  const { [key]: value = 'default' } = obj;
+  return value;
+}
+      `,
+      errors: [
+        {
+          column: 26,
+          data: { type: 'property' },
+          endColumn: 35,
+          endLine: 6,
+          line: 6,
+          messageId: 'uselessDefaultAssignment',
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
+function getValue<K extends 'key' | 'other'>(
+  obj: { key: string; other: string },
+  key: K,
+): string {
+  const { [key]: value } = obj;
+  return value;
+}
+      `,
+            },
+          ],
+        },
+      ],
+      output: null,
+    },
+    {
+      code: `
+function getValue(obj: { 0: string; 1: string }, key: 0 | 1): string {
+  const { [key]: value = 'default' } = obj;
+  return value;
+}
+      `,
+      errors: [
+        {
+          column: 26,
+          data: { type: 'property' },
+          endColumn: 35,
+          endLine: 3,
+          line: 3,
+          messageId: 'uselessDefaultAssignment',
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
+function getValue(obj: { 0: string; 1: string }, key: 0 | 1): string {
+  const { [key]: value } = obj;
+  return value;
+}
+      `,
+            },
+          ],
+        },
+      ],
+      output: null,
+    },
+    {
+      code: `
+declare const mixed: [boolean, ...number[], string];
+const [a, b = 0] = mixed;
+      `,
+      errors: [
+        {
+          column: 15,
+          data: { type: 'property' },
+          endColumn: 16,
+          endLine: 3,
+          line: 3,
+          messageId: 'uselessDefaultAssignment',
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
+declare const mixed: [boolean, ...number[], string];
+const [a, b] = mixed;
+      `,
+            },
+          ],
+        },
+      ],
+      output: null,
+    },
     {
       code: `
 function Bar({ foo = '' }: { foo: string }) {
@@ -363,15 +555,22 @@ function Bar({ foo = '' }: { foo: string }) {
           column: 22,
           data: { type: 'property' },
           endColumn: 24,
+          endLine: 2,
           line: 2,
           messageId: 'uselessDefaultAssignment',
-        },
-      ],
-      output: `
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
 function Bar({ foo }: { foo: string }) {
   return foo;
 }
       `,
+            },
+          ],
+        },
+      ],
+      output: null,
     },
     {
       code: `
@@ -386,17 +585,24 @@ class C {
           column: 25,
           data: { type: 'property' },
           endColumn: 27,
+          endLine: 3,
           line: 3,
           messageId: 'uselessDefaultAssignment',
-        },
-      ],
-      output: `
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
 class C {
   public method({ foo }: { foo: string }) {
     return foo;
   }
 }
       `,
+            },
+          ],
+        },
+      ],
+      output: null,
     },
     {
       code: `
@@ -407,13 +613,20 @@ const { 'literal-key': literalKey = 'default' } = { 'literal-key': 'value' };
           column: 37,
           data: { type: 'property' },
           endColumn: 46,
+          endLine: 2,
           line: 2,
           messageId: 'uselessDefaultAssignment',
-        },
-      ],
-      output: `
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
 const { 'literal-key': literalKey } = { 'literal-key': 'value' };
       `,
+            },
+          ],
+        },
+      ],
+      output: null,
     },
     {
       code: `
@@ -424,13 +637,20 @@ const { 'literal-key': literalKey } = { 'literal-key': 'value' };
           column: 20,
           data: { type: 'parameter' },
           endColumn: 22,
+          endLine: 2,
           line: 2,
           messageId: 'uselessDefaultAssignment',
-        },
-      ],
-      output: `
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
 [1, 2, 3].map((a) => a + 1);
       `,
+            },
+          ],
+        },
+      ],
+      output: null,
     },
     {
       code: `
@@ -445,17 +665,24 @@ function getValue({ value = '' }: { value: string } = {}): string | undefined {
           column: 29,
           data: { type: 'property' },
           endColumn: 31,
+          endLine: 4,
           line: 4,
           messageId: 'uselessDefaultAssignment',
-        },
-      ],
-      output: `
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
 function getValue(): undefined;
 function getValue(box: { value: string }): string;
 function getValue({ value }: { value: string } = {}): string | undefined {
   return value;
 }
       `,
+            },
+          ],
+        },
+      ],
+      output: null,
     },
     {
       code: `
@@ -468,15 +695,22 @@ function getValue([value = '']: [string]) {
           column: 28,
           data: { type: 'property' },
           endColumn: 30,
+          endLine: 2,
           line: 2,
           messageId: 'uselessDefaultAssignment',
-        },
-      ],
-      output: `
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
 function getValue([value]: [string]) {
   return value;
 }
       `,
+            },
+          ],
+        },
+      ],
+      output: null,
     },
     {
       code: `
@@ -491,17 +725,24 @@ const {
           column: 20,
           data: { type: 'property' },
           endColumn: 22,
+          endLine: 5,
           line: 5,
           messageId: 'uselessDefaultAssignment',
-        },
-      ],
-      output: `
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
 declare const x: { hello: { world: string } };
 
 const {
   hello: { world },
 } = x;
       `,
+            },
+          ],
+        },
+      ],
+      output: null,
     },
     {
       code: `
@@ -516,17 +757,24 @@ const {
           column: 21,
           data: { type: 'property' },
           endColumn: 23,
+          endLine: 5,
           line: 5,
           messageId: 'uselessDefaultAssignment',
-        },
-      ],
-      output: `
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
 declare const x: { hello: Array<{ world: string }> };
 
 const {
   hello: [{ world }],
 } = x;
       `,
+            },
+          ],
+        },
+      ],
+      output: null,
     },
     {
       code: `
@@ -543,11 +791,13 @@ const h: B = {
           column: 13,
           data: { type: 'parameter' },
           endColumn: 18,
+          endLine: 7,
           line: 7,
           messageId: 'uselessDefaultAssignment',
-        },
-      ],
-      output: `
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
 interface B {
   foo: (b: boolean | string) => void;
 }
@@ -556,6 +806,11 @@ const h: B = {
   foo: (b) => {},
 };
       `,
+            },
+          ],
+        },
+      ],
+      output: null,
     },
     {
       code: `
@@ -566,13 +821,20 @@ function foo(a = undefined) {}
           column: 18,
           data: { type: 'parameter' },
           endColumn: 27,
+          endLine: 2,
           line: 2,
           messageId: 'uselessUndefined',
-        },
-      ],
-      output: `
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
 function foo(a) {}
       `,
+            },
+          ],
+        },
+      ],
+      output: null,
     },
     {
       code: `
@@ -583,13 +845,20 @@ const { a = undefined } = {};
           column: 13,
           data: { type: 'property' },
           endColumn: 22,
+          endLine: 2,
           line: 2,
           messageId: 'uselessUndefined',
-        },
-      ],
-      output: `
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
 const { a } = {};
       `,
+            },
+          ],
+        },
+      ],
+      output: null,
     },
     {
       code: `
@@ -600,13 +869,20 @@ const [a = undefined] = [];
           column: 12,
           data: { type: 'property' },
           endColumn: 21,
+          endLine: 2,
           line: 2,
           messageId: 'uselessUndefined',
-        },
-      ],
-      output: `
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
 const [a] = [];
       `,
+            },
+          ],
+        },
+      ],
+      output: null,
     },
     {
       code: `
@@ -617,13 +893,20 @@ function foo({ a = undefined }) {}
           column: 20,
           data: { type: 'property' },
           endColumn: 29,
+          endLine: 2,
           line: 2,
           messageId: 'uselessUndefined',
-        },
-      ],
-      output: `
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
 function foo({ a }) {}
       `,
+            },
+          ],
+        },
+      ],
+      output: null,
     },
     // https://github.com/typescript-eslint/typescript-eslint/issues/11847
     {
@@ -636,15 +919,22 @@ function myFunction(p1: string, p2: number | undefined = undefined) {
         {
           column: 58,
           endColumn: 67,
+          endLine: 2,
           line: 2,
           messageId: 'preferOptionalSyntax',
-        },
-      ],
-      output: `
+          suggestions: [
+            {
+              messageId: 'useOptionalSyntax',
+              output: `
 function myFunction(p1: string, p2?: number | undefined) {
   console.log(p1, p2);
 }
       `,
+            },
+          ],
+        },
+      ],
+      output: null,
     },
     {
       code: `
@@ -657,18 +947,26 @@ function f(
         {
           column: 96,
           endColumn: 105,
+          endLine: 4,
           line: 4,
           messageId: 'preferOptionalSyntax',
-        },
-      ],
-      output: `
+          suggestions: [
+            {
+              messageId: 'useOptionalSyntax',
+              output: `
 type SomeType = number | undefined;
 function f(
   /* comment */ x? /* comment 2 */ : /* comment 3 */ SomeType,
 ) {}
       `,
+            },
+          ],
+        },
+      ],
+      output: null,
     },
     // noStrictNullCheck tests
+    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
     {
       code: `
 function Bar({ foo = '' }: { foo: string }) {
@@ -678,6 +976,8 @@ function Bar({ foo = '' }: { foo: string }) {
       errors: [
         {
           column: 1,
+          endColumn: 1,
+          endLine: 0,
           line: 0,
           messageId: 'noStrictNullCheck',
         },
@@ -685,20 +985,25 @@ function Bar({ foo = '' }: { foo: string }) {
           column: 22,
           data: { type: 'property' },
           endColumn: 24,
+          endLine: 2,
           line: 2,
           messageId: 'uselessDefaultAssignment',
-        },
-      ],
-      languageOptions: {
-        parserOptions: {
-          tsconfigRootDir: path.join(rootDir, 'unstrict'),
-        },
-      },
-      output: `
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
 function Bar({ foo }: { foo: string }) {
   return foo;
 }
       `,
+            },
+          ],
+        },
+      ],
+      languageOptions: {
+        parserOptions: { tsconfigRootDir: path.join(rootDir, 'unstrict') },
+      },
+      output: null,
     },
     {
       code: `
@@ -707,6 +1012,8 @@ function foo(a = undefined) {}
       errors: [
         {
           column: 1,
+          endColumn: 1,
+          endLine: 0,
           line: 0,
           messageId: 'noStrictNullCheck',
         },
@@ -714,19 +1021,25 @@ function foo(a = undefined) {}
           column: 18,
           data: { type: 'parameter' },
           endColumn: 27,
+          endLine: 2,
           line: 2,
           messageId: 'uselessUndefined',
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
+function foo(a) {}
+      `,
+            },
+          ],
         },
       ],
       languageOptions: {
-        parserOptions: {
-          tsconfigRootDir: path.join(rootDir, 'unstrict'),
-        },
+        parserOptions: { tsconfigRootDir: path.join(rootDir, 'unstrict') },
       },
-      output: `
-function foo(a) {}
-      `,
+      output: null,
     },
+    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
     {
       code: `
 function Bar({ foo = '' }: { foo: string }) {
@@ -738,25 +1051,28 @@ function Bar({ foo = '' }: { foo: string }) {
           column: 22,
           data: { type: 'property' },
           endColumn: 24,
+          endLine: 2,
           line: 2,
           messageId: 'uselessDefaultAssignment',
-        },
-      ],
-      languageOptions: {
-        parserOptions: {
-          tsconfigRootDir: path.join(rootDir, 'unstrict'),
-        },
-      },
-      options: [
-        {
-          allowRuleToRunWithoutStrictNullChecksIKnowWhatIAmDoing: true,
-        },
-      ],
-      output: `
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
 function Bar({ foo }: { foo: string }) {
   return foo;
 }
       `,
+            },
+          ],
+        },
+      ],
+      languageOptions: {
+        parserOptions: { tsconfigRootDir: path.join(rootDir, 'unstrict') },
+      },
+      options: [
+        { allowRuleToRunWithoutStrictNullChecksIKnowWhatIAmDoing: true },
+      ],
+      output: null,
     },
     // https://github.com/typescript-eslint/typescript-eslint/issues/11980
     {
@@ -766,14 +1082,22 @@ const { a = 'baz' } = Math.random() < 0.5 ? { a: 'foo' } : { a: 'bar' };
       errors: [
         {
           column: 13,
+          data: { type: 'property' },
           endColumn: 18,
+          endLine: 2,
           line: 2,
           messageId: 'uselessDefaultAssignment',
-        },
-      ],
-      output: `
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
 const { a } = Math.random() < 0.5 ? { a: 'foo' } : { a: 'bar' };
       `,
+            },
+          ],
+        },
+      ],
+      output: null,
     },
     {
       code: `
@@ -787,12 +1111,15 @@ const { a = 'baz' } =
       errors: [
         {
           column: 13,
+          data: { type: 'property' },
           endColumn: 18,
+          endLine: 2,
           line: 2,
           messageId: 'uselessDefaultAssignment',
-        },
-      ],
-      output: `
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
 const { a } =
   Math.random() < 0.5
     ? { a: 'foo' }
@@ -800,6 +1127,11 @@ const { a } =
       ? { a: 'bar' }
       : { a: 'qux' };
       `,
+            },
+          ],
+        },
+      ],
+      output: null,
     },
     {
       code: `
@@ -808,14 +1140,22 @@ const { a = 'baz' } = cond ? { ['a']: 'foo' } : { ['a']: 'bar' };
       errors: [
         {
           column: 13,
+          data: { type: 'property' },
           endColumn: 18,
+          endLine: 2,
           line: 2,
           messageId: 'uselessDefaultAssignment',
-        },
-      ],
-      output: `
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
 const { a } = cond ? { ['a']: 'foo' } : { ['a']: 'bar' };
       `,
+            },
+          ],
+        },
+      ],
+      output: null,
     },
     {
       code: `
@@ -824,14 +1164,22 @@ const { a = 'baz' } = cond ? { a() {} } : { a: 'bar' };
       errors: [
         {
           column: 13,
+          data: { type: 'property' },
           endColumn: 18,
+          endLine: 2,
           line: 2,
           messageId: 'uselessDefaultAssignment',
-        },
-      ],
-      output: `
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
 const { a } = cond ? { a() {} } : { a: 'bar' };
       `,
+            },
+          ],
+        },
+      ],
+      output: null,
     },
     {
       code: `
@@ -840,14 +1188,110 @@ const { a = 'b' } = Math.random() < 0.5 ? { [\`a\`]: 'a' } : { a: 'b' };
       errors: [
         {
           column: 13,
+          data: { type: 'property' },
           endColumn: 16,
+          endLine: 2,
           line: 2,
           messageId: 'uselessDefaultAssignment',
-        },
-      ],
-      output: `
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
 const { a } = Math.random() < 0.5 ? { [\`a\`]: 'a' } : { a: 'b' };
       `,
+            },
+          ],
+        },
+      ],
+      output: null,
+    },
+    {
+      code: `
+const {
+  nested: { a = 'default' },
+} =
+  Math.random() > 0.5 ? { nested: { a: 'Hello' } } : { nested: { a: 'World' } };
+      `,
+      errors: [
+        {
+          column: 17,
+          data: { type: 'property' },
+          endColumn: 26,
+          endLine: 3,
+          line: 3,
+          messageId: 'uselessDefaultAssignment',
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
+const {
+  nested: { a },
+} =
+  Math.random() > 0.5 ? { nested: { a: 'Hello' } } : { nested: { a: 'World' } };
+      `,
+            },
+          ],
+        },
+      ],
+      output: null,
+    },
+    {
+      code: `
+const [{ b = 'default' }] =
+  Math.random() > 0.5 ? [{ b: 'Hello' }] : [{ b: 'World' }];
+      `,
+      errors: [
+        {
+          column: 14,
+          data: { type: 'property' },
+          endColumn: 23,
+          endLine: 2,
+          line: 2,
+          messageId: 'uselessDefaultAssignment',
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
+const [{ b }] =
+  Math.random() > 0.5 ? [{ b: 'Hello' }] : [{ b: 'World' }];
+      `,
+            },
+          ],
+        },
+      ],
+      output: null,
+    },
+    {
+      code: `
+function foo(
+  { c = 'default' } = Math.random() > 0.5 ? { c: 'Hello' } : { c: 'World' },
+) {
+  return c;
+}
+      `,
+      errors: [
+        {
+          column: 9,
+          data: { type: 'property' },
+          endColumn: 18,
+          endLine: 3,
+          line: 3,
+          messageId: 'uselessDefaultAssignment',
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
+function foo(
+  { c } = Math.random() > 0.5 ? { c: 'Hello' } : { c: 'World' },
+) {
+  return c;
+}
+      `,
+            },
+          ],
+        },
+      ],
+      output: null,
     },
   ],
 });

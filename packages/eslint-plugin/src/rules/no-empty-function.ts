@@ -8,7 +8,7 @@ import type {
   InferOptionsTypeFromRule,
 } from '../util';
 
-import { createRule, deepMerge } from '../util';
+import { createRule, deepMerge, defineRuleListener } from '../util';
 import { getESLintCoreRule } from '../util/getESLintCoreRule';
 
 const baseRule = getESLintCoreRule('no-empty-function');
@@ -70,6 +70,7 @@ export default createRule<Options, MessageIds>({
     messages: baseRule.meta.messages,
     schema: [schema],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions,
   create(context, [{ allow = [] }]) {
     const rules = baseRule.create(context);
@@ -166,7 +167,7 @@ export default createRule<Options, MessageIds>({
       );
     }
 
-    return {
+    return defineRuleListener({
       ...rules,
       FunctionExpression(node): void {
         if (
@@ -179,6 +180,6 @@ export default createRule<Options, MessageIds>({
 
         rules.FunctionExpression(node);
       },
-    };
+    });
   },
 });

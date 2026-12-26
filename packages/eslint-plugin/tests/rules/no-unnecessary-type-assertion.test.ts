@@ -1,26 +1,36 @@
 import { noFormat } from '@typescript-eslint/rule-tester';
+import * as path from 'node:path';
 
 import rule from '../../src/rules/no-unnecessary-type-assertion';
-import { getFixturesRootDir, createRuleTesterWithTypes } from '../RuleTester';
+import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
 
 const rootDir = getFixturesRootDir();
 
-const ruleTester = createRuleTesterWithTypes({
-  project: './tsconfig.json',
-});
+const ruleTester = createRuleTesterWithTypes();
 
 const optionsWithOnUncheckedIndexedAccess = {
-  project: './tsconfig.noUncheckedIndexedAccess.json',
-  tsconfigRootDir: rootDir,
+  tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
 };
 
 const optionsWithExactOptionalPropertyTypes = {
-  project: './tsconfig.exactOptionalPropertyTypes.json',
-  tsconfigRootDir: rootDir,
+  tsconfigRootDir: path.join(rootDir, 'exactOptionalPropertyTypes'),
 };
 
 ruleTester.run('no-unnecessary-type-assertion', rule, {
+  assertionOptions: {
+    requireData: true,
+  },
   valid: [
+    {
+      code: `
+declare const source: { a: number };
+const value = { ...source } as const;
+export const mutable = value as { a: number };
+      `,
+      dependencyConstraints: {
+        typescript: '5.0',
+      },
+    },
     // https://github.com/typescript-eslint/typescript-eslint/issues/12705
     `
 type RecursiveMethod<Options = {}> = (<NewOptions = {}>(
@@ -32,6 +42,16 @@ declare const recursiveMethod: RecursiveMethod;
 declare const value: object;
 
 value as unknown as typeof recursiveMethod;
+    `,
+    `
+type RecursiveMethod<Options = {}> = (<NewOptions = {}>(
+  options: NewOptions,
+) => RecursiveMethod<Options & NewOptions>) &
+  ((command: string) => Promise<void>);
+
+declare const value: object;
+
+value as unknown as RecursiveMethod & { extra: true };
     `,
     `
 function castToSubtype<T extends string>(value: string): T {
@@ -91,6 +111,14 @@ const foo = { hello: 'hello' } as PossibleTuple;
     `
 type PossibleTuple = { 0: 'hello'; 5: 'hello' };
 const foo = { 0: 'hello', 5: 'hello' } as PossibleTuple;
+    `,
+    // https://github.com/typescript-eslint/typescript-eslint/issues/12856
+    `
+const a = {};
+a as Record<string, string>;
+type Dict = Record<string, string>;
+a as Dict;
+a as { [key: string]: string };
     `,
     `
 let bar: number | undefined = x;
@@ -166,6 +194,16 @@ export const foo = <TData extends Data<any>>(data: TData) => {
     `
 function bar<T extends any>(value: T | undefined): T {
   return value!;
+}
+    `,
+    `
+function nonNullish<T>(value: T): NonNullable<T> {
+  return value!;
+}
+    `,
+    `
+function get<T, K extends keyof T>(obj: T, key: K): NonNullable<T[K]> {
+  return obj[key]!;
 }
     `,
     `
@@ -366,6 +404,208 @@ const templateLiteral = \`\${myString}-somethingElse\` as const;
       code: `
 declare const myString: 'foo';
 const templateLiteral = \`\${myString}-somethingElse\` as const;
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function identity<T>(value: T): T;
+let value = identity('a' as const);
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function identity<T extends {}>(value: T): T;
+let value = identity('a' as const);
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare class Box<T> {
+  constructor(value: T);
+}
+const box = new Box('a' as const);
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function of<T>(...items: T[]): T[];
+let items = of('b', 'a' as const);
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function identity<T extends { kind: string }>(value: T): T;
+const value = identity({ kind: 'a' as const });
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function f(value: 'a'): 1;
+declare function f(value: string): 2;
+f('a' as const);
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function f<T, U extends string>(value: T, label: U): T;
+declare const none: [];
+let value = f(...none, 'a' as const, 'label');
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+const value = { kind: 'a' as const };
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+function getValue() {
+  return { kind: 'a' as const };
+}
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+let value = (value => value)('a' as const);
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function f<T>(value: { kind: T }): T;
+let value = f({ kind: 'a' as const });
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare const letter: 'B';
+declare function f(value: Uppercase<string>): void;
+f(\`A\${letter}\` as const);
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+let value: boolean = true as const;
+let copy = value;
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function createStore<T extends object | null>(initial: T): T;
+const store = createStore({ status: 'idle' as const });
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function toRecord<K extends string>(keys: K[]): Record<K, number>;
+const record: Record<string, number> = toRecord(['a' as const]);
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function pick<T, K extends keyof T>(value: T, keys: K[]): Pick<T, K>;
+declare function send(body: object): void;
+send(pick({ a: 1, b: 2 }, ['a' as const]));
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function f<const T, K extends string>(
+  value: T,
+  keys: K[],
+): Record<K, T>;
+const record: Record<string, number> = f(1, ['a' as const]);
+      `,
+      dependencyConstraints: { typescript: '5.0' },
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function f<
+  T extends { tag: 'x'; kind: string } | { tag: 'y'; kind: 'a' },
+>(value: T): T;
+let value = f({ tag: 'x', kind: 'a' as const });
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function identity<T extends string | string[]>(value: T): T;
+let value = identity(['a' as const]);
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function of<T extends string | string[]>(...items: T[]): T[];
+let items = of(['a' as const]);
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function f<T extends string | {}>(value: { kind: T }): T;
+let value = f({ kind: 1 as const });
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function f<T extends string, U>(value: [T, ...U[]]): U;
+let value = f(['a', 'b' as const]);
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function f<T, U extends string>(value: T, label: U): T;
+let value = f('a' as const, 'b');
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+let value = (function (value) {
+  return value;
+})('a' as const);
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+const values: Record<string, number> = { ['a' as const]: 1 };
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function toArray<T extends string | object>(value: T | T[]): T[];
+let values = toArray({ kind: 'a' as const });
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
+    {
+      code: `
+declare function f<T extends string, U>(
+  value: { tag: 'x'; data: { kind: T } } | { tag: 'y' } | U,
+): U;
+let value = f({ tag: 'y', data: { kind: 'a' as const } });
       `,
       options: [{ checkLiteralConstAssertions: true }],
     },
@@ -668,7 +908,8 @@ type Tuple = [string | undefined, number];
 const tuple: Tuple = ['hello', 42];
 const [first, second] = tuple as [string, number];
     `,
-    `
+    {
+      code: `
 interface Wide {
   name?: string;
 }
@@ -677,8 +918,12 @@ interface Narrow {
 }
 declare const narrow: Narrow;
 const obj = { value: narrow as Wide } satisfies Record<string, Wide>;
-    `,
-    `
+      `,
+      // `satisfies` requires TS 4.9
+      dependencyConstraints: { typescript: '4.9' },
+    },
+    {
+      code: `
 interface Wide {
   name?: string;
 }
@@ -687,8 +932,12 @@ interface Narrow {
 }
 declare const narrow: Narrow;
 const value = narrow as Wide satisfies Wide;
-    `,
-    `
+      `,
+      // `satisfies` requires TS 4.9
+      dependencyConstraints: { typescript: '4.9' },
+    },
+    {
+      code: `
 interface Wide {
   name?: string;
 }
@@ -698,7 +947,10 @@ interface Narrow {
 declare const narrow: Narrow;
 declare function identity<T>(x: T): T;
 const result = identity({ value: narrow as Wide }) satisfies { value: Wide };
-    `,
+      `,
+      // `satisfies` requires TS 4.9
+      dependencyConstraints: { typescript: '4.9' },
+    },
     `
 declare const x: string | number;
 const result: { tag: string; value: string | number } | { value: number } = {
@@ -790,6 +1042,134 @@ const a = mapDefined(() =>
   Math.random() > 0.5 ? (b as A) : (null as unknown as A),
 );
 [a].concat(arrayA);
+    `,
+    `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare function fn<T>(x: T): T;
+declare const b: B;
+mapDefined(() => fn(b as A));
+    `,
+    `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare const b: B;
+mapDefined(() => {
+  return b as A;
+});
+    `,
+    `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare const b: B;
+mapDefined(() => {
+  return b as unknown as A;
+});
+    `,
+    `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare const b: B;
+declare const condition: boolean;
+mapDefined(() => {
+  return condition ? (b as A) : null;
+});
+    `,
+    `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare const b: B;
+mapDefined(() => () => b as A);
+    `,
+    `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare const b: B;
+mapDefined(() => {
+  return () => {
+    return b as A;
+  };
+});
+    `,
+    `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare const b: B;
+mapDefined(() => {
+  const f = () => {
+    return b as A;
+  };
+  return f();
+});
+    `,
+    `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare const b: B;
+mapDefined(() => (() => b as A)());
+    `,
+    `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare const o: { fn<T>(x: T): T };
+declare const b: B;
+o.fn(b as A);
+    `,
+    `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare function fn<T>(fn: () => T): T;
+declare const b: B;
+mapDefined(() => fn(() => b as A));
     `,
     `
 interface Params {
@@ -941,17 +1321,624 @@ enum E {
 }
 const x: E | undefined = o?.fn(n => n | 0, 0 as E);
     `,
+    `
+interface Obj {
+  id: number;
+}
+type Optional<T> = { [K in keyof T]?: T[K] };
+type ReadonlyOptional<T> = { [K in keyof Readonly<T>]?: Readonly<T>[K] };
+declare const obj: ReadonlyOptional<Obj>;
+const obj2 = obj as Optional<Obj>;
+    `,
+    `
+enum Color {
+  Red,
+  Green,
+  Blue,
+}
+
+declare const values: Record<Color, string>;
+declare const valueStr: string;
+values[+valueStr as Color] = 'updated';
+    `,
+    `
+enum Color {
+  Red,
+  Green,
+  Blue,
+}
+
+declare const values: Record<Color, string>;
+declare const valueStr: string;
+const color = +valueStr as Color;
+values[color] = 'updated';
+    `,
+    `
+enum Color {
+  Red,
+  Green,
+  Blue,
+}
+
+declare const value: number;
+const color = <Color>value;
+    `,
+    `
+enum Color {
+  Red,
+  Green,
+  Blue,
+}
+
+declare const color: Color;
+const value = color as number;
+    `,
+    `
+enum Color {
+  Red,
+  Green,
+  Blue,
+}
+
+declare const value: Color | number;
+const color = value as Color;
+    `,
+    `
+enum Direction {
+  Up = 1,
+  Down,
+}
+
+declare const value: number | undefined;
+const direction = value as Direction | undefined;
+    `,
+    `
+enum Computed {
+  Length = 'abc'.length,
+}
+
+declare const value: number;
+const computed = value as Computed;
+    `,
+    `
+enum Color {
+  Red,
+  Green,
+  Blue,
+}
+
+declare const value: Color | 5;
+const other = value as Color | number;
+    `,
+    `
+enum Color {
+  Red,
+  Green,
+  Blue,
+}
+
+declare const value: number;
+const other = value as Color | 5;
+    `,
+    `
+enum Color {
+  Red,
+  Green,
+  Blue,
+}
+
+declare const value: Color | 5;
+const other = value as number;
+    `,
+    `
+declare const overloaded: {
+  (a: string, b: number): void;
+  (a: string, b: number, c: number): void;
+};
+declare const rest: number[];
+(overloaded as (a: string, ...rest: number[]) => void)('', ...rest);
+    `,
+    `
+declare const fn: (a: string, b: number) => void;
+(
+  fn as {
+    (a: string, b: number): void;
+    (a: string, b: number, c: number): void;
+  }
+)('', 0, 0);
+    `,
+    `
+declare const fn: {
+  (a: string): void;
+  (a: number): void;
+};
+fn as {
+  (a: number): void;
+  (a: string): void;
+};
+    `,
+    `
+declare const Overloaded: {
+  new (a: string, b: number): object;
+  new (a: string, b: number, c: number): object;
+};
+declare const rest: number[];
+new (Overloaded as new (a: string, ...rest: number[]) => object)('', ...rest);
+    `,
+    `
+declare const fn: (a: string) => void;
+(fn as (a: string, b?: number) => void)('', 0);
+    `,
+    `
+declare const required: (a: string | undefined) => void;
+(required as (a?: string) => void)();
+    `,
+    `
+declare const fn: ((x?: string) => void) | ((x?: number) => void);
+fn as ((x: string | undefined) => void) | ((x: number | undefined) => void);
+    `,
+    `
+declare const fn: <T>(x: unknown) => void;
+const plain = fn as (x: unknown) => void;
+    `,
+    `
+declare const fn: (x: unknown) => void;
+fn as <T>(x: unknown) => void;
+    `,
+    `
+declare const fn: (callback: (a: string, b: number) => void) => void;
+const rest = fn as (callback: (a: string, ...rest: number[]) => void) => void;
+    `,
+    `
+declare const fn: () => (a: string, b: number) => void;
+const rest = fn as () => (a: string, ...rest: number[]) => void;
+    `,
+    `
+function fn<T, U>(value: T & U) {
+  return value as U & T;
+}
+    `,
+    `
+function fn<T>(value: T & { m<A, B>(a: A, b: B): A }) {
+  return value as T & { m<B, A>(a: A, b: B): A };
+}
+    `,
+    `
+type R<T> = (x: R<[T]>) => void;
+type S<T> = (x: S<[T]>) => void;
+declare const r: R<string>;
+r as S<string>;
+    `,
   ],
 
   invalid: [
     {
+      code: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare function fn(x: A): A;
+declare const b: B;
+mapDefined(() => fn(b as A));
+      `,
+      errors: [
+        {
+          column: 21,
+          endColumn: 27,
+          endLine: 11,
+          line: 11,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare function fn(x: A): A;
+declare const b: B;
+mapDefined(() => fn(b));
+      `,
+    },
+    {
+      code: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare function fn<T>(x: T): T;
+declare const b: B;
+mapDefined(() => fn<A>(b as A));
+      `,
+      errors: [
+        {
+          column: 24,
+          endColumn: 30,
+          endLine: 11,
+          line: 11,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare function fn<T>(x: T): T;
+declare const b: B;
+mapDefined(() => fn<A>(b));
+      `,
+    },
+    {
+      code: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function run(fn: () => A): void;
+declare const b: B;
+run(() => {
+  return b as A;
+});
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 16,
+          endLine: 11,
+          line: 11,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function run(fn: () => A): void;
+declare const b: B;
+run(() => {
+  return b;
+});
+      `,
+    },
+    {
+      code: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function run(fn: () => A): void;
+declare const b: B;
+run(() => {
+  return b as unknown as A;
+});
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 27,
+          endLine: 11,
+          line: 11,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function run(fn: () => A): void;
+declare const b: B;
+run(() => {
+  return b;
+});
+      `,
+    },
+    {
+      code: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function run(fn: () => A | null): void;
+declare const b: B;
+declare const condition: boolean;
+run(() => {
+  return condition ? (b as A) : null;
+});
+      `,
+      errors: [
+        {
+          column: 23,
+          endColumn: 29,
+          endLine: 12,
+          line: 12,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function run(fn: () => A | null): void;
+declare const b: B;
+declare const condition: boolean;
+run(() => {
+  return condition ? (b) : null;
+});
+      `,
+    },
+    {
+      code: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function run(fn: () => () => A): void;
+declare const b: B;
+run(() => () => b as A);
+      `,
+      errors: [
+        {
+          column: 17,
+          endColumn: 23,
+          endLine: 10,
+          line: 10,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function run(fn: () => () => A): void;
+declare const b: B;
+run(() => () => b);
+      `,
+    },
+    {
+      code: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function run(fn: () => () => A): void;
+declare const b: B;
+run(() => {
+  return () => {
+    return b as A;
+  };
+});
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 18,
+          endLine: 12,
+          line: 12,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function run(fn: () => () => A): void;
+declare const b: B;
+run(() => {
+  return () => {
+    return b;
+  };
+});
+      `,
+    },
+    {
+      code: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare const b: B;
+mapDefined(() => {
+  const f = (): A => {
+    return b as A;
+  };
+  return f();
+});
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 18,
+          endLine: 12,
+          line: 12,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare const b: B;
+mapDefined(() => {
+  const f = (): A => {
+    return b;
+  };
+  return f();
+});
+      `,
+    },
+    {
+      code: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function run(fn: () => A): void;
+declare const b: B;
+run(() => (() => b as A)());
+      `,
+      errors: [
+        {
+          column: 18,
+          endColumn: 24,
+          endLine: 10,
+          line: 10,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function run(fn: () => A): void;
+declare const b: B;
+run(() => (() => b)());
+      `,
+    },
+    {
+      code: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare const o: { fn(x: A): A };
+declare const b: B;
+mapDefined(() => o.fn(b as A));
+      `,
+      errors: [
+        {
+          column: 23,
+          endColumn: 29,
+          endLine: 11,
+          line: 11,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare const o: { fn(x: A): A };
+declare const b: B;
+mapDefined(() => o.fn(b));
+      `,
+    },
+    {
+      code: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare function run(fn: () => A): void;
+declare const b: B;
+mapDefined(() => run(() => b as A));
+      `,
+      errors: [
+        {
+          column: 28,
+          endColumn: 34,
+          endLine: 11,
+          line: 11,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+interface A {
+  a: string;
+}
+interface B extends A {
+  b: string;
+}
+declare function mapDefined<T>(fn: () => T): T;
+declare function run(fn: () => A): void;
+declare const b: B;
+mapDefined(() => run(() => b));
+      `,
+    },
+    {
       code: 'const foo = <3>3;',
-      errors: [{ column: 13, line: 1, messageId: 'unnecessaryAssertion' }],
+      errors: [
+        {
+          column: 13,
+          endColumn: 17,
+          endLine: 1,
+          line: 1,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
       output: 'const foo = 3;',
     },
     {
       code: 'const foo = 3 as 3;',
-      errors: [{ column: 13, line: 1, messageId: 'unnecessaryAssertion' }],
+      errors: [
+        {
+          column: 13,
+          endColumn: 19,
+          endLine: 1,
+          line: 1,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
       output: 'const foo = 3;',
     },
     {
@@ -959,7 +1946,15 @@ const x: E | undefined = o?.fn(n => n | 0, 0 as E);
 type Foo = 3;
 const foo = <Foo>3;
       `,
-      errors: [{ column: 13, line: 3, messageId: 'unnecessaryAssertion' }],
+      errors: [
+        {
+          column: 13,
+          endColumn: 19,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
       output: `
 type Foo = 3;
 const foo = 3;
@@ -970,7 +1965,15 @@ const foo = 3;
 type Foo = 3;
 const foo = 3 as Foo;
       `,
-      errors: [{ column: 13, line: 3, messageId: 'unnecessaryAssertion' }],
+      errors: [
+        {
+          column: 13,
+          endColumn: 21,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
       output: `
 type Foo = 3;
 const foo = 3;
@@ -984,6 +1987,8 @@ const bar = foo!;
       errors: [
         {
           column: 13,
+          endColumn: 17,
+          endLine: 3,
           line: 3,
           messageId: 'unnecessaryAssertion',
         },
@@ -1000,6 +2005,8 @@ const foo = (3 + 5) as number;
       errors: [
         {
           column: 13,
+          endColumn: 30,
+          endLine: 2,
           line: 2,
           messageId: 'unnecessaryAssertion',
         },
@@ -1015,6 +2022,8 @@ const foo = <number>(3 + 5);
       errors: [
         {
           column: 13,
+          endColumn: 28,
+          endLine: 2,
           line: 2,
           messageId: 'unnecessaryAssertion',
         },
@@ -1031,6 +2040,8 @@ const foo = (3 + 5) as Foo;
       errors: [
         {
           column: 13,
+          endColumn: 27,
+          endLine: 3,
           line: 3,
           messageId: 'unnecessaryAssertion',
         },
@@ -1048,6 +2059,8 @@ const foo = <Foo>(3 + 5);
       errors: [
         {
           column: 13,
+          endColumn: 25,
+          endLine: 3,
           line: 3,
           messageId: 'unnecessaryAssertion',
         },
@@ -1065,6 +2078,9 @@ bar! + 1;
       `,
       errors: [
         {
+          column: 1,
+          endColumn: 5,
+          endLine: 3,
           line: 3,
           messageId: 'unnecessaryAssertion',
         },
@@ -1082,6 +2098,9 @@ bar! + 1;
       `,
       errors: [
         {
+          column: 1,
+          endColumn: 5,
+          endLine: 3,
           line: 3,
           messageId: 'unnecessaryAssertion',
         },
@@ -1099,6 +2118,9 @@ bar! + 1;
       `,
       errors: [
         {
+          column: 1,
+          endColumn: 5,
+          endLine: 4,
           line: 4,
           messageId: 'unnecessaryAssertion',
         },
@@ -1114,7 +2136,15 @@ bar + 1;
 declare const y: number;
 console.log(y!);
       `,
-      errors: [{ messageId: 'unnecessaryAssertion' }],
+      errors: [
+        {
+          column: 13,
+          endColumn: 15,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
       output: `
 declare const y: number;
 console.log(y);
@@ -1122,7 +2152,15 @@ console.log(y);
     },
     {
       code: 'Proxy!;',
-      errors: [{ messageId: 'unnecessaryAssertion' }],
+      errors: [
+        {
+          column: 1,
+          endColumn: 7,
+          endLine: 1,
+          line: 1,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
       output: 'Proxy;',
     },
     {
@@ -1133,6 +2171,9 @@ function foo<T extends string>(bar: T) {
       `,
       errors: [
         {
+          column: 10,
+          endColumn: 14,
+          endLine: 3,
           line: 3,
           messageId: 'unnecessaryAssertion',
         },
@@ -1145,11 +2186,62 @@ function foo<T extends string>(bar: T) {
     },
     {
       code: `
+function foo<T extends {}>(bar: T) {
+  return bar!;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 14,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+function foo<T extends {}>(bar: T) {
+  return bar;
+}
+      `,
+    },
+    {
+      code: `
+function nonNullish<T>(value: T): NonNullable<T> {
+  if (value == null) {
+    throw new TypeError();
+  }
+  return value!;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 16,
+          endLine: 6,
+          line: 6,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+function nonNullish<T>(value: T): NonNullable<T> {
+  if (value == null) {
+    throw new TypeError();
+  }
+  return value;
+}
+      `,
+    },
+    {
+      code: `
 declare const foo: Foo;
 const bar = <Foo>foo;
       `,
       errors: [
         {
+          column: 13,
+          endColumn: 21,
+          endLine: 3,
           line: 3,
           messageId: 'unnecessaryAssertion',
         },
@@ -1167,6 +2259,9 @@ nonNull(s!);
       `,
       errors: [
         {
+          column: 9,
+          endColumn: 11,
+          endLine: 4,
           line: 4,
           messageId: 'contextuallyUnnecessary',
         },
@@ -1184,6 +2279,9 @@ const y: number | null = x!;
       `,
       errors: [
         {
+          column: 26,
+          endColumn: 28,
+          endLine: 3,
           line: 3,
           messageId: 'contextuallyUnnecessary',
         },
@@ -1202,6 +2300,9 @@ class Foo {
       `,
       errors: [
         {
+          column: 25,
+          endColumn: 27,
+          endLine: 4,
           line: 4,
           messageId: 'contextuallyUnnecessary',
         },
@@ -1225,6 +2326,9 @@ class Mx {
       `,
       errors: [
         {
+          column: 6,
+          endColumn: 8,
+          endLine: 5,
           line: 5,
           messageId: 'unnecessaryAssertion',
         },
@@ -1253,17 +2357,14 @@ function Test(props: { id?: string | number }) {
       `,
       errors: [
         {
+          column: 20,
+          endColumn: 29,
+          endLine: 9,
           line: 9,
           messageId: 'contextuallyUnnecessary',
         },
       ],
-      languageOptions: {
-        parserOptions: {
-          ecmaFeatures: {
-            jsx: true,
-          },
-        },
-      },
+      languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
       output: `
 declare namespace JSX {
   interface IntrinsicElements {
@@ -1285,6 +2386,9 @@ y! = 0;
       `,
       errors: [
         {
+          column: 1,
+          endColumn: 3,
+          endLine: 5,
           line: 5,
           messageId: 'contextuallyUnnecessary',
         },
@@ -1305,6 +2409,7 @@ const bar: number | void = foo()!;
         {
           column: 28,
           endColumn: 34,
+          endLine: 3,
           line: 3,
           messageId: 'contextuallyUnnecessary',
         },
@@ -1323,6 +2428,7 @@ const a = foo()!;
         {
           column: 11,
           endColumn: 17,
+          endLine: 3,
           line: 3,
           messageId: 'unnecessaryAssertion',
         },
@@ -1338,6 +2444,9 @@ const b = new Date()!;
       `,
       errors: [
         {
+          column: 11,
+          endColumn: 22,
+          endLine: 2,
           line: 2,
           messageId: 'unnecessaryAssertion',
         },
@@ -1354,6 +2463,7 @@ const b = (1 + 1)!;
         {
           column: 11,
           endColumn: 19,
+          endLine: 2,
           line: 2,
           messageId: 'unnecessaryAssertion',
         },
@@ -1370,6 +2480,8 @@ const a = foo() as number;
       errors: [
         {
           column: 11,
+          endColumn: 26,
+          endLine: 3,
           line: 3,
           messageId: 'unnecessaryAssertion',
         },
@@ -1386,6 +2498,9 @@ const a = <number>foo();
       `,
       errors: [
         {
+          column: 11,
+          endColumn: 24,
+          endLine: 3,
           line: 3,
           messageId: 'unnecessaryAssertion',
         },
@@ -1403,6 +2518,10 @@ declare function foo(): RT;
       `,
       errors: [
         {
+          column: 2,
+          endColumn: 13,
+          endLine: 4,
+          line: 4,
           messageId: 'unnecessaryAssertion',
         },
       ],
@@ -1419,6 +2538,10 @@ const item = arr[0]!;
       `,
       errors: [
         {
+          column: 14,
+          endColumn: 21,
+          endLine: 3,
+          line: 3,
           messageId: 'unnecessaryAssertion',
         },
       ],
@@ -1434,6 +2557,8 @@ const foo = (  3 + 5  ) as number;
       errors: [
         {
           column: 13,
+          endColumn: 34,
+          endLine: 2,
           line: 2,
           messageId: 'unnecessaryAssertion',
         },
@@ -1449,6 +2574,8 @@ const foo = (  3 + 5  ) /*as*/ as number;
       errors: [
         {
           column: 13,
+          endColumn: 41,
+          endLine: 2,
           line: 2,
           messageId: 'unnecessaryAssertion',
         },
@@ -1468,6 +2595,8 @@ const foo = (  3 + 5
       errors: [
         {
           column: 13,
+          endColumn: 4,
+          endLine: 6,
           line: 2,
           messageId: 'unnecessaryAssertion',
         },
@@ -1484,6 +2613,8 @@ const foo = (3 + (5 as number) ) as number;
       errors: [
         {
           column: 13,
+          endColumn: 43,
+          endLine: 2,
           line: 2,
           messageId: 'unnecessaryAssertion',
         },
@@ -1499,6 +2630,8 @@ const foo = 3 + 5/*as*/ as number;
       errors: [
         {
           column: 13,
+          endColumn: 34,
+          endLine: 2,
           line: 2,
           messageId: 'unnecessaryAssertion',
         },
@@ -1514,6 +2647,8 @@ const foo = 3 + 5/*a*/ /*b*/ as number;
       errors: [
         {
           column: 13,
+          endColumn: 39,
+          endLine: 2,
           line: 2,
           messageId: 'unnecessaryAssertion',
         },
@@ -1529,6 +2664,8 @@ const foo = <(number)>(3 + 5);
       errors: [
         {
           column: 13,
+          endColumn: 30,
+          endLine: 2,
           line: 2,
           messageId: 'unnecessaryAssertion',
         },
@@ -1544,6 +2681,8 @@ const foo = < ( number ) >( 3 + 5 );
       errors: [
         {
           column: 13,
+          endColumn: 36,
+          endLine: 2,
           line: 2,
           messageId: 'unnecessaryAssertion',
         },
@@ -1559,6 +2698,8 @@ const foo = <number> /* a */ (3 + 5);
       errors: [
         {
           column: 13,
+          endColumn: 37,
+          endLine: 2,
           line: 2,
           messageId: 'unnecessaryAssertion',
         },
@@ -1574,6 +2715,8 @@ const foo = <number /* a */>(3 + 5);
       errors: [
         {
           column: 13,
+          endColumn: 36,
+          endLine: 2,
           line: 2,
           messageId: 'unnecessaryAssertion',
         },
@@ -1595,6 +2738,8 @@ function bar(items: string[]) {
       errors: [
         {
           column: 9,
+          endColumn: 18,
+          endLine: 5,
           line: 5,
           messageId: 'unnecessaryAssertion',
         },
@@ -1619,6 +2764,8 @@ const bar = foo.a as string | undefined;
       errors: [
         {
           column: 13,
+          endColumn: 40,
+          endLine: 5,
           line: 5,
           messageId: 'unnecessaryAssertion',
         },
@@ -1641,6 +2788,8 @@ const bar = foo.a as string | undefined;
       errors: [
         {
           column: 13,
+          endColumn: 40,
+          endLine: 5,
           line: 5,
           messageId: 'unnecessaryAssertion',
         },
@@ -1659,6 +2808,9 @@ varDeclarationFromFixture!;
       `,
       errors: [
         {
+          column: 1,
+          endColumn: 27,
+          endLine: 2,
           line: 2,
           messageId: 'unnecessaryAssertion',
         },
@@ -1674,6 +2826,9 @@ x!;
       `,
       errors: [
         {
+          column: 1,
+          endColumn: 3,
+          endLine: 3,
           line: 3,
           messageId: 'unnecessaryAssertion',
         },
@@ -1692,6 +2847,9 @@ var x = 1;
       `,
       errors: [
         {
+          column: 3,
+          endColumn: 5,
+          endLine: 4,
           line: 4,
           messageId: 'unnecessaryAssertion',
         },
@@ -1711,6 +2869,9 @@ class T {
       `,
       errors: [
         {
+          column: 16,
+          endColumn: 22,
+          endLine: 3,
           line: 3,
           messageId: 'unnecessaryAssertion',
         },
@@ -1731,6 +2892,9 @@ class T {
       `,
       errors: [
         {
+          column: 16,
+          endColumn: 23,
+          endLine: 5,
           line: 5,
           messageId: 'unnecessaryAssertion',
         },
@@ -1751,6 +2915,9 @@ class T {
       `,
       errors: [
         {
+          column: 16,
+          endColumn: 33,
+          endLine: 3,
           line: 3,
           messageId: 'unnecessaryAssertion',
         },
@@ -1768,6 +2935,10 @@ const b: string | undefined = (a ? undefined : a)!;
       `,
       errors: [
         {
+          column: 31,
+          endColumn: 51,
+          endLine: 3,
+          line: 3,
           messageId: 'contextuallyUnnecessary',
         },
       ],
@@ -1788,6 +2959,10 @@ const b = a as T.Value1;
       `,
       errors: [
         {
+          column: 11,
+          endColumn: 24,
+          endLine: 8,
+          line: 8,
           messageId: 'unnecessaryAssertion',
         },
       ],
@@ -1803,11 +2978,139 @@ const b = a;
     },
     {
       code: `
+enum Color {
+  Red,
+  Green,
+  Blue,
+}
+
+declare const color: Color;
+const other = color as Color;
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 29,
+          endLine: 9,
+          line: 9,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+enum Color {
+  Red,
+  Green,
+  Blue,
+}
+
+declare const color: Color;
+const other = color;
+      `,
+    },
+    {
+      code: `
+enum Color {
+  Red,
+  Green,
+  Blue,
+}
+
+declare const value: number;
+const other = value as number;
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 30,
+          endLine: 9,
+          line: 9,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+enum Color {
+  Red,
+  Green,
+  Blue,
+}
+
+declare const value: number;
+const other = value;
+      `,
+    },
+    {
+      code: `
+enum Color {
+  Red,
+  Green,
+  Blue,
+}
+
+declare const value: Color | number;
+const other = value as number;
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 30,
+          endLine: 9,
+          line: 9,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+enum Color {
+  Red,
+  Green,
+  Blue,
+}
+
+declare const value: Color | number;
+const other = value;
+      `,
+    },
+    {
+      code: `
+enum Color {
+  Red,
+  Green,
+  Blue,
+}
+
+declare const value: number;
+const other = value as Color | number;
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 38,
+          endLine: 9,
+          line: 9,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+enum Color {
+  Red,
+  Green,
+  Blue,
+}
+
+declare const value: number;
+const other = value;
+      `,
+    },
+    {
+      code: `
 const foo: unknown = {};
 const bar: unknown = foo!;
       `,
       errors: [
         {
+          column: 22,
+          endColumn: 26,
+          endLine: 3,
+          line: 3,
           messageId: 'contextuallyUnnecessary',
         },
       ],
@@ -1824,6 +3127,10 @@ foo(baz!);
       `,
       errors: [
         {
+          column: 5,
+          endColumn: 9,
+          endLine: 4,
+          line: 4,
           messageId: 'contextuallyUnnecessary',
         },
       ],
@@ -1835,56 +3142,128 @@ foo(baz);
     },
     {
       code: 'const a = true as const;',
-      errors: [{ line: 1, messageId: 'unnecessaryAssertion' }],
+      errors: [
+        {
+          column: 11,
+          endColumn: 24,
+          endLine: 1,
+          line: 1,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
       options: [{ checkLiteralConstAssertions: true }],
       output: 'const a = true;',
     },
     {
       code: 'const a = <const>true;',
-      errors: [{ line: 1, messageId: 'unnecessaryAssertion' }],
+      errors: [
+        {
+          column: 11,
+          endColumn: 22,
+          endLine: 1,
+          line: 1,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
       options: [{ checkLiteralConstAssertions: true }],
       output: 'const a = true;',
     },
     {
       code: 'const a = 1 as const;',
-      errors: [{ line: 1, messageId: 'unnecessaryAssertion' }],
+      errors: [
+        {
+          column: 11,
+          endColumn: 21,
+          endLine: 1,
+          line: 1,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
       options: [{ checkLiteralConstAssertions: true }],
       output: 'const a = 1;',
     },
     {
       code: 'const a = <const>1;',
-      errors: [{ line: 1, messageId: 'unnecessaryAssertion' }],
+      errors: [
+        {
+          column: 11,
+          endColumn: 19,
+          endLine: 1,
+          line: 1,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
       options: [{ checkLiteralConstAssertions: true }],
       output: 'const a = 1;',
     },
     {
       code: 'const a = 1n as const;',
-      errors: [{ line: 1, messageId: 'unnecessaryAssertion' }],
+      errors: [
+        {
+          column: 11,
+          endColumn: 22,
+          endLine: 1,
+          line: 1,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
       options: [{ checkLiteralConstAssertions: true }],
       output: 'const a = 1n;',
     },
     {
       code: 'const a = <const>1n;',
-      errors: [{ line: 1, messageId: 'unnecessaryAssertion' }],
+      errors: [
+        {
+          column: 11,
+          endColumn: 20,
+          endLine: 1,
+          line: 1,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
       options: [{ checkLiteralConstAssertions: true }],
       output: 'const a = 1n;',
     },
     // https://github.com/typescript-eslint/typescript-eslint/issues/8737
     {
       code: 'const a = `a` as const;',
-      errors: [{ line: 1, messageId: 'unnecessaryAssertion' }],
+      errors: [
+        {
+          column: 11,
+          endColumn: 23,
+          endLine: 1,
+          line: 1,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
       options: [{ checkLiteralConstAssertions: true }],
       output: 'const a = `a`;',
     },
     {
       code: "const a = 'a' as const;",
-      errors: [{ line: 1, messageId: 'unnecessaryAssertion' }],
+      errors: [
+        {
+          column: 11,
+          endColumn: 23,
+          endLine: 1,
+          line: 1,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
       options: [{ checkLiteralConstAssertions: true }],
       output: "const a = 'a';",
     },
     {
       code: "const a = <const>'a';",
-      errors: [{ line: 1, messageId: 'unnecessaryAssertion' }],
+      errors: [
+        {
+          column: 11,
+          endColumn: 21,
+          endLine: 1,
+          line: 1,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
       options: [{ checkLiteralConstAssertions: true }],
       output: "const a = 'a';",
     },
@@ -1896,6 +3275,9 @@ class T {
       `,
       errors: [
         {
+          column: 16,
+          endColumn: 28,
+          endLine: 3,
           line: 3,
           messageId: 'unnecessaryAssertion',
         },
@@ -1905,6 +3287,712 @@ class T {
 class T {
   readonly a = 'a';
 }
+      `,
+    },
+    {
+      code: `
+declare function f(value: 'a' | 'b'): void;
+f('a' as const);
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 15,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function f(value: 'a' | 'b'): void;
+f('a');
+      `,
+    },
+    {
+      code: `
+type Recipient = { kind: 'a' | 'b' };
+const recipient: Recipient = { kind: 'a' as const };
+      `,
+      errors: [
+        {
+          column: 38,
+          endColumn: 50,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+type Recipient = { kind: 'a' | 'b' };
+const recipient: Recipient = { kind: 'a' };
+      `,
+    },
+    {
+      code: `
+declare function f(...values: unknown[]): void;
+f(1 as const, true as const, \`a\` as const);
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 13,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+        {
+          column: 15,
+          endColumn: 28,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+        {
+          column: 30,
+          endColumn: 42,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function f(...values: unknown[]): void;
+f(1, true, \`a\`);
+      `,
+    },
+    {
+      code: `
+declare class Box {
+  constructor(value: string);
+}
+new Box('a' as const);
+      `,
+      errors: [
+        {
+          column: 9,
+          endColumn: 21,
+          endLine: 5,
+          line: 5,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare class Box {
+  constructor(value: string);
+}
+new Box('a');
+      `,
+    },
+    {
+      code: `
+declare const values: string[];
+values.push('a' as const);
+      `,
+      errors: [
+        {
+          column: 13,
+          endColumn: 25,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare const values: string[];
+values.push('a');
+      `,
+    },
+    {
+      code: `
+declare function identity<T extends string>(value: T): T;
+let value = identity('a' as const);
+      `,
+      errors: [
+        {
+          column: 22,
+          endColumn: 34,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function identity<T extends string>(value: T): T;
+let value = identity('a');
+      `,
+    },
+    {
+      code: `
+declare function identity<const T>(value: T): T;
+let value = identity('a' as const);
+      `,
+      dependencyConstraints: { typescript: '5.0' },
+      errors: [
+        {
+          column: 22,
+          endColumn: 34,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function identity<const T>(value: T): T;
+let value = identity('a');
+      `,
+    },
+    {
+      code: `
+declare function get<K extends keyof { a: 1; b: 2 }>(key: K): K;
+let key = get('a' as const);
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 27,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function get<K extends keyof { a: 1; b: 2 }>(key: K): K;
+let key = get('a');
+      `,
+    },
+    {
+      code: `
+declare class Box<T extends string> {
+  constructor(value: T);
+}
+const box = new Box('a' as const);
+      `,
+      errors: [
+        {
+          column: 21,
+          endColumn: 33,
+          endLine: 5,
+          line: 5,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare class Box<T extends string> {
+  constructor(value: T);
+}
+const box = new Box('a');
+      `,
+    },
+    {
+      code: `
+declare function identity<T>(value: T): T;
+let value = identity<string>('a' as const);
+      `,
+      errors: [
+        {
+          column: 30,
+          endColumn: 42,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function identity<T>(value: T): T;
+let value = identity<string>('a');
+      `,
+    },
+    {
+      code: `
+declare function identity<const T>(value: T): T;
+const value = identity({ kind: 'a' as const });
+      `,
+      dependencyConstraints: { typescript: '5.0' },
+      errors: [
+        {
+          column: 32,
+          endColumn: 44,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function identity<const T>(value: T): T;
+const value = identity({ kind: 'a' });
+      `,
+    },
+    {
+      code: `
+declare function pick<U extends string, T extends U>(value: T): T[];
+let values = pick('a' as const);
+      `,
+      errors: [
+        {
+          column: 19,
+          endColumn: 31,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function pick<U extends string, T extends U>(value: T): T[];
+let values = pick('a');
+      `,
+    },
+    {
+      code: `
+declare function f<T extends string>(value: { kind: T }): T;
+let value = f({ kind: 'a' as const });
+      `,
+      errors: [
+        {
+          column: 23,
+          endColumn: 35,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function f<T extends string>(value: { kind: T }): T;
+let value = f({ kind: 'a' });
+      `,
+    },
+    {
+      code: `
+declare function set<T>(key: string, value: T): T;
+set('a' as const, 1);
+      `,
+      errors: [
+        {
+          column: 5,
+          endColumn: 17,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function set<T>(key: string, value: T): T;
+set('a', 1);
+      `,
+    },
+    {
+      code: `
+declare function f(values: readonly string[]): void;
+f(['a' as const]);
+      `,
+      errors: [
+        {
+          column: 4,
+          endColumn: 16,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function f(values: readonly string[]): void;
+f(['a']);
+      `,
+    },
+    {
+      code: `
+let value: string = 'a' as const;
+      `,
+      errors: [
+        {
+          column: 21,
+          endColumn: 33,
+          endLine: 2,
+          line: 2,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+let value: string = 'a';
+      `,
+    },
+    {
+      code: `
+const values: string[] = ['a' as const];
+      `,
+      errors: [
+        {
+          column: 27,
+          endColumn: 39,
+          endLine: 2,
+          line: 2,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+const values: string[] = ['a'];
+      `,
+    },
+    {
+      code: `
+const options: { enabled: boolean } = { enabled: true as const };
+      `,
+      errors: [
+        {
+          column: 50,
+          endColumn: 63,
+          endLine: 2,
+          line: 2,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+const options: { enabled: boolean } = { enabled: true };
+      `,
+    },
+    {
+      code: `
+declare function query<T>(options: { mode: 'always' | 'never'; data: T }): {
+  data: T;
+};
+const { data } = query({ mode: 'always' as const, data: 1 });
+      `,
+      errors: [
+        {
+          column: 32,
+          endColumn: 49,
+          endLine: 5,
+          line: 5,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function query<T>(options: { mode: 'always' | 'never'; data: T }): {
+  data: T;
+};
+const { data } = query({ mode: 'always', data: 1 });
+      `,
+    },
+    {
+      code: `
+declare function toRecord<K extends string>(keys: K[]): Record<K, number>;
+declare function log(message: any): void;
+log(toRecord(['a' as const]));
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 27,
+          endLine: 4,
+          line: 4,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function toRecord<K extends string>(keys: K[]): Record<K, number>;
+declare function log(message: any): void;
+log(toRecord(['a']));
+      `,
+    },
+    {
+      code: `
+declare function identity<const T>(value: T): T;
+const value: object = identity({ kind: 'a' as const });
+      `,
+      dependencyConstraints: { typescript: '5.0' },
+      errors: [
+        {
+          column: 40,
+          endColumn: 52,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function identity<const T>(value: T): T;
+const value: object = identity({ kind: 'a' });
+      `,
+    },
+    {
+      code: `
+declare function identity<T extends string>(value: T): T;
+const value: string = identity('a' as const);
+      `,
+      errors: [
+        {
+          column: 32,
+          endColumn: 44,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function identity<T extends string>(value: T): T;
+const value: string = identity('a');
+      `,
+    },
+    {
+      code: `
+declare const key: string;
+const values: Record<string, string> = { [key]: 'a' as const };
+      `,
+      errors: [
+        {
+          column: 49,
+          endColumn: 61,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare const key: string;
+const values: Record<string, string> = { [key]: 'a' };
+      `,
+    },
+    {
+      code: `
+declare const values: string[] | undefined;
+values?.push('a' as const);
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 26,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare const values: string[] | undefined;
+values?.push('a');
+      `,
+    },
+    {
+      code: `
+declare function of<T extends string | object>(...items: T[]): T[];
+let items = of('b', 'a' as const);
+      `,
+      errors: [
+        {
+          column: 21,
+          endColumn: 33,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function of<T extends string | object>(...items: T[]): T[];
+let items = of('b', 'a');
+      `,
+    },
+    {
+      code: `
+declare function set<K extends string, V>(key: K, value: V): K;
+let key = set('a' as const, 1);
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 27,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function set<K extends string, V>(key: K, value: V): K;
+let key = set('a', 1);
+      `,
+    },
+    {
+      code: `
+declare function f<T extends string | object>(value: { kind?: T }): T;
+let value = f({ kind: 'a' as const });
+      `,
+      errors: [
+        {
+          column: 23,
+          endColumn: 35,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function f<T extends string | object>(value: { kind?: T }): T;
+let value = f({ kind: 'a' });
+      `,
+    },
+    {
+      code: `
+declare function f<T extends string | object>(values: Record<string, T>): T;
+let value = f({ kind: 'a' as const });
+      `,
+      errors: [
+        {
+          column: 23,
+          endColumn: 35,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function f<T extends string | object>(values: Record<string, T>): T;
+let value = f({ kind: 'a' });
+      `,
+    },
+    {
+      code: `
+declare function of<T extends string | object>(...items: T[][]): T[];
+let items = of(['a' as const]);
+      `,
+      errors: [
+        {
+          column: 17,
+          endColumn: 29,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function of<T extends string | object>(...items: T[][]): T[];
+let items = of(['a']);
+      `,
+    },
+    {
+      code: `
+declare function toArray<T extends string | object>(value: T | T[]): T[];
+let values = toArray(['a' as const]);
+      `,
+      errors: [
+        {
+          column: 23,
+          endColumn: 35,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function toArray<T extends string | object>(value: T | T[]): T[];
+let values = toArray(['a']);
+      `,
+    },
+    {
+      code: `
+declare function f<T extends string | object>(value: T | { kind: T }): T;
+let value = f({ kind: 'a' as const });
+      `,
+      errors: [
+        {
+          column: 23,
+          endColumn: 35,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function f<T extends string | object>(value: T | { kind: T }): T;
+let value = f({ kind: 'a' });
+      `,
+    },
+    {
+      code: `
+declare function f<T extends { kind: 'a' | 'b' }>(value: T): T;
+let value = f({ kind: 'a' as const });
+      `,
+      errors: [
+        {
+          column: 23,
+          endColumn: 35,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function f<T extends { kind: 'a' | 'b' }>(value: T): T;
+let value = f({ kind: 'a' });
+      `,
+    },
+    {
+      code: `
+declare function f<T extends string, U>(value: [T, U]): T;
+let value = f(['a' as const, 1]);
+      `,
+      errors: [
+        {
+          column: 16,
+          endColumn: 28,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function f<T extends string, U>(value: [T, U]): T;
+let value = f(['a', 1]);
+      `,
+    },
+    {
+      code: `
+declare function f<const T, U>(value: T, other: U): T;
+let value = f({ kind: 'a' as const }, 1);
+      `,
+      dependencyConstraints: { typescript: '5.0' },
+      errors: [
+        {
+          column: 23,
+          endColumn: 35,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+declare function f<const T, U>(value: T, other: U): T;
+let value = f({ kind: 'a' }, 1);
       `,
     },
     {
@@ -1919,6 +4007,10 @@ const b = a as const;
       `,
       errors: [
         {
+          column: 11,
+          endColumn: 21,
+          endLine: 8,
+          line: 8,
           messageId: 'unnecessaryAssertion',
         },
       ],
@@ -1939,6 +4031,10 @@ const b = a;
       `,
       errors: [
         {
+          column: 1,
+          endColumn: 37,
+          endLine: 2,
+          line: 2,
           messageId: 'unnecessaryAssertion',
         },
       ],
@@ -1952,6 +4048,10 @@ const b = a;
       `,
       errors: [
         {
+          column: 1,
+          endColumn: 22,
+          endLine: 2,
+          line: 2,
           messageId: 'unnecessaryAssertion',
         },
       ],
@@ -1970,6 +4070,10 @@ interface Overloaded {
       `,
       errors: [
         {
+          column: 1,
+          endColumn: 47,
+          endLine: 7,
+          line: 7,
           messageId: 'unnecessaryAssertion',
         },
       ],
@@ -1989,6 +4093,10 @@ doThing(5 as any);
       `,
       errors: [
         {
+          column: 9,
+          endColumn: 17,
+          endLine: 3,
+          line: 3,
           messageId: 'contextuallyUnnecessary',
         },
       ],
@@ -2008,6 +4116,10 @@ doThing({ required: 'yes', alsoRequired: 1 } as any);
       `,
       errors: [
         {
+          column: 9,
+          endColumn: 52,
+          endLine: 7,
+          line: 7,
           messageId: 'contextuallyUnnecessary',
         },
       ],
@@ -2024,6 +4136,10 @@ doThing({ required: 'yes', alsoRequired: 1 });
       code: 'const x = 5 as any as 5;',
       errors: [
         {
+          column: 11,
+          endColumn: 24,
+          endLine: 1,
+          line: 1,
           messageId: 'unnecessaryAssertion',
         },
       ],
@@ -2036,6 +4152,10 @@ const x = v as unknown as number;
       `,
       errors: [
         {
+          column: 11,
+          endColumn: 33,
+          endLine: 3,
+          line: 3,
           messageId: 'unnecessaryAssertion',
         },
       ],
@@ -2051,6 +4171,10 @@ const x = v as any as number;
       `,
       errors: [
         {
+          column: 11,
+          endColumn: 29,
+          endLine: 3,
+          line: 3,
           messageId: 'unnecessaryAssertion',
         },
       ],
@@ -2065,6 +4189,10 @@ const x = (1 + 1) as any as number;
       `,
       errors: [
         {
+          column: 11,
+          endColumn: 35,
+          endLine: 2,
+          line: 2,
           messageId: 'unnecessaryAssertion',
         },
       ],
@@ -2078,6 +4206,10 @@ const x = 2 * ((1 + 1) as any as number);
       `,
       errors: [
         {
+          column: 16,
+          endColumn: 40,
+          endLine: 2,
+          line: 2,
           messageId: 'unnecessaryAssertion',
         },
       ],
@@ -2092,6 +4224,10 @@ const x = <number>(<any>v);
       `,
       errors: [
         {
+          column: 11,
+          endColumn: 27,
+          endLine: 3,
+          line: 3,
           messageId: 'unnecessaryAssertion',
         },
       ],
@@ -2107,6 +4243,10 @@ const obj2 = obj as { id: string };
       `,
       errors: [
         {
+          column: 14,
+          endColumn: 35,
+          endLine: 3,
+          line: 3,
           messageId: 'unnecessaryAssertion',
         },
       ],
@@ -2122,6 +4262,10 @@ const obj2 = obj as any as { id: string };
       `,
       errors: [
         {
+          column: 14,
+          endColumn: 42,
+          endLine: 3,
+          line: 3,
           messageId: 'unnecessaryAssertion',
         },
       ],
@@ -2137,6 +4281,10 @@ const obj2 = obj as unknown as { id: string };
       `,
       errors: [
         {
+          column: 14,
+          endColumn: 46,
+          endLine: 3,
+          line: 3,
           messageId: 'unnecessaryAssertion',
         },
       ],
@@ -2152,6 +4300,10 @@ const array2 = array as any as string[];
       `,
       errors: [
         {
+          column: 16,
+          endColumn: 40,
+          endLine: 3,
+          line: 3,
           messageId: 'unnecessaryAssertion',
         },
       ],
@@ -2167,6 +4319,10 @@ const array2 = array as unknown as string[];
       `,
       errors: [
         {
+          column: 16,
+          endColumn: 44,
+          endLine: 3,
+          line: 3,
           messageId: 'unnecessaryAssertion',
         },
       ],
@@ -2186,6 +4342,10 @@ fn(a as AorB);
       `,
       errors: [
         {
+          column: 4,
+          endColumn: 13,
+          endLine: 7,
+          line: 7,
           messageId: 'contextuallyUnnecessary',
         },
       ],
@@ -2207,6 +4367,10 @@ const x = { a: 1 } as unknown as Props;
       `,
       errors: [
         {
+          column: 11,
+          endColumn: 39,
+          endLine: 5,
+          line: 5,
           messageId: 'unnecessaryAssertion',
         },
       ],
@@ -2226,6 +4390,10 @@ const x = { a: 1 } as Props;
       `,
       errors: [
         {
+          column: 11,
+          endColumn: 28,
+          endLine: 5,
+          line: 5,
           messageId: 'unnecessaryAssertion',
         },
       ],
@@ -2245,6 +4413,10 @@ const fn = (): Props => ({ a: 1 }) as unknown as Props;
       `,
       errors: [
         {
+          column: 25,
+          endColumn: 55,
+          endLine: 5,
+          line: 5,
           messageId: 'unnecessaryAssertion',
         },
       ],
@@ -2262,6 +4434,10 @@ fn(42 as unknown as number);
       `,
       errors: [
         {
+          column: 4,
+          endColumn: 27,
+          endLine: 3,
+          line: 3,
           messageId: 'contextuallyUnnecessary',
         },
       ],
@@ -2277,6 +4453,10 @@ fn(42 as any as number);
       `,
       errors: [
         {
+          column: 4,
+          endColumn: 23,
+          endLine: 3,
+          line: 3,
           messageId: 'contextuallyUnnecessary',
         },
       ],
@@ -2292,6 +4472,10 @@ fn({ param: 42 as number });
       `,
       errors: [
         {
+          column: 13,
+          endColumn: 25,
+          endLine: 3,
+          line: 3,
           messageId: 'contextuallyUnnecessary',
         },
       ],
@@ -2307,6 +4491,10 @@ fn({ param: 42 as any });
       `,
       errors: [
         {
+          column: 13,
+          endColumn: 22,
+          endLine: 3,
+          line: 3,
           messageId: 'contextuallyUnnecessary',
         },
       ],
@@ -2323,6 +4511,10 @@ fn(42 as any as StringOrNumber);
       `,
       errors: [
         {
+          column: 4,
+          endColumn: 31,
+          endLine: 4,
+          line: 4,
           messageId: 'contextuallyUnnecessary',
         },
       ],
@@ -2341,6 +4533,10 @@ fn({ data: data as NumbersRecord });
       `,
       errors: [
         {
+          column: 12,
+          endColumn: 33,
+          endLine: 5,
+          line: 5,
           messageId: 'contextuallyUnnecessary',
         },
       ],
@@ -2363,6 +4559,10 @@ fn({
       `,
       errors: [
         {
+          column: 9,
+          endColumn: 21,
+          endLine: 7,
+          line: 5,
           messageId: 'contextuallyUnnecessary',
         },
       ],
@@ -2385,6 +4585,10 @@ const result = updatedColumn as unknown as Tables<'my_table'>['my_column'];
       `,
       errors: [
         {
+          column: 16,
+          endColumn: 75,
+          endLine: 5,
+          line: 5,
           messageId: 'unnecessaryAssertion',
         },
       ],
@@ -2405,6 +4609,10 @@ fn<T>({ a: '' as string });
       `,
       errors: [
         {
+          column: 12,
+          endColumn: 24,
+          endLine: 6,
+          line: 6,
           messageId: 'contextuallyUnnecessary',
         },
       ],
@@ -2423,6 +4631,10 @@ update('hi' as unknown as string);
       `,
       errors: [
         {
+          column: 8,
+          endColumn: 33,
+          endLine: 3,
+          line: 3,
           messageId: 'contextuallyUnnecessary',
         },
       ],
@@ -2438,6 +4650,10 @@ update('hi' as string);
       `,
       errors: [
         {
+          column: 8,
+          endColumn: 22,
+          endLine: 3,
+          line: 3,
           messageId: 'contextuallyUnnecessary',
         },
       ],
@@ -2455,6 +4671,10 @@ fn(\`hello \${name_}\` as string);
       `,
       errors: [
         {
+          column: 4,
+          endColumn: 30,
+          endLine: 4,
+          line: 4,
           messageId: 'unnecessaryAssertion',
         },
       ],
@@ -2471,6 +4691,10 @@ fn(['hello'] as any);
       `,
       errors: [
         {
+          column: 4,
+          endColumn: 20,
+          endLine: 3,
+          line: 3,
           messageId: 'contextuallyUnnecessary',
         },
       ],
@@ -2489,6 +4713,10 @@ update({ chat: chat as Json[] });
       `,
       errors: [
         {
+          column: 16,
+          endColumn: 30,
+          endLine: 6,
+          line: 6,
           messageId: 'contextuallyUnnecessary',
         },
       ],
@@ -2510,6 +4738,10 @@ update({ chat: chat as Json[] });
       `,
       errors: [
         {
+          column: 16,
+          endColumn: 30,
+          endLine: 6,
+          line: 6,
           messageId: 'contextuallyUnnecessary',
         },
       ],
@@ -2533,6 +4765,10 @@ function fn2<T extends Node>(node: T): void {
       `,
       errors: [
         {
+          column: 6,
+          endColumn: 28,
+          endLine: 7,
+          line: 7,
           messageId: 'unnecessaryAssertion',
         },
       ],
@@ -2561,6 +4797,10 @@ fn(a as B);
       `,
       errors: [
         {
+          column: 4,
+          endColumn: 10,
+          endLine: 11,
+          line: 11,
           messageId: 'contextuallyUnnecessary',
         },
       ],
@@ -2585,6 +4825,10 @@ const fileNames: string[] = a.concat(b as string[]);
       `,
       errors: [
         {
+          column: 38,
+          endColumn: 51,
+          endLine: 4,
+          line: 4,
           messageId: 'contextuallyUnnecessary',
         },
       ],
@@ -2602,6 +4846,10 @@ fn(value as number);
       `,
       errors: [
         {
+          column: 4,
+          endColumn: 19,
+          endLine: 4,
+          line: 4,
           messageId: 'contextuallyUnnecessary',
         },
       ],
@@ -2628,6 +4876,10 @@ const schema: A | B = {
       `,
       errors: [
         {
+          column: 6,
+          endColumn: 17,
+          endLine: 12,
+          line: 12,
           messageId: 'contextuallyUnnecessary',
         },
       ],
@@ -2663,6 +4915,10 @@ const schema: A | B = {
       `,
       errors: [
         {
+          column: 6,
+          endColumn: 17,
+          endLine: 12,
+          line: 12,
           messageId: 'contextuallyUnnecessary',
         },
       ],
@@ -2691,6 +4947,10 @@ fn1(() => {
       `,
       errors: [
         {
+          column: 7,
+          endColumn: 18,
+          endLine: 5,
+          line: 5,
           messageId: 'contextuallyUnnecessary',
         },
       ],
@@ -2706,6 +4966,10 @@ fn1(() => {
       code: '[].map(() => <{ a: false; b: false }>{ a: false, b: false });',
       errors: [
         {
+          column: 14,
+          endColumn: 60,
+          endLine: 1,
+          line: 1,
           messageId: 'contextuallyUnnecessary',
         },
       ],
@@ -2715,6 +4979,10 @@ fn1(() => {
       code: noFormat`[].map(() => /* 1 */ <{ a: false; b: false }> /* 2 */ { a: false, b: false } /* 3 */);`,
       errors: [
         {
+          column: 22,
+          endColumn: 77,
+          endLine: 1,
+          line: 1,
           messageId: 'contextuallyUnnecessary',
         },
       ],
@@ -2724,6 +4992,10 @@ fn1(() => {
       code: noFormat`[].map(() => <{ a: false; b: false }>({ a: false, b: false }));`,
       errors: [
         {
+          column: 14,
+          endColumn: 62,
+          endLine: 1,
+          line: 1,
           messageId: 'contextuallyUnnecessary',
         },
       ],
@@ -2733,6 +5005,10 @@ fn1(() => {
       code: noFormat`[].map(() => (<{ a: false; b: false }>{ a: false, b: false }));`,
       errors: [
         {
+          column: 15,
+          endColumn: 61,
+          endLine: 1,
+          line: 1,
           messageId: 'contextuallyUnnecessary',
         },
       ],
@@ -2742,6 +5018,10 @@ fn1(() => {
       code: "<{ a: string }>{ a: 'foo' };",
       errors: [
         {
+          column: 1,
+          endColumn: 28,
+          endLine: 1,
+          line: 1,
           messageId: 'unnecessaryAssertion',
         },
       ],
@@ -2902,6 +5182,8 @@ maybeFn?.(s as string | number);
       errors: [
         {
           column: 11,
+          endColumn: 31,
+          endLine: 4,
           line: 4,
           messageId: 'contextuallyUnnecessary',
         },
@@ -2910,6 +5192,333 @@ maybeFn?.(s as string | number);
 declare const maybeFn: ((arg: string | number) => void) | undefined;
 declare const s: string;
 maybeFn?.(s);
+      `,
+    },
+    {
+      code: `
+type Storage = {
+  list<T = unknown>(): Promise<Map<string, T>>;
+};
+declare const db: Storage;
+const results = (await db.list()) as Map<string, Uint8Array>;
+      `,
+      errors: [
+        {
+          column: 17,
+          endColumn: 61,
+          endLine: 6,
+          line: 6,
+          messageId: 'contextuallyInferredTypeArguments',
+        },
+      ],
+      output: null,
+    },
+    {
+      code: `
+type Storage = {
+  list<T = unknown>(): Promise<Map<string, T>>;
+};
+declare const db: Storage;
+const results = (alert(), db.list()) as Promise<Map<string, Uint8Array>>;
+      `,
+      errors: [
+        {
+          column: 17,
+          endColumn: 73,
+          endLine: 6,
+          line: 6,
+          messageId: 'contextuallyInferredTypeArguments',
+        },
+      ],
+      output: null,
+    },
+    {
+      code: `
+type Storage = {
+  list<T = unknown>(): Promise<Map<string, T>>;
+};
+declare const db: Storage;
+const results = db?.list() as Promise<Map<string, Uint8Array>>;
+      `,
+      errors: [
+        {
+          column: 17,
+          endColumn: 63,
+          endLine: 6,
+          line: 6,
+          messageId: 'contextuallyInferredTypeArguments',
+        },
+      ],
+      output: null,
+    },
+    {
+      code: `
+type Storage = {
+  list<T = unknown>(): Promise<Map<string, T>>;
+};
+declare const db: Storage;
+const results = (await db?.list()) as Map<string, Uint8Array>;
+      `,
+      errors: [
+        {
+          column: 17,
+          endColumn: 62,
+          endLine: 6,
+          line: 6,
+          messageId: 'contextuallyInferredTypeArguments',
+        },
+      ],
+      output: null,
+    },
+    {
+      code: `
+type Storage = {
+  list<T = unknown>(): Promise<Map<string, T>> | undefined;
+};
+declare const db: Storage;
+const results = db.list()! as Promise<Map<string, Uint8Array>>;
+      `,
+      errors: [
+        {
+          column: 17,
+          endColumn: 63,
+          endLine: 6,
+          line: 6,
+          messageId: 'contextuallyInferredTypeArguments',
+        },
+      ],
+      output: null,
+    },
+    {
+      code: `
+interface Storage {
+  list<T>(): T[];
+}
+declare const db: Storage | undefined;
+const results = db?.list() as string[] | undefined;
+      `,
+      errors: [
+        {
+          column: 17,
+          endColumn: 51,
+          endLine: 6,
+          line: 6,
+          messageId: 'contextuallyInferredTypeArguments',
+        },
+      ],
+      output: null,
+    },
+    {
+      code: `
+interface Api {
+  values<T>(o: { [s: string]: T } | ArrayLike<T>): T[];
+  values(o: {}): any[];
+}
+declare const api: Api | undefined;
+const emptyObj = {};
+const results = api?.values(emptyObj) as string[] | undefined;
+      `,
+      errors: [
+        {
+          column: 17,
+          endColumn: 62,
+          endLine: 8,
+          line: 8,
+          messageId: 'contextuallyInferredTypeArguments',
+        },
+      ],
+      output: null,
+    },
+    {
+      code: `
+declare const get: (<T>() => T) | undefined;
+const value = get?.() as string | undefined;
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 44,
+          endLine: 3,
+          line: 3,
+          messageId: 'contextuallyInferredTypeArguments',
+        },
+      ],
+      output: null,
+    },
+    {
+      code: `
+declare function get<T>(): T;
+const value = get<string>() as string;
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 38,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+declare function get<T>(): T;
+const value = get<string>();
+      `,
+    },
+    {
+      code: `
+declare const fn: {
+  (a: string): void;
+  (a: number): void;
+};
+fn as {
+  (a: string): void;
+  (a: number): void;
+};
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 2,
+          endLine: 9,
+          line: 6,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+declare const fn: {
+  (a: string): void;
+  (a: number): void;
+};
+fn;
+      `,
+    },
+    {
+      code: `
+declare const fn: (a?: number) => void;
+function withDefault(a: number | undefined = 1): void {}
+fn as typeof withDefault;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 25,
+          endLine: 4,
+          line: 4,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+declare const fn: (a?: number) => void;
+function withDefault(a: number | undefined = 1): void {}
+fn;
+      `,
+    },
+    {
+      code: `
+type F = (f: F, a: number) => void;
+type G = (g: G, b: number) => void;
+declare const f: F;
+const g = f as G;
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 17,
+          endLine: 5,
+          line: 5,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+type F = (f: F, a: number) => void;
+type G = (g: G, b: number) => void;
+declare const f: F;
+const g = f;
+      `,
+    },
+    {
+      code: `
+type Both<T, U> = T & U;
+function fn<T, U>(value: T & U) {
+  return value as Both<T, U>;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 29,
+          endLine: 4,
+          line: 4,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+type Both<T, U> = T & U;
+function fn<T, U>(value: T & U) {
+  return value;
+}
+      `,
+    },
+    {
+      code: `
+interface A {
+  a: 1;
+}
+interface B {
+  b: 1;
+}
+declare const x: A & B;
+x as B & A;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 11,
+          endLine: 9,
+          line: 9,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+interface A {
+  a: 1;
+}
+interface B {
+  b: 1;
+}
+declare const x: A & B;
+x;
+      `,
+    },
+    {
+      code: `
+type RecursiveMethod<Options = {}> = (<NewOptions = {}>(
+  options: NewOptions,
+) => RecursiveMethod<Options & NewOptions>) &
+  ((command: string) => Promise<void>);
+
+declare const recursiveMethod: RecursiveMethod;
+
+recursiveMethod as RecursiveMethod & {};
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 40,
+          endLine: 9,
+          line: 9,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+type RecursiveMethod<Options = {}> = (<NewOptions = {}>(
+  options: NewOptions,
+) => RecursiveMethod<Options & NewOptions>) &
+  ((command: string) => Promise<void>);
+
+declare const recursiveMethod: RecursiveMethod;
+
+recursiveMethod;
       `,
     },
   ],

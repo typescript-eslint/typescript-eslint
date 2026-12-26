@@ -4,7 +4,12 @@ import { AST_NODE_TYPES, AST_TOKEN_TYPES } from '@typescript-eslint/utils';
 
 import type { Equal } from '../util';
 
-import { arraysAreEqual, createRule, nullThrows } from '../util';
+import {
+  arraysAreEqual,
+  createRule,
+  nullThrows,
+  defineRuleListener,
+} from '../util';
 
 interface Failure {
   only2: boolean;
@@ -105,6 +110,7 @@ export default createRule<Options, MessageIds>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [
     {
       ignoreDifferentlyNamedParameters: false,
@@ -235,10 +241,8 @@ export default createRule<Options, MessageIds>({
     ): boolean {
       // Must return the same type.
 
-      const aTypeParams =
-        a.typeParameters != null ? a.typeParameters.params : undefined;
-      const bTypeParams =
-        b.typeParameters != null ? b.typeParameters.params : undefined;
+      const aTypeParams = a.typeParameters?.params;
+      const bTypeParams = b.typeParameters?.params;
 
       if (ignoreDifferentlyNamedParameters) {
         const commonParamsLength = Math.min(a.params.length, b.params.length);
@@ -473,7 +477,7 @@ export default createRule<Options, MessageIds>({
       sig: SignatureDefinition,
       isTypeParameter: IsTypeParameter,
     ): boolean {
-      return sig.params.some((p: TSESTree.Parameter) =>
+      return sig.params.some(p =>
         typeContainsTypeParameter(
           isTSParameterProperty(p)
             ? p.parameter.typeAnnotation
@@ -553,8 +557,7 @@ export default createRule<Options, MessageIds>({
       b: TSESTree.TSTypeParameter,
     ): boolean {
       return (
-        a.name.name === b.name.name &&
-        constraintsAreEqual(a.constraint, b.constraint)
+        a.name.name === b.name.name && typesAreEqual(a.constraint, b.constraint)
       );
     }
 
@@ -568,13 +571,6 @@ export default createRule<Options, MessageIds>({
           b != null &&
           context.sourceCode.getText(a) === context.sourceCode.getText(b))
       );
-    }
-
-    function constraintsAreEqual(
-      a: TSESTree.TypeNode | undefined,
-      b: TSESTree.TypeNode | undefined,
-    ): boolean {
-      return a === b || (a != null && a.type === b?.type);
     }
 
     /* Returns the first index where `a` and `b` differ. */
@@ -606,7 +602,7 @@ export default createRule<Options, MessageIds>({
     interface Scope {
       overloads: Map<string, OverloadNode[]>;
       parent?: ScopeNode;
-      typeParameters?: TSESTree.TSTypeParameterDeclaration;
+      typeParameters?: TSESTree.TSTypeParameterDeclaration | undefined;
     }
 
     const scopes: Scope[] = [];
@@ -673,7 +669,7 @@ export default createRule<Options, MessageIds>({
     // Public
     //----------------------------------------------------------------------
 
-    return {
+    return defineRuleListener({
       ClassDeclaration(node): void {
         createScope(node.body, node.typeParameters);
       },
@@ -713,7 +709,7 @@ export default createRule<Options, MessageIds>({
       'TSInterfaceDeclaration:exit': checkScope,
       'TSModuleBlock:exit': checkScope,
       'TSTypeLiteral:exit': checkScope,
-    };
+    });
   },
 });
 

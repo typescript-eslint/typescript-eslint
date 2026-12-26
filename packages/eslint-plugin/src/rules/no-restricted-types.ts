@@ -2,9 +2,9 @@ import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule, objectReduceKey } from '../util';
+import { createRule, objectReduceKey, defineRuleListener } from '../util';
 
-type Types = Record<
+export type Types = Record<
   string,
   | boolean
   | string
@@ -133,6 +133,7 @@ export default createRule<Options, MessageIds>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [{}],
   create(context, [{ types = {} }]) {
     const bannedTypes = new Map(
@@ -192,7 +193,7 @@ export default createRule<Options, MessageIds>({
       {},
     );
 
-    return {
+    return defineRuleListener({
       ...keywordSelectors,
 
       TSClassImplements(node): void {
@@ -226,6 +227,6 @@ export default createRule<Options, MessageIds>({
           checkBannedTypes(node);
         }
       },
-    };
+    });
   },
 });

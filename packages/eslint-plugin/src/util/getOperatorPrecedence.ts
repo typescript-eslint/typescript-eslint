@@ -300,7 +300,7 @@ export function getOperatorPrecedenceForNode(
   }
 }
 
-type TSESTreeOperatorKind =
+export type TSESTreeOperatorKind =
   | ValueOf<TSESTree.BinaryOperatorToText>
   | ValueOf<TSESTree.PunctuatorTokenToText>;
 
@@ -494,5 +494,6 @@ export function getBinaryOperatorPrecedence(
 
   // -1 is lower than all other precedences.  Returning it will cause binary expression
   // parsing to stop.
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment
   return -1;
 }

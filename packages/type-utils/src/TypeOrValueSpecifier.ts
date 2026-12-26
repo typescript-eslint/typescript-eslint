@@ -1,13 +1,12 @@
 import type { TSESTree } from '@typescript-eslint/types';
-import type { JSONSchema4 } from '@typescript-eslint/utils/json-schema';
 import type * as ts from 'typescript';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 import * as tsutils from 'ts-api-utils';
 
+import { patternMatches } from './typeOrValueSpecifiers/patternMatches';
 import { specifierNameMatches } from './typeOrValueSpecifiers/specifierNameMatches';
-import { typeDeclaredInFile } from './typeOrValueSpecifiers/typeDeclaredInFile';
-import { typeDeclaredInLib } from './typeOrValueSpecifiers/typeDeclaredInLib';
+import { specifierSourceMatches } from './typeOrValueSpecifiers/specifierSourceMatches';
 import { typeDeclaredInPackageDeclarationFile } from './typeOrValueSpecifiers/typeDeclaredInPackageDeclarationFile';
 
 /**
@@ -18,7 +17,7 @@ export interface FileSpecifier {
   from: 'file';
 
   /**
-   * Type or value name(s) to match on.
+   * Type or value name(s) to match on, as exact strings or regex literal strings such as `"/^Foo/u"`.
    */
   name: string | string[];
 
@@ -36,7 +35,7 @@ export interface LibSpecifier {
   from: 'lib';
 
   /**
-   * Type or value name(s) to match on.
+   * Type or value name(s) to match on, as exact strings or regex literal strings such as `"/^Foo/u"`.
    */
   name: string | string[];
 }
@@ -49,12 +48,12 @@ export interface PackageSpecifier {
   from: 'package';
 
   /**
-   * Type or value name(s) to match on.
+   * Type or value name(s) to match on, as exact strings or regex literal strings such as `"/^Foo/u"`.
    */
   name: string | string[];
 
   /**
-   * Package name the type or value must be declared in.
+   * Package name the type or value must be declared in, or a regex literal string tested against package names.
    */
   package: string;
 }
@@ -66,7 +65,7 @@ export interface PackageSpecifier {
 export type TypeOrValueSpecifier =
   string | FileSpecifier | LibSpecifier | PackageSpecifier;
 
-export const typeOrValueSpecifiersSchema = {
+const schema = {
   items: {
     oneOf: [
       {
@@ -159,7 +158,20 @@ export const typeOrValueSpecifiersSchema = {
     ],
   },
   type: 'array',
-} as const satisfies JSONSchema4;
+} as const;
+
+// The object above was originally `as const satisfies JSONSchema4`. To turn on
+// `isolatedDeclarations`, we had to remove `satisfies ...`, which makes all
+// the arrays `readonly`.
+// This type makes them mutable again, to keep the original type and comply with `JSONSchema4`.
+export type MutableArraysRecursive<T> = T extends readonly unknown[]
+  ? { -readonly [Key in keyof T]: MutableArraysRecursive<T[Key]> }
+  : { [Key in keyof T]: MutableArraysRecursive<T[Key]> };
+
+export type TypeOrValueSpecifiersSchema = MutableArraysRecursive<typeof schema>;
+
+export const typeOrValueSpecifiersSchema =
+  schema as TypeOrValueSpecifiersSchema;
 
 export function typeMatchesSpecifier(
   type: ts.Type,
@@ -180,24 +192,11 @@ export function typeMatchesSpecifier(
     if (!specifierNameMatches(type, specifier.name)) {
       return false;
     }
-    const symbol = type.getSymbol() ?? type.aliasSymbol;
-    const declarations = symbol?.getDeclarations() ?? [];
-    const declarationFiles = declarations.map(declaration =>
-      declaration.getSourceFile(),
+    return specifierSourceMatches(
+      specifier,
+      type.getSymbol() ?? type.aliasSymbol,
+      program,
     );
-    switch (specifier.from) {
-      case 'file':
-        return typeDeclaredInFile(specifier.path, declarationFiles, program);
-      case 'lib':
-        return typeDeclaredInLib(declarationFiles, program);
-      case 'package':
-        return typeDeclaredInPackageDeclarationFile(
-          specifier.package,
-          declarations,
-          declarationFiles,
-          program,
-        );
-    }
   })();
 
   if (wholeTypeMatches) {
@@ -222,10 +221,6 @@ export const typeMatchesSomeSpecifier = (
   program: ts.Program,
 ): boolean =>
   specifiers.some(specifier => typeMatchesSpecifier(type, specifier, program));
-
-const getSpecifierNames = (specifierName: string | string[]): string[] => {
-  return typeof specifierName === 'string' ? [specifierName] : specifierName;
-};
 
 const getStaticName = (node: TSESTree.Node): string | undefined => {
   if (
@@ -255,10 +250,10 @@ export function valueMatchesSpecifier(
   }
 
   if (typeof specifier === 'string') {
-    return specifier === staticName;
+    return patternMatches(specifier, staticName);
   }
 
-  if (!getSpecifierNames(specifier.name).includes(staticName)) {
+  if (!patternMatches(specifier.name, staticName)) {
     return false;
   }
 
@@ -270,6 +265,7 @@ export function valueMatchesSpecifier(
     );
     return typeDeclaredInPackageDeclarationFile(
       specifier.package,
+      symbol,
       declarations,
       declarationFiles,
       program,

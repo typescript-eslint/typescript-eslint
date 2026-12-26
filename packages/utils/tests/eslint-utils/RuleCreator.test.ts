@@ -1,4 +1,5 @@
 import { ESLintUtils } from '../../src';
+import { EXPERIMENTAL_getNativeModules } from '../../src/native';
 
 describe(ESLintUtils.RuleCreator, () => {
   interface TestDocs {
@@ -76,6 +77,7 @@ describe(ESLintUtils.RuleCreator, () => {
       create() {
         return {};
       },
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
       defaultOptions: [{ option: true }],
       meta: {
         docs: {
@@ -118,5 +120,85 @@ describe(ESLintUtils.RuleCreator, () => {
       description: 'some description',
     });
     expect(rule.name).toBe('some-name');
+  });
+
+  describe('EXPERIMENTAL_createNative', () => {
+    function createRule() {
+      const create = vi.fn(() => ({}));
+      const createNative = vi.fn(() => ({}));
+      const loadNative = vi.fn(() => createNative);
+
+      const rule = ESLintUtils.RuleCreator.withoutDocs({
+        create,
+        EXPERIMENTAL_createNative: loadNative,
+        meta: {
+          docs: { description: 'some description' },
+          messages: {},
+          schema: [],
+          type: 'problem',
+        },
+      });
+
+      return { create, createNative, loadNative, rule };
+    }
+
+    const nativeModules = { sync: {} };
+
+    function contextFor(backend: string | undefined) {
+      return {
+        options: [],
+        sourceCode: {
+          parserServices: {
+            EXPERIMENTAL_backend: backend,
+            native: { modules: nativeModules },
+          },
+        },
+      } as never;
+    }
+
+    it.for([['classic'], [undefined]] as const)(
+      'runs create when the backend is %s',
+      ([backend]) => {
+        const { create, loadNative, rule } = createRule();
+
+        rule.create(contextFor(backend));
+
+        expect(create).toHaveBeenCalledOnce();
+        expect(loadNative).not.toHaveBeenCalled();
+      },
+    );
+
+    it('runs the native create on tsgo, loading it once', () => {
+      const { create, createNative, loadNative, rule } = createRule();
+
+      rule.create(contextFor('tsgo'));
+      rule.create(contextFor('tsgo'));
+
+      expect(loadNative).toHaveBeenCalledExactlyOnceWith(create);
+      expect(createNative).toHaveBeenCalledTimes(2);
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it("gives the native implementation the parser's native modules", () => {
+      const { createNative, loadNative, rule } = createRule();
+      let modules: unknown;
+      loadNative.mockImplementationOnce(() => {
+        modules = EXPERIMENTAL_getNativeModules();
+        return createNative;
+      });
+
+      rule.create(contextFor('tsgo'));
+
+      expect(modules).toBe(nativeModules);
+    });
+
+    it('throws when native modules are read outside a native implementation', async () => {
+      vi.resetModules();
+      const native = await import('../../src/native.js');
+
+      expect(() => native.EXPERIMENTAL_getNativeModules()).toThrow(
+        "Native modules are only available in a rule's EXPERIMENTAL_createNative implementation.",
+      );
+    });
   });
 });

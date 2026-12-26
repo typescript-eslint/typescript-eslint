@@ -3,6 +3,8 @@ import type { TSESTree } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
+import type * as NativeNoUnsafeReturn from './native/no-unsafe-return';
+
 import {
   AnyType,
   createRule,
@@ -16,10 +18,14 @@ import {
   isTypeUnknownArrayType,
   isTypeUnknownType,
   isUnsafeAssignment,
+  defineRuleListener,
 } from '../util';
 import { getParentFunctionNode } from '../util/getParentFunctionNode';
 
-export default createRule({
+export type MessageIds =
+  'unsafeReturn' | 'unsafeReturnAssignment' | 'unsafeReturnThis';
+
+export default createRule<[], MessageIds>({
   name: 'no-unsafe-return',
   meta: {
     type: 'problem',
@@ -39,7 +45,9 @@ export default createRule({
     },
     schema: [],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
+
   create(context) {
     const services = getParserServices(context);
     const checker = services.program.getTypeChecker();
@@ -212,7 +220,7 @@ export default createRule({
       }
     }
 
-    return {
+    return defineRuleListener({
       'ArrowFunctionExpression > :not(BlockStatement).body': checkReturn,
       ReturnStatement(node): void {
         const argument = node.argument;
@@ -222,6 +230,14 @@ export default createRule({
 
         checkReturn(argument, node);
       },
-    };
+    });
+  },
+
+  EXPERIMENTAL_createNative: createDefault => {
+    const native =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when a native backend is in use
+      require('./native/no-unsafe-return') as typeof NativeNoUnsafeReturn;
+
+    return native.createNative(createDefault);
   },
 });

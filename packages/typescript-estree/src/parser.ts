@@ -1,8 +1,12 @@
-import type * as ts from 'typescript';
-
 import debug from 'debug';
+import * as ts from 'typescript';
 
-import type { ASTAndProgram, CanonicalPath } from './create-program/shared';
+import type {
+  ASTAndDefiniteProgram,
+  ASTAndProgram,
+  CanonicalPath,
+} from './create-program/shared';
+import type { NativeBackendName } from './nativeParserRegistry';
 import type {
   ParserServices,
   ParserServicesNodeMaps,
@@ -21,15 +25,29 @@ import {
 } from './create-program/createSourceFile';
 import { getWatchProgramsForProjects } from './create-program/getWatchProgramsForProjects';
 import {
+  getAstFromProgram,
+  getCanonicalFileName,
+} from './create-program/shared';
+import {
   createProgramFromConfigFile,
   useProvidedPrograms,
 } from './create-program/useProvidedPrograms';
 import { createParserServices } from './createParserServices';
+import {
+  getNativeBackendLoadError,
+  getNativeParser,
+} from './nativeParserRegistry';
 import { createParseSettings } from './parseSettings/createParseSettings';
+import { getProjectConfigFiles } from './parseSettings/getProjectConfigFiles';
 import { getFirstSemanticOrSyntacticError } from './semantic-or-syntactic-errors';
 import { useProgramFromProjectService } from './useProgramFromProjectService';
 
 const log = debug('typescript-eslint:typescript-estree:parser');
+
+const nativeInstallHints: Record<NativeBackendName, string> = {
+  tsgo: 'Install a supported TypeScript 7.1 build aliased as @typescript/native.',
+  tsrs: 'Install a supported tsrs release.',
+};
 
 /**
  * Cache existing programs for the single run use-case.
@@ -37,8 +55,94 @@ const log = debug('typescript-eslint:typescript-estree:parser');
  * clearProgramCache() is only intended to be used in testing to ensure the parser is clean between tests.
  */
 const existingPrograms = new Map<CanonicalPath, ts.Program>();
+
+/**
+ * Tsconfigs with project references, which single runs leave to the project service.
+ */
+const configFilesWithReferences = new Set<CanonicalPath>();
+
+/**
+ * Directories' config files as the project service finds them, which unlike
+ * `parserOptions.project: true` includes jsconfig.json files.
+ */
+const projectServiceConfigFileMatches = new Map<string, string>();
+
 export function clearProgramCache(): void {
   existingPrograms.clear();
+  configFilesWithReferences.clear();
+  projectServiceConfigFileMatches.clear();
+}
+
+/**
+ * Files don't change on disk during a single run, so the project service's
+ * bookkeeping for each opened file isn't needed. Instead, each file can come
+ * from a Program created once for its tsconfig, the same as with
+ * `parserOptions.project`. Anything less straightforward is left to the
+ * project service: default project files, extra file extensions, project
+ * references, and files not found in their tsconfig's Program.
+ */
+function useSingleRunProgramForProjectService(
+  parseSettings: ParseSettings,
+): ASTAndDefiniteProgram | undefined {
+  if (
+    parseSettings.extraFileExtensions.length ||
+    parseSettings.projectService?.allowDefaultProject?.length
+  ) {
+    return undefined;
+  }
+
+  let configFile: string | undefined;
+  try {
+    [configFile] =
+      getProjectConfigFiles(
+        {
+          ...parseSettings,
+          tsconfigMatchCache: projectServiceConfigFileMatches,
+        },
+        true,
+        ['tsconfig.json', 'jsconfig.json'],
+      ) ?? [];
+  } catch {
+    return undefined;
+  }
+
+  if (!configFile) {
+    return undefined;
+  }
+
+  const canonicalConfigFile = getCanonicalFileName(configFile);
+  if (configFilesWithReferences.has(canonicalConfigFile)) {
+    return undefined;
+  }
+
+  let program = existingPrograms.get(canonicalConfigFile);
+  if (!program) {
+    // The project service loads referenced projects from their source files,
+    // while a Program would use their built declaration files.
+    // References aren't inherited through extends, so the raw file is enough.
+    const rawConfig = ts.readConfigFile(configFile, ts.sys.readFile).config as
+      { references?: unknown[] } | undefined;
+    if (rawConfig?.references?.length) {
+      configFilesWithReferences.add(canonicalConfigFile);
+      return undefined;
+    }
+
+    log('Creating single-run Program for project service: %s', configFile);
+    program = createProgramFromConfigFile(
+      configFile,
+      undefined,
+      parseSettings.jsDocParsingMode,
+    );
+    existingPrograms.set(canonicalConfigFile, program);
+  }
+
+  const astAndProgram = getAstFromProgram(program, parseSettings.filePath);
+  if (astAndProgram?.ast.text !== parseSettings.codeFullText) {
+    return undefined;
+  }
+
+  astAndProgram.program.getTypeChecker(); // ensure parent pointers are set in source files
+  return astAndProgram;
 }
 
 const defaultProjectMatchedFiles = new Set<string>();
@@ -56,6 +160,14 @@ function getProgramAndAST(
   hasFullTypeInformation: boolean,
 ): ASTAndProgram {
   if (parseSettings.projectService) {
+    if (parseSettings.singleRun && hasFullTypeInformation) {
+      const fromSingleRunProgram =
+        useSingleRunProgramForProjectService(parseSettings);
+      if (fromSingleRunProgram) {
+        return fromSingleRunProgram;
+      }
+    }
+
     const fromProjectService = useProgramFromProjectService(
       parseSettings.projectService,
       parseSettings,
@@ -166,6 +278,28 @@ export function parseAndGenerateServices<
    */
   const parseSettings = createParseSettings(code, tsestreeOptions);
 
+  if (
+    typeof tsestreeOptions.errorOnTypeScriptSyntacticAndSemanticIssues ===
+      'boolean' &&
+    tsestreeOptions.errorOnTypeScriptSyntacticAndSemanticIssues
+  ) {
+    parseSettings.errorOnTypeScriptSyntacticAndSemanticIssues = true;
+  }
+
+  if (parseSettings.backend !== 'classic') {
+    const nativeParser = getNativeParser(parseSettings.backend);
+    if (!nativeParser) {
+      const cause = getNativeBackendLoadError();
+      throw new Error(
+        `The experimental ${parseSettings.backend} backend could not be loaded${
+          cause instanceof Error ? `: ${cause.message}` : ''
+        }. ${nativeInstallHints[parseSettings.backend]}`,
+        { cause },
+      );
+    }
+    return nativeParser<T>(parseSettings);
+  }
+
   /**
    * If this is a single run in which the user has not provided any existing programs but there
    * are programs which need to be created from the provided "project" option,
@@ -200,14 +334,6 @@ export function parseAndGenerateServices<
     parseSettings.programs != null ||
     parseSettings.projects.size > 0 ||
     !!parseSettings.projectService;
-
-  if (
-    typeof tsestreeOptions.errorOnTypeScriptSyntacticAndSemanticIssues ===
-      'boolean' &&
-    tsestreeOptions.errorOnTypeScriptSyntacticAndSemanticIssues
-  ) {
-    parseSettings.errorOnTypeScriptSyntacticAndSemanticIssues = true;
-  }
 
   if (
     parseSettings.errorOnTypeScriptSyntacticAndSemanticIssues &&

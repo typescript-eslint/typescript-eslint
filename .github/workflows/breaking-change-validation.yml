@@ -20,7 +20,7 @@ permissions:
 jobs:
   validate:
     name: Validate Breaking Change PR
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-latest
     steps:
       - name: Check PR title and body
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
@@ -63,13 +63,13 @@ jobs:
 
               if (!firstLine || !/^BREAKING CHANGE:/.test(firstLine)) {
                 throw new Error(
-                  `Breaking change PR body should start with "BREAKING CHANGE:". See https://typescript-eslint.io/maintenance/releases#2-merging-breaking-changes.`,
+                  `Breaking change PR body should start with "BREAKING CHANGE:". See https://typescript-eslint.io/maintenance/releases/#2-merging-breaking-changes.`,
                 );
               }
 
               if (!secondLine) {
                 throw new Error(
-                  `The description of breaking change is missing. See https://typescript-eslint.io/maintenance/releases#2-merging-breaking-changes.`,
+                  `The description of breaking change is missing. See https://typescript-eslint.io/maintenance/releases/#2-merging-breaking-changes.`,
                 );
               }
             }

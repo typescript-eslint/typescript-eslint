@@ -6,7 +6,34 @@ import { createRuleTesterWithTypes } from '../RuleTester';
 const ruleTester = createRuleTesterWithTypes();
 
 ruleTester.run('no-unnecessary-type-parameters', rule, {
+  assertionOptions: {
+    requireData: true,
+  },
   valid: [
+    `
+type Tree<T> = { value: T; children: Tree<T>[] };
+declare function build<R>(make: () => R): R;
+
+const mapTree =
+  <T, U>(fn: (value: T) => U) =>
+  (tree: Tree<T>) =>
+    build<Tree<U>>(() => ({
+      value: fn(tree.value),
+      children: tree.children.map(mapTree(fn)),
+    }));
+    `,
+    `
+type Tree<T> = { value: T; children: Tree<T>[] };
+declare function build<R>(make: () => R): R;
+
+function mapTree<T, U>(fn: (value: T) => U) {
+  return (tree: Tree<T>) =>
+    build<Tree<U>>(() => ({
+      value: fn(tree.value),
+      children: tree.children.map(mapTree(fn)),
+    }));
+}
+    `,
     `
 class ClassyArray<T> {
   arr: T[];
@@ -384,6 +411,52 @@ function inferredMappedReturnType<T extends string>(x: T) {
 }
     `,
     `
+declare function fill<T, Value>(
+  shape: T,
+  value: Value,
+): { [K in keyof T]: Value };
+declare function unfill<U>(mapped: { [K in keyof U]: number }): U;
+
+function filled<T>(shape: T, warmed = !unfill(fill(shape, 1))) {
+  return fill(shape, 1);
+}
+    `,
+    `
+declare function fill<T, Value>(
+  shape: T,
+  value: Value,
+): { [K in keyof T]: Value };
+declare function unfill<U>(mapped: { [K in keyof U]: number }): U;
+
+function filled<T>(shape: T) {
+  return [!unfill(fill(shape, 1)), fill(shape, 1)] as const;
+}
+    `,
+    `
+declare function remap<T extends string>(t: T): { [K in 'a' as T]: 0 };
+
+function f<P extends string>(p: P) {
+  return remap(p);
+}
+    `,
+    `
+declare function remap<T extends string, V>(t: T, v: V): { [K in 'a' as T]: V };
+
+function f<P extends string, N>(p: P, n: N) {
+  return remap(p, n);
+}
+    `,
+    `
+declare function prefixKeys<O, T extends string>(
+  obj: O,
+  prefix: T,
+): { [K in keyof O & string as \`\${T}\${K}\`]: O[K] };
+
+function f<P extends string, N>(p: P, n: N) {
+  return prefixKeys({ a: n }, p);
+}
+    `,
+    `
 type Identity<T> = T;
 
 type Mapped<T, Value> = Identity<{ [P in keyof T]: Value }>;
@@ -428,7 +501,11 @@ const f = <T,>(
       code: 'const func = <T,>(param: T) => null;',
       errors: [
         {
+          column: 15,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 16,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -443,7 +520,11 @@ const f = <T,>(
       code: 'const func = <T,>(param: [T]) => null;',
       errors: [
         {
+          column: 15,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 16,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -458,7 +539,11 @@ const f = <T,>(
       code: 'const func = <T,>(param: T[]) => null;',
       errors: [
         {
+          column: 15,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 16,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -473,7 +558,11 @@ const f = <T,>(
       code: 'const f1 = <T,>(): T => {};',
       errors: [
         {
+          column: 13,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 14,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -492,7 +581,11 @@ interface I {
       `,
       errors: [
         {
+          column: 4,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 5,
+          endLine: 3,
+          line: 3,
           messageId: 'sole',
           suggestions: [
             {
@@ -515,6 +608,11 @@ interface I {
       `,
       errors: [
         {
+          column: 5,
+          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 6,
+          endLine: 3,
+          line: 3,
           messageId: 'sole',
           suggestions: [
             {
@@ -539,7 +637,11 @@ class Joiner<T extends string | number> {
       `,
       errors: [
         {
+          column: 14,
           data: { descriptor: 'class', name: 'T', uses: 'used only once' },
+          endColumn: 39,
+          endLine: 2,
+          line: 2,
           messageId: 'sole',
           suggestions: [
             {
@@ -562,7 +664,11 @@ declare class C<V> {}
       `,
       errors: [
         {
+          column: 17,
           data: { descriptor: 'class', name: 'V', uses: 'never used' },
+          endColumn: 18,
+          endLine: 2,
+          line: 2,
           messageId: 'sole',
           suggestions: [
             {
@@ -583,7 +689,11 @@ declare class C<T, U> {
       `,
       errors: [
         {
+          column: 17,
           data: { descriptor: 'class', name: 'T', uses: 'used only once' },
+          endColumn: 18,
+          endLine: 2,
+          line: 2,
           messageId: 'sole',
           suggestions: [
             {
@@ -597,7 +707,11 @@ declare class C<U> {
           ],
         },
         {
+          column: 20,
           data: { descriptor: 'class', name: 'U', uses: 'used only once' },
+          endColumn: 21,
+          endLine: 2,
+          line: 2,
           messageId: 'sole',
           suggestions: [
             {
@@ -620,7 +734,11 @@ declare class C {
       `,
       errors: [
         {
+          column: 10,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
           messageId: 'sole',
           suggestions: [
             {
@@ -634,7 +752,11 @@ declare class C {
           ],
         },
         {
+          column: 13,
           data: { descriptor: 'function', name: 'U', uses: 'used only once' },
+          endColumn: 14,
+          endLine: 3,
+          line: 3,
           messageId: 'sole',
           suggestions: [
             {
@@ -657,7 +779,11 @@ declare class C {
       `,
       errors: [
         {
+          column: 10,
           data: { descriptor: 'function', name: 'P', uses: 'used only once' },
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
           messageId: 'sole',
           suggestions: [
             {
@@ -680,7 +806,11 @@ declare class Foo {
       `,
       errors: [
         {
+          column: 7,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 8,
+          endLine: 3,
+          line: 3,
           messageId: 'sole',
           suggestions: [
             {
@@ -703,7 +833,11 @@ function third<A, B, C>(a: A, b: B, c: C): C {
       `,
       errors: [
         {
+          column: 16,
           data: { descriptor: 'function', name: 'A', uses: 'used only once' },
+          endColumn: 17,
+          endLine: 2,
+          line: 2,
           messageId: 'sole',
           suggestions: [
             {
@@ -717,7 +851,11 @@ function third<B, C>(a: unknown, b: B, c: C): C {
           ],
         },
         {
+          column: 19,
           data: { descriptor: 'function', name: 'B', uses: 'used only once' },
+          endColumn: 20,
+          endLine: 2,
+          line: 2,
           messageId: 'sole',
           suggestions: [
             {
@@ -741,7 +879,11 @@ function foo<T>(_: T) {
       `,
       errors: [
         {
+          column: 14,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 15,
+          endLine: 2,
+          line: 2,
           messageId: 'sole',
           suggestions: [
             {
@@ -766,7 +908,11 @@ function foo<T>(_: T): void {
       `,
       errors: [
         {
+          column: 14,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 15,
+          endLine: 2,
+          line: 2,
           messageId: 'sole',
           suggestions: [
             {
@@ -792,7 +938,11 @@ function foo<T>(_: T): <T>(input: T) => T {
       `,
       errors: [
         {
+          column: 14,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 15,
+          endLine: 2,
+          line: 2,
           messageId: 'sole',
           suggestions: [
             {
@@ -822,7 +972,11 @@ function foo<T>(_: T) {
       `,
       errors: [
         {
+          column: 14,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 15,
+          endLine: 2,
+          line: 2,
           messageId: 'sole',
           suggestions: [
             {
@@ -850,7 +1004,11 @@ function parseYAML<T>(input: string): T {
       `,
       errors: [
         {
+          column: 20,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 21,
+          endLine: 2,
+          line: 2,
           messageId: 'sole',
           suggestions: [
             {
@@ -873,7 +1031,11 @@ function printProperty<T, K extends keyof T>(obj: T, key: K) {
       `,
       errors: [
         {
+          column: 27,
           data: { descriptor: 'function', name: 'K', uses: 'used only once' },
+          endColumn: 44,
+          endLine: 2,
+          line: 2,
           messageId: 'sole',
           suggestions: [
             {
@@ -897,7 +1059,11 @@ function fn<T>(param: string) {
       `,
       errors: [
         {
+          column: 13,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 14,
+          endLine: 2,
+          line: 2,
           messageId: 'sole',
           suggestions: [
             {
@@ -915,11 +1081,10 @@ function fn(param: string) {
     },
     {
       code: `
-function both<
-  Args extends unknown[],
-  CB1 extends (...args: Args) => void,
-  CB2 extends (...args: Args) => void,
->(fn1: CB1, fn2: CB2): (...args: Args) => void {
+function both<Args extends unknown[], CB1 extends (...args: Args) => void>(
+  fn1: CB1,
+  fn2: (...args: Args) => void,
+): (...args: Args) => void {
   return function (...args: Args) {
     fn1(...args);
     fn2(...args);
@@ -928,16 +1093,20 @@ function both<
       `,
       errors: [
         {
+          column: 39,
           data: { descriptor: 'function', name: 'CB1', uses: 'used only once' },
+          endColumn: 74,
+          endLine: 2,
+          line: 2,
           messageId: 'sole',
           suggestions: [
             {
               messageId: 'replaceUsagesWithConstraint',
               output: `
-function both<
-  Args extends unknown[],
-  CB2 extends (...args: Args) => void,
->(fn1: (...args: Args) => void, fn2: CB2): (...args: Args) => void {
+function both<Args extends unknown[]>(
+  fn1: (...args: Args) => void,
+  fn2: (...args: Args) => void,
+): (...args: Args) => void {
   return function (...args: Args) {
     fn1(...args);
     fn2(...args);
@@ -947,17 +1116,36 @@ function both<
             },
           ],
         },
+      ],
+    },
+    {
+      code: `
+function both<Args extends unknown[], CB2 extends (...args: Args) => void>(
+  fn1: (...args: Args) => void,
+  fn2: CB2,
+): (...args: Args) => void {
+  return function (...args: Args) {
+    fn1(...args);
+    fn2(...args);
+  };
+}
+      `,
+      errors: [
         {
+          column: 39,
           data: { descriptor: 'function', name: 'CB2', uses: 'used only once' },
+          endColumn: 74,
+          endLine: 2,
+          line: 2,
           messageId: 'sole',
           suggestions: [
             {
               messageId: 'replaceUsagesWithConstraint',
               output: `
-function both<
-  Args extends unknown[],
-  CB1 extends (...args: Args) => void,
->(fn1: CB1, fn2: (...args: Args) => void): (...args: Args) => void {
+function both<Args extends unknown[]>(
+  fn1: (...args: Args) => void,
+  fn2: (...args: Args) => void,
+): (...args: Args) => void {
   return function (...args: Args) {
     fn1(...args);
     fn2(...args);
@@ -977,7 +1165,11 @@ function getLength<T extends { length: number }>(x: T) {
       `,
       errors: [
         {
+          column: 20,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 48,
+          endLine: 2,
+          line: 2,
           messageId: 'sole',
           suggestions: [
             {
@@ -1003,7 +1195,11 @@ function getLength<T extends Lengthy>(x: T) {
       `,
       errors: [
         {
+          column: 20,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 37,
+          endLine: 5,
+          line: 5,
           messageId: 'sole',
           suggestions: [
             {
@@ -1025,7 +1221,11 @@ function getLength(x: Lengthy) {
       code: 'declare function get<T>(): unknown;',
       errors: [
         {
+          column: 22,
           data: { descriptor: 'function', name: 'T', uses: 'never used' },
+          endColumn: 23,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -1040,7 +1240,11 @@ function getLength(x: Lengthy) {
       code: 'declare function get<T>(): T;',
       errors: [
         {
+          column: 22,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 23,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -1055,7 +1259,11 @@ function getLength(x: Lengthy) {
       code: 'declare function get<T extends object>(): T;',
       errors: [
         {
+          column: 22,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 38,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -1070,7 +1278,11 @@ function getLength(x: Lengthy) {
       code: 'declare function take<T>(param: T): void;',
       errors: [
         {
+          column: 23,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 24,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -1085,7 +1297,11 @@ function getLength(x: Lengthy) {
       code: 'declare function take<T extends object>(param: T): void;',
       errors: [
         {
+          column: 23,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 39,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -1100,7 +1316,11 @@ function getLength(x: Lengthy) {
       code: 'declare function take<T, U = T>(param1: T, param2: U): void;',
       errors: [
         {
+          column: 26,
           data: { descriptor: 'function', name: 'U', uses: 'used only once' },
+          endColumn: 31,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -1116,7 +1336,11 @@ function getLength(x: Lengthy) {
       code: 'declare function take<T, U extends T>(param: T): U;',
       errors: [
         {
+          column: 26,
           data: { descriptor: 'function', name: 'U', uses: 'used only once' },
+          endColumn: 37,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -1131,7 +1355,11 @@ function getLength(x: Lengthy) {
       code: 'declare function take<T, U extends T>(param: U): U;',
       errors: [
         {
+          column: 23,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 24,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -1146,7 +1374,11 @@ function getLength(x: Lengthy) {
       code: 'declare function get<T, U = T>(param: U): U;',
       errors: [
         {
+          column: 22,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 23,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -1161,7 +1393,11 @@ function getLength(x: Lengthy) {
       code: 'declare function get<T, U extends T = T>(param: T): U;',
       errors: [
         {
+          column: 25,
           data: { descriptor: 'function', name: 'U', uses: 'used only once' },
+          endColumn: 40,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -1176,7 +1412,11 @@ function getLength(x: Lengthy) {
       code: 'declare function compare<T, U extends T>(param1: T, param2: U): boolean;',
       errors: [
         {
+          column: 29,
           data: { descriptor: 'function', name: 'U', uses: 'used only once' },
+          endColumn: 40,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -1192,7 +1432,11 @@ function getLength(x: Lengthy) {
       code: 'declare function get<T>(param: <U, V>(param: U) => V): T;',
       errors: [
         {
+          column: 22,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 23,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -1203,7 +1447,11 @@ function getLength(x: Lengthy) {
           ],
         },
         {
+          column: 33,
           data: { descriptor: 'function', name: 'U', uses: 'used only once' },
+          endColumn: 34,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -1214,7 +1462,11 @@ function getLength(x: Lengthy) {
           ],
         },
         {
+          column: 36,
           data: { descriptor: 'function', name: 'V', uses: 'used only once' },
+          endColumn: 37,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -1233,6 +1485,7 @@ function getLength(x: Lengthy) {
           column: 22,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
           endColumn: 23,
+          endLine: 1,
           line: 1,
           messageId: 'sole',
           suggestions: [
@@ -1247,6 +1500,8 @@ function getLength(x: Lengthy) {
           column: 33,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
           endColumn: 34,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -1260,6 +1515,8 @@ function getLength(x: Lengthy) {
           column: 36,
           data: { descriptor: 'function', name: 'U', uses: 'used only once' },
           endColumn: 37,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -1275,7 +1532,11 @@ function getLength(x: Lengthy) {
       code: 'declare function makeReadonlyArray<T>(): readonly T[];',
       errors: [
         {
+          column: 36,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 37,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -1291,7 +1552,11 @@ function getLength(x: Lengthy) {
       code: 'declare function makeReadonlyTuple<T>(): readonly [T];',
       errors: [
         {
+          column: 36,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 37,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -1307,7 +1572,11 @@ function getLength(x: Lengthy) {
       code: 'declare function makeReadonlyTupleNullish<T>(): readonly [T | null];',
       errors: [
         {
+          column: 43,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 44,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -1323,7 +1592,11 @@ function getLength(x: Lengthy) {
       code: 'declare function takeArray<T>(input: T[]): void;',
       errors: [
         {
+          column: 28,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 29,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -1338,7 +1611,11 @@ function getLength(x: Lengthy) {
       code: 'declare function takeArrayNullish<T>(input: (T | null)[]): void;',
       errors: [
         {
+          column: 35,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 36,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -1354,7 +1631,11 @@ function getLength(x: Lengthy) {
       code: 'declare function takeTuple<T>(input: [T]): void;',
       errors: [
         {
+          column: 28,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 29,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -1369,7 +1650,11 @@ function getLength(x: Lengthy) {
       code: 'declare function takeTupleMultiUnrelated<T>(input: [T, number]): void;',
       errors: [
         {
+          column: 42,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 43,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -1389,7 +1674,11 @@ declare function takeTupleMultiUnrelatedNullish<T>(
       `,
       errors: [
         {
+          column: 49,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 50,
+          endLine: 2,
+          line: 2,
           messageId: 'sole',
           suggestions: [
             {
@@ -1408,7 +1697,11 @@ declare function takeTupleMultiUnrelatedNullish(
       code: 'type Fn = <T>() => T;',
       errors: [
         {
+          column: 12,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 13,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -1423,7 +1716,11 @@ declare function takeTupleMultiUnrelatedNullish(
       code: 'type Fn = <T>() => [];',
       errors: [
         {
+          column: 12,
           data: { descriptor: 'function', name: 'T', uses: 'never used' },
+          endColumn: 13,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -1441,7 +1738,11 @@ type Fn = <T>() => Other;
       `,
       errors: [
         {
+          column: 12,
           data: { descriptor: 'function', name: 'T', uses: 'never used' },
+          endColumn: 13,
+          endLine: 3,
+          line: 3,
           messageId: 'sole',
           suggestions: [
             {
@@ -1462,7 +1763,11 @@ type Fn = <T>() => Other;
       `,
       errors: [
         {
+          column: 12,
           data: { descriptor: 'function', name: 'T', uses: 'never used' },
+          endColumn: 13,
+          endLine: 3,
+          line: 3,
           messageId: 'sole',
           suggestions: [
             {
@@ -1480,7 +1785,11 @@ type Fn = () => Other;
       code: 'type Fn = <U>(param: U) => void;',
       errors: [
         {
+          column: 12,
           data: { descriptor: 'function', name: 'U', uses: 'used only once' },
+          endColumn: 13,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -1495,7 +1804,11 @@ type Fn = () => Other;
       code: 'type Ctr = new <T>() => T;',
       errors: [
         {
+          column: 17,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 18,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -1510,7 +1823,11 @@ type Fn = () => Other;
       code: 'type Fn = <T>() => { [K in keyof T]: K };',
       errors: [
         {
+          column: 12,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 13,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -1525,7 +1842,11 @@ type Fn = () => Other;
       code: "type Fn = <T>() => { [K in 'a']: T };",
       errors: [
         {
+          column: 12,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 13,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -1537,10 +1858,45 @@ type Fn = () => Other;
       ],
     },
     {
+      code: `
+declare function remap<T extends string, V>(t: T, v: V): { [K in 'a' as T]: V };
+
+function f<P extends string, N>(p: P) {
+  return remap<P, N>(p, null!);
+}
+      `,
+      errors: [
+        {
+          column: 30,
+          data: { descriptor: 'function', name: 'N', uses: 'used only once' },
+          endColumn: 31,
+          endLine: 4,
+          line: 4,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+declare function remap<T extends string, V>(t: T, v: V): { [K in 'a' as T]: V };
+
+function f<P extends string>(p: P) {
+  return remap<P, unknown>(p, null!);
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
       code: 'type Fn = <T>(value: unknown) => value is T;',
       errors: [
         {
+          column: 12,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 13,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -1555,7 +1911,11 @@ type Fn = () => Other;
       code: 'type Fn = <T extends string>() => `a${T}b`;',
       errors: [
         {
+          column: 12,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 28,
+          endLine: 1,
+          line: 1,
           messageId: 'sole',
           suggestions: [
             {
@@ -1575,7 +1935,11 @@ declare function mapObj<K extends string, V>(
       `,
       errors: [
         {
+          column: 43,
           data: { descriptor: 'function', name: 'V', uses: 'used only once' },
+          endColumn: 44,
+          endLine: 2,
+          line: 2,
           messageId: 'sole',
           suggestions: [
             {
@@ -1597,7 +1961,11 @@ declare function setItem<T>(T): T;
       `,
       errors: [
         {
+          column: 26,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 27,
+          endLine: 2,
+          line: 2,
           messageId: 'sole',
           suggestions: [
             {
@@ -1618,7 +1986,11 @@ interface StorageService {
       `,
       errors: [
         {
+          column: 11,
           data: { descriptor: 'function', name: 'T', uses: 'never used' },
+          endColumn: 12,
+          endLine: 3,
+          line: 3,
           messageId: 'sole',
           suggestions: [
             {
@@ -1633,6 +2005,8 @@ interface StorageService {
         },
       ],
     },
+    // Multiple errors
+    /* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors */
     {
       // This isn't actually an important test case.
       // However, we use it as an example in the docs of code that is flagged,
@@ -1650,7 +2024,11 @@ type Equal<X, Y> =
       `,
       errors: [
         {
+          column: 5,
           data: { descriptor: 'function', name: 'T1', uses: 'used only once' },
+          endColumn: 7,
+          endLine: 4,
+          line: 4,
           messageId: 'sole',
           suggestions: [
             {
@@ -1667,7 +2045,11 @@ type Equal<X, Y> =
           ],
         },
         {
+          column: 7,
           data: { descriptor: 'function', name: 'T2', uses: 'used only once' },
+          endColumn: 9,
+          endLine: 5,
+          line: 5,
           messageId: 'sole',
           suggestions: [
             {
@@ -1685,6 +2067,7 @@ type Equal<X, Y> =
         },
       ],
     },
+    /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
     {
       code: `
 function f<T extends any>(x: T): void {
@@ -1694,7 +2077,11 @@ function f<T extends any>(x: T): void {
       `,
       errors: [
         {
+          column: 12,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 25,
+          endLine: 2,
+          line: 2,
           messageId: 'sole',
           suggestions: [
             {
@@ -1720,7 +2107,11 @@ class Joiner {
       `,
       errors: [
         {
+          column: 8,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 24,
+          endLine: 3,
+          line: 3,
           messageId: 'sole',
           suggestions: [
             {
@@ -1745,7 +2136,11 @@ function join<T extends string | number>(els: T[]) {
       `,
       errors: [
         {
+          column: 15,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 40,
+          endLine: 2,
+          line: 2,
           messageId: 'sole',
           suggestions: [
             {
@@ -1768,7 +2163,11 @@ function join<T extends string & number>(els: T[]) {
       `,
       errors: [
         {
+          column: 15,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 40,
+          endLine: 2,
+          line: 2,
           messageId: 'sole',
           suggestions: [
             {
@@ -1791,7 +2190,11 @@ function join<T extends (string & number) | boolean>(els: T[]) {
       `,
       errors: [
         {
+          column: 15,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 52,
+          endLine: 2,
+          line: 2,
           messageId: 'sole',
           suggestions: [
             {
@@ -1814,7 +2217,11 @@ function join<T extends (string | number)>(els: T[]) {
       `,
       errors: [
         {
+          column: 15,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 42,
+          endLine: 2,
+          line: 2,
           messageId: 'sole',
           suggestions: [
             {
@@ -1837,7 +2244,11 @@ function join<T extends { hoge: string } | { hoge: number }>(els: T['hoge'][]) {
       `,
       errors: [
         {
+          column: 15,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 60,
+          endLine: 2,
+          line: 2,
           messageId: 'sole',
           suggestions: [
             {
@@ -1861,7 +2272,11 @@ declare function f<T extends A | B>(): T & C;
       `,
       errors: [
         {
+          column: 20,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 35,
+          endLine: 5,
+          line: 5,
           messageId: 'sole',
           suggestions: [
             {
@@ -1887,7 +2302,11 @@ declare function f<T extends (A extends B ? C : D)>(): T | null;
       `,
       errors: [
         {
+          column: 20,
           data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 51,
+          endLine: 6,
+          line: 6,
           messageId: 'sole',
           suggestions: [
             {
@@ -1899,6 +2318,242 @@ type C = string;
 type D = string;
 declare function f(): (A extends B ? C : D) | null;
       `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: 'declare function foo<T extends () => number>(arg: T[]): void;',
+      errors: [
+        {
+          column: 22,
+          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 44,
+          endLine: 1,
+          line: 1,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: 'declare function foo(arg: (() => number)[]): void;',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+interface Foo {
+  a: string;
+  b: number;
+}
+declare function foo<T extends keyof Foo>(arg: T[]): void;
+      `,
+      errors: [
+        {
+          column: 22,
+          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 41,
+          endLine: 6,
+          line: 6,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+interface Foo {
+  a: string;
+  b: number;
+}
+declare function foo(arg: (keyof Foo)[]): void;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: 'declare function foo<T extends () => void>(arg: T | string): void;',
+      errors: [
+        {
+          column: 22,
+          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 42,
+          endLine: 1,
+          line: 1,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: 'declare function foo(arg: (() => void) | string): void;',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: 'declare function foo<T extends string | number>(arg: [T?]): void;',
+      errors: [
+        {
+          column: 22,
+          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 47,
+          endLine: 1,
+          line: 1,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: 'declare function foo(arg: [(string | number)?]): void;',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: 'declare function foo<T extends () => void>(arg: [T?]): void;',
+      errors: [
+        {
+          column: 22,
+          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 42,
+          endLine: 1,
+          line: 1,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: 'declare function foo(arg: [(() => void)?]): void;',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: 'declare function foo<T extends string>(arg: [T?]): void;',
+      errors: [
+        {
+          column: 22,
+          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 38,
+          endLine: 1,
+          line: 1,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: 'declare function foo(arg: [string?]): void;',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  x: string;
+  shared: string;
+}
+interface B {
+  y: string;
+  shared: string;
+}
+declare function foo<T extends A | B>(k: keyof T): void;
+      `,
+      errors: [
+        {
+          column: 22,
+          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 37,
+          endLine: 10,
+          line: 10,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+interface A {
+  x: string;
+  shared: string;
+}
+interface B {
+  y: string;
+  shared: string;
+}
+declare function foo(k: keyof (A | B)): void;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+class Foo {}
+declare function bar<T extends new () => Foo>(arg: T[]): void;
+      `,
+      errors: [
+        {
+          column: 22,
+          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 45,
+          endLine: 3,
+          line: 3,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+class Foo {}
+declare function bar(arg: (new () => Foo)[]): void;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare function foo<T extends () => Promise<string>>(
+  arg: T extends () => Promise<infer R> ? R : never,
+): void;
+      `,
+      errors: [
+        {
+          column: 22,
+          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 53,
+          endLine: 2,
+          line: 2,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+declare function foo(
+  arg: (() => Promise<string>) extends () => Promise<infer R> ? R : never,
+): void;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: 'declare function foo<T extends readonly string[]>(x: T[]): void;',
+      errors: [
+        {
+          column: 22,
+          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 49,
+          endLine: 1,
+          line: 1,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: 'declare function foo(x: (readonly string[])[]): void;',
             },
           ],
         },

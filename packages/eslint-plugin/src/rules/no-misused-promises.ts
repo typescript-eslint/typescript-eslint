@@ -4,6 +4,8 @@ import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
+import type * as NativeNoMisusedPromises from './native/no-misused-promises';
+
 import {
   createRule,
   getConstrainedTypeAtLocation,
@@ -13,8 +15,7 @@ import {
   isFunction,
   isPromiseLike,
   isRestParameterDeclaration,
-  nullThrows,
-  NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 import { parseFinallyCall } from '../util/promiseUtils';
 
@@ -193,6 +194,7 @@ export default createRule<Options, MessageId>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [
     {
       checksConditionals: true,
@@ -209,18 +211,18 @@ export default createRule<Options, MessageId>({
 
     const flagUnionsOption = normalizeFlagUnionsOption(checksConditionals);
 
-    const conditionalChecks: TSESLint.RuleListener = {
+    const conditionalChecks: TSESLint.RuleListener = defineRuleListener({
       'CallExpression > MemberExpression': checkArrayPredicates,
       ConditionalExpression: checkTestConditional,
       DoWhileStatement: checkTestConditional,
       ForStatement: checkTestConditional,
       IfStatement: checkTestConditional,
       LogicalExpression: checkConditional,
-      'UnaryExpression[operator="!"]'(node: TSESTree.UnaryExpression) {
+      'UnaryExpression[operator="!"]'(node) {
         checkConditional(node.argument, true);
       },
       WhileStatement: checkTestConditional,
-    };
+    });
 
     checksVoidReturn = parseChecksVoidReturn(checksVoidReturn);
 
@@ -408,8 +410,9 @@ export default createRule<Options, MessageId>({
       node: TSESTree.CallExpression | TSESTree.NewExpression,
     ): void {
       if (
-        node.type === AST_NODE_TYPES.CallExpression &&
-        isPromiseFinallyMethod(node)
+        node.arguments.length === 0 ||
+        (node.type === AST_NODE_TYPES.CallExpression &&
+          isPromiseFinallyMethod(node))
       ) {
         return;
       }
@@ -626,8 +629,14 @@ export default createRule<Options, MessageId>({
         while (current && !isFunction(current)) {
           current = current.parent;
         }
-        return nullThrows(current, NullThrowsReasons.MissingParent);
+        return current;
       })();
+
+      // A `return` with no enclosing function is legal in a CommonJS module, and
+      // there is no function signature for the returned value to be misused against.
+      if (!functionNode) {
+        return;
+      }
 
       if (
         functionNode.returnType &&
@@ -774,11 +783,19 @@ export default createRule<Options, MessageId>({
       }
     }
 
-    return {
+    return defineRuleListener({
       ...(checksConditionals ? conditionalChecks : {}),
       ...(checksVoidReturn ? voidReturnChecks : {}),
       ...(checksSpreads ? spreadChecks : {}),
-    };
+    });
+  },
+
+  EXPERIMENTAL_createNative: createDefault => {
+    const native =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when a native backend is in use
+      require('./native/no-misused-promises') as typeof NativeNoMisusedPromises;
+
+    return native.createNative(createDefault);
   },
 });
 
@@ -1160,31 +1177,39 @@ function hasMatchingPromiseTypeArgument(
     checker.getApparentType(type),
   );
 
-  const promiseType = unionConstituents.find(type =>
+  const promiseTypes = unionConstituents.filter(type =>
     tsutils.isThenableType(checker, node, type),
   );
-  if (!promiseType) {
+  if (promiseTypes.length === 0) {
     return false;
   }
 
   const nonPromiseUnionConstituents = unionConstituents.filter(
-    type => type !== promiseType,
+    type => !promiseTypes.includes(type),
   );
-  const awaitedType = checker.getAwaitedType(promiseType);
+  const awaitedTypeConstituents: ts.Type[] = [];
 
-  if (!awaitedType) {
-    return false;
+  for (const promiseType of promiseTypes) {
+    const awaitedType = checker.getAwaitedType(promiseType);
+    if (!awaitedType) {
+      return false;
+    }
+    awaitedTypeConstituents.push(...tsutils.unionConstituents(awaitedType));
   }
 
-  const awaitedTypeConstituents = tsutils.unionConstituents(awaitedType);
+  const typesAreEquivalent = (left: ts.Type, right: ts.Type): boolean =>
+    checker.isTypeAssignableTo(left, right) &&
+    checker.isTypeAssignableTo(right, left);
 
   return (
-    nonPromiseUnionConstituents.length === awaitedTypeConstituents.length &&
     nonPromiseUnionConstituents.every(type =>
-      awaitedTypeConstituents.some(
-        awaited =>
-          checker.isTypeAssignableTo(type, awaited) &&
-          checker.isTypeAssignableTo(awaited, type),
+      awaitedTypeConstituents.some(awaited =>
+        typesAreEquivalent(type, awaited),
+      ),
+    ) &&
+    awaitedTypeConstituents.every(awaited =>
+      nonPromiseUnionConstituents.some(type =>
+        typesAreEquivalent(type, awaited),
       ),
     )
   );

@@ -121,6 +121,8 @@ export default defineConfig(
       ],
       '@typescript-eslint/explicit-module-boundary-types': 'error',
       '@typescript-eslint/no-explicit-any': 'error',
+      // conflicts with isolatedDeclarations, which requires these annotations on exports
+      '@typescript-eslint/no-inferrable-types': 'off',
       '@typescript-eslint/no-require-imports': [
         'error',
         {
@@ -163,6 +165,7 @@ export default defineConfig(
           allowSingleElementEquality: 'always',
         },
       ],
+      '@typescript-eslint/require-types-exports': 'error',
       '@typescript-eslint/restrict-template-expressions': [
         'error',
         {
@@ -706,12 +709,19 @@ export default defineConfig(
   },
   {
     name: 'eslint-plugin-rules-test-files',
-    files: ['packages/eslint-plugin/tests/rules/*.test.ts'],
+    files: [
+      'packages/eslint-plugin-internal/tests/rules/**/*.test.ts',
+      'packages/eslint-plugin/tests/{eslint-rules,rules}/**/*.test.ts',
+    ],
     rules: {
       'perfectionist/sort-objects': [
         'error',
         {
           customGroups: [
+            {
+              elementNamePattern: '^assertionOptions$',
+              groupName: 'assertion',
+            },
             {
               elementNamePattern: '^valid$',
               groupName: 'top',
@@ -721,7 +731,7 @@ export default defineConfig(
               groupName: 'skip',
             },
           ],
-          groups: ['top', 'skip', 'unknown'],
+          groups: ['assertion', 'top', 'skip', 'unknown'],
         },
       ],
     },
@@ -744,6 +754,35 @@ export default defineConfig(
             },
           ],
           groups: ['first', 'second'],
+        },
+      ],
+    },
+  },
+  {
+    name: 'typescript-estree/native-backend-imports',
+    files: [
+      'packages/eslint-plugin/src/**/*.ts',
+      'packages/typescript-estree/src/**/*.ts',
+      'packages/utils/src/**/*.ts',
+    ],
+    ignores: ['packages/typescript-estree/src/native/backends/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              allowTypeImports: true,
+              group: [
+                '@typescript/native',
+                '@typescript/native/*',
+                'tsrs',
+                'tsrs/*',
+              ],
+              message:
+                'Only native backend entry points may load a native package at runtime. Use getNativeModules() instead.',
+            },
+          ],
         },
       ],
     },

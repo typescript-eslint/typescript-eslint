@@ -1,4 +1,3 @@
-import type { TSESTree } from '@typescript-eslint/utils';
 import type { Type, TypeChecker } from 'typescript';
 
 import {
@@ -9,6 +8,7 @@ import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import { TypeFlags } from 'typescript';
 
 import type { TypeOrValueSpecifier } from '../util';
+import type * as NativeRestrictTemplateExpressions from './native/restrict-template-expressions';
 
 import {
   createRule,
@@ -19,6 +19,7 @@ import {
   isTypeFlagSet,
   isTypeNeverType,
   matchesTypeOrBaseType,
+  defineRuleListener,
 } from '../util';
 
 type OptionTester = (
@@ -113,6 +114,7 @@ export default createRule<Options, MessageId>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [
     {
       allow: [{ name: ['Error', 'URL', 'URLSearchParams'], from: 'lib' }],
@@ -123,6 +125,7 @@ export default createRule<Options, MessageId>({
       allowRegExp: true,
     },
   ],
+
   create(context, [{ allow, ...options }]) {
     const services = getParserServices(context);
     const { program } = services;
@@ -131,8 +134,8 @@ export default createRule<Options, MessageId>({
       ({ option }) => options[option],
     );
 
-    return {
-      TemplateLiteral(node: TSESTree.TemplateLiteral): void {
+    return defineRuleListener({
+      TemplateLiteral(node): void {
         // don't check tagged template literals
         if (node.parent.type === AST_NODE_TYPES.TaggedTemplateExpression) {
           return;
@@ -153,7 +156,7 @@ export default createRule<Options, MessageId>({
           }
         }
       },
-    };
+    });
 
     function recursivelyCheckType(innerType: Type): boolean {
       if (innerType.isUnion()) {
@@ -176,5 +179,13 @@ export default createRule<Options, MessageId>({
         )
       );
     }
+  },
+
+  EXPERIMENTAL_createNative: createDefault => {
+    const native =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when a native backend is in use
+      require('./native/restrict-template-expressions') as typeof NativeRestrictTemplateExpressions;
+
+    return native.createNative(createDefault);
   },
 });

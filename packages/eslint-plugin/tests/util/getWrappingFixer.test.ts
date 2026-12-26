@@ -1,11 +1,13 @@
 import type { TSESTree } from '@typescript-eslint/utils';
 
-import { createRule, getWrappingFixer } from '../../src/util';
+import {
+  createRule,
+  getWrappingFixer,
+  defineRuleListener,
+} from '../../src/util';
 import { createRuleTesterWithTypes } from '../RuleTester';
 
-const ruleTester = createRuleTesterWithTypes({
-  project: './tsconfig.json',
-});
+const ruleTester = createRuleTesterWithTypes();
 
 const voidEverythingRule = createRule({
   create(context) {
@@ -21,16 +23,15 @@ const voidEverythingRule = createRule({
       });
     };
 
-    return {
+    return defineRuleListener({
       'ArrayExpression[elements.0.value="wrapArray"]': report,
       'ClassExpression[id.name="wrapClass"]': report,
       'FunctionExpression[id.name="wrapFunction"]': report,
       'Identifier[name="wrapMe"]': report,
       'Literal[value="wrapMe"]': report,
       'ObjectExpression[properties.0.value.value="wrapObject"]': report,
-    };
+    });
   },
-  defaultOptions: [],
   meta: {
     docs: {
       description: 'Add void operator in random places for test purposes.',
@@ -296,11 +297,10 @@ const removeFunctionRule = createRule({
       });
     };
 
-    return {
+    return defineRuleListener({
       'CallExpression[callee.name="fn"]': report,
-    };
+    });
   },
-  defaultOptions: [],
   meta: {
     docs: {
       description:

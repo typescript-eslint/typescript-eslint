@@ -4,6 +4,9 @@ import { createRuleTesterWithTypes } from '../RuleTester';
 const ruleTester = createRuleTesterWithTypes();
 
 ruleTester.run('no-unsafe-enum-comparison', rule, {
+  assertionOptions: {
+    requireData: true,
+  },
   valid: [
     "'a' > 'b';",
     "'a' < 'b';",
@@ -333,7 +336,15 @@ enum Fruit {
 }
 Fruit.Apple < 1;
       `,
-      errors: [{ messageId: 'mismatchedCondition' }],
+      errors: [
+        {
+          column: 1,
+          endColumn: 16,
+          endLine: 5,
+          line: 5,
+          messageId: 'mismatchedCondition',
+        },
+      ],
     },
     {
       code: `
@@ -342,7 +353,15 @@ enum Fruit {
 }
 Fruit.Apple > 1;
       `,
-      errors: [{ messageId: 'mismatchedCondition' }],
+      errors: [
+        {
+          column: 1,
+          endColumn: 16,
+          endLine: 5,
+          line: 5,
+          messageId: 'mismatchedCondition',
+        },
+      ],
     },
     {
       code: `
@@ -351,7 +370,15 @@ enum Fruit {
 }
 Fruit.Apple == 1;
       `,
-      errors: [{ messageId: 'mismatchedCondition' }],
+      errors: [
+        {
+          column: 1,
+          endColumn: 17,
+          endLine: 5,
+          line: 5,
+          messageId: 'mismatchedCondition',
+        },
+      ],
     },
     {
       code: `
@@ -360,7 +387,15 @@ enum Fruit {
 }
 Fruit.Apple === 1;
       `,
-      errors: [{ messageId: 'mismatchedCondition' }],
+      errors: [
+        {
+          column: 1,
+          endColumn: 18,
+          endLine: 5,
+          line: 5,
+          messageId: 'mismatchedCondition',
+        },
+      ],
     },
     {
       code: `
@@ -369,7 +404,15 @@ enum Fruit {
 }
 Fruit.Apple != 1;
       `,
-      errors: [{ messageId: 'mismatchedCondition' }],
+      errors: [
+        {
+          column: 1,
+          endColumn: 17,
+          endLine: 5,
+          line: 5,
+          messageId: 'mismatchedCondition',
+        },
+      ],
     },
     {
       code: `
@@ -378,7 +421,15 @@ enum Fruit {
 }
 Fruit.Apple !== 1;
       `,
-      errors: [{ messageId: 'mismatchedCondition' }],
+      errors: [
+        {
+          column: 1,
+          endColumn: 18,
+          endLine: 5,
+          line: 5,
+          messageId: 'mismatchedCondition',
+        },
+      ],
     },
     {
       code: `
@@ -390,6 +441,10 @@ Fruit.Apple === 0;
       `,
       errors: [
         {
+          column: 1,
+          endColumn: 18,
+          endLine: 6,
+          line: 6,
           messageId: 'mismatchedCondition',
           suggestions: [
             {
@@ -414,7 +469,15 @@ enum Fruit {
 }
 Fruit.Banana === '';
       `,
-      errors: [{ messageId: 'mismatchedCondition' }],
+      errors: [
+        {
+          column: 1,
+          endColumn: 20,
+          endLine: 6,
+          line: 6,
+          messageId: 'mismatchedCondition',
+        },
+      ],
     },
     {
       code: `
@@ -425,7 +488,15 @@ enum Vegetable {
 }
 Vegetable.Asparagus === 'beet';
       `,
-      errors: [{ messageId: 'mismatchedCondition' }],
+      errors: [
+        {
+          column: 1,
+          endColumn: 31,
+          endLine: 7,
+          line: 7,
+          messageId: 'mismatchedCondition',
+        },
+      ],
     },
     {
       code: `
@@ -436,7 +507,15 @@ enum Fruit {
 }
 1 === Fruit.Apple;
       `,
-      errors: [{ messageId: 'mismatchedCondition' }],
+      errors: [
+        {
+          column: 1,
+          endColumn: 18,
+          endLine: 7,
+          line: 7,
+          messageId: 'mismatchedCondition',
+        },
+      ],
     },
     {
       code: `
@@ -447,7 +526,15 @@ enum Vegetable {
 }
 'beet' === Vegetable.Asparagus;
       `,
-      errors: [{ messageId: 'mismatchedCondition' }],
+      errors: [
+        {
+          column: 1,
+          endColumn: 31,
+          endLine: 7,
+          line: 7,
+          messageId: 'mismatchedCondition',
+        },
+      ],
     },
     {
       code: `
@@ -459,7 +546,15 @@ enum Fruit {
 const fruit = Fruit.Apple;
 fruit === 1;
       `,
-      errors: [{ messageId: 'mismatchedCondition' }],
+      errors: [
+        {
+          column: 1,
+          endColumn: 12,
+          endLine: 8,
+          line: 8,
+          messageId: 'mismatchedCondition',
+        },
+      ],
     },
     {
       code: `
@@ -471,7 +566,15 @@ enum Vegetable {
 const vegetable = Vegetable.Asparagus;
 vegetable === 'beet';
       `,
-      errors: [{ messageId: 'mismatchedCondition' }],
+      errors: [
+        {
+          column: 1,
+          endColumn: 21,
+          endLine: 8,
+          line: 8,
+          messageId: 'mismatchedCondition',
+        },
+      ],
     },
     {
       code: `
@@ -483,7 +586,15 @@ enum Fruit {
 const fruit = Fruit.Apple;
 1 === fruit;
       `,
-      errors: [{ messageId: 'mismatchedCondition' }],
+      errors: [
+        {
+          column: 1,
+          endColumn: 12,
+          endLine: 8,
+          line: 8,
+          messageId: 'mismatchedCondition',
+        },
+      ],
     },
     {
       code: `
@@ -495,7 +606,15 @@ enum Vegetable {
 const vegetable = Vegetable.Asparagus;
 'beet' === vegetable;
       `,
-      errors: [{ messageId: 'mismatchedCondition' }],
+      errors: [
+        {
+          column: 1,
+          endColumn: 21,
+          endLine: 8,
+          line: 8,
+          messageId: 'mismatchedCondition',
+        },
+      ],
     },
     {
       code: `
@@ -511,7 +630,15 @@ enum Fruit2 {
 }
 Fruit.Apple === Fruit2.Apple2;
       `,
-      errors: [{ messageId: 'mismatchedCondition' }],
+      errors: [
+        {
+          column: 1,
+          endColumn: 30,
+          endLine: 12,
+          line: 12,
+          messageId: 'mismatchedCondition',
+        },
+      ],
     },
     {
       code: `
@@ -527,7 +654,15 @@ enum Vegetable2 {
 }
 Vegetable.Asparagus === Vegetable2.Asparagus2;
       `,
-      errors: [{ messageId: 'mismatchedCondition' }],
+      errors: [
+        {
+          column: 1,
+          endColumn: 46,
+          endLine: 12,
+          line: 12,
+          messageId: 'mismatchedCondition',
+        },
+      ],
     },
     {
       code: `
@@ -544,7 +679,15 @@ enum Fruit2 {
 const fruit = Fruit.Apple;
 fruit === Fruit2.Apple2;
       `,
-      errors: [{ messageId: 'mismatchedCondition' }],
+      errors: [
+        {
+          column: 1,
+          endColumn: 24,
+          endLine: 13,
+          line: 13,
+          messageId: 'mismatchedCondition',
+        },
+      ],
     },
     {
       code: `
@@ -561,147 +704,149 @@ enum Vegetable2 {
 const vegetable = Vegetable.Asparagus;
 vegetable === Vegetable2.Asparagus2;
       `,
-      errors: [{ messageId: 'mismatchedCondition' }],
+      errors: [
+        {
+          column: 1,
+          endColumn: 36,
+          endLine: 13,
+          line: 13,
+          messageId: 'mismatchedCondition',
+        },
+      ],
     },
     {
       code: `
 enum Str {
   A = 'a',
 }
+
+declare const str: Str;
+
+str === 'a';
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 12,
+          endLine: 8,
+          line: 8,
+          messageId: 'mismatchedCondition',
+          suggestions: [
+            {
+              messageId: 'replaceValueWithEnum',
+              output: `
+enum Str {
+  A = 'a',
+}
+
+declare const str: Str;
+
+str === Str.A;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
 enum Num {
   B = 1,
 }
+
+declare const num: Num;
+
+num === 1;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 10,
+          endLine: 8,
+          line: 8,
+          messageId: 'mismatchedCondition',
+          suggestions: [
+            {
+              messageId: 'replaceValueWithEnum',
+              output: `
+enum Num {
+  B = 1,
+}
+
+declare const num: Num;
+
+num === Num.B;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
 enum Mixed {
   A = 'a',
   B = 1,
 }
 
-declare const str: Str;
-declare const num: Num;
 declare const mixed: Mixed;
 
-// following are all errors because the value might be an enum value
-str === 'a';
-num === 1;
 mixed === 'a';
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 14,
+          endLine: 9,
+          line: 9,
+          messageId: 'mismatchedCondition',
+          suggestions: [
+            {
+              messageId: 'replaceValueWithEnum',
+              output: `
+enum Mixed {
+  A = 'a',
+  B = 1,
+}
+
+declare const mixed: Mixed;
+
+mixed === Mixed.A;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+enum Mixed {
+  A = 'a',
+  B = 1,
+}
+
+declare const mixed: Mixed;
+
 mixed === 1;
       `,
       errors: [
         {
+          column: 1,
+          endColumn: 12,
+          endLine: 9,
+          line: 9,
           messageId: 'mismatchedCondition',
           suggestions: [
             {
               messageId: 'replaceValueWithEnum',
               output: `
-enum Str {
-  A = 'a',
-}
-enum Num {
-  B = 1,
-}
 enum Mixed {
   A = 'a',
   B = 1,
 }
 
-declare const str: Str;
-declare const num: Num;
 declare const mixed: Mixed;
 
-// following are all errors because the value might be an enum value
-str === Str.A;
-num === 1;
-mixed === 'a';
-mixed === 1;
-      `,
-            },
-          ],
-        },
-        {
-          messageId: 'mismatchedCondition',
-          suggestions: [
-            {
-              messageId: 'replaceValueWithEnum',
-              output: `
-enum Str {
-  A = 'a',
-}
-enum Num {
-  B = 1,
-}
-enum Mixed {
-  A = 'a',
-  B = 1,
-}
-
-declare const str: Str;
-declare const num: Num;
-declare const mixed: Mixed;
-
-// following are all errors because the value might be an enum value
-str === 'a';
-num === Num.B;
-mixed === 'a';
-mixed === 1;
-      `,
-            },
-          ],
-        },
-        {
-          messageId: 'mismatchedCondition',
-          suggestions: [
-            {
-              messageId: 'replaceValueWithEnum',
-              output: `
-enum Str {
-  A = 'a',
-}
-enum Num {
-  B = 1,
-}
-enum Mixed {
-  A = 'a',
-  B = 1,
-}
-
-declare const str: Str;
-declare const num: Num;
-declare const mixed: Mixed;
-
-// following are all errors because the value might be an enum value
-str === 'a';
-num === 1;
-mixed === Mixed.A;
-mixed === 1;
-      `,
-            },
-          ],
-        },
-        {
-          messageId: 'mismatchedCondition',
-          suggestions: [
-            {
-              messageId: 'replaceValueWithEnum',
-              output: `
-enum Str {
-  A = 'a',
-}
-enum Num {
-  B = 1,
-}
-enum Mixed {
-  A = 'a',
-  B = 1,
-}
-
-declare const str: Str;
-declare const num: Num;
-declare const mixed: Mixed;
-
-// following are all errors because the value might be an enum value
-str === 'a';
-num === 1;
-mixed === 'a';
 mixed === Mixed.B;
       `,
             },
@@ -721,7 +866,15 @@ type __String =
 declare const weirdString: __String;
 weirdString === 'someArbitraryValue';
       `,
-      errors: [{ messageId: 'mismatchedCondition' }],
+      errors: [
+        {
+          column: 1,
+          endColumn: 37,
+          endLine: 10,
+          line: 10,
+          messageId: 'mismatchedCondition',
+        },
+      ],
     },
     {
       code: `
@@ -737,7 +890,15 @@ switch (fruit) {
   }
 }
       `,
-      errors: [{ messageId: 'mismatchedCase' }],
+      errors: [
+        {
+          column: 3,
+          endColumn: 4,
+          endLine: 11,
+          line: 9,
+          messageId: 'mismatchedCase',
+        },
+      ],
     },
     {
       code: `
@@ -757,7 +918,15 @@ switch (fruit) {
   }
 }
       `,
-      errors: [{ messageId: 'mismatchedCase' }],
+      errors: [
+        {
+          column: 3,
+          endColumn: 4,
+          endLine: 15,
+          line: 13,
+          messageId: 'mismatchedCase',
+        },
+      ],
     },
     {
       code: `
@@ -773,7 +942,15 @@ switch (vegetable) {
   }
 }
       `,
-      errors: [{ messageId: 'mismatchedCase' }],
+      errors: [
+        {
+          column: 3,
+          endColumn: 4,
+          endLine: 11,
+          line: 9,
+          messageId: 'mismatchedCase',
+        },
+      ],
     },
     {
       code: `
@@ -793,7 +970,15 @@ switch (vegetable) {
   }
 }
       `,
-      errors: [{ messageId: 'mismatchedCase' }],
+      errors: [
+        {
+          column: 3,
+          endColumn: 4,
+          endLine: 15,
+          line: 13,
+          messageId: 'mismatchedCase',
+        },
+      ],
     },
     {
       code: `
@@ -816,7 +1001,15 @@ switch (vegetable) {
   }
 }
       `,
-      errors: [{ messageId: 'mismatchedCase' }],
+      errors: [
+        {
+          column: 3,
+          endColumn: 4,
+          endLine: 15,
+          line: 13,
+          messageId: 'mismatchedCase',
+        },
+      ],
     },
     {
       code: `
@@ -829,6 +1022,10 @@ str === 'b';
       `,
       errors: [
         {
+          column: 1,
+          endColumn: 12,
+          endLine: 7,
+          line: 7,
           messageId: 'mismatchedCondition',
           suggestions: [
             {
@@ -857,6 +1054,10 @@ str === 'a' + 'b';
       `,
       errors: [
         {
+          column: 1,
+          endColumn: 18,
+          endLine: 7,
+          line: 7,
           messageId: 'mismatchedCondition',
           suggestions: [
             {
@@ -885,6 +1086,10 @@ declare const num: Num;
       `,
       errors: [
         {
+          column: 1,
+          endColumn: 10,
+          endLine: 7,
+          line: 7,
           messageId: 'mismatchedCondition',
           suggestions: [
             {
@@ -913,6 +1118,10 @@ declare const num: Num;
       `,
       errors: [
         {
+          column: 1,
+          endColumn: 35,
+          endLine: 7,
+          line: 7,
           messageId: 'mismatchedCondition',
           suggestions: [
             {
@@ -941,6 +1150,10 @@ declare const num: Num;
       `,
       errors: [
         {
+          column: 1,
+          endColumn: 14,
+          endLine: 7,
+          line: 7,
           messageId: 'mismatchedCondition',
           suggestions: [
             {
@@ -969,6 +1182,10 @@ mixed === 1;
       `,
       errors: [
         {
+          column: 1,
+          endColumn: 12,
+          endLine: 7,
+          line: 7,
           messageId: 'mismatchedCondition',
           suggestions: [
             {
@@ -997,6 +1214,10 @@ mixed === 'b';
       `,
       errors: [
         {
+          column: 1,
+          endColumn: 14,
+          endLine: 7,
+          line: 7,
           messageId: 'mismatchedCondition',
           suggestions: [
             {
@@ -1024,6 +1245,10 @@ stringKey === 1;
       `,
       errors: [
         {
+          column: 1,
+          endColumn: 16,
+          endLine: 6,
+          line: 6,
           messageId: 'mismatchedCondition',
           suggestions: [
             {
@@ -1050,6 +1275,10 @@ stringKey === 1;
       `,
       errors: [
         {
+          column: 1,
+          endColumn: 16,
+          endLine: 6,
+          line: 6,
           messageId: 'mismatchedCondition',
           suggestions: [
             {
@@ -1076,6 +1305,10 @@ stringKey === 1;
       `,
       errors: [
         {
+          column: 1,
+          endColumn: 16,
+          endLine: 6,
+          line: 6,
           messageId: 'mismatchedCondition',
           suggestions: [
             {
@@ -1102,6 +1335,10 @@ stringKey === 1;
       `,
       errors: [
         {
+          column: 1,
+          endColumn: 16,
+          endLine: 6,
+          line: 6,
           messageId: 'mismatchedCondition',
           suggestions: [
             {
@@ -1127,7 +1364,15 @@ declare const foo: number & {};
 if (foo === Fruit.Apple) {
 }
       `,
-      errors: [{ messageId: 'mismatchedCondition' }],
+      errors: [
+        {
+          column: 5,
+          endColumn: 24,
+          endLine: 6,
+          line: 6,
+          messageId: 'mismatchedCondition',
+        },
+      ],
     },
     {
       code: `
@@ -1138,7 +1383,15 @@ declare const foo: number & { __someBrand: void };
 if (foo === Fruit.Apple) {
 }
       `,
-      errors: [{ messageId: 'mismatchedCondition' }],
+      errors: [
+        {
+          column: 5,
+          endColumn: 24,
+          endLine: 6,
+          line: 6,
+          messageId: 'mismatchedCondition',
+        },
+      ],
     },
     {
       code: `
@@ -1149,7 +1402,15 @@ declare const foo: string & {};
 if (foo === Vegetable.Asparagus) {
 }
       `,
-      errors: [{ messageId: 'mismatchedCondition' }],
+      errors: [
+        {
+          column: 5,
+          endColumn: 32,
+          endLine: 6,
+          line: 6,
+          messageId: 'mismatchedCondition',
+        },
+      ],
     },
     {
       code: `
@@ -1160,7 +1421,15 @@ declare const foo: string & { __someBrand: void };
 if (foo === Vegetable.Asparagus) {
 }
       `,
-      errors: [{ messageId: 'mismatchedCondition' }],
+      errors: [
+        {
+          column: 5,
+          endColumn: 32,
+          endLine: 6,
+          line: 6,
+          messageId: 'mismatchedCondition',
+        },
+      ],
     },
     {
       code: `
@@ -1175,16 +1444,42 @@ declare const numberUnion: NumberUnion;
 
 switch (numberUnion) {
   case NUMBER_ENUM.First:
+  case 1:
+    break;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 26,
+          endLine: 12,
+          line: 12,
+          messageId: 'mismatchedCase',
+        },
+      ],
+    },
+    {
+      code: `
+enum NUMBER_ENUM {
+  First = 0,
+  Second = 1,
+}
+
+type NumberUnion = 0 | 1;
+
+declare const numberUnion: NumberUnion;
+
+switch (numberUnion) {
+  case 0:
   case NUMBER_ENUM.Second:
     break;
 }
       `,
       errors: [
         {
-          line: 12,
-          messageId: 'mismatchedCase',
-        },
-        {
+          column: 3,
+          endColumn: 11,
+          endLine: 14,
           line: 13,
           messageId: 'mismatchedCase',
         },
@@ -1203,16 +1498,42 @@ declare const stringUnion: StringUnion;
 
 switch (stringUnion) {
   case STRING_ENUM.First:
+  case 'two':
+    break;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 26,
+          endLine: 12,
+          line: 12,
+          messageId: 'mismatchedCase',
+        },
+      ],
+    },
+    {
+      code: `
+enum STRING_ENUM {
+  First = 'one',
+  Second = 'two',
+}
+
+type StringUnion = 'one' | 'two';
+
+declare const stringUnion: StringUnion;
+
+switch (stringUnion) {
+  case 'one':
   case STRING_ENUM.Second:
     break;
 }
       `,
       errors: [
         {
-          line: 12,
-          messageId: 'mismatchedCase',
-        },
-        {
+          column: 3,
+          endColumn: 11,
+          endLine: 14,
           line: 13,
           messageId: 'mismatchedCase',
         },
@@ -1233,6 +1554,9 @@ stringUnion === stringEnum;
       `,
       errors: [
         {
+          column: 1,
+          endColumn: 27,
+          endLine: 11,
           line: 11,
           messageId: 'mismatchedCondition',
         },

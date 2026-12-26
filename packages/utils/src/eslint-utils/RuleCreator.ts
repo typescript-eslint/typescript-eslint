@@ -5,8 +5,10 @@ import type {
   RuleMetaDataDocs,
   RuleModule,
 } from '../ts-eslint/Rule';
+import type { EXPERIMENTAL_ParserServicesWithNativeTypeInformation } from '../ts-estree';
 
 import { applyDefault } from './applyDefault';
+import { setNativeModules } from './nativeModules';
 
 // we automatically add the url
 export type NamedCreateRuleMetaDocs = Omit<RuleMetaDataDocs, 'url'>;
@@ -23,6 +25,17 @@ export interface RuleCreateAndOptions<
   Options extends readonly unknown[],
   MessageIds extends string,
 > {
+  /**
+   * Loads a native `create`, used instead of `create` on files parsed by a
+   * native backend. It's only called once one is in use, and receives `create`
+   * to reuse its listeners. Both share `meta`, so they must report the same problems.
+   *
+   * @experimental This is not part of the public API. It may change or be
+   * removed in any release, including a patch.
+   */
+  EXPERIMENTAL_createNative?: (
+    createDefault: RuleCreateAndOptions<Options, MessageIds>['create'],
+  ) => RuleCreateAndOptions<Options, MessageIds>['create'];
   create: (
     context: Readonly<RuleContext<MessageIds, Options>>,
     optionsWithDefault: Readonly<Options>,
@@ -49,7 +62,7 @@ export interface RuleWithMetaAndName<
   name: string;
 }
 
-type RuleModuleWithName<
+export type RuleModuleWithName<
   MessageIds extends string,
   Options extends readonly unknown[] = [],
   Docs = unknown,
@@ -101,6 +114,7 @@ function createRule<
   PluginDocs = unknown,
 >({
   create,
+  EXPERIMENTAL_createNative,
   // Keep accepting deprecated defaultOptions for backward compatibility.
   // eslint-disable-next-line @typescript-eslint/no-deprecated
   defaultOptions,
@@ -114,33 +128,81 @@ function createRule<
   const resolvedDefaultOptions = (meta.defaultOptions ??
     defaultOptions ??
     []) as Readonly<Options>;
+  const selectCreate = createBackendSelector(create, EXPERIMENTAL_createNative);
+
   return {
     create(context: Readonly<RuleContext<MessageIds, Options>>): RuleListener {
       const optionsWithDefault = applyDefault(
         resolvedDefaultOptions,
         context.options,
       );
-      return create(context, optionsWithDefault);
+      return selectCreate(context)(context, optionsWithDefault);
     },
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
     defaultOptions,
     meta,
     name,
   };
 }
 
-/**
- * Creates a well-typed TSESLint custom ESLint rule without a docs URL.
- *
- * @returns Well-typed TSESLint custom ESLint rule.
- * @remarks It is generally better to provide a docs URL function to RuleCreator.
- */
-RuleCreator.withoutDocs = function withoutDocs<
+function createBackendSelector<
   Options extends readonly unknown[],
   MessageIds extends string,
 >(
-  args: Readonly<RuleWithMeta<Options, MessageIds>>,
-): RuleModule<MessageIds, Options> {
-  return createRule(args);
-};
+  create: RuleCreateAndOptions<Options, MessageIds>['create'],
+  loadNative: RuleCreateAndOptions<
+    Options,
+    MessageIds
+  >['EXPERIMENTAL_createNative'],
+): (
+  context: Readonly<RuleContext<MessageIds, Options>>,
+) => RuleCreateAndOptions<Options, MessageIds>['create'] {
+  if (!loadNative) {
+    return () => create;
+  }
+
+  let createNative:
+    RuleCreateAndOptions<Options, MessageIds>['create'] | undefined;
+
+  return context => {
+    // Accessing `parserServices` directly and not using `getParserServices`
+    // here because it throws for files without type information.
+    const services = context.sourceCode.parserServices;
+    const backend = services?.EXPERIMENTAL_backend;
+
+    if (!backend || backend === 'classic') {
+      return create;
+    }
+
+    if (!createNative) {
+      setNativeModules(
+        (services as EXPERIMENTAL_ParserServicesWithNativeTypeInformation)
+          .native.modules,
+      );
+
+      createNative = loadNative(create);
+    }
+
+    return createNative;
+  };
+}
+
+// eslint-disable-next-line @typescript-eslint/no-namespace
+export namespace RuleCreator {
+  /**
+   * Creates a well-typed TSESLint custom ESLint rule without a docs URL.
+   *
+   * @returns Well-typed TSESLint custom ESLint rule.
+   * @remarks It is generally better to provide a docs URL function to RuleCreator.
+   */
+  export function withoutDocs<
+    Options extends readonly unknown[],
+    MessageIds extends string,
+  >(
+    args: Readonly<RuleWithMeta<Options, MessageIds>>,
+  ): RuleModule<MessageIds, Options> {
+    return createRule(args);
+  }
+}
 
 export { type RuleListener, type RuleModule } from '../ts-eslint/Rule';

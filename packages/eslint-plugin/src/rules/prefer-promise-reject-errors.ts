@@ -3,6 +3,7 @@ import type { TSESTree } from '@typescript-eslint/utils';
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
 import type { TypeOrValueSpecifier } from '../util';
+import type * as NativePreferPromiseRejectErrors from './native/prefer-promise-reject-errors';
 
 import {
   createRule,
@@ -19,6 +20,7 @@ import {
   skipChainExpression,
   typeMatchesSomeSpecifier,
   typeOrValueSpecifiersSchema,
+  defineRuleListener,
 } from '../util';
 
 export type MessageIds = 'rejectAnError';
@@ -74,6 +76,7 @@ export default createRule<Options, MessageIds>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [
     {
       allow: [],
@@ -82,6 +85,7 @@ export default createRule<Options, MessageIds>({
       allowThrowingUnknown: false,
     },
   ],
+
   create(context, [options]) {
     const services = getParserServices(context);
 
@@ -126,7 +130,7 @@ export default createRule<Options, MessageIds>({
       );
     }
 
-    return {
+    return defineRuleListener({
       CallExpression(node): void {
         const callee = skipChainExpression(node.callee);
 
@@ -180,6 +184,14 @@ export default createRule<Options, MessageIds>({
           checkRejectCall(ref.identifier.parent);
         });
       },
-    };
+    });
+  },
+
+  EXPERIMENTAL_createNative: createDefault => {
+    const native =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when a native backend is in use
+      require('./native/prefer-promise-reject-errors') as typeof NativePreferPromiseRejectErrors;
+
+    return native.createNative(createDefault);
   },
 });

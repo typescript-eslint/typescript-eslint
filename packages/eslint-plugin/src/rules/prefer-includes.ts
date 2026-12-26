@@ -10,6 +10,7 @@ import {
   getParserServices,
   getStaticValue,
   isStaticMemberAccessOfValue,
+  defineRuleListener,
 } from '../util';
 
 export default createRule({
@@ -30,6 +31,7 @@ export default createRule({
     schema: [],
   },
 
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
 
   create(context) {
@@ -207,17 +209,15 @@ export default createRule({
       });
     }
 
-    return {
+    return defineRuleListener({
       // a.indexOf(b) !== 1
-      'BinaryExpression > CallExpression.left > MemberExpression'(
-        node: TSESTree.MemberExpression,
-      ): void {
+      'BinaryExpression > CallExpression.left > MemberExpression'(node): void {
         checkArrayIndexOf(node, /* allowFixing */ true);
       },
 
       // a?.indexOf(b) !== 1
       'BinaryExpression > ChainExpression.left > CallExpression > MemberExpression'(
-        node: TSESTree.MemberExpression,
+        node,
       ): void {
         checkArrayIndexOf(node, /* allowFixing */ false);
       },
@@ -268,6 +268,6 @@ export default createRule({
           },
         });
       },
-    };
+    });
   },
 });

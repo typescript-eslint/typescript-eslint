@@ -4,6 +4,9 @@ import { createRuleTesterWithTypes } from '../RuleTester';
 const ruleTester = createRuleTesterWithTypes();
 
 ruleTester.run('no-implied-eval', rule, {
+  assertionOptions: {
+    requireData: true,
+  },
   valid: [
     'foo.setImmediate(null);',
     'foo.setInterval(null);',
@@ -297,35 +300,114 @@ function setTimeout() {}
   setTimeout("alert('evil!')");
 }
     `,
+    `
+declare module 'my-timers-promises' {
+  export function setTimeout(ms: number): Promise<void>;
+}
+
+import { setTimeout } from 'my-timers-promises';
+
+switch (setTimeout(1000)) {
+}
+    `,
+    `
+function setTimeout(input: string) {}
+
+switch (setTimeout('')) {
+  case undefined:
+    setTimeout('');
+}
+    `,
   ],
 
   invalid: [
     {
       code: `
+switch (setTimeout('x = 1', 0)) {
+}
+      `,
+      errors: [
+        {
+          column: 20,
+          endColumn: 27,
+          endLine: 2,
+          line: 2,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
+function setTimeout(input: string) {}
+
+setTimeout('');
+
+function foo() {
+  window.setTimeout('x = 1', 0);
+}
+      `,
+      errors: [
+        {
+          column: 21,
+          endColumn: 28,
+          endLine: 7,
+          line: 7,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
 setTimeout('x = 1', 0);
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 19,
+          endLine: 2,
+          line: 2,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
 setInterval('x = 1', 0);
+      `,
+      errors: [
+        {
+          column: 13,
+          endColumn: 20,
+          endLine: 2,
+          line: 2,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
 setImmediate('x = 1');
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 21,
+          endLine: 2,
+          line: 2,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
 execScript('x = 1');
       `,
       errors: [
         {
           column: 12,
+          endColumn: 19,
+          endLine: 2,
           line: 2,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 13,
-          line: 3,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 14,
-          line: 4,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 12,
-          line: 5,
           messageId: 'noImpliedEvalError',
         },
       ],
@@ -333,29 +415,55 @@ execScript('x = 1');
     {
       code: `
 setTimeout(undefined, 0);
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 21,
+          endLine: 2,
+          line: 2,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
 setInterval(undefined, 0);
+      `,
+      errors: [
+        {
+          column: 13,
+          endColumn: 22,
+          endLine: 2,
+          line: 2,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
 setImmediate(undefined);
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 23,
+          endLine: 2,
+          line: 2,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
 execScript(undefined);
       `,
       errors: [
         {
           column: 12,
+          endColumn: 21,
+          endLine: 2,
           line: 2,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 13,
-          line: 3,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 14,
-          line: 4,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 12,
-          line: 5,
           messageId: 'noImpliedEvalError',
         },
       ],
@@ -363,29 +471,55 @@ execScript(undefined);
     {
       code: `
 setTimeout(1 + '' + (() => {}), 0);
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 31,
+          endLine: 2,
+          line: 2,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
 setInterval(1 + '' + (() => {}), 0);
+      `,
+      errors: [
+        {
+          column: 13,
+          endColumn: 32,
+          endLine: 2,
+          line: 2,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
 setImmediate(1 + '' + (() => {}));
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 33,
+          endLine: 2,
+          line: 2,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
 execScript(1 + '' + (() => {}));
       `,
       errors: [
         {
           column: 12,
+          endColumn: 31,
+          endLine: 2,
           line: 2,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 13,
-          line: 3,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 14,
-          line: 4,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 12,
-          line: 5,
           messageId: 'noImpliedEvalError',
         },
       ],
@@ -395,29 +529,61 @@ execScript(1 + '' + (() => {}));
 const foo = 'x = 1';
 
 setTimeout(foo, 0);
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 15,
+          endLine: 4,
+          line: 4,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
+const foo = 'x = 1';
+
 setInterval(foo, 0);
+      `,
+      errors: [
+        {
+          column: 13,
+          endColumn: 16,
+          endLine: 4,
+          line: 4,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
+const foo = 'x = 1';
+
 setImmediate(foo);
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 17,
+          endLine: 4,
+          line: 4,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
+const foo = 'x = 1';
+
 execScript(foo);
       `,
       errors: [
         {
           column: 12,
+          endColumn: 15,
+          endLine: 4,
           line: 4,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 13,
-          line: 5,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 14,
-          line: 6,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 12,
-          line: 7,
           messageId: 'noImpliedEvalError',
         },
       ],
@@ -429,29 +595,67 @@ const foo = function () {
 };
 
 setTimeout(foo(), 0);
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 17,
+          endLine: 6,
+          line: 6,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
+const foo = function () {
+  return 'x + 1';
+};
+
 setInterval(foo(), 0);
+      `,
+      errors: [
+        {
+          column: 13,
+          endColumn: 18,
+          endLine: 6,
+          line: 6,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
+const foo = function () {
+  return 'x + 1';
+};
+
 setImmediate(foo());
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 19,
+          endLine: 6,
+          line: 6,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
+const foo = function () {
+  return 'x + 1';
+};
+
 execScript(foo());
       `,
       errors: [
         {
           column: 12,
+          endColumn: 17,
+          endLine: 6,
           line: 6,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 13,
-          line: 7,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 14,
-          line: 8,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 12,
-          line: 9,
           messageId: 'noImpliedEvalError',
         },
       ],
@@ -463,29 +667,67 @@ const foo = function () {
 };
 
 setTimeout(foo()(), 0);
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 19,
+          endLine: 6,
+          line: 6,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
+const foo = function () {
+  return () => 'x + 1';
+};
+
 setInterval(foo()(), 0);
+      `,
+      errors: [
+        {
+          column: 13,
+          endColumn: 20,
+          endLine: 6,
+          line: 6,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
+const foo = function () {
+  return () => 'x + 1';
+};
+
 setImmediate(foo()());
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 21,
+          endLine: 6,
+          line: 6,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
+const foo = function () {
+  return () => 'x + 1';
+};
+
 execScript(foo()());
       `,
       errors: [
         {
           column: 12,
+          endColumn: 19,
+          endLine: 6,
           line: 6,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 13,
-          line: 7,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 14,
-          line: 8,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 12,
-          line: 9,
           messageId: 'noImpliedEvalError',
         },
       ],
@@ -495,29 +737,61 @@ execScript(foo()());
 const fn = function () {};
 
 setTimeout(fn + '', 0);
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 19,
+          endLine: 4,
+          line: 4,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
+const fn = function () {};
+
 setInterval(fn + '', 0);
+      `,
+      errors: [
+        {
+          column: 13,
+          endColumn: 20,
+          endLine: 4,
+          line: 4,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
+const fn = function () {};
+
 setImmediate(fn + '');
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 21,
+          endLine: 4,
+          line: 4,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
+const fn = function () {};
+
 execScript(fn + '');
       `,
       errors: [
         {
           column: 12,
+          endColumn: 19,
+          endLine: 4,
           line: 4,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 13,
-          line: 5,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 14,
-          line: 6,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 12,
-          line: 7,
           messageId: 'noImpliedEvalError',
         },
       ],
@@ -527,29 +801,61 @@ execScript(fn + '');
 const foo: string = 'x + 1';
 
 setTimeout(foo, 0);
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 15,
+          endLine: 4,
+          line: 4,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
+const foo: string = 'x + 1';
+
 setInterval(foo, 0);
+      `,
+      errors: [
+        {
+          column: 13,
+          endColumn: 16,
+          endLine: 4,
+          line: 4,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
+const foo: string = 'x + 1';
+
 setImmediate(foo);
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 17,
+          endLine: 4,
+          line: 4,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
+const foo: string = 'x + 1';
+
 execScript(foo);
       `,
       errors: [
         {
           column: 12,
+          endColumn: 15,
+          endLine: 4,
           line: 4,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 13,
-          line: 5,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 14,
-          line: 6,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 12,
-          line: 7,
           messageId: 'noImpliedEvalError',
         },
       ],
@@ -559,29 +865,61 @@ execScript(foo);
 const foo = new String('x + 1');
 
 setTimeout(foo, 0);
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 15,
+          endLine: 4,
+          line: 4,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
+const foo = new String('x + 1');
+
 setInterval(foo, 0);
+      `,
+      errors: [
+        {
+          column: 13,
+          endColumn: 16,
+          endLine: 4,
+          line: 4,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
+const foo = new String('x + 1');
+
 setImmediate(foo);
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 17,
+          endLine: 4,
+          line: 4,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
+const foo = new String('x + 1');
+
 execScript(foo);
       `,
       errors: [
         {
           column: 12,
+          endColumn: 15,
+          endLine: 4,
           line: 4,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 13,
-          line: 5,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 14,
-          line: 6,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 12,
-          line: 7,
           messageId: 'noImpliedEvalError',
         },
       ],
@@ -591,29 +929,61 @@ execScript(foo);
 const foo = 'x + 1';
 
 setTimeout(foo as any, 0);
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 22,
+          endLine: 4,
+          line: 4,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
+const foo = 'x + 1';
+
 setInterval(foo as any, 0);
+      `,
+      errors: [
+        {
+          column: 13,
+          endColumn: 23,
+          endLine: 4,
+          line: 4,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
+const foo = 'x + 1';
+
 setImmediate(foo as any);
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 24,
+          endLine: 4,
+          line: 4,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
+const foo = 'x + 1';
+
 execScript(foo as any);
       `,
       errors: [
         {
           column: 12,
+          endColumn: 22,
+          endLine: 4,
           line: 4,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 13,
-          line: 5,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 14,
-          line: 6,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 12,
-          line: 7,
           messageId: 'noImpliedEvalError',
         },
       ],
@@ -622,30 +992,62 @@ execScript(foo as any);
       code: `
 const fn = (foo: string | any) => {
   setTimeout(foo, 0);
+};
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 17,
+          endLine: 3,
+          line: 3,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
+const fn = (foo: string | any) => {
   setInterval(foo, 0);
+};
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 18,
+          endLine: 3,
+          line: 3,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
+const fn = (foo: string | any) => {
   setImmediate(foo);
+};
+      `,
+      errors: [
+        {
+          column: 16,
+          endColumn: 19,
+          endLine: 3,
+          line: 3,
+          messageId: 'noImpliedEvalError',
+        },
+      ],
+    },
+    {
+      code: `
+const fn = (foo: string | any) => {
   execScript(foo);
 };
       `,
       errors: [
         {
           column: 14,
+          endColumn: 17,
+          endLine: 3,
           line: 3,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 15,
-          line: 4,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 16,
-          line: 5,
-          messageId: 'noImpliedEvalError',
-        },
-        {
-          column: 14,
-          line: 6,
           messageId: 'noImpliedEvalError',
         },
       ],
@@ -660,6 +1062,8 @@ setTimeout(Math.radom() > 0.5 ? foo : bar, 0);
       errors: [
         {
           column: 12,
+          endColumn: 42,
+          endLine: 5,
           line: 5,
           messageId: 'noImpliedEvalError',
         },
@@ -668,56 +1072,111 @@ setTimeout(Math.radom() > 0.5 ? foo : bar, 0);
     {
       code: `
 window.setTimeout(\`\`, 0);
-window['setTimeout'](\`\`, 0);
-
-window.setInterval(\`\`, 0);
-window['setInterval'](\`\`, 0);
-
-window.setImmediate(\`\`);
-window['setImmediate'](\`\`);
-
-window.execScript(\`\`);
-window['execScript'](\`\`);
       `,
       errors: [
         {
           column: 19,
+          endColumn: 21,
+          endLine: 2,
           line: 2,
           messageId: 'noImpliedEvalError',
         },
+      ],
+    },
+    {
+      code: `
+window['setTimeout'](\`\`, 0);
+      `,
+      errors: [
         {
           column: 22,
-          line: 3,
+          endColumn: 24,
+          endLine: 2,
+          line: 2,
           messageId: 'noImpliedEvalError',
         },
+      ],
+    },
+    {
+      code: `
+window.setInterval(\`\`, 0);
+      `,
+      errors: [
         {
           column: 20,
-          line: 5,
+          endColumn: 22,
+          endLine: 2,
+          line: 2,
           messageId: 'noImpliedEvalError',
         },
+      ],
+    },
+    {
+      code: `
+window['setInterval'](\`\`, 0);
+      `,
+      errors: [
         {
           column: 23,
-          line: 6,
+          endColumn: 25,
+          endLine: 2,
+          line: 2,
           messageId: 'noImpliedEvalError',
         },
+      ],
+    },
+    {
+      code: `
+window.setImmediate(\`\`);
+      `,
+      errors: [
         {
           column: 21,
-          line: 8,
+          endColumn: 23,
+          endLine: 2,
+          line: 2,
           messageId: 'noImpliedEvalError',
         },
+      ],
+    },
+    {
+      code: `
+window['setImmediate'](\`\`);
+      `,
+      errors: [
         {
           column: 24,
-          line: 9,
+          endColumn: 26,
+          endLine: 2,
+          line: 2,
           messageId: 'noImpliedEvalError',
         },
+      ],
+    },
+    {
+      code: `
+window.execScript(\`\`);
+      `,
+      errors: [
         {
           column: 19,
-          line: 11,
+          endColumn: 21,
+          endLine: 2,
+          line: 2,
           messageId: 'noImpliedEvalError',
         },
+      ],
+    },
+    {
+      code: `
+window['execScript'](\`\`);
+      `,
+      errors: [
         {
           column: 22,
-          line: 12,
+          endColumn: 24,
+          endLine: 2,
+          line: 2,
           messageId: 'noImpliedEvalError',
         },
       ],
@@ -725,56 +1184,111 @@ window['execScript'](\`\`);
     {
       code: `
 global.setTimeout(\`\`, 0);
-global['setTimeout'](\`\`, 0);
-
-global.setInterval(\`\`, 0);
-global['setInterval'](\`\`, 0);
-
-global.setImmediate(\`\`);
-global['setImmediate'](\`\`);
-
-global.execScript(\`\`);
-global['execScript'](\`\`);
       `,
       errors: [
         {
           column: 19,
+          endColumn: 21,
+          endLine: 2,
           line: 2,
           messageId: 'noImpliedEvalError',
         },
+      ],
+    },
+    {
+      code: `
+global['setTimeout'](\`\`, 0);
+      `,
+      errors: [
         {
           column: 22,
-          line: 3,
+          endColumn: 24,
+          endLine: 2,
+          line: 2,
           messageId: 'noImpliedEvalError',
         },
+      ],
+    },
+    {
+      code: `
+global.setInterval(\`\`, 0);
+      `,
+      errors: [
         {
           column: 20,
-          line: 5,
+          endColumn: 22,
+          endLine: 2,
+          line: 2,
           messageId: 'noImpliedEvalError',
         },
+      ],
+    },
+    {
+      code: `
+global['setInterval'](\`\`, 0);
+      `,
+      errors: [
         {
           column: 23,
-          line: 6,
+          endColumn: 25,
+          endLine: 2,
+          line: 2,
           messageId: 'noImpliedEvalError',
         },
+      ],
+    },
+    {
+      code: `
+global.setImmediate(\`\`);
+      `,
+      errors: [
         {
           column: 21,
-          line: 8,
+          endColumn: 23,
+          endLine: 2,
+          line: 2,
           messageId: 'noImpliedEvalError',
         },
+      ],
+    },
+    {
+      code: `
+global['setImmediate'](\`\`);
+      `,
+      errors: [
         {
           column: 24,
-          line: 9,
+          endColumn: 26,
+          endLine: 2,
+          line: 2,
           messageId: 'noImpliedEvalError',
         },
+      ],
+    },
+    {
+      code: `
+global.execScript(\`\`);
+      `,
+      errors: [
         {
           column: 19,
-          line: 11,
+          endColumn: 21,
+          endLine: 2,
+          line: 2,
           messageId: 'noImpliedEvalError',
         },
+      ],
+    },
+    {
+      code: `
+global['execScript'](\`\`);
+      `,
+      errors: [
         {
           column: 22,
-          line: 12,
+          endColumn: 24,
+          endLine: 2,
+          line: 2,
           messageId: 'noImpliedEvalError',
         },
       ],
@@ -782,56 +1296,111 @@ global['execScript'](\`\`);
     {
       code: `
 globalThis.setTimeout(\`\`, 0);
-globalThis['setTimeout'](\`\`, 0);
-
-globalThis.setInterval(\`\`, 0);
-globalThis['setInterval'](\`\`, 0);
-
-globalThis.setImmediate(\`\`);
-globalThis['setImmediate'](\`\`);
-
-globalThis.execScript(\`\`);
-globalThis['execScript'](\`\`);
       `,
       errors: [
         {
           column: 23,
+          endColumn: 25,
+          endLine: 2,
           line: 2,
           messageId: 'noImpliedEvalError',
         },
+      ],
+    },
+    {
+      code: `
+globalThis['setTimeout'](\`\`, 0);
+      `,
+      errors: [
         {
           column: 26,
-          line: 3,
+          endColumn: 28,
+          endLine: 2,
+          line: 2,
           messageId: 'noImpliedEvalError',
         },
+      ],
+    },
+    {
+      code: `
+globalThis.setInterval(\`\`, 0);
+      `,
+      errors: [
         {
           column: 24,
-          line: 5,
+          endColumn: 26,
+          endLine: 2,
+          line: 2,
           messageId: 'noImpliedEvalError',
         },
+      ],
+    },
+    {
+      code: `
+globalThis['setInterval'](\`\`, 0);
+      `,
+      errors: [
         {
           column: 27,
-          line: 6,
+          endColumn: 29,
+          endLine: 2,
+          line: 2,
           messageId: 'noImpliedEvalError',
         },
+      ],
+    },
+    {
+      code: `
+globalThis.setImmediate(\`\`);
+      `,
+      errors: [
         {
           column: 25,
-          line: 8,
+          endColumn: 27,
+          endLine: 2,
+          line: 2,
           messageId: 'noImpliedEvalError',
         },
+      ],
+    },
+    {
+      code: `
+globalThis['setImmediate'](\`\`);
+      `,
+      errors: [
         {
           column: 28,
-          line: 9,
+          endColumn: 30,
+          endLine: 2,
+          line: 2,
           messageId: 'noImpliedEvalError',
         },
+      ],
+    },
+    {
+      code: `
+globalThis.execScript(\`\`);
+      `,
+      errors: [
         {
           column: 23,
-          line: 11,
+          endColumn: 25,
+          endLine: 2,
+          line: 2,
           messageId: 'noImpliedEvalError',
         },
+      ],
+    },
+    {
+      code: `
+globalThis['execScript'](\`\`);
+      `,
+      errors: [
         {
           column: 26,
-          line: 12,
+          endColumn: 28,
+          endLine: 2,
+          line: 2,
           messageId: 'noImpliedEvalError',
         },
       ],
@@ -846,6 +1415,8 @@ setTimeout(foo || bar, 500);
       errors: [
         {
           column: 12,
+          endColumn: 22,
+          endLine: 5,
           line: 5,
           messageId: 'noImpliedEvalError',
         },
@@ -856,6 +1427,8 @@ setTimeout(foo || bar, 500);
       errors: [
         {
           column: 12,
+          endColumn: 22,
+          endLine: 1,
           line: 1,
           messageId: 'noFunctionConstructor',
         },
@@ -866,6 +1439,8 @@ setTimeout(foo || bar, 500);
       errors: [
         {
           column: 12,
+          endColumn: 50,
+          endLine: 1,
           line: 1,
           messageId: 'noFunctionConstructor',
         },
@@ -876,6 +1451,8 @@ setTimeout(foo || bar, 500);
       errors: [
         {
           column: 12,
+          endColumn: 29,
+          endLine: 1,
           line: 1,
           messageId: 'noFunctionConstructor',
         },
@@ -886,6 +1463,8 @@ setTimeout(foo || bar, 500);
       errors: [
         {
           column: 12,
+          endColumn: 33,
+          endLine: 1,
           line: 1,
           messageId: 'noFunctionConstructor',
         },
@@ -896,6 +1475,8 @@ setTimeout(foo || bar, 500);
       errors: [
         {
           column: 12,
+          endColumn: 32,
+          endLine: 1,
           line: 1,
           messageId: 'noFunctionConstructor',
         },
@@ -906,6 +1487,8 @@ setTimeout(foo || bar, 500);
       errors: [
         {
           column: 12,
+          endColumn: 36,
+          endLine: 1,
           line: 1,
           messageId: 'noFunctionConstructor',
         },

@@ -1,9 +1,13 @@
+/* eslint-disable @typescript-eslint/internal/no-multiple-lines-of-errors -- The rule naturally makes multiple errors */
 import rule from '../../src/rules/no-unsafe-declaration-merging';
 import { createRuleTesterWithTypes } from '../RuleTester';
 
 const ruleTester = createRuleTesterWithTypes();
 
 ruleTester.run('no-unsafe-declaration-merging', rule, {
+  assertionOptions: {
+    requireData: true,
+  },
   valid: [
     `
 interface Foo {}
@@ -59,11 +63,15 @@ class Foo {}
       errors: [
         {
           column: 11,
+          endColumn: 14,
+          endLine: 2,
           line: 2,
           messageId: 'unsafeMerging',
         },
         {
           column: 7,
+          endColumn: 10,
+          endLine: 3,
           line: 3,
           messageId: 'unsafeMerging',
         },
@@ -77,11 +85,15 @@ interface Foo {}
       errors: [
         {
           column: 7,
+          endColumn: 10,
+          endLine: 2,
           line: 2,
           messageId: 'unsafeMerging',
         },
         {
           column: 11,
+          endColumn: 14,
+          endLine: 3,
           line: 3,
           messageId: 'unsafeMerging',
         },
@@ -97,11 +109,15 @@ declare global {
       errors: [
         {
           column: 13,
+          endColumn: 16,
+          endLine: 3,
           line: 3,
           messageId: 'unsafeMerging',
         },
         {
           column: 9,
+          endColumn: 12,
+          endLine: 4,
           line: 4,
           messageId: 'unsafeMerging',
         },

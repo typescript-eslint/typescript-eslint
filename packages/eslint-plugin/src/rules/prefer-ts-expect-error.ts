@@ -3,7 +3,7 @@ import type { RuleFix, RuleFixer } from '@typescript-eslint/utils/ts-eslint';
 
 import { AST_TOKEN_TYPES, ASTUtils } from '@typescript-eslint/utils';
 
-import { createRule } from '../util';
+import { createRule, defineRuleListener } from '../util';
 
 export type MessageIds = 'preferExpectErrorComment';
 
@@ -17,7 +17,7 @@ export default createRule<[], MessageIds>({
         {
           rule: {
             name: '@typescript-eslint/ban-ts-comment',
-            url: 'https://typescript-eslint.io/rules/ban-ts-comment',
+            url: 'https://typescript-eslint.io/rules/ban-ts-comment/',
           },
         },
       ],
@@ -31,9 +31,11 @@ export default createRule<[], MessageIds>({
       preferExpectErrorComment:
         'Use "@ts-expect-error" to ensure an error is actually being suppressed.',
     },
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint < 9.21
     replacedBy: ['@typescript-eslint/ban-ts-comment'],
     schema: [],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
   create(context) {
     const tsIgnoreRegExpSingleLine = /^\s*\/?\s*@ts-ignore/;
@@ -60,7 +62,7 @@ export default createRule<[], MessageIds>({
         : tsIgnoreRegExpMultiLine.test(line);
     }
 
-    return {
+    return defineRuleListener({
       Program(): void {
         const comments = context.sourceCode.getAllComments();
         comments.forEach(comment => {
@@ -90,6 +92,6 @@ export default createRule<[], MessageIds>({
           }
         });
       },
-    };
+    });
   },
 });

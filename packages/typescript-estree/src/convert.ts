@@ -217,7 +217,7 @@ export class Converter {
   }
 
   /**
-   * Coverts body Nodes and add a directive field to StringLiterals
+   * Converts body Nodes and add a directive field to StringLiterals
    * @param nodes of ts.Node
    * @param parent parentNode
    * @returns Array of body statements
@@ -563,6 +563,30 @@ export class Converter {
     return this.convertJSXIdentifier(node);
   }
 
+  private convertModuleDeclarationAttributes(
+    attributes: ts.TypeLiteralNode | undefined,
+  ): TSESTree.ImportAttribute[] {
+    return (
+      attributes?.members
+        // These invalid members are possible only with `allowInvalidAST`. Skip them in that case.
+        .filter(ts.isPropertySignature)
+        .flatMap(member => {
+          if (!member.type || !ts.isLiteralTypeNode(member.type)) {
+            return [];
+          }
+
+          const result = this.createNode<TSESTree.ImportAttribute>(member, {
+            type: AST_NODE_TYPES.ImportAttribute,
+            range: [member.name.getStart(this.ast), member.type.end],
+            key: this.convertChild(member.name),
+            value: this.convertChild(member.type.literal),
+          });
+          this.registerTSNodeInNodeMap(member, result);
+          return [result];
+        }) ?? []
+    );
+  }
+
   /**
    * Converts a TypeScript JSX node.tagName into an ESTree node.name
    * @param node the tagName object from a JSX ts.Node
@@ -660,7 +684,7 @@ export class Converter {
       case SyntaxKind.SourceFile: {
         return this.createNode<TSESTree.Program>(node, {
           type: AST_NODE_TYPES.Program,
-          range: [node.getStart(this.ast), node.endOfFileToken.end],
+          range: [0, node.endOfFileToken.end],
           body: this.convertBodyExpressions(node.statements, node),
           comments: undefined,
           sourceType: node.externalModuleIndicator ? 'module' : 'script',
@@ -1103,9 +1127,11 @@ export class Converter {
             key: this.convertChild(node.name),
             kind: 'init',
             method: node.kind === SyntaxKind.MethodDeclaration,
-            optional: !!node.questionToken,
+            // Guaranteed to be false / have a body in a valid AST but
+            // technically could differ at runtime with allowInvalidAST: true.
+            optional: !!node.questionToken as false,
             shorthand: false,
-            value: method,
+            value: method as TSESTree.FunctionExpression,
           });
         } else {
           // class
@@ -1756,6 +1782,7 @@ export class Converter {
           operator,
           // Guaranteed to be true in a valid AST (and asserted above) but
           // technically could be false at runtime with allowInvalidAST: true.
+          // eslint-disable-next-line @typescript-eslint/no-deprecated -- `prefix` is a required property
           prefix: isPrefixUnaryExpression as true,
         });
       }
@@ -1765,6 +1792,7 @@ export class Converter {
           type: AST_NODE_TYPES.UnaryExpression,
           argument: this.convertChild(node.expression),
           operator: 'delete',
+          // eslint-disable-next-line @typescript-eslint/no-deprecated -- `prefix` is a required property
           prefix: true,
         });
 
@@ -1773,6 +1801,7 @@ export class Converter {
           type: AST_NODE_TYPES.UnaryExpression,
           argument: this.convertChild(node.expression),
           operator: 'void',
+          // eslint-disable-next-line @typescript-eslint/no-deprecated -- `prefix` is a required property
           prefix: true,
         });
 
@@ -1781,6 +1810,7 @@ export class Converter {
           type: AST_NODE_TYPES.UnaryExpression,
           argument: this.convertChild(node.expression),
           operator: 'typeof',
+          // eslint-disable-next-line @typescript-eslint/no-deprecated -- `prefix` is a required property
           prefix: true,
         });
 
@@ -2236,6 +2266,7 @@ export class Converter {
       case SyntaxKind.UndefinedKeyword:
       case SyntaxKind.IntrinsicKeyword: {
         return this.createNode<any>(node, {
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment
           type: AST_NODE_TYPES[`TS${SyntaxKind[node.kind]}` as AST_NODE_TYPES],
         });
       }
@@ -2478,16 +2509,19 @@ export class Converter {
             {
               type: AST_NODE_TYPES.ObjectExpression,
               properties: node.attributes.elements.map(importAttribute =>
-                this.createNode<TSESTree.Property>(importAttribute, {
-                  type: AST_NODE_TYPES.Property,
-                  computed: false,
-                  key: this.convertChild(importAttribute.name),
-                  kind: 'init',
-                  method: false,
-                  optional: false,
-                  shorthand: false,
-                  value: this.convertChild(importAttribute.value),
-                }),
+                this.createNode<TSESTree.ObjectExpressionPropertyNonComputedName>(
+                  importAttribute,
+                  {
+                    type: AST_NODE_TYPES.Property,
+                    computed: false,
+                    key: this.convertChild(importAttribute.name),
+                    kind: 'init',
+                    method: false,
+                    optional: false,
+                    shorthand: false,
+                    value: this.convertChild(importAttribute.value),
+                  },
+                ),
               ),
             },
           );
@@ -2519,24 +2553,27 @@ export class Converter {
             type: AST_NODE_TYPES.ObjectExpression,
             range: [openBraceToken.getStart(this.ast), closeBraceToken.end],
             properties: [
-              this.createNode<TSESTree.Property>(node, {
-                type: AST_NODE_TYPES.Property,
-                range: [withOrAssertTokenRange[0], node.attributes.end],
-                computed: false,
-                key: this.createNode<TSESTree.Identifier>(node, {
-                  type: AST_NODE_TYPES.Identifier,
-                  range: withOrAssertTokenRange,
-                  decorators: [],
-                  name: withOrAssertName,
+              this.createNode<TSESTree.ObjectExpressionPropertyNonComputedName>(
+                node,
+                {
+                  type: AST_NODE_TYPES.Property,
+                  range: [withOrAssertTokenRange[0], node.attributes.end],
+                  computed: false,
+                  key: this.createNode<TSESTree.Identifier>(node, {
+                    type: AST_NODE_TYPES.Identifier,
+                    range: withOrAssertTokenRange,
+                    decorators: [],
+                    name: withOrAssertName,
+                    optional: false,
+                    typeAnnotation: undefined,
+                  }),
+                  kind: 'init',
+                  method: false,
                   optional: false,
-                  typeAnnotation: undefined,
-                }),
-                kind: 'init',
-                method: false,
-                optional: false,
-                shorthand: false,
-                value,
-              }),
+                  shorthand: false,
+                  value,
+                },
+              ),
             ],
           });
         }
@@ -2621,11 +2658,12 @@ export class Converter {
           type: AST_NODE_TYPES.TSModuleDeclaration,
           ...((): TSESTree.OptionalRangeAndLoc<
             Omit<TSESTree.TSModuleDeclaration, 'parent' | 'type'>
-          > => {
+          > & { attributes?: TSESTree.ImportAttribute[] } => {
             if (node.flags & ts.NodeFlags.GlobalAugmentation) {
               return {
                 body: this.convertChild(node.body) as TSESTree.TSModuleBlock,
                 declare: false,
+                // eslint-disable-next-line @typescript-eslint/no-deprecated -- `global` is a required property
                 global: false,
                 id: this.convertChild(node.name),
                 kind: 'global',
@@ -2639,7 +2677,11 @@ export class Converter {
               return {
                 kind: 'module',
                 ...(body != null ? { body } : {}),
+                attributes: this.convertModuleDeclarationAttributes(
+                  node.attributes,
+                ),
                 declare: false,
+                // eslint-disable-next-line @typescript-eslint/no-deprecated -- `global` is a required property
                 global: false,
                 id: this.convertChild(node.name),
               };
@@ -2689,6 +2731,7 @@ export class Converter {
             return {
               body: this.convertChild(node.body),
               declare: false,
+              // eslint-disable-next-line @typescript-eslint/no-deprecated -- `global` is a required property
               global: false,
               id: name,
               kind:
@@ -2908,6 +2951,7 @@ export class Converter {
       );
     }
 
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment
     const customType = `TS${SyntaxKind[node.kind]}` as AST_NODE_TYPES;
 
     /**

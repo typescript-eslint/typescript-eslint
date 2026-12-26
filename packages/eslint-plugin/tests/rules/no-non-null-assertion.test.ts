@@ -5,6 +5,9 @@ import rule from '../../src/rules/no-non-null-assertion';
 const ruleTester = new RuleTester();
 
 ruleTester.run('no-non-null-assertion', rule, {
+  assertionOptions: {
+    requireData: true,
+  },
   valid: [
     //
     'x;',
@@ -16,6 +19,19 @@ ruleTester.run('no-non-null-assertion', rule, {
   ],
   invalid: [
     {
+      code: '({ a: x!.y } = z);',
+      errors: [
+        {
+          column: 7,
+          endColumn: 9,
+          endLine: 1,
+          line: 1,
+          messageId: 'noNonNull',
+          suggestions: undefined,
+        },
+      ],
+    },
+    {
       code: 'x!;',
       errors: [
         {
@@ -25,6 +41,42 @@ ruleTester.run('no-non-null-assertion', rule, {
           line: 1,
           messageId: 'noNonNull',
           suggestions: undefined,
+        },
+      ],
+    },
+    {
+      code: 'delete x!.y;',
+      errors: [
+        {
+          column: 8,
+          endColumn: 10,
+          endLine: 1,
+          line: 1,
+          messageId: 'noNonNull',
+          suggestions: [
+            {
+              messageId: 'suggestOptionalChain',
+              output: 'delete x?.y;',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: 'delete x!?.y;',
+      errors: [
+        {
+          column: 8,
+          endColumn: 10,
+          endLine: 1,
+          line: 1,
+          messageId: 'noNonNull',
+          suggestions: [
+            {
+              messageId: 'suggestOptionalChain',
+              output: 'delete x?.y;',
+            },
+          ],
         },
       ],
     },
@@ -461,6 +513,34 @@ hoge.files = document.querySelector('input')?.files;
       `,
             },
           ],
+        },
+      ],
+    },
+    {
+      code: `
+for (x!.y of xs);
+      `,
+      errors: [
+        {
+          column: 6,
+          endColumn: 8,
+          endLine: 2,
+          line: 2,
+          messageId: 'noNonNull',
+        },
+      ],
+    },
+    {
+      code: `
+[x!.y = 1] = xs;
+      `,
+      errors: [
+        {
+          column: 2,
+          endColumn: 4,
+          endLine: 2,
+          line: 2,
+          messageId: 'noNonNull',
         },
       ],
     },

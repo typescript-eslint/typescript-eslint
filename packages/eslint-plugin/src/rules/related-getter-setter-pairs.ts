@@ -2,7 +2,12 @@ import type { TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule, getNameFromMember, getParserServices } from '../util';
+import {
+  createRule,
+  getNameFromMember,
+  getParserServices,
+  defineRuleListener,
+} from '../util';
 
 type Method = TSESTree.MethodDefinition | TSESTree.TSMethodSignature;
 
@@ -38,6 +43,7 @@ export default createRule({
     },
     schema: [],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
   create(context) {
     const services = getParserServices(context);
@@ -58,7 +64,7 @@ export default createRule({
       });
     }
 
-    return {
+    return defineRuleListener({
       ':matches(ClassBody, TSInterfaceBody, TSTypeLiteral):exit'(): void {
         const methodPairs = methodPairsStack[methodPairsStack.length - 1];
 
@@ -104,7 +110,7 @@ export default createRule({
       'ClassBody, TSInterfaceBody, TSTypeLiteral'(): void {
         methodPairsStack.push(new Map());
       },
-    };
+    });
   },
 });
 

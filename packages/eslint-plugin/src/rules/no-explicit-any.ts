@@ -2,7 +2,7 @@ import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule } from '../util';
+import { createRule, defineRuleListener } from '../util';
 
 export type Options = [
   {
@@ -50,6 +50,7 @@ export default createRule<Options, MessageIds>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [
     {
       fixToUnknown: false,
@@ -198,7 +199,19 @@ export default createRule<Options, MessageIds>({
       };
     }
 
-    return {
+    function createUnknownFixer(node: TSESTree.TSAnyKeyword) {
+      return (fixer: TSESLint.RuleFixer) => {
+        return fixer.replaceText(
+          node,
+          node.parent.type === AST_NODE_TYPES.TSTypeAnnotation &&
+            isNodeRestElementInFunction(node.parent.parent)
+            ? 'unknown[]'
+            : 'unknown',
+        );
+      };
+    }
+
+    return defineRuleListener({
       TSAnyKeyword(node): void {
         const isKeyofAny = isNodeWithinKeyofAny(node);
 
@@ -221,7 +234,7 @@ export default createRule<Options, MessageIds>({
             : [
                 {
                   messageId: 'suggestUnknown',
-                  fix: fixer => fixer.replaceText(node, 'unknown'),
+                  fix: createUnknownFixer(node),
                 },
                 {
                   messageId: 'suggestNever',
@@ -233,7 +246,7 @@ export default createRule<Options, MessageIds>({
         if (fixToUnknown) {
           fixOrSuggest.fix = isKeyofAny
             ? createPropertyKeyFixer(node)
-            : fixer => fixer.replaceText(node, 'unknown');
+            : createUnknownFixer(node);
         }
 
         context.report({
@@ -242,6 +255,6 @@ export default createRule<Options, MessageIds>({
           ...fixOrSuggest,
         });
       },
-    };
+    });
   },
 });

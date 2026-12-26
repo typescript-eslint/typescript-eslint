@@ -2,7 +2,7 @@ import type { TSESTree } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES, AST_TOKEN_TYPES } from '@typescript-eslint/utils';
 
-import { createRule } from '../util';
+import { createRule, defineRuleListener } from '../util';
 
 export type Options = [
   {
@@ -53,6 +53,7 @@ export default createRule<Options, MessageIds>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [
     {
       lib: 'always',
@@ -81,7 +82,7 @@ export default createRule<Options, MessageIds>({
         }
       });
     }
-    return {
+    return defineRuleListener({
       ImportDeclaration(node): void {
         if (programNode) {
           hasMatchingReference(node.source);
@@ -94,8 +95,12 @@ export default createRule<Options, MessageIds>({
         programNode = node;
         const referenceRegExp =
           /^\/\s*<reference\s*(types|path|lib)\s*=\s*["|'](.*)["|']/;
-        const commentsBefore =
-          context.sourceCode.getCommentsBefore(programNode);
+
+        const firstToken = context.sourceCode.getFirstToken(programNode);
+
+        const commentsBefore = firstToken
+          ? context.sourceCode.getCommentsBefore(firstToken)
+          : context.sourceCode.getAllComments();
 
         commentsBefore.forEach(comment => {
           if (comment.type !== AST_TOKEN_TYPES.Line) {
@@ -133,6 +138,6 @@ export default createRule<Options, MessageIds>({
           }
         }
       },
-    };
+    });
   },
 });

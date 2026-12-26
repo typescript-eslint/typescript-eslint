@@ -1,6 +1,6 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
-import { createRule } from '../util';
+import { createRule, defineRuleListener } from '../util';
 
 export default createRule({
   name: 'no-non-null-asserted-optional-chain',
@@ -19,15 +19,14 @@ export default createRule({
     },
     schema: [],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
   create(context) {
-    return {
+    return defineRuleListener({
       // non-nulling a wrapped chain will scrub all nulls introduced by the chain
       // (x?.y)!
       // (x?.())!
-      'TSNonNullExpression > ChainExpression'(
-        node: TSESTree.ChainExpression,
-      ): void {
+      'TSNonNullExpression > ChainExpression'(node): void {
         // selector guarantees this assertion
         const parent = node.parent as TSESTree.TSNonNullExpression;
         context.report({
@@ -51,9 +50,7 @@ export default createRule({
       // non-nulling at the end of a chain will scrub all nulls introduced by the chain
       // x?.y!
       // x?.()!
-      'ChainExpression > TSNonNullExpression'(
-        node: TSESTree.TSNonNullExpression,
-      ): void {
+      'ChainExpression > TSNonNullExpression'(node): void {
         context.report({
           node,
           messageId: 'noNonNullOptionalChain',
@@ -68,6 +65,6 @@ export default createRule({
           ],
         });
       },
-    };
+    });
   },
 });

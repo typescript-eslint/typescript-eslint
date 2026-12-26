@@ -2,7 +2,7 @@ import type { TSESLint } from '@typescript-eslint/utils';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
-import { createRule } from '../util';
+import { createRule, defineRuleListener } from '../util';
 
 export type AllowInterfaces = 'always' | 'never' | 'with-single-extends';
 
@@ -75,6 +75,7 @@ export default createRule<Options, MessageIds>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [
     {
       allowInterfaces: 'never',
@@ -86,7 +87,7 @@ export default createRule<Options, MessageIds>({
       ? new RegExp(allowWithName, 'u')
       : undefined;
 
-    return {
+    return defineRuleListener({
       ...(allowInterfaces !== 'always' && {
         TSInterfaceDeclaration(node): void {
           if (allowWithNameTester?.test(node.id.name)) {
@@ -195,6 +196,6 @@ export default createRule<Options, MessageIds>({
           });
         },
       }),
-    };
+    });
   },
 });

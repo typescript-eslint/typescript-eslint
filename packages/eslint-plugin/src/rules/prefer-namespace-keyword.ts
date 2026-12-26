@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, AST_TOKEN_TYPES } from '@typescript-eslint/utils';
 
-import { createRule } from '../util';
+import { createRule, defineRuleListener } from '../util';
 
 export default createRule({
   name: 'prefer-namespace-keyword',
@@ -18,9 +18,10 @@ export default createRule({
     },
     schema: [],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
   create(context) {
-    return {
+    return defineRuleListener({
       TSModuleDeclaration(node): void {
         // Do nothing if the name is a string.
         if (node.id.type === AST_NODE_TYPES.Literal) {
@@ -42,6 +43,6 @@ export default createRule({
           });
         }
       },
-    };
+    });
   },
 });

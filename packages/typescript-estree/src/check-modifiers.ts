@@ -38,7 +38,7 @@ function hasAbstractModifier(node: ts.Node): boolean {
 function getThisParameter(
   signature: ts.SignatureDeclaration,
 ): ts.ParameterDeclaration | null {
-  if (signature.parameters.length && !ts.isJSDocSignature(signature)) {
+  if (signature.parameters.length) {
     const thisParameter = signature.parameters[0];
     if (parameterIsThisKeyword(thisParameter)) {
       return thisParameter;
@@ -275,6 +275,18 @@ export function checkModifiers(node: ts.Node): void {
     }
 
     if (
+      modifier.kind === SyntaxKind.ExportKeyword &&
+      modifiers
+        .slice(0, modifiers.indexOf(modifier))
+        .some(m => m.kind === SyntaxKind.AbstractKeyword)
+    ) {
+      throw createError(
+        modifier,
+        "'export' modifier must precede 'abstract' modifier.",
+      );
+    }
+
+    if (
       (modifier.kind === SyntaxKind.StaticKeyword ||
         modifier.kind === SyntaxKind.PublicKeyword ||
         modifier.kind === SyntaxKind.ProtectedKeyword ||
@@ -400,7 +412,7 @@ export function checkModifiers(node: ts.Node): void {
     // @ts-expect-error intentional to access deprecated `node.modifiers`
     for (const modifier of (node.modifiers as ts.Modifier[] | undefined) ??
       []) {
-      if (ts.isDecorator(modifier) || modifiers.includes(modifier)) {
+      if (modifiers.includes(modifier)) {
         continue;
       }
 

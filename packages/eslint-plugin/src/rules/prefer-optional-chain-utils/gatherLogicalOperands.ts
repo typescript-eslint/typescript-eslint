@@ -79,7 +79,7 @@ export interface LastChainOperand {
 export interface InvalidOperand {
   type: OperandValidity.Invalid;
 }
-type Operand = InvalidOperand | LastChainOperand | ValidOperand;
+export type Operand = InvalidOperand | LastChainOperand | ValidOperand;
 
 const NULLISH_FLAGS = ts.TypeFlags.Null | ts.TypeFlags.Undefined;
 function isValidFalseBooleanCheckType(
@@ -141,18 +141,27 @@ function isValidFalseBooleanCheckType(
   if (options.checkBigInt === true) {
     allowedFlags |= ts.TypeFlags.BigIntLike;
   }
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment
   return primitiveAndObjectParts.every(t => isTypeFlagSet(t, allowedFlags));
 }
 
+export interface GatheredLogicalOperands {
+  newlySeenLogicals: Set<TSESTree.LogicalExpression>;
+  operands: Operand[];
+}
+
+/** The parts of a logical expression that are needed to gather its operands. */
+export type LogicalOperation = Pick<
+  TSESTree.LogicalExpression,
+  'left' | 'operator' | 'right'
+>;
+
 export function gatherLogicalOperands(
-  node: TSESTree.LogicalExpression,
+  node: LogicalOperation,
   parserServices: ParserServicesWithTypeInformation,
   sourceCode: Readonly<SourceCode>,
   options: PreferOptionalChainOptions,
-): {
-  newlySeenLogicals: Set<TSESTree.LogicalExpression>;
-  operands: Operand[];
-} {
+): GatheredLogicalOperands {
   const result: Operand[] = [];
   const { newlySeenLogicals, operands } = flattenLogicalOperands(node);
 
@@ -393,12 +402,12 @@ export function gatherLogicalOperands(
   Note that this function purposely does not inspect mixed logical expressions
   like `foo || foo.bar && foo.bar.baz` - separate selector
   */
-  function flattenLogicalOperands(node: TSESTree.LogicalExpression): {
+  function flattenLogicalOperands(node: LogicalOperation): {
     newlySeenLogicals: Set<TSESTree.LogicalExpression>;
     operands: TSESTree.Expression[];
   } {
     const operands: TSESTree.Expression[] = [];
-    const newlySeenLogicals = new Set<TSESTree.LogicalExpression>([node]);
+    const newlySeenLogicals = new Set<TSESTree.LogicalExpression>();
 
     const stack: TSESTree.Expression[] = [node.right, node.left];
     let current: TSESTree.Expression | undefined;

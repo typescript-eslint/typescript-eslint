@@ -8,6 +8,7 @@ import {
   createRule,
   getConstrainedTypeAtLocation,
   getConstraintInfo,
+  getLiteralPropertyNames,
   getParserServices,
   getTypeName,
   getTypeOfPropertyOfName,
@@ -19,9 +20,11 @@ import {
   isPossiblyTruthy,
   isTypeAnyType,
   isTypeFlagSet,
+  isTypeLiteralType,
   isTypeUnknownType,
   nullThrows,
   NullThrowsReasons,
+  defineRuleListener,
 } from '../util';
 import {
   findTruthinessAssertedArgument,
@@ -33,6 +36,7 @@ import {
 const nullishFlag = ts.TypeFlags.Undefined | ts.TypeFlags.Null;
 
 function isNullishType(type: ts.Type): boolean {
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment
   return tsutils.isTypeFlagSet(type, nullishFlag);
 }
 
@@ -50,11 +54,21 @@ function isPossiblyNullish(type: ts.Type): boolean {
     .some(t => isNullishType(t) || isTypeFlagSet(t, ts.TypeFlags.Void));
 }
 
+/**
+ * Note that this differs from {@link isNullableType} in that it doesn't consider
+ * `any` or `unknown` to be nullable.
+ */
+function isPossiblyNonNullish(type: ts.Type): boolean {
+  return tsutils
+    .unionConstituents(type)
+    .some(t => !isNullishType(t) && !isTypeFlagSet(t, ts.TypeFlags.Void));
+}
+
 function toStaticValue(
   type: ts.Type,
 ):
   { value: bigint | boolean | number | string | null | undefined } | undefined {
-  // type.isLiteral() only covers numbers/bigints and strings, hence the rest of the branches.
+  // isTypeLiteralType() only covers numbers/bigints and strings, hence the rest of the branches.
   if (tsutils.isBooleanLiteralType(type)) {
     return { value: tsutils.isTrueLiteralType(type) };
   }
@@ -64,7 +78,7 @@ function toStaticValue(
   if (type.flags === ts.TypeFlags.Null) {
     return { value: null };
   }
-  if (type.isLiteral()) {
+  if (isTypeLiteralType(type)) {
     return { value: getValueOfLiteralType(type) };
   }
 
@@ -118,11 +132,143 @@ function booleanComparison(
       return left >= right;
   }
 }
+
+function isOnlyUsedForTruthiness(node: TSESTree.Expression): boolean {
+  const parent = node.parent;
+
+  switch (parent.type) {
+    case AST_NODE_TYPES.ConditionalExpression:
+    case AST_NODE_TYPES.DoWhileStatement:
+    case AST_NODE_TYPES.ForStatement:
+    case AST_NODE_TYPES.IfStatement:
+    case AST_NODE_TYPES.WhileStatement:
+      return parent.test === node;
+
+    case AST_NODE_TYPES.LogicalExpression:
+      return (
+        (parent.operator === '&&' && parent.left === node) ||
+        isOnlyUsedForTruthiness(parent)
+      );
+
+    case AST_NODE_TYPES.UnaryExpression:
+      return parent.operator === '!';
+
+    default:
+      return false;
+  }
+}
+
+const disjointDomainFlags = (ts.TypeFlags.BigIntLike |
+  ts.TypeFlags.BooleanLike |
+  ts.TypeFlags.ESSymbolLike |
+  ts.TypeFlags.EnumLike |
+  ts.TypeFlags.NonPrimitive |
+  ts.TypeFlags.Null |
+  ts.TypeFlags.NumberLike |
+  ts.TypeFlags.StringLike |
+  ts.TypeFlags.Undefined |
+  ts.TypeFlags.Void) as ts.TypeFlags;
+
+function isDiscriminantType(type: ts.Type): boolean {
+  return tsutils
+    .unionConstituents(type)
+    .every(part =>
+      isTypeFlagSet(part, ts.TypeFlags.Unit | ts.TypeFlags.TemplateLiteral),
+    );
+}
+
+function areAtomicTypesDisjoint(
+  checker: ts.TypeChecker,
+  a: ts.Type,
+  b: ts.Type,
+): boolean {
+  const constrainedA = checker.getBaseConstraintOfType(a) ?? a;
+  const constrainedB = checker.getBaseConstraintOfType(b) ?? b;
+  if (constrainedA !== a || constrainedB !== b) {
+    return areTypesDisjoint(checker, constrainedA, constrainedB);
+  }
+
+  if (checker.isTypeAssignableTo(a, b) || checker.isTypeAssignableTo(b, a)) {
+    return false;
+  }
+
+  if (
+    (isNullishType(a) && isTypeFlagSet(b, ts.TypeFlags.Object)) ||
+    (isNullishType(b) && isTypeFlagSet(a, ts.TypeFlags.Object))
+  ) {
+    return true;
+  }
+
+  if (
+    isTypeFlagSet(a, ts.TypeFlags.TemplateLiteral) &&
+    isTypeFlagSet(b, ts.TypeFlags.TemplateLiteral)
+  ) {
+    return false;
+  }
+
+  if (
+    isTypeFlagSet(a, disjointDomainFlags) &&
+    isTypeFlagSet(b, disjointDomainFlags)
+  ) {
+    return true;
+  }
+
+  if (
+    isTypeFlagSet(a, ts.TypeFlags.Object) &&
+    isTypeFlagSet(b, ts.TypeFlags.Object)
+  ) {
+    for (const propA of a.getProperties()) {
+      const propB = tsutils.getPropertyOfType(b, propA.escapedName);
+      if (propB == null) {
+        continue;
+      }
+
+      if (
+        tsutils.isSymbolFlagSet(propA, ts.SymbolFlags.Optional) &&
+        tsutils.isSymbolFlagSet(propB, ts.SymbolFlags.Optional)
+      ) {
+        continue;
+      }
+
+      const typeA = checker.getTypeOfSymbol(propA);
+      const typeB = checker.getTypeOfSymbol(propB);
+
+      if (
+        (isDiscriminantType(typeA) || isDiscriminantType(typeB)) &&
+        areTypesDisjoint(checker, typeA, typeB)
+      ) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+function areTypesDisjoint(
+  checker: ts.TypeChecker,
+  argumentType: ts.Type,
+  predicateType: ts.Type,
+): boolean {
+  return tsutils.unionConstituents(argumentType).every(argUnionPart =>
+    tsutils.unionConstituents(predicateType).every(predUnionPart => {
+      const argInterParts = tsutils.intersectionConstituents(argUnionPart);
+      const predInterParts = tsutils.intersectionConstituents(predUnionPart);
+      return argInterParts.some(argInterPart =>
+        predInterParts.some(predInterPart =>
+          areAtomicTypesDisjoint(checker, argInterPart, predInterPart),
+        ),
+      );
+    }),
+  );
+}
+
 // #endregion
 
-type LegacyAllowConstantLoopConditions = boolean;
+export type LegacyAllowConstantLoopConditions = boolean;
 
-type AllowConstantLoopConditions = 'always' | 'never' | 'only-allowed-literals';
+export type AllowConstantLoopConditions =
+  'always' | 'never' | 'only-allowed-literals';
 
 const constantLoopConditionsAllowedLiterals = new Set<unknown>([
   true,
@@ -153,7 +299,8 @@ export type MessageId =
   | 'noOverlapBooleanExpression'
   | 'noStrictNullCheck'
   | 'suggestRemoveOptionalChain'
-  | 'typeGuardAlreadyIsType';
+  | 'typeGuardAlreadyIsType'
+  | 'typeGuardNeverIsType';
 
 export default createRule<Options, MessageId>({
   name: 'no-unnecessary-condition',
@@ -188,6 +335,8 @@ export default createRule<Options, MessageId>({
       suggestRemoveOptionalChain: 'Remove unnecessary optional chain',
       typeGuardAlreadyIsType:
         'Unnecessary conditional, expression already has the type being checked by the {{typeGuardOrAssertionFunction}}.',
+      typeGuardNeverIsType:
+        'Unnecessary conditional, expression can never have the type being checked by the {{typeGuardOrAssertionFunction}}.',
     },
     schema: [
       {
@@ -224,6 +373,7 @@ export default createRule<Options, MessageId>({
       },
     ],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [
     {
       allowConstantLoopConditions: 'never',
@@ -311,7 +461,10 @@ export default createRule<Options, MessageId>({
           part =>
             isTypeAnyType(part) ||
             isTypeUnknownType(part) ||
-            isTypeFlagSet(part, ts.TypeFlags.TypeVariable),
+            isTypeFlagSet(
+              part,
+              ts.TypeFlags.TypeVariable | ts.TypeFlags.Conditional,
+            ),
         );
     }
 
@@ -332,14 +485,74 @@ export default createRule<Options, MessageId>({
         .getProperties()
         .find(prop => prop.name === propertyName);
 
-      if (
-        propertyType &&
+      return (
+        propertyType != null &&
         tsutils.isSymbolFlagSet(propertyType, ts.SymbolFlags.Optional)
-      ) {
-        return true;
+      );
+    }
+
+    /**
+     * Obtains the property types of the computed member expression
+     * @param node The member expression
+     * @returns The property types, unless the node isn't computed.
+     */
+    function getComputedMemberPropertyTypes(
+      node: TSESTree.MemberExpression,
+    ): ts.Type[] | undefined {
+      if (!node.computed) {
+        return undefined;
       }
 
-      return false;
+      const objectType = getConstrainedTypeAtLocation(services, node.object);
+      const propertyType = getConstrainedTypeAtLocation(
+        services,
+        node.property,
+      );
+      const propertyNames = getLiteralPropertyNames(propertyType);
+
+      if (!propertyNames) {
+        return undefined;
+      }
+
+      const propertyTypes: ts.Type[] = [];
+
+      for (const propertyName of propertyNames) {
+        const selectedType = getTypeOfPropertyOfName(
+          checker,
+          objectType,
+          propertyName,
+        );
+
+        if (!selectedType) {
+          return undefined;
+        }
+
+        propertyTypes.push(selectedType);
+      }
+
+      return propertyTypes;
+    }
+
+    /**
+     * Verify if the node may have non-nullish properties
+     * @param node The node to verify
+     * @returns If it may have non-nullish properties, unless the node isn't a
+     * MemberExpression
+     */
+    function hasPossiblyNonNullishComputedMemberProperty(
+      node: TSESTree.Expression,
+    ): boolean {
+      if (node.type !== AST_NODE_TYPES.MemberExpression) {
+        return false;
+      }
+
+      const propertyTypes = getComputedMemberPropertyTypes(node);
+
+      if (propertyTypes == null) {
+        return false;
+      }
+
+      return propertyTypes.some(isPossiblyNonNullish);
     }
 
     /**
@@ -366,17 +579,22 @@ export default createRule<Options, MessageId>({
         return;
       }
 
-      // When checking logical expressions, only check the right side
-      //  as the left side has been checked by checkLogicalExpressionForUnnecessaryConditionals
+      // Only check the right side when the logical expression is used for
+      // truthiness, as the left side has already been checked by
+      // checkLogicalExpressionForUnnecessaryConditionals.
       //
-      // Unless the node is nullish coalescing, as it's common to use patterns like `nullBool ?? true` to to strict
-      //  boolean checks if we inspect the right here, it'll usually be a constant condition on purpose.
+      // Unless the node is nullish coalescing, as it's common to use patterns like
+      // `nullBool ?? true` to perform strict boolean checks. If we inspect the right
+      // here, it'll usually be a constant condition on purpose.
       // In this case it's better to inspect the type of the expression as a whole.
       if (
         expression.type === AST_NODE_TYPES.LogicalExpression &&
         expression.operator !== '??'
       ) {
-        return checkNode(expression.right);
+        if (isOnlyUsedForTruthiness(expression)) {
+          checkNode(expression.right);
+        }
+        return;
       }
 
       const type = getConstrainedTypeAtLocation(services, expression);
@@ -409,7 +627,8 @@ export default createRule<Options, MessageId>({
           ts.TypeFlags.Any |
             ts.TypeFlags.Unknown |
             ts.TypeFlags.TypeParameter |
-            ts.TypeFlags.TypeVariable,
+            ts.TypeFlags.TypeVariable |
+            ts.TypeFlags.Conditional,
         )
       ) {
         return;
@@ -439,7 +658,10 @@ export default createRule<Options, MessageId>({
         ) {
           messageId = 'neverNullish';
         }
-      } else if (isAlwaysNullish(type)) {
+      } else if (
+        isAlwaysNullish(type) &&
+        !hasPossiblyNonNullishComputedMemberProperty(node)
+      ) {
         messageId = 'alwaysNullish';
       }
 
@@ -501,7 +723,8 @@ export default createRule<Options, MessageId>({
             ts.TypeFlags.Any |
             ts.TypeFlags.Unknown |
             ts.TypeFlags.TypeParameter |
-            ts.TypeFlags.TypeVariable;
+            ts.TypeFlags.TypeVariable |
+            ts.TypeFlags.Conditional;
 
           // Allow loose comparison to nullish values.
           if (operator === '==' || operator === '!=') {
@@ -666,6 +889,22 @@ export default createRule<Options, MessageId>({
             context.report({
               node: typeGuardAssertedArgument.argument,
               messageId: 'typeGuardAlreadyIsType',
+              data: {
+                typeGuardOrAssertionFunction: typeGuardAssertedArgument.asserts
+                  ? 'assertion function'
+                  : 'type guard',
+              },
+            });
+          } else if (
+            areTypesDisjoint(
+              checker,
+              typeOfArgument,
+              typeGuardAssertedArgument.type,
+            )
+          ) {
+            context.report({
+              node: typeGuardAssertedArgument.argument,
+              messageId: 'typeGuardNeverIsType',
               data: {
                 typeGuardOrAssertionFunction: typeGuardAssertedArgument.asserts
                   ? 'assertion function'
@@ -986,7 +1225,7 @@ export default createRule<Options, MessageId>({
       }
     }
 
-    return {
+    return defineRuleListener({
       AssignmentExpression: checkAssignmentExpression,
       BinaryExpression(node): void {
         const { operator } = node;
@@ -1019,7 +1258,7 @@ export default createRule<Options, MessageId>({
         }
       },
       WhileStatement: checkIfLoopIsNecessaryConditional,
-    };
+    });
   },
 });
 

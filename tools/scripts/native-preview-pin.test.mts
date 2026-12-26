@@ -1,0 +1,34 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+
+const repositoryRoot = path.join(import.meta.dirname, '..', '..');
+
+it('documents the minimum supported @typescript/native version', () => {
+  const backend = fs.readFileSync(
+    path.join(
+      repositoryRoot,
+      'packages/typescript-estree/src/native/checkNativeVersion.ts',
+    ),
+    'utf8',
+  );
+  const range = /SUPPORTED_VERSIONS = '([^']+)'/.exec(backend)?.[1];
+  const version = range && /^>=(\S+)/.exec(range)?.[1];
+  expect(version).toBeDefined();
+
+  const docs = fs.readFileSync(
+    path.join(repositoryRoot, 'docs/packages/Parser.mdx'),
+    'utf8',
+  );
+  expect(docs).toContain(`at least \`${version}\``);
+  expect(docs).toContain(`@typescript/native@npm:typescript@${version}`);
+
+  const { peerDependencies } = JSON.parse(
+    fs.readFileSync(
+      path.join(repositoryRoot, 'packages/typescript-estree/package.json'),
+      'utf8',
+    ),
+  ) as { peerDependencies: Record<string, string> };
+  expect(peerDependencies['@typescript/native']).toBe(
+    `npm:typescript@${range}`,
+  );
+});

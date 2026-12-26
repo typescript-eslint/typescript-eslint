@@ -1,3 +1,5 @@
+import * as path from 'node:path';
+
 import rule from '../../src/rules/no-base-to-string';
 import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
 
@@ -32,6 +34,9 @@ const ruleTester = createRuleTesterWithTypes();
  * ```
  */
 ruleTester.run('no-base-to-string', rule, {
+  assertionOptions: {
+    requireData: true,
+  },
   valid: [
     // template
     "`${''}`;",
@@ -135,6 +140,38 @@ declare const a: {
 };
 
 \`\${a}\`;
+    `,
+    `
+class Foo {
+  [Symbol.toPrimitive](): string {
+    return 'bar';
+  }
+}
+
+String(new Foo());
+    `,
+    `
+class Foo {
+  [Symbol.toPrimitive] = (): string => 'bar';
+}
+
+String(new Foo());
+    `,
+    `
+const foo = {
+  [Symbol.toPrimitive](): string {
+    return 'bar';
+  },
+};
+
+String(foo);
+    `,
+    `
+declare const a: {
+  [Symbol.toPrimitive]: () => string;
+};
+
+a.toString();
     `,
     `
 declare const a: {
@@ -832,8 +869,409 @@ String(x);
 declare const x: any;
 '' += x;
     `,
+    `
+declare const foo: { a: string; toString(): string };
+function acceptsA(obj: { a: string; toString(): string }) {
+  return \`\${obj}\`;
+}
+acceptsA(foo);
+    `,
+    `
+class HasToString {
+  toString() {
+    return 'value';
+  }
+}
+declare function log(value: { toString(): string }): void;
+log(new HasToString());
+    `,
+    `
+class Base {
+  toString() {
+    return 'base';
+  }
+}
+class Derived extends Base {}
+const value: { toString(): string } = new Derived();
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+interface Named extends Stringable {
+  name: string;
+}
+declare const named: Named;
+const value: Stringable = named;
+    `,
+    `
+declare function log(value: { toString(): string }): void;
+log('text');
+log(1);
+log(true);
+log([1, 2]);
+log(() => {});
+log(/regex/);
+log(new Error('error'));
+    `,
+    `
+declare const value: object;
+const asObject: Object = value;
+const asEmpty: {} = value;
+const asUnknown: unknown = value;
+const asObjectType: object = value;
+    `,
+    `
+declare const value: object;
+const either: { toString(): string } | object = value;
+    `,
+    `
+class HasToString {
+  toString() {
+    return 'value';
+  }
+}
+const partial: Partial<HasToString> = {};
+    `,
+    `
+declare const value: object;
+const asserted = value as { toString(): string };
+    `,
+    `
+interface List<T> extends Array<T> {}
+const list: List<object> = [{}];
+    `,
+    `
+interface List<T> extends ReadonlyArray<T> {}
+declare const value: object[];
+const list: string | List<object> | undefined = value;
+    `,
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+export class Declared implements Stringable {}
+      `,
+      filename: 'definition.d.ts',
+    },
+    `
+interface Stringable {
+  toString(): string;
+}
+declare const value: [string, object];
+const tuple: [Stringable, object] = value;
+    `,
+    `
+function unconstrained<T>(value: T) {
+  const other: T = value;
+}
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+function unconstrained<T>(value: T) {
+  const other: Stringable = value;
+}
+    `,
+    `
+type Nested = (Nested | object)[];
+declare const value: Nested;
+const nested: Nested = value;
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+type Source = (Source | string)[];
+type Target = (Stringable | Target)[];
+declare const value: Source;
+const nested: Target = value;
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+declare const value: [string, object];
+// @ts-expect-error
+const tuple: [Stringable] = value;
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+declare function accept<T extends [Stringable, object]>(value: T): void;
+declare const value: [string, object];
+accept<[Stringable, object]>(value);
+    `,
+    `
+declare function accept<T extends unknown[]>(...values: T): void;
+declare const value: object;
+accept(value);
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+declare function accept<T extends Stringable>(text: T): void;
+declare const value: object;
+// @ts-expect-error
+accept('text', value);
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+declare function accept<T extends Stringable>(text: T, other: object): void;
+declare const value: object;
+accept('text', value);
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+function returnsNothing(): Stringable | void {
+  return;
+}
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+function* yieldsNothing(): Generator<Stringable | undefined> {
+  yield;
+  yield* ['text'];
+}
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+declare const condition: boolean;
+const branch = (condition ? value : value) as Stringable;
+const list = [value, ...[value]] as Stringable[];
+const nested = { inner: value } as { inner: Stringable };
+const angled = <Stringable>(value ?? value);
+    `,
+    `
+declare const value: any;
+const fromAny: { toString(): string } = value;
+    `,
+    `
+declare const value: object;
+const unannotated = value;
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+abstract class Abstract implements Stringable {}
+declare class Declared implements Stringable {}
+class Base {
+  toString() {
+    return '';
+  }
+}
+class Extended extends Base implements Stringable {}
+    `,
+    `
+declare namespace Ambient {
+  interface Stringable {
+    toString(): string;
+  }
+  class Implemented implements Stringable {}
+}
+declare module 'ambient' {
+  interface Stringable {
+    toString(): string;
+  }
+  export class Implemented implements Stringable {}
+}
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+declare const strings: string[];
+declare function logAll(...values: Stringable[]): void;
+const fromStrings: Stringable = ['text', ...strings];
+logAll(...strings);
+    `,
+    `
+class Custom {
+  toString() {
+    return 'custom';
+  }
+}
+declare const custom: Custom;
+declare const rest: [{ a?: number }];
+declare function takesTuple(...values: [Custom, { a?: number }]): void;
+takesTuple(custom, ...rest);
+const fromTupleSpread: [Custom, { a?: number }] = [custom, ...rest];
+    `,
+    `
+class Custom {
+  toString() {
+    return 'custom';
+  }
+}
+declare const source: [{ a?: number }, { a?: number }, Custom];
+declare function takesTrailing(...values: [...{ a?: number }[], Custom]): void;
+takesTrailing(...source);
+const trailing: [...{ a?: number }[], Custom] = source;
+    `,
+    `
+class Custom {
+  toString() {
+    return 'custom';
+  }
+}
+declare const promise: Promise<Custom>;
+async function* generator(): AsyncGenerator<{ toString(): string }> {
+  yield promise;
+}
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+declare const value: Stringable;
+declare const condition: boolean;
+declare function sideEffect(): void;
+async function* generator(): AsyncGenerator<Stringable> {
+  yield condition ? Promise.resolve(value) : value;
+  yield value || Promise.resolve(value);
+  yield (sideEffect(), Promise.resolve(value));
+}
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+class Merged implements Stringable {}
+interface Merged extends Stringable {}
+    `,
+    `
+declare function generic<T>(value: T): void;
+generic({ a: 1 });
+    `,
+    `
+declare const values: { a: string }[];
+const objects: object[] = values;
+const tuple: [object] = [{ a: 'a' }];
+    `,
+    `
+const callback: (value: { toString(): string }) => void = (value: object) => {};
+    `,
+    `
+class Holder {
+  value = { a: 1 };
+}
+    `,
+    `
+const sum: { toString(): string } = 1 + 2;
+    `,
+    {
+      code: `
+declare function Label(props: { text: { toString(): string } }): null;
+const label = <Label text="text" />;
+      `,
+      filename: 'react.tsx',
+    },
+    `
+interface Stringable {
+  toString(): string;
+}
+declare function accept<T extends Stringable>(value: T): void;
+declare const value: object;
+declare const stringable: Stringable;
+accept(value && stringable);
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+declare const stringable: Stringable;
+declare const value: object;
+const either = stringable || value;
+const nullish = stringable ?? value;
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+const asserted = { inner: value } as const as { inner: Stringable };
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+declare function accept(text: string, other: object): void;
+declare const values: [string, object];
+accept(...values);
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+declare function accept(value: Stringable, ...rest: Stringable[]): void;
+declare const values: [Stringable, ...object[]];
+// @ts-expect-error
+accept(...values);
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+declare function accept(text: string, ...rest: [Stringable]): void;
+declare const values: [string, object];
+accept(...values);
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+class Good {
+  toString() {
+    return '';
+  }
+}
+declare function accept(first: Stringable, second: unknown): void;
+declare const goods: [Good];
+declare const values: [object];
+accept(...goods, ...values);
+    `,
+    `
+type Target = { kind: 'a'; toString(): string } | { kind: 'b' };
+declare const value: { kind: 'a' | 'b' };
+const target: Target = value;
+    `,
   ],
   invalid: [
+    {
+      code: `
+class Foo {
+  [Symbol.iterator](): Iterator<string> {
+    return [][Symbol.iterator]();
+  }
+}
+
+String(new Foo());
+      `,
+      errors: [
+        {
+          column: 8,
+          data: { certainty: 'will', name: 'new Foo()' },
+          endColumn: 17,
+          endLine: 8,
+          line: 8,
+          messageId: 'baseToString',
+        },
+      ],
+    },
     {
       code: `
 declare const x: unknown;
@@ -841,18 +1279,15 @@ declare const x: unknown;
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'x',
-          },
+          column: 4,
+          data: { certainty: 'may', name: 'x' },
+          endColumn: 5,
+          endLine: 3,
+          line: 3,
           messageId: 'baseToString',
         },
       ],
-      options: [
-        {
-          checkUnknown: true,
-        },
-      ],
+      options: [{ checkUnknown: true }],
     },
     {
       code: `
@@ -861,18 +1296,15 @@ x.toString();
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'x',
-          },
+          column: 1,
+          data: { certainty: 'may', name: 'x' },
+          endColumn: 2,
+          endLine: 3,
+          line: 3,
           messageId: 'baseToString',
         },
       ],
-      options: [
-        {
-          checkUnknown: true,
-        },
-      ],
+      options: [{ checkUnknown: true }],
     },
     {
       code: `
@@ -881,18 +1313,15 @@ x.toLocaleString();
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'x',
-          },
+          column: 1,
+          data: { certainty: 'may', name: 'x' },
+          endColumn: 2,
+          endLine: 3,
+          line: 3,
           messageId: 'baseToString',
         },
       ],
-      options: [
-        {
-          checkUnknown: true,
-        },
-      ],
+      options: [{ checkUnknown: true }],
     },
     {
       code: `
@@ -901,18 +1330,15 @@ declare const x: unknown;
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'x',
-          },
+          column: 6,
+          data: { certainty: 'may', name: 'x' },
+          endColumn: 7,
+          endLine: 3,
+          line: 3,
           messageId: 'baseToString',
         },
       ],
-      options: [
-        {
-          checkUnknown: true,
-        },
-      ],
+      options: [{ checkUnknown: true }],
     },
     {
       code: `
@@ -921,18 +1347,15 @@ String(x);
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'x',
-          },
+          column: 8,
+          data: { certainty: 'may', name: 'x' },
+          endColumn: 9,
+          endLine: 3,
+          line: 3,
           messageId: 'baseToString',
         },
       ],
-      options: [
-        {
-          checkUnknown: true,
-        },
-      ],
+      options: [{ checkUnknown: true }],
     },
     {
       code: `
@@ -941,18 +1364,15 @@ declare const x: unknown;
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'x',
-          },
+          column: 7,
+          data: { certainty: 'may', name: 'x' },
+          endColumn: 8,
+          endLine: 3,
+          line: 3,
           messageId: 'baseToString',
         },
       ],
-      options: [
-        {
-          checkUnknown: true,
-        },
-      ],
+      options: [{ checkUnknown: true }],
     },
     {
       code: `
@@ -962,27 +1382,25 @@ function foo<T>(x: T) {
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'x',
-          },
+          column: 10,
+          data: { certainty: 'may', name: 'x' },
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
           messageId: 'baseToString',
         },
       ],
-      options: [
-        {
-          checkUnknown: true,
-        },
-      ],
+      options: [{ checkUnknown: true }],
     },
     {
       code: '`${{}})`;',
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: '{}',
-          },
+          column: 4,
+          data: { certainty: 'will', name: '{}' },
+          endColumn: 6,
+          endLine: 1,
+          line: 1,
           messageId: 'baseToString',
         },
       ],
@@ -991,10 +1409,11 @@ function foo<T>(x: T) {
       code: '({}).toString();',
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: '{}',
-          },
+          column: 2,
+          data: { certainty: 'will', name: '{}' },
+          endColumn: 4,
+          endLine: 1,
+          line: 1,
           messageId: 'baseToString',
         },
       ],
@@ -1003,10 +1422,11 @@ function foo<T>(x: T) {
       code: '({}).toLocaleString();',
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: '{}',
-          },
+          column: 2,
+          data: { certainty: 'will', name: '{}' },
+          endColumn: 4,
+          endLine: 1,
+          line: 1,
           messageId: 'baseToString',
         },
       ],
@@ -1015,10 +1435,11 @@ function foo<T>(x: T) {
       code: "'' + {};",
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: '{}',
-          },
+          column: 6,
+          data: { certainty: 'will', name: '{}' },
+          endColumn: 8,
+          endLine: 1,
+          line: 1,
           messageId: 'baseToString',
         },
       ],
@@ -1027,10 +1448,11 @@ function foo<T>(x: T) {
       code: 'String({});',
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: '{}',
-          },
+          column: 8,
+          data: { certainty: 'will', name: '{}' },
+          endColumn: 10,
+          endLine: 1,
+          line: 1,
           messageId: 'baseToString',
         },
       ],
@@ -1039,10 +1461,11 @@ function foo<T>(x: T) {
       code: "'' += {};",
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: '{}',
-          },
+          column: 7,
+          data: { certainty: 'will', name: '{}' },
+          endColumn: 9,
+          endLine: 1,
+          line: 1,
           messageId: 'baseToString',
         },
       ],
@@ -1054,10 +1477,11 @@ someObjectOrString.toString();
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'someObjectOrString',
-          },
+          column: 1,
+          data: { certainty: 'may', name: 'someObjectOrString' },
+          endColumn: 19,
+          endLine: 3,
+          line: 3,
           messageId: 'baseToString',
         },
       ],
@@ -1069,10 +1493,11 @@ someObjectOrString.toLocaleString();
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'someObjectOrString',
-          },
+          column: 1,
+          data: { certainty: 'may', name: 'someObjectOrString' },
+          endColumn: 19,
+          endLine: 3,
+          line: 3,
           messageId: 'baseToString',
         },
       ],
@@ -1084,10 +1509,11 @@ someObjectOrString + '';
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'someObjectOrString',
-          },
+          column: 1,
+          data: { certainty: 'may', name: 'someObjectOrString' },
+          endColumn: 19,
+          endLine: 3,
+          line: 3,
           messageId: 'baseToString',
         },
       ],
@@ -1099,10 +1525,11 @@ someObjectOrObject.toString();
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: 'someObjectOrObject',
-          },
+          column: 1,
+          data: { certainty: 'will', name: 'someObjectOrObject' },
+          endColumn: 19,
+          endLine: 3,
+          line: 3,
           messageId: 'baseToString',
         },
       ],
@@ -1114,10 +1541,11 @@ someObjectOrObject.toLocaleString();
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: 'someObjectOrObject',
-          },
+          column: 1,
+          data: { certainty: 'will', name: 'someObjectOrObject' },
+          endColumn: 19,
+          endLine: 3,
+          line: 3,
           messageId: 'baseToString',
         },
       ],
@@ -1129,10 +1557,11 @@ someObjectOrObject + '';
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: 'someObjectOrObject',
-          },
+          column: 1,
+          data: { certainty: 'will', name: 'someObjectOrObject' },
+          endColumn: 19,
+          endLine: 3,
+          line: 3,
           messageId: 'baseToString',
         },
       ],
@@ -1147,10 +1576,11 @@ function test(intersection: A & B): string {
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: 'intersection',
-          },
+          column: 13,
+          data: { certainty: 'will', name: 'intersection' },
+          endColumn: 25,
+          endLine: 5,
+          line: 5,
           messageId: 'baseToString',
         },
       ],
@@ -1165,10 +1595,11 @@ declare const foo: string | Foo;
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'foo',
-          },
+          column: 4,
+          data: { certainty: 'may', name: 'foo' },
+          endColumn: 7,
+          endLine: 6,
+          line: 6,
           messageId: 'baseToString',
         },
       ],
@@ -1186,10 +1617,11 @@ declare const foo: Bar | Foo;
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: 'foo',
-          },
+          column: 4,
+          data: { certainty: 'will', name: 'foo' },
+          endColumn: 7,
+          endLine: 9,
+          line: 9,
           messageId: 'baseToString',
         },
       ],
@@ -1207,10 +1639,11 @@ declare const foo: Bar & Foo;
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: 'foo',
-          },
+          column: 4,
+          data: { certainty: 'will', name: 'foo' },
+          endColumn: 7,
+          endLine: 9,
+          line: 9,
           messageId: 'baseToString',
         },
       ],
@@ -1221,10 +1654,11 @@ declare const foo: Bar & Foo;
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: '[{}, {}]',
-          },
+          column: 1,
+          data: { certainty: 'will', name: '[{}, {}]' },
+          endColumn: 9,
+          endLine: 2,
+          line: 2,
           messageId: 'baseArrayJoin',
         },
       ],
@@ -1236,10 +1670,11 @@ array.join('');
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: 'array',
-          },
+          column: 1,
+          data: { certainty: 'will', name: 'array' },
+          endColumn: 6,
+          endLine: 3,
+          line: 3,
           messageId: 'baseArrayJoin',
         },
       ],
@@ -1253,10 +1688,11 @@ class A {
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: "[new A(), 'str']",
-          },
+          column: 1,
+          data: { certainty: 'may', name: "[new A(), 'str']" },
+          endColumn: 17,
+          endLine: 5,
+          line: 5,
           messageId: 'baseArrayJoin',
         },
       ],
@@ -1271,10 +1707,11 @@ array.join('');
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'array',
-          },
+          column: 1,
+          data: { certainty: 'may', name: 'array' },
+          endColumn: 6,
+          endLine: 6,
+          line: 6,
           messageId: 'baseArrayJoin',
         },
       ],
@@ -1289,10 +1726,11 @@ array.join('');
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'array',
-          },
+          column: 1,
+          data: { certainty: 'may', name: 'array' },
+          endColumn: 6,
+          endLine: 6,
+          line: 6,
           messageId: 'baseArrayJoin',
         },
       ],
@@ -1310,10 +1748,11 @@ array.join('');
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: 'array',
-          },
+          column: 1,
+          data: { certainty: 'will', name: 'array' },
+          endColumn: 6,
+          endLine: 9,
+          line: 9,
           messageId: 'baseArrayJoin',
         },
       ],
@@ -1328,10 +1767,11 @@ array.join('');
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'array',
-          },
+          column: 1,
+          data: { certainty: 'may', name: 'array' },
+          endColumn: 6,
+          endLine: 6,
+          line: 6,
           messageId: 'baseArrayJoin',
         },
       ],
@@ -1346,10 +1786,11 @@ tuple.join('');
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: 'tuple',
-          },
+          column: 1,
+          data: { certainty: 'will', name: 'tuple' },
+          endColumn: 6,
+          endLine: 6,
+          line: 6,
           messageId: 'baseArrayJoin',
         },
       ],
@@ -1364,10 +1805,11 @@ tuple.join('');
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: 'tuple',
-          },
+          column: 1,
+          data: { certainty: 'will', name: 'tuple' },
+          endColumn: 6,
+          endLine: 6,
+          line: 6,
           messageId: 'baseArrayJoin',
         },
       ],
@@ -1382,10 +1824,11 @@ tuple.join('');
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'tuple',
-          },
+          column: 1,
+          data: { certainty: 'may', name: 'tuple' },
+          endColumn: 6,
+          endLine: 6,
+          line: 6,
           messageId: 'baseArrayJoin',
         },
       ],
@@ -1400,10 +1843,11 @@ tuple.join('');
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'tuple',
-          },
+          column: 1,
+          data: { certainty: 'may', name: 'tuple' },
+          endColumn: 6,
+          endLine: 6,
+          line: 6,
           messageId: 'baseArrayJoin',
         },
       ],
@@ -1418,10 +1862,11 @@ tuple.join('');
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: 'tuple',
-          },
+          column: 1,
+          data: { certainty: 'will', name: 'tuple' },
+          endColumn: 6,
+          endLine: 6,
+          line: 6,
           messageId: 'baseArrayJoin',
         },
       ],
@@ -1433,18 +1878,17 @@ array.join('');
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'array',
-          },
+          column: 1,
+          data: { certainty: 'may', name: 'array' },
+          endColumn: 6,
+          endLine: 3,
+          line: 3,
           messageId: 'baseArrayJoin',
         },
       ],
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.noUncheckedIndexedAccess.json',
-          projectService: false,
-          tsconfigRootDir: rootDir,
+          tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
         },
       },
     },
@@ -1457,10 +1901,11 @@ function foo<T extends string | Bar>(array: T[]) {
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'array',
-          },
+          column: 10,
+          data: { certainty: 'may', name: 'array' },
+          endColumn: 15,
+          endLine: 4,
+          line: 4,
           messageId: 'baseArrayJoin',
         },
       ],
@@ -1472,10 +1917,11 @@ String([{}, {}]);
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: '[{}, {}]',
-          },
+          column: 8,
+          data: { certainty: 'will', name: '[{}, {}]' },
+          endColumn: 16,
+          endLine: 2,
+          line: 2,
           messageId: 'baseToString',
         },
       ],
@@ -1487,10 +1933,11 @@ String(array);
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: 'array',
-          },
+          column: 8,
+          data: { certainty: 'will', name: 'array' },
+          endColumn: 13,
+          endLine: 3,
+          line: 3,
           messageId: 'baseToString',
         },
       ],
@@ -1504,10 +1951,11 @@ String([new A(), 'str']);
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: "[new A(), 'str']",
-          },
+          column: 8,
+          data: { certainty: 'may', name: "[new A(), 'str']" },
+          endColumn: 24,
+          endLine: 5,
+          line: 5,
           messageId: 'baseToString',
         },
       ],
@@ -1522,10 +1970,11 @@ String(array);
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'array',
-          },
+          column: 8,
+          data: { certainty: 'may', name: 'array' },
+          endColumn: 13,
+          endLine: 6,
+          line: 6,
           messageId: 'baseToString',
         },
       ],
@@ -1540,10 +1989,11 @@ String(array);
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'array',
-          },
+          column: 8,
+          data: { certainty: 'may', name: 'array' },
+          endColumn: 13,
+          endLine: 6,
+          line: 6,
           messageId: 'baseToString',
         },
       ],
@@ -1561,10 +2011,11 @@ String(array);
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: 'array',
-          },
+          column: 8,
+          data: { certainty: 'will', name: 'array' },
+          endColumn: 13,
+          endLine: 9,
+          line: 9,
           messageId: 'baseToString',
         },
       ],
@@ -1579,10 +2030,11 @@ String(array);
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'array',
-          },
+          column: 8,
+          data: { certainty: 'may', name: 'array' },
+          endColumn: 13,
+          endLine: 6,
+          line: 6,
           messageId: 'baseToString',
         },
       ],
@@ -1597,10 +2049,11 @@ String(tuple);
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: 'tuple',
-          },
+          column: 8,
+          data: { certainty: 'will', name: 'tuple' },
+          endColumn: 13,
+          endLine: 6,
+          line: 6,
           messageId: 'baseToString',
         },
       ],
@@ -1615,10 +2068,11 @@ String(tuple);
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: 'tuple',
-          },
+          column: 8,
+          data: { certainty: 'will', name: 'tuple' },
+          endColumn: 13,
+          endLine: 6,
+          line: 6,
           messageId: 'baseToString',
         },
       ],
@@ -1633,10 +2087,11 @@ String(tuple);
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'tuple',
-          },
+          column: 8,
+          data: { certainty: 'may', name: 'tuple' },
+          endColumn: 13,
+          endLine: 6,
+          line: 6,
           messageId: 'baseToString',
         },
       ],
@@ -1651,10 +2106,11 @@ String(tuple);
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'tuple',
-          },
+          column: 8,
+          data: { certainty: 'may', name: 'tuple' },
+          endColumn: 13,
+          endLine: 6,
+          line: 6,
           messageId: 'baseToString',
         },
       ],
@@ -1669,10 +2125,11 @@ String(tuple);
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: 'tuple',
-          },
+          column: 8,
+          data: { certainty: 'will', name: 'tuple' },
+          endColumn: 13,
+          endLine: 6,
+          line: 6,
           messageId: 'baseToString',
         },
       ],
@@ -1684,18 +2141,17 @@ String(array);
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'array',
-          },
+          column: 8,
+          data: { certainty: 'may', name: 'array' },
+          endColumn: 13,
+          endLine: 3,
+          line: 3,
           messageId: 'baseToString',
         },
       ],
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.noUncheckedIndexedAccess.json',
-          projectService: false,
-          tsconfigRootDir: rootDir,
+          tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
         },
       },
     },
@@ -1708,10 +2164,11 @@ function foo<T extends string | Bar>(array: T[]) {
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'array',
-          },
+          column: 17,
+          data: { certainty: 'may', name: 'array' },
+          endColumn: 22,
+          endLine: 4,
+          line: 4,
           messageId: 'baseToString',
         },
       ],
@@ -1730,10 +2187,11 @@ declare const a:
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'a',
-          },
+          column: 4,
+          data: { certainty: 'may', name: 'a' },
+          endColumn: 5,
+          endLine: 10,
+          line: 10,
           messageId: 'baseToString',
         },
       ],
@@ -1752,10 +2210,11 @@ declare const a:
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'a',
-          },
+          column: 4,
+          data: { certainty: 'may', name: 'a' },
+          endColumn: 5,
+          endLine: 10,
+          line: 10,
           messageId: 'baseToString',
         },
       ],
@@ -1766,10 +2225,11 @@ declare const a:
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: '[{}, {}]',
-          },
+          column: 1,
+          data: { certainty: 'will', name: '[{}, {}]' },
+          endColumn: 9,
+          endLine: 2,
+          line: 2,
           messageId: 'baseToString',
         },
       ],
@@ -1781,10 +2241,11 @@ array.toString();
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: 'array',
-          },
+          column: 1,
+          data: { certainty: 'will', name: 'array' },
+          endColumn: 6,
+          endLine: 3,
+          line: 3,
           messageId: 'baseToString',
         },
       ],
@@ -1798,10 +2259,11 @@ class A {
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: "[new A(), 'str']",
-          },
+          column: 1,
+          data: { certainty: 'may', name: "[new A(), 'str']" },
+          endColumn: 17,
+          endLine: 5,
+          line: 5,
           messageId: 'baseToString',
         },
       ],
@@ -1816,10 +2278,11 @@ array.toString();
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'array',
-          },
+          column: 1,
+          data: { certainty: 'may', name: 'array' },
+          endColumn: 6,
+          endLine: 6,
+          line: 6,
           messageId: 'baseToString',
         },
       ],
@@ -1834,10 +2297,11 @@ array.toString();
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'array',
-          },
+          column: 1,
+          data: { certainty: 'may', name: 'array' },
+          endColumn: 6,
+          endLine: 6,
+          line: 6,
           messageId: 'baseToString',
         },
       ],
@@ -1855,10 +2319,11 @@ array.toString();
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: 'array',
-          },
+          column: 1,
+          data: { certainty: 'will', name: 'array' },
+          endColumn: 6,
+          endLine: 9,
+          line: 9,
           messageId: 'baseToString',
         },
       ],
@@ -1873,10 +2338,11 @@ array.toString();
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'array',
-          },
+          column: 1,
+          data: { certainty: 'may', name: 'array' },
+          endColumn: 6,
+          endLine: 6,
+          line: 6,
           messageId: 'baseToString',
         },
       ],
@@ -1891,10 +2357,11 @@ tuple.toString();
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: 'tuple',
-          },
+          column: 1,
+          data: { certainty: 'will', name: 'tuple' },
+          endColumn: 6,
+          endLine: 6,
+          line: 6,
           messageId: 'baseToString',
         },
       ],
@@ -1909,10 +2376,11 @@ tuple.toString();
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: 'tuple',
-          },
+          column: 1,
+          data: { certainty: 'will', name: 'tuple' },
+          endColumn: 6,
+          endLine: 6,
+          line: 6,
           messageId: 'baseToString',
         },
       ],
@@ -1927,10 +2395,11 @@ tuple.toString();
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'tuple',
-          },
+          column: 1,
+          data: { certainty: 'may', name: 'tuple' },
+          endColumn: 6,
+          endLine: 6,
+          line: 6,
           messageId: 'baseToString',
         },
       ],
@@ -1945,10 +2414,11 @@ tuple.toString();
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'tuple',
-          },
+          column: 1,
+          data: { certainty: 'may', name: 'tuple' },
+          endColumn: 6,
+          endLine: 6,
+          line: 6,
           messageId: 'baseToString',
         },
       ],
@@ -1963,10 +2433,11 @@ tuple.toString();
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: 'tuple',
-          },
+          column: 1,
+          data: { certainty: 'will', name: 'tuple' },
+          endColumn: 6,
+          endLine: 6,
+          line: 6,
           messageId: 'baseToString',
         },
       ],
@@ -1978,18 +2449,17 @@ array.toString();
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'array',
-          },
+          column: 1,
+          data: { certainty: 'may', name: 'array' },
+          endColumn: 6,
+          endLine: 3,
+          line: 3,
           messageId: 'baseToString',
         },
       ],
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.noUncheckedIndexedAccess.json',
-          projectService: false,
-          tsconfigRootDir: rootDir,
+          tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
         },
       },
     },
@@ -2002,10 +2472,11 @@ function foo<T extends string | Bar>(array: T[]) {
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'array',
-          },
+          column: 10,
+          data: { certainty: 'may', name: 'array' },
+          endColumn: 15,
+          endLine: 4,
+          line: 4,
           messageId: 'baseToString',
         },
       ],
@@ -2017,10 +2488,11 @@ function foo<T extends string | Bar>(array: T[]) {
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: '[{}, {}]',
-          },
+          column: 4,
+          data: { certainty: 'will', name: '[{}, {}]' },
+          endColumn: 12,
+          endLine: 2,
+          line: 2,
           messageId: 'baseToString',
         },
       ],
@@ -2032,10 +2504,11 @@ const array = [{}, {}];
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: 'array',
-          },
+          column: 4,
+          data: { certainty: 'will', name: 'array' },
+          endColumn: 9,
+          endLine: 3,
+          line: 3,
           messageId: 'baseToString',
         },
       ],
@@ -2049,10 +2522,11 @@ class A {
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: "[new A(), 'str']",
-          },
+          column: 4,
+          data: { certainty: 'may', name: "[new A(), 'str']" },
+          endColumn: 20,
+          endLine: 5,
+          line: 5,
           messageId: 'baseToString',
         },
       ],
@@ -2067,10 +2541,11 @@ declare const array: (string | Foo)[];
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'array',
-          },
+          column: 4,
+          data: { certainty: 'may', name: 'array' },
+          endColumn: 9,
+          endLine: 6,
+          line: 6,
           messageId: 'baseToString',
         },
       ],
@@ -2085,10 +2560,11 @@ declare const array: (string & Foo) | (string | Foo)[];
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'array',
-          },
+          column: 4,
+          data: { certainty: 'may', name: 'array' },
+          endColumn: 9,
+          endLine: 6,
+          line: 6,
           messageId: 'baseToString',
         },
       ],
@@ -2106,10 +2582,11 @@ declare const array: Foo[] & Bar[];
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: 'array',
-          },
+          column: 4,
+          data: { certainty: 'will', name: 'array' },
+          endColumn: 9,
+          endLine: 9,
+          line: 9,
           messageId: 'baseToString',
         },
       ],
@@ -2124,10 +2601,11 @@ declare const array: string[] | Foo[];
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'array',
-          },
+          column: 4,
+          data: { certainty: 'may', name: 'array' },
+          endColumn: 9,
+          endLine: 6,
+          line: 6,
           messageId: 'baseToString',
         },
       ],
@@ -2142,10 +2620,11 @@ declare const tuple: [string, Foo];
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: 'tuple',
-          },
+          column: 4,
+          data: { certainty: 'will', name: 'tuple' },
+          endColumn: 9,
+          endLine: 6,
+          line: 6,
           messageId: 'baseToString',
         },
       ],
@@ -2160,10 +2639,11 @@ declare const tuple: [Foo, Foo];
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: 'tuple',
-          },
+          column: 4,
+          data: { certainty: 'will', name: 'tuple' },
+          endColumn: 9,
+          endLine: 6,
+          line: 6,
           messageId: 'baseToString',
         },
       ],
@@ -2178,10 +2658,11 @@ declare const tuple: [Foo | string, string];
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'tuple',
-          },
+          column: 4,
+          data: { certainty: 'may', name: 'tuple' },
+          endColumn: 9,
+          endLine: 6,
+          line: 6,
           messageId: 'baseToString',
         },
       ],
@@ -2196,10 +2677,11 @@ declare const tuple: [string, string] | [Foo, Foo];
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'tuple',
-          },
+          column: 4,
+          data: { certainty: 'may', name: 'tuple' },
+          endColumn: 9,
+          endLine: 6,
+          line: 6,
           messageId: 'baseToString',
         },
       ],
@@ -2214,10 +2696,11 @@ declare const tuple: [Foo, string] & [Foo, Foo];
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: 'tuple',
-          },
+          column: 4,
+          data: { certainty: 'will', name: 'tuple' },
+          endColumn: 9,
+          endLine: 6,
+          line: 6,
           messageId: 'baseToString',
         },
       ],
@@ -2229,18 +2712,17 @@ const array = ['string', { foo: 'bar' }];
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'array',
-          },
+          column: 4,
+          data: { certainty: 'may', name: 'array' },
+          endColumn: 9,
+          endLine: 3,
+          line: 3,
           messageId: 'baseToString',
         },
       ],
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.noUncheckedIndexedAccess.json',
-          projectService: false,
-          tsconfigRootDir: rootDir,
+          tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
         },
       },
     },
@@ -2253,10 +2735,11 @@ function foo<T extends string | Bar>(array: T[]) {
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'array',
-          },
+          column: 13,
+          data: { certainty: 'may', name: 'array' },
+          endColumn: 18,
+          endLine: 4,
+          line: 4,
           messageId: 'baseToString',
         },
       ],
@@ -2271,10 +2754,11 @@ function foo<T extends string | Bar>(array: T[]) {
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'array[0]',
-          },
+          column: 3,
+          data: { certainty: 'may', name: 'array[0]' },
+          endColumn: 11,
+          endLine: 4,
+          line: 4,
           messageId: 'baseToString',
         },
       ],
@@ -2288,10 +2772,11 @@ function foo<T extends string | Bar>(value: T) {
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'value',
-          },
+          column: 3,
+          data: { certainty: 'may', name: 'value' },
+          endColumn: 8,
+          endLine: 4,
+          line: 4,
           messageId: 'baseToString',
         },
       ],
@@ -2304,10 +2789,11 @@ foo.toString();
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'foo',
-          },
+          column: 1,
+          data: { certainty: 'may', name: 'foo' },
+          endColumn: 4,
+          endLine: 4,
+          line: 4,
           messageId: 'baseToString',
         },
       ],
@@ -2322,10 +2808,11 @@ foo([{ foo: 'foo' }]).join();
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: "foo([{ foo: 'foo' }])",
-          },
+          column: 1,
+          data: { certainty: 'will', name: "foo([{ foo: 'foo' }])" },
+          endColumn: 22,
+          endLine: 6,
+          line: 6,
           messageId: 'baseArrayJoin',
         },
       ],
@@ -2340,10 +2827,11 @@ foo([{ foo: 'foo' }, 'bar']).join();
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: "foo([{ foo: 'foo' }, 'bar'])",
-          },
+          column: 1,
+          data: { certainty: 'may', name: "foo([{ foo: 'foo' }, 'bar'])" },
+          endColumn: 29,
+          endLine: 6,
+          line: 6,
           messageId: 'baseArrayJoin',
         },
       ],
@@ -2357,10 +2845,11 @@ String(v);
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'v',
-          },
+          column: 8,
+          data: { certainty: 'may', name: 'v' },
+          endColumn: 9,
+          endLine: 5,
+          line: 5,
           messageId: 'baseToString',
         },
       ],
@@ -2374,10 +2863,11 @@ String(v);
       `,
       errors: [
         {
-          data: {
-            certainty: 'may',
-            name: 'v',
-          },
+          column: 8,
+          data: { certainty: 'may', name: 'v' },
+          endColumn: 9,
+          endLine: 5,
+          line: 5,
           messageId: 'baseToString',
         },
       ],
@@ -2391,10 +2881,11 @@ String(v);
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: 'v',
-          },
+          column: 8,
+          data: { certainty: 'will', name: 'v' },
+          endColumn: 9,
+          endLine: 5,
+          line: 5,
           messageId: 'baseToString',
         },
       ],
@@ -2406,10 +2897,11 @@ v.join();
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: 'v',
-          },
+          column: 1,
+          data: { certainty: 'will', name: 'v' },
+          endColumn: 2,
+          endLine: 3,
+          line: 3,
           messageId: 'baseArrayJoin',
         },
       ],
@@ -2423,10 +2915,11 @@ labrador.toString();
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: 'labrador',
-          },
+          column: 1,
+          data: { certainty: 'will', name: 'labrador' },
+          endColumn: 9,
+          endLine: 5,
+          line: 5,
           messageId: 'baseToString',
         },
       ],
@@ -2441,10 +2934,11 @@ a.toString();
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: 'a',
-          },
+          column: 1,
+          data: { certainty: 'will', name: 'a' },
+          endColumn: 2,
+          endLine: 6,
+          line: 6,
           messageId: 'baseToString',
         },
       ],
@@ -2461,10 +2955,11 @@ d.toString();
       `,
       errors: [
         {
-          data: {
-            certainty: 'will',
-            name: 'd',
-          },
+          column: 1,
+          data: { certainty: 'will', name: 'd' },
+          endColumn: 2,
+          endLine: 8,
+          line: 8,
           messageId: 'baseToString',
         },
       ],
@@ -2479,11 +2974,1477 @@ declare const x: Mapped;
       `,
       errors: [
         {
+          column: 6,
+          data: { certainty: 'will', name: 'x' },
+          endColumn: 7,
+          endLine: 4,
+          line: 4,
+          messageId: 'baseToString',
+        },
+      ],
+    },
+    {
+      code: `
+declare const b: bigint;
+\`\${b}\`;
+      `,
+      errors: [
+        {
+          column: 4,
+          data: { certainty: 'will', name: 'b' },
+          endColumn: 5,
+          endLine: 3,
+          line: 3,
+          messageId: 'baseToString',
+        },
+      ],
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(rootDir, 'lib-es2018'),
+        },
+      },
+    },
+    {
+      code: `
+declare const foo: { a: string };
+function acceptsA(obj: { a: string; toString(): string }) {
+  return \`\${obj}\`;
+}
+acceptsA(foo);
+      `,
+      errors: [
+        {
+          column: 10,
           data: {
             certainty: 'will',
-            name: 'x',
+            name: 'foo',
+            type: '{ a: string; toString(): string; }',
           },
-          messageId: 'baseToString',
+          endColumn: 13,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+class Plain {}
+declare function log(value: { toString(): string }): void;
+log(new Plain());
+      `,
+      errors: [
+        {
+          column: 5,
+          data: {
+            certainty: 'will',
+            name: 'new Plain()',
+            type: '{ toString(): string; }',
+          },
+          endColumn: 16,
+          endLine: 4,
+          line: 4,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+declare class Logger {
+  constructor(value: { toLocaleString(): string });
+}
+new Logger({});
+      `,
+      errors: [
+        {
+          column: 12,
+          data: {
+            certainty: 'will',
+            name: '{}',
+            type: '{ toLocaleString(): string; }',
+          },
+          endColumn: 14,
+          endLine: 5,
+          line: 5,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: { a: string };
+declare function generic<T extends Stringable>(value: T): void;
+generic(value);
+      `,
+      errors: [
+        {
+          column: 9,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 14,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: { a: string };
+declare function generic<T extends Stringable>(...values: T[]): void;
+generic(value);
+      `,
+      errors: [
+        {
+          column: 9,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 14,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: { a: string };
+declare function tag<T extends Stringable>(
+  strings: TemplateStringsArray,
+  value: T,
+): void;
+tag\`\${value}\`;
+      `,
+      errors: [
+        {
+          column: 7,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 12,
+          endLine: 10,
+          line: 10,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+const declared: Stringable = value;
+      `,
+      errors: [
+        {
+          column: 30,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 35,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+let assigned: Stringable | undefined;
+assigned = value;
+      `,
+      errors: [
+        {
+          column: 12,
+          data: {
+            certainty: 'will',
+            name: 'value',
+            type: 'Stringable | undefined',
+          },
+          endColumn: 17,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+let assigned: Stringable | undefined;
+assigned ??= value;
+      `,
+      errors: [
+        {
+          column: 14,
+          data: {
+            certainty: 'will',
+            name: 'value',
+            type: 'Stringable | undefined',
+          },
+          endColumn: 19,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+const property: { inner: Stringable } = { inner: value };
+      `,
+      errors: [
+        {
+          column: 50,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 55,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+const empty: Stringable = {};
+      `,
+      errors: [
+        {
+          column: 27,
+          data: { certainty: 'will', name: '{}', type: 'Stringable' },
+          endColumn: 29,
+          endLine: 5,
+          line: 5,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+interface Named extends Stringable {
+  name: string;
+}
+const named: Named = { name: 'named' };
+      `,
+      errors: [
+        {
+          column: 22,
+          data: { certainty: 'will', name: "{ name: 'named' }", type: 'Named' },
+          endColumn: 39,
+          endLine: 8,
+          line: 8,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+class Plain {}
+const fromLiteral: Stringable[] = [new Plain()];
+      `,
+      errors: [
+        {
+          column: 36,
+          data: { certainty: 'will', name: 'new Plain()', type: 'Stringable' },
+          endColumn: 47,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+class Plain {}
+declare const plains: Plain[];
+const fromSpread: Stringable[] = [...plains];
+      `,
+      errors: [
+        {
+          column: 38,
+          data: { certainty: 'will', name: 'plains', type: 'Stringable[]' },
+          endColumn: 44,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+class Plain {}
+declare const plains: Plain[];
+const fromArray: readonly Stringable[] = plains;
+      `,
+      errors: [
+        {
+          column: 42,
+          data: {
+            certainty: 'will',
+            name: 'plains',
+            type: 'readonly Stringable[]',
+          },
+          endColumn: 48,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+class Plain {}
+declare const pair: [Plain, string];
+const fromTuple: [Stringable, string] = pair;
+      `,
+      errors: [
+        {
+          column: 41,
+          data: {
+            certainty: 'will',
+            name: 'pair',
+            type: '[Stringable, string]',
+          },
+          endColumn: 45,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+function returned(): Stringable {
+  return value;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 15,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+async function awaited(): Promise<Stringable> {
+  return value;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          data: {
+            certainty: 'will',
+            name: 'value',
+            type: 'Stringable',
+          },
+          endColumn: 15,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+const arrow = (): Stringable => value;
+      `,
+      errors: [
+        {
+          column: 33,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 38,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+function* generator(): Generator<Stringable> {
+  yield value;
+}
+      `,
+      errors: [
+        {
+          column: 9,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 14,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+function withDefault(param: Stringable = value) {}
+      `,
+      errors: [
+        {
+          column: 42,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 47,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+const { destructured = value }: { destructured?: Stringable } = {};
+      `,
+      errors: [
+        {
+          column: 24,
+          data: {
+            certainty: 'will',
+            name: 'value',
+            type: 'Stringable | undefined',
+          },
+          endColumn: 29,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const maybe: object | string;
+const union: string | Stringable = maybe;
+      `,
+      errors: [
+        {
+          column: 36,
+          data: {
+            certainty: 'may',
+            name: 'maybe',
+            type: 'string | Stringable',
+          },
+          endColumn: 41,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+declare const condition: boolean;
+const branches: Stringable = condition ? 'text' : value;
+      `,
+      errors: [
+        {
+          column: 51,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 56,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+declare const condition: boolean;
+const logical: Stringable = condition && value;
+      `,
+      errors: [
+        {
+          column: 42,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 47,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+declare function sideEffect(): void;
+const sequence: Stringable = (sideEffect(), value);
+      `,
+      errors: [
+        {
+          column: 45,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 50,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+class Holder {
+  property: Stringable = value;
+}
+      `,
+      errors: [
+        {
+          column: 26,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 31,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: object;
+const withValueOf: { valueOf(): unknown } = value;
+      `,
+      errors: [
+        {
+          column: 45,
+          data: {
+            certainty: 'will',
+            name: 'value',
+            type: '{ valueOf(): unknown; }',
+          },
+          endColumn: 50,
+          endLine: 3,
+          line: 3,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+declare const condition: boolean;
+declare function generic<T extends Stringable>(value: T): void;
+generic(condition ? 'text' : value);
+      `,
+      errors: [
+        {
+          column: 30,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 35,
+          endLine: 8,
+          line: 8,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+declare const fallback: Stringable;
+declare function generic<T extends Stringable>(value: T): void;
+generic(fallback ?? value);
+      `,
+      errors: [
+        {
+          column: 21,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 26,
+          endLine: 8,
+          line: 8,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+declare function sideEffect(): void;
+declare function generic<T extends Stringable>(value: T): void;
+generic((sideEffect(), value));
+      `,
+      errors: [
+        {
+          column: 24,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 29,
+          endLine: 8,
+          line: 8,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+let assigned: Stringable;
+declare function log(value: Stringable): void;
+log((assigned = value));
+      `,
+      errors: [
+        {
+          column: 17,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 22,
+          endLine: 8,
+          line: 8,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+let assigned: object;
+declare function log(value: Stringable): void;
+log((assigned = value));
+      `,
+      errors: [
+        {
+          column: 17,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 22,
+          endLine: 8,
+          line: 8,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+class Plain {}
+declare function log(value: Stringable): void;
+log([new Plain()]);
+      `,
+      errors: [
+        {
+          column: 5,
+          data: {
+            certainty: 'will',
+            name: '[new Plain()]',
+            type: 'Stringable',
+          },
+          endColumn: 18,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+class Plain {}
+declare const plains: Plain[];
+const joined: Stringable = [...plains];
+      `,
+      errors: [
+        {
+          column: 28,
+          data: { certainty: 'will', name: '[...plains]', type: 'Stringable' },
+          endColumn: 39,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+class Plain {}
+declare const plains: Plain[];
+declare function logAll(...values: Stringable[]): void;
+logAll(...plains);
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { certainty: 'will', name: 'plains', type: 'Stringable[]' },
+          endColumn: 17,
+          endLine: 8,
+          line: 8,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const promise: Promise<object>;
+async function* generator(): AsyncGenerator<Stringable> {
+  yield promise;
+}
+      `,
+      errors: [
+        {
+          column: 9,
+          data: { certainty: 'will', name: 'promise', type: 'Stringable' },
+          endColumn: 16,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare function logAll(values: readonly Stringable[]): void;
+logAll([{}] as const);
+      `,
+      errors: [
+        {
+          column: 9,
+          data: { certainty: 'will', name: '{}', type: 'Stringable' },
+          endColumn: 11,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare function logAll(values: readonly Stringable[]): void;
+logAll([{}]!);
+      `,
+      errors: [
+        {
+          column: 9,
+          data: { certainty: 'will', name: '{}', type: 'Stringable' },
+          endColumn: 11,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+async function* generator(): AsyncGenerator<Stringable[]> {
+  yield [{}];
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { certainty: 'will', name: '{}', type: 'Stringable' },
+          endColumn: 12,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare function sideEffect(): void;
+async function* generator(): AsyncGenerator<Stringable> {
+  yield (sideEffect(), {});
+}
+      `,
+      errors: [
+        {
+          column: 24,
+          data: { certainty: 'will', name: '{}', type: 'Stringable' },
+          endColumn: 26,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+const asserted: readonly Stringable[] = <const>[{}];
+      `,
+      errors: [
+        {
+          column: 49,
+          data: { certainty: 'will', name: '{}', type: 'Stringable' },
+          endColumn: 51,
+          endLine: 5,
+          line: 5,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+class Implemented implements Stringable {}
+      `,
+      errors: [
+        {
+          column: 30,
+          data: { certainty: 'will', type: 'Stringable' },
+          endColumn: 40,
+          endLine: 5,
+          line: 5,
+          messageId: 'baseToStringImplements',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+const Expression = class implements Stringable {
+  value = 1;
+};
+      `,
+      errors: [
+        {
+          column: 37,
+          data: { certainty: 'will', type: 'Stringable' },
+          endColumn: 47,
+          endLine: 5,
+          line: 5,
+          messageId: 'baseToStringImplements',
+        },
+      ],
+    },
+    {
+      code: `
+declare function Label(props: { text: { toString(): string } }): null;
+const label = <Label text={{}} />;
+      `,
+      errors: [
+        {
+          column: 28,
+          data: {
+            certainty: 'will',
+            name: '{}',
+            type: '{ toString(): string; }',
+          },
+          endColumn: 30,
+          endLine: 3,
+          line: 3,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+      filename: 'react.tsx',
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+function constrained<T extends object>(value: T) {
+  const other: Stringable = value;
+}
+      `,
+      errors: [
+        {
+          column: 29,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 34,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: (object | string)[];
+const values: Stringable[] = value;
+      `,
+      errors: [
+        {
+          column: 30,
+          data: { certainty: 'may', name: 'value', type: 'Stringable[]' },
+          endColumn: 35,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: (object | string)[];
+const values: Stringable[] | undefined = value;
+      `,
+      errors: [
+        {
+          column: 42,
+          data: {
+            certainty: 'may',
+            name: 'value',
+            type: 'Stringable[] | undefined',
+          },
+          endColumn: 47,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+const other: Stringable & { extra?: string } = value;
+      `,
+      errors: [
+        {
+          column: 48,
+          data: {
+            certainty: 'will',
+            name: 'value',
+            type: 'Stringable & { extra?: string | undefined; }',
+          },
+          endColumn: 53,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: { first: string } & { second: string };
+const other: Stringable = value;
+      `,
+      errors: [
+        {
+          column: 27,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 32,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+type Source = (Source | object)[];
+type Target = (Stringable | Target)[];
+declare const value: Source;
+const nested: Target = value;
+      `,
+      errors: [
+        {
+          column: 24,
+          data: { certainty: 'may', name: 'value', type: 'Target' },
+          endColumn: 29,
+          endLine: 8,
+          line: 8,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+let first: Stringable;
+let second: object;
+let third: object;
+first = second = third = value;
+      `,
+      errors: [
+        {
+          column: 26,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 31,
+          endLine: 9,
+          line: 9,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+declare let current: object | undefined;
+const other: Stringable = (current ||= value);
+      `,
+      errors: [
+        {
+          column: 28,
+          data: {
+            certainty: 'will',
+            name: 'current ||= value',
+            type: 'Stringable',
+          },
+          endColumn: 45,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+declare const texts: string[];
+declare function accept<T extends Stringable>(text: T, ...rest: string[]): void;
+accept(value, ...texts);
+      `,
+      errors: [
+        {
+          column: 8,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 13,
+          endLine: 8,
+          line: 8,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+const values: (Stringable | undefined)[] = [, value];
+      `,
+      errors: [
+        {
+          column: 47,
+          data: {
+            certainty: 'will',
+            name: 'value',
+            type: 'Stringable | undefined',
+          },
+          endColumn: 52,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+interface Empty {}
+class Both implements Empty, Stringable {}
+      `,
+      errors: [
+        {
+          column: 30,
+          data: { certainty: 'will', type: 'Stringable' },
+          endColumn: 40,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringImplements',
+        },
+      ],
+    },
+    {
+      code: `
+interface List<T> extends Array<T> {
+  toString(): string;
+}
+declare const value: object[];
+const list: List<object> = value;
+      `,
+      errors: [
+        {
+          column: 28,
+          data: { certainty: 'will', name: 'value', type: 'List<object>' },
+          endColumn: 33,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+type Stringable =
+  { kind: 'a'; toString(): string } | { kind: 'b'; toString(): string };
+declare const value: { kind: 'a' | 'b' };
+const stringable: Stringable = value;
+      `,
+      errors: [
+        {
+          column: 32,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 37,
+          endLine: 5,
+          line: 5,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: object;
+const record: Record<'toString', () => string> = value;
+      `,
+      errors: [
+        {
+          column: 50,
+          data: {
+            certainty: 'will',
+            name: 'value',
+            type: 'Record<"toString", () => string>',
+          },
+          endColumn: 55,
+          endLine: 3,
+          line: 3,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare function accept(value: Stringable): void;
+declare const values: [object];
+accept(...values);
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { certainty: 'will', name: 'values', type: 'Stringable' },
+          endColumn: 17,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare function accept(text: string, value: Stringable): void;
+declare const values: [object];
+accept('text', ...values);
+      `,
+      errors: [
+        {
+          column: 19,
+          data: { certainty: 'will', name: 'values', type: 'Stringable' },
+          endColumn: 25,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare function accept(text: string, ...values: Stringable[]): void;
+declare const values: [string, string, object];
+accept(...values);
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { certainty: 'will', name: 'values', type: 'Stringable' },
+          endColumn: 17,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: object;
+const satisfied = value satisfies { toString(): string };
+      `,
+      dependencyConstraints: { typescript: '4.9' },
+      errors: [
+        {
+          column: 19,
+          data: {
+            certainty: 'will',
+            name: 'value',
+            type: '{ toString(): string; }',
+          },
+          endColumn: 24,
+          endLine: 3,
+          line: 3,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const value: object;
+const tuple: [Stringable] = [value];
+      `,
+      errors: [
+        {
+          column: 30,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 35,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const values: { a: string }[] | { b: string }[];
+const list: Stringable[] = values;
+      `,
+      errors: [
+        {
+          column: 28,
+          data: { certainty: 'will', name: 'values', type: 'Stringable[]' },
+          endColumn: 34,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+namespace Container {
+  export class Implemented implements Stringable {}
+}
+      `,
+      errors: [
+        {
+          column: 39,
+          data: { certainty: 'will', type: 'Stringable' },
+          endColumn: 49,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringImplements',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+class Good {
+  toString() {
+    return '';
+  }
+}
+function* generate(): Generator<Stringable> {
+  yield Promise.resolve(new Good());
+}
+      `,
+      errors: [
+        {
+          column: 9,
+          data: {
+            certainty: 'will',
+            name: 'Promise.resolve(new Good())',
+            type: 'Stringable',
+          },
+          endColumn: 36,
+          endLine: 11,
+          line: 11,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare function accept(...values: [Stringable, Stringable]): void;
+declare const values: [object, object];
+accept(...values);
+      `,
+      errors: [
+        {
+          column: 11,
+          data: {
+            certainty: 'will',
+            name: 'values',
+            type: '[Stringable, Stringable]',
+          },
+          endColumn: 17,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare function accept(first: Stringable, ...rest: Stringable[]): void;
+declare const stringable: Stringable;
+declare const values: object[];
+accept(stringable, stringable, ...values);
+      `,
+      errors: [
+        {
+          column: 35,
+          data: { certainty: 'will', name: 'values', type: 'Stringable[]' },
+          endColumn: 41,
+          endLine: 8,
+          line: 8,
+          messageId: 'baseToStringAssignment',
         },
       ],
     },

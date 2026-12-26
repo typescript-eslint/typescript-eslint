@@ -6,7 +6,7 @@ import {
   isClosingParenToken,
 } from '@typescript-eslint/utils/ast-utils';
 
-import { createRule } from '../util';
+import { createRule, defineRuleListener } from '../util';
 
 export default createRule({
   name: 'no-array-constructor',
@@ -23,6 +23,7 @@ export default createRule({
     },
     schema: [],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
   create(context) {
     const sourceCode = context.sourceCode;
@@ -73,9 +74,9 @@ export default createRule({
       }
     }
 
-    return {
+    return defineRuleListener({
       CallExpression: check,
       NewExpression: check,
-    };
+    });
   },
 });

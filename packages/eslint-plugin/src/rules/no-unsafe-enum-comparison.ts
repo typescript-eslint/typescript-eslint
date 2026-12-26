@@ -1,13 +1,23 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
-import { createRule, getParserServices, getStaticValue } from '../util';
+import type * as NativeNoUnsafeEnumComparison from './native/no-unsafe-enum-comparison';
+
+import {
+  createRule,
+  getParserServices,
+  getStaticValue,
+  defineRuleListener,
+} from '../util';
 import {
   getEnumKeyForLiteral,
   getEnumLiterals,
   isMismatchedEnumComparisonTypes,
 } from './enum-utils/shared';
 
-export default createRule({
+export type MessageIds =
+  'mismatchedCase' | 'mismatchedCondition' | 'replaceValueWithEnum';
+
+export default createRule<[], MessageIds>({
   name: 'no-unsafe-enum-comparison',
   meta: {
     type: 'suggestion',
@@ -26,12 +36,14 @@ export default createRule({
     },
     schema: [],
   },
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
+
   create(context) {
     const parserServices = getParserServices(context);
     const typeChecker = parserServices.program.getTypeChecker();
 
-    return {
+    return defineRuleListener({
       'BinaryExpression[operator=/^[<>!=]?={0,2}$/]'(
         node: TSESTree.BinaryExpression,
       ): void {
@@ -101,6 +113,14 @@ export default createRule({
           });
         }
       },
-    };
+    });
+  },
+
+  EXPERIMENTAL_createNative: createDefault => {
+    const native =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when a native backend is in use
+      require('./native/no-unsafe-enum-comparison') as typeof NativeNoUnsafeEnumComparison;
+
+    return native.createNative(createDefault);
   },
 });
