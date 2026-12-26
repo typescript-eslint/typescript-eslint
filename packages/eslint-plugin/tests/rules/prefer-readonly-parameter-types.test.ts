@@ -128,6 +128,13 @@ type Test = readonly string[] & {
 };
 function foo(arg: Readonly<Test>) {}
     `,
+    'function foo<T extends readonly unknown[]>(arg: Readonly<T>) {}',
+    `
+class Container {
+  #values: string[] = [];
+}
+function foo(arg: Container) {}
+    `,
     `
 type Test = string & number;
 function foo(arg: Test) {}
