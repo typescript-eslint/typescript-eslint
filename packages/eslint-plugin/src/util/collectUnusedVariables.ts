@@ -22,7 +22,7 @@ import {
   isTypeOnlyReference,
 } from './isTypeOnlyReference';
 
-interface VariableAnalysis {
+export interface VariableAnalysis {
   readonly unusedVariables: ReadonlySet<ScopeVariable>;
   readonly usedVariables: ReadonlySet<ScopeVariable>;
 }
@@ -109,10 +109,13 @@ class UnusedVarsVisitor extends Visitor {
   }
 
   protected Identifier(node: TSESTree.Identifier): void {
+    if (node.name !== 'this') {
+      return;
+    }
+
     const scope = this.getScope(node);
     if (
       scope.type === TSESLint.Scope.ScopeType.function &&
-      node.name === 'this' &&
       // this parameters should always be considered used as they're pseudo-parameters
       'params' in scope.block &&
       scope.block.params.includes(node)

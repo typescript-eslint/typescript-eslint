@@ -1,0 +1,8 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["es2018"],
+    "types": []
+  },
+  "include": ["file.ts"]
+}
