@@ -10,10 +10,9 @@ describe('childVisitorKeys option', () => {
     `);
 
     const decl = ast.body[0] as TSESTree.VariableDeclaration;
-    decl.declarations[0].init = {
-      argument: decl.declarations[0].init,
-      type: 'TestNode',
-    } as never;
+    const testNode = { argument: decl.declarations[0].init, type: 'TestNode' };
+    // @ts-expect-error -- custom nodes are outside the standard AST
+    decl.declarations[0].init = testNode;
 
     const result = analyze(ast, {
       childVisitorKeys: {
@@ -34,10 +33,9 @@ describe('childVisitorKeys option', () => {
     `);
 
     const decl = ast.body[0] as TSESTree.VariableDeclaration;
-    decl.declarations[0].init = {
-      argument: decl.declarations[0].init,
-      type: 'TestNode',
-    } as never;
+    const testNode = { argument: decl.declarations[0].init, type: 'TestNode' };
+    // @ts-expect-error -- custom nodes are outside the standard AST
+    decl.declarations[0].init = testNode;
 
     const result = analyze(ast, {
       childVisitorKeys: {

@@ -719,7 +719,11 @@ export default createRule<Options, MessageIds>({
           return [
             selector,
             (node: Parameters<typeof handler>[0]): void => {
-              handler(node as never, validator);
+              const handle = handler as (
+                matchedNode: typeof node,
+                validator: ValidatorFunction,
+              ) => void;
+              handle(node, validator);
             },
           ] as const;
         }),

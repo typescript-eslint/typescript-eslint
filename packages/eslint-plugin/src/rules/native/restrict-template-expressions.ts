@@ -23,14 +23,13 @@ export type Create = ESLintUtils.RuleCreateAndOptions<
  */
 export function createNative(createDefault: Create): Create {
   return (context, options) => {
-    const [{ allowAny, allowBoolean, allowNever, allowNullish, allowNumber }] =
-      options;
+    const [{ allowAny, allowBoolean, allowNullish, allowNumber }] = options;
 
     const allowed =
       TypeFlags.StringLike |
       (allowAny ? TypeFlags.Any : 0) |
       (allowBoolean ? TypeFlags.BooleanLike : 0) |
-      (allowNever ? TypeFlags.Never : 0) |
+      TypeFlags.Never |
       (allowNullish ? TypeFlags.Null | TypeFlags.Undefined : 0) |
       (allowNumber ? TypeFlags.BigIntLike | TypeFlags.NumberLike : 0);
 

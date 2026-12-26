@@ -63,26 +63,16 @@ async function run() {
 }
     `,
     `
-declare const value: never;
-\`\${value}\`;
-value + 1;
-let total = 0;
-total += value;
-if (value) {
+declare function fail(): never;
+const label = \`\${fail()}\`;
+if (fail()) {
 }
-throw value;
+throw fail();
     `,
     `
 declare const value: never;
-const text: string = value || 'fallback';
-    `,
-    `
-declare function takeString(input: string): void;
-takeString(1 as never);
-    `,
-    `
-declare function takeString(input: string): void;
-takeString(undefined!);
+declare function tag(strings: TemplateStringsArray, arg: unknown): void;
+tag\`\${value}\`;
     `,
     `
 declare const value: never;
@@ -134,8 +124,6 @@ declare const value: never;
 declare const flag: boolean;
 const result = (flag ? value : 1) === 2;
 const negated = !(flag ? value : 1);
-let total = 0;
-total += flag ? value : 1;
     `,
     `
 declare const value: never;
@@ -267,11 +255,6 @@ const {
     `,
     `
 declare const value: never;
-declare function takeString(input: string): void;
-takeString(\`\${value}\` as const);
-    `,
-    `
-declare const value: never;
 new Promise<void>(resolve => resolve(value));
     `,
     `
@@ -286,6 +269,300 @@ wrap(value);
     `,
   ],
   invalid: [
+    {
+      code: `
+declare const value: never;
+\`\${value}\`;
+      `,
+      errors: [
+        {
+          column: 4,
+          endColumn: 9,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeTemplateExpression',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: never;
+declare function takeString(input: string): void;
+takeString(\`\${value}\` as const);
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 20,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeTemplateExpression',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: never;
+value + 1;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { operator: '+' },
+          endColumn: 6,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeOperand',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: never;
+let total = 0;
+total += value;
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { operator: '+=' },
+          endColumn: 15,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeOperand',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: never;
+declare const flag: boolean;
+let total = 0;
+total += flag ? value : 1;
+      `,
+      errors: [
+        {
+          column: 17,
+          data: { operator: '+=' },
+          endColumn: 22,
+          endLine: 5,
+          line: 5,
+          messageId: 'unsafeOperand',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: never;
+throw value;
+      `,
+      errors: [
+        {
+          column: 7,
+          endColumn: 12,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeThrow',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: never;
+if (value) {
+}
+      `,
+      errors: [
+        {
+          column: 5,
+          endColumn: 10,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeCondition',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: never;
+if (!value) {
+}
+      `,
+      errors: [
+        {
+          column: 6,
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeCondition',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: never;
+const text: string = value || 'fallback';
+      `,
+      errors: [
+        {
+          column: 22,
+          endColumn: 27,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeCondition',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: never;
+value && true;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 6,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeCondition',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: never;
+value ?? 'fallback';
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 6,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeCondition',
+        },
+      ],
+    },
+    {
+      code: `
+declare let value: never;
+value ??= 0;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 6,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeCondition',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: never;
+const result = value ? 1 : 0;
+      `,
+      errors: [
+        {
+          column: 16,
+          endColumn: 21,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeCondition',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: never;
+while (value) {}
+      `,
+      errors: [
+        {
+          column: 8,
+          endColumn: 13,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeCondition',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: never;
+do {} while (value);
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 19,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeCondition',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: never;
+for (; value;) {}
+      `,
+      errors: [
+        {
+          column: 8,
+          endColumn: 13,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeCondition',
+        },
+      ],
+    },
+    {
+      code: `
+declare function takeString(input: string): void;
+takeString(1 as never);
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 22,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeAssertion',
+        },
+      ],
+    },
+    {
+      code: `
+declare function takeString(input: string): void;
+takeString(undefined!);
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 22,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeAssertion',
+        },
+      ],
+    },
+    {
+      code: `
+declare const text: string;
+<never>text;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 12,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeAssertion',
+        },
+      ],
+    },
     {
       // the example from #2616
       code: `
@@ -901,6 +1178,13 @@ function getCount() {
 }
       `,
       errors: [
+        {
+          column: 18,
+          endColumn: 22,
+          endLine: 8,
+          line: 8,
+          messageId: 'unsafeCondition',
+        },
         {
           column: 25,
           data: { receiver: 'number' },

@@ -51,7 +51,6 @@ const optionTesters = (
       'RegExp',
       (type, checker): boolean => getTypeName(checker, type) === 'RegExp',
     ],
-    ['Never', isTypeNeverType],
   ] as const satisfies [string, OptionTester][]
 ).map(([type, tester]) => ({
   type,
@@ -80,7 +79,6 @@ export default createRule<Options, MessageId>({
           {
             allowAny: false,
             allowBoolean: false,
-            allowNever: false,
             allowNullish: false,
             allowNumber: false,
             allowRegExp: false,
@@ -168,6 +166,7 @@ export default createRule<Options, MessageId>({
       }
 
       return (
+        isTypeNeverType(innerType) ||
         isTypeFlagSet(innerType, TypeFlags.StringLike) ||
         matchesTypeOrBaseType(
           services,

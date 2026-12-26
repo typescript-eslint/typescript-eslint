@@ -166,9 +166,7 @@ export default createRule<Options, MessageIds>({
         if (
           isTypeFlagSetInUnion(
             baseType,
-            ts.TypeFlags.ESSymbolLike |
-              ts.TypeFlags.Never |
-              ts.TypeFlags.Unknown,
+            ts.TypeFlags.ESSymbolLike | ts.TypeFlags.Unknown,
           ) ||
           (!allowAny && isTypeFlagSetInUnion(baseType, ts.TypeFlags.Any)) ||
           (!allowBoolean &&

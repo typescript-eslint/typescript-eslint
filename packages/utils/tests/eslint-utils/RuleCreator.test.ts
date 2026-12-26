@@ -1,3 +1,5 @@
+import type { TSESLint } from '../../src';
+
 import { ESLintUtils } from '../../src';
 import { EXPERIMENTAL_getNativeModules } from '../../src/native';
 
@@ -153,7 +155,7 @@ describe(ESLintUtils.RuleCreator, () => {
             native: { modules: nativeModules },
           },
         },
-      } as never;
+      } as unknown as TSESLint.RuleContext<never, []>;
     }
 
     it.for([['classic'], [undefined]] as const)(

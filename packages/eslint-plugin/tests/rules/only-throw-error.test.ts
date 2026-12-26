@@ -8,6 +8,10 @@ ruleTester.run('only-throw-error', rule, {
     requireData: true,
   },
   valid: [
+    `
+declare const value: never;
+throw value;
+    `,
     'throw new Error();',
     "throw new Error('error');",
     "throw Error('error');",

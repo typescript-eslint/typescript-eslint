@@ -13,6 +13,7 @@ import {
   getParserServices,
   isErrorLike,
   isTypeAnyType,
+  isTypeNeverType,
   isTypeUnknownType,
   typeMatchesSomeSpecifier,
   typeOrValueSpecifiersSchema,
@@ -152,7 +153,10 @@ export default createRule<Options, MessageIds>({
 
       const type = services.getTypeAtLocation(node);
 
-      if (typeMatchesSomeSpecifier(type, allow, services.program)) {
+      if (
+        isTypeNeverType(type) ||
+        typeMatchesSomeSpecifier(type, allow, services.program)
+      ) {
         return;
       }
 
