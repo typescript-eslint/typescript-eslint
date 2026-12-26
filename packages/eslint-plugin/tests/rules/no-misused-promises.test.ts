@@ -1245,7 +1245,7 @@ type O = {
 const obj: O = {
   async [staticSymbol]() {},
 };
-      `,
+      `
     },
     {
       code: `
@@ -1424,6 +1424,33 @@ class MySubclass implements MyInterface {
 }
       `,
     },
+    {
+      code: `
+const interfaceKey = Symbol.for('test symbol');
+const subInterfaceKey = Symbol.for('test symbol');
+interface MyInterface {
+  [interfaceKey](): void;
+}
+
+interface MySubinterface extends MyInterface {
+  [subInterfaceKey](): Promise<void>;
+}
+      `
+    },
+    {
+      code: `
+interface Service {
+  load(): void;
+}
+
+class Impl implements Service {
+  load() {
+    void this.#load();
+  }
+  async #load() {}
+}
+      `
+    }
   ],
 
   invalid: [
@@ -2941,7 +2968,7 @@ const obj: HasVoidMethod = {
           line: 6,
           messageId: 'voidReturnProperty',
         },
-      ],
+      ]
     },
     {
       code: `
@@ -3360,26 +3387,6 @@ interface MySubinterface extends MyInterface {
     },
     {
       code: `
-const interfaceKey = Symbol.for('test symbol');
-const subInterfaceKey = Symbol.for('test symbol');
-interface MyInterface {
-  [interfaceKey](): void;
-}
-
-interface MySubinterface extends MyInterface {
-  [subInterfaceKey](): Promise<void>;
-}
-      `,
-      errors: [
-        {
-          data: { heritageTypeName: 'MyInterface' },
-          line: 9,
-          messageId: 'voidReturnInheritedMethod',
-        },
-      ],
-    },
-    {
-      code: `
 const symbolKey = Symbol.for('test symbol');
 
 interface MyInterface {
@@ -3484,5 +3491,80 @@ interface C extends A, B {
         }
       ],
     },
+    {
+      code: `
+const interfaceKey = Symbol();
+interface A {
+  [interfaceKey](): void;
+}
+
+interface C extends A {
+  [interfaceKey](): Promise<void>;
+}
+      `,
+      errors: [
+        {
+          data: { heritageTypeName: 'A' },
+          line: 8,
+          messageId: 'voidReturnInheritedMethod',
+        }
+      ]
+    },
+    {
+      code: `
+const s = Symbol();
+type O = { [s]: () => void };
+const o: O = { async [s]() {} };
+      `,
+      errors: [
+        {
+          line: 4,
+          messageId: 'voidReturnProperty',
+        }
+      ]
+    },
+    {
+      code: `
+const interfaceKey = Symbol.for('test symbol');
+
+interface A {
+  [interfaceKey](): void;
+}
+
+interface B extends A {
+  testA(): void;
+}
+
+class C implements B {
+  async [interfaceKey](): Promise<void> {}
+  testA(): void {}
+}
+      `,
+      errors: [
+        {
+          data: { heritageTypeName: 'B' },
+          line: 13,
+          messageId: 'voidReturnInheritedMethod',
+        }
+      ]
+    },
+    {
+      code: `
+interface Box<T> {
+  foo: T;
+}
+
+const box: Box<() => void> = {
+  async foo() {},
+};
+      `,
+      errors: [
+        {
+          data: { heritageTypeName: 'Box' },
+          line: 7,
+          messageId: 'voidReturnProperty',
+        }
+      ]
+    }
   ],
 });

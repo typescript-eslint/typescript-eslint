@@ -543,24 +543,19 @@ export default createRule<Options, MessageId>({
           return;
         }
 
-        const staticAccessValue = getStaticMemberAccessValue(node, context);
-        if (staticAccessValue == null) {
+        const escapedName = getMemberEscapedName(tsNode.name);
+
+        if(escapedName == null){
           return;
         }
 
-        const symbol = checker.getTypeAtLocation(obj.parent).getSymbol();
-        const staticSymbolsMap = getSymbolsToStaticSymbols(
-          services,
-          checker,
-          context,
-          symbol ? [symbol] : [],
-        );
+        const staticAccessValue = getStaticMemberAccessValue(node, context);
 
         const propertySymbol = getMemberIfExists(
           objType,
           staticAccessValue,
           checker,
-          staticSymbolsMap,
+          escapedName
         );
 
         if (propertySymbol == null) {
@@ -655,18 +650,9 @@ export default createRule<Options, MessageId>({
         return;
       }
 
-      const symbols = getHeritageSymbols(node).filter(
-        symbol => symbol != null,
-      );
-      const staticSymbolsMap = getSymbolsToStaticSymbols(
-        services,
-        checker,
-        context,
-        symbols,
-      );
-
       for (const nodeMember of tsNode.members) {
-        const memberName = nodeMember.name?.getText();
+        const memberName = nodeMember.name;
+
         if (memberName == null) {
           // Call/construct/index signatures don't have names. TS allows call signatures to mismatch,
           // and construct signatures can't be async.
@@ -674,6 +660,7 @@ export default createRule<Options, MessageId>({
           // signature here against its compatible index signatures in `heritageTypes`
           continue;
         }
+
         if (!returnsThenable(checker, nodeMember)) {
           continue;
         }
@@ -683,21 +670,23 @@ export default createRule<Options, MessageId>({
           continue;
         }
 
-        const staticAccessValue = getStaticMemberAccessValue(
-          node as NodeWithKey,
-          context,
-        );
+        const escapedName = getMemberEscapedName(memberName);
 
-        if (staticAccessValue == null) {
+        if(escapedName == null){
           continue;
         }
 
         for (const heritageType of heritageTypes) {
+          const staticAccessValue = getStaticMemberAccessValue(
+            node as NodeWithKey,
+            context,
+          );
+
           const heritageMember = getMemberIfExists(
             heritageType,
             staticAccessValue,
             checker,
-            staticSymbolsMap,
+            escapedName
           );
 
           if (heritageMember == null) {
@@ -777,34 +766,20 @@ export default createRule<Options, MessageId>({
       }
     }
 
-    function getHeritageSymbols(
-      node:
-        | TSESTree.ClassDeclaration
-        | TSESTree.ClassExpression
-        | TSESTree.TSInterfaceDeclaration,
-    ) {
-      const nodeToSymbols = (
-        node: TSESTree.TSClassImplements | TSESTree.TSInterfaceHeritage,
-      ) => {
-        const tsNode = services.esTreeNodeToTSNodeMap.get(node);
-        return checker.getSymbolAtLocation(tsNode.expression);
-      };
-
-      if (node.type === AST_NODE_TYPES.TSInterfaceDeclaration) {
-        return node.extends.map(nodeToSymbols);
+    function getMemberEscapedName(name: ts.PropertyName): ts.__String | undefined {
+      if (ts.isPrivateIdentifier(name)) {
+        return undefined;
       }
-
-      const implementedSymbols = node.implements.map(nodeToSymbols);
-
-      if (node.superClass) {
-        const superClassSymbol = checker.getSymbolAtLocation(
-          services.esTreeNodeToTSNodeMap.get(node.superClass),
-        );
-
-        return [...implementedSymbols, superClassSymbol];
+      if (!ts.isComputedPropertyName(name)) {
+        return ts.escapeLeadingUnderscores(name.text);
       }
-
-      return implementedSymbols;
+      const type = checker.getTypeAtLocation(name.expression);
+      if (tsutils.isUniqueESSymbolType(type)) {
+        return type.escapedName;
+      }
+      return type.isStringLiteral() || type.isNumberLiteral()
+        ? ts.escapeLeadingUnderscores(String(type.value))
+        : undefined;
     }
 
     return {
@@ -1111,10 +1086,23 @@ function getHeritageTypes(
  */
 function getMemberIfExists(
   type: ts.Type,
-  staticAccessValue: string | symbol,
+  staticAccessValue: string | symbol | undefined,
   checker: ts.TypeChecker,
-  staticSymbolsMap: Map<ts.Symbol, Map<symbol, ts.Symbol>>,
+  escapedName: ts.__String
 ): ts.Symbol | undefined {
+  const symbol = tsutils
+    .unionConstituents(type)
+    .map(t => tsutils.getPropertyOfType(t, escapedName))
+    .find(p => p);
+
+  if(symbol){
+    return symbol;
+  }
+
+  if(staticAccessValue == null){
+    return undefined;
+  }
+
   if (typeof staticAccessValue === 'string') {
     const escapedMemberName = ts.escapeLeadingUnderscores(staticAccessValue);
     const symbolMemberMatch = type.getSymbol()?.members?.get(escapedMemberName);
@@ -1127,29 +1115,7 @@ function getMemberIfExists(
     );
   }
 
-  const wellKnownSymbolName = getWellKnownStringOfSymbol(staticAccessValue);
-
-  if (wellKnownSymbolName != null) {
-    return tsutils.getWellKnownSymbolPropertyOfType(
-      type,
-      wellKnownSymbolName,
-      checker,
-    );
-  }
-
-  const typeSymbol = type.getSymbol();
-
-  if(typeSymbol == null){
-    return undefined;
-  }
-
-  const staticSymbols = staticSymbolsMap.get(typeSymbol);
-
-  if(staticSymbols == null){
-    return undefined;
-  }
-
-  return staticSymbols.get(staticAccessValue);
+  return undefined;
 }
 
 function isStaticMember(node: TSESTree.Node): boolean {
@@ -1211,74 +1177,4 @@ function hasWellKnownSymbolWithVoidReturn(
         checker.getTypeOfSymbolAtLocation(symbol, node),
       );
     });
-}
-
-function getWellKnownStringOfSymbol(symbol: symbol): string | null {
-  const globalSymbolKeys = Object.getOwnPropertyNames(Symbol);
-
-  for (const key of globalSymbolKeys) {
-    if (symbol === Symbol[key as keyof typeof Symbol]) {
-      return key;
-    }
-  }
-
-  return null;
-}
-
-function isValidSymbolDeclaration(
-  declaration: ts.Declaration,
-): declaration is
-  | ts.ClassDeclaration
-  | ts.ClassExpression
-  | ts.InterfaceDeclaration
-  | ts.TypeLiteralNode {
-  return (
-    ts.isClassDeclaration(declaration) ||
-    ts.isClassExpression(declaration) ||
-    ts.isTypeLiteralNode(declaration) ||
-    ts.isInterfaceDeclaration(declaration)
-  );
-}
-
-function getSymbolsToStaticSymbols(
-  services: ParserServicesWithTypeInformation,
-  checker: ts.TypeChecker,
-  context: TSESLint.RuleContext<MessageId, Options>,
-  symbols: ts.Symbol[],
-) {
-  const staticSymbolsMap = new Map<ts.Symbol, Map<symbol, ts.Symbol>>();
-  for (const symbol of symbols) {
-    const declaration = symbol.getDeclarations()?.[0];
-    if (declaration && isValidSymbolDeclaration(declaration)) {
-      const members = declaration.members;
-
-      for (const member of members) {
-        if (!services.tsNodeToESTreeNodeMap.has(member)) {
-          continue;
-        }
-
-        const node = services.tsNodeToESTreeNodeMap.get(member);
-
-        if (isStaticMember(node) || !member.name) {
-          continue;
-        }
-
-        const staticAccessValue = getStaticMemberAccessValue(
-          node as NodeWithKey,
-          context,
-        );
-
-        if (typeof staticAccessValue === 'symbol') {
-          const memberSymbol = checker.getSymbolAtLocation(member.name);
-          if (memberSymbol) {
-            const staticSymbols = staticSymbolsMap.get(symbol) ?? new Map<symbol, ts.Symbol>();
-            staticSymbols.set(staticAccessValue, memberSymbol);
-            staticSymbolsMap.set(symbol, staticSymbols);
-          }
-        }
-      }
-    }
-  }
-
-  return staticSymbolsMap;
 }
