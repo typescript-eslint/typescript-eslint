@@ -736,6 +736,29 @@ interface B {
 }
 type T = { p: A } | { p: A | B };
     `,
+    `
+class HttpError {
+  constructor(public status: number) {}
+}
+type Failure = { status: 404 } | HttpError;
+    `,
+    `
+class HttpError {
+  constructor(public status: number) {}
+}
+type Failure = { error: { status: 404 } } | { error: HttpError };
+    `,
+    `
+class HttpError {
+  constructor(public status: number) {}
+}
+type Failure = { status: 404; code: 'a' } | (HttpError & { code: string });
+    `,
+    `
+type Failure =
+  { cause?: unknown; message: string; name: 'A'; stack?: string } | Error;
+    `,
+    'type T = { a: undefined } | { a: void };',
   ],
 
   invalid: [
@@ -2296,6 +2319,22 @@ type T = { p: AB } | { p: AB | undefined };
           endColumn: 19,
           endLine: 9,
           line: 9,
+          messageId: 'overridden',
+        },
+      ],
+    },
+    {
+      code: 'type T = { [Symbol.iterator]: 1 } | { [Symbol.iterator]: number };',
+      errors: [
+        {
+          column: 10,
+          data: {
+            container: 'union',
+            typeName: '{ [Symbol.iterator]: 1; }',
+          },
+          endColumn: 34,
+          endLine: 1,
+          line: 1,
           messageId: 'overridden',
         },
       ],

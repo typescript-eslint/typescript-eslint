@@ -285,12 +285,25 @@ const nonWideningFlags: ts.TypeFlags =
   ts.TypeFlags.BooleanLiteral |
   ts.TypeFlags.UniqueESSymbol |
   ts.TypeFlags.Null |
-  ts.TypeFlags.Undefined;
+  ts.TypeFlags.Undefined |
+  ts.TypeFlags.Void;
 
 function hasNonNullishPart(parts: readonly ts.Type[]): boolean {
   return parts.some(
     part =>
       !tsutils.isTypeFlagSet(part, ts.TypeFlags.Null | ts.TypeFlags.Undefined),
+  );
+}
+
+function isUnsupportedObjectPart(part: ts.ObjectType): boolean {
+  const symbol = part.getSymbol();
+  return (
+    tsutils.isObjectFlagSet(part, ts.ObjectFlags.Mapped) ||
+    (symbol != null &&
+      tsutils.isSymbolFlagSet(
+        symbol,
+        ts.SymbolFlags.Class | ts.SymbolFlags.Variable,
+      ))
   );
 }
 
@@ -302,10 +315,8 @@ function isUnsupportedObjectType(
     checker.isArrayType(type) ||
     checker.isTupleType(type) ||
     (tsutils.isObjectType(type)
-      ? tsutils.isObjectFlagSet(type, ts.ObjectFlags.Mapped)
-      : type.types.some(part =>
-          tsutils.isObjectFlagSet(part, ts.ObjectFlags.Mapped),
-        )) ||
+      ? isUnsupportedObjectPart(type)
+      : type.types.some(isUnsupportedObjectPart)) ||
     checker.getSignaturesOfType(type, ts.SignatureKind.Call).length > 0 ||
     checker.getSignaturesOfType(type, ts.SignatureKind.Construct).length > 0
   );
@@ -498,7 +509,7 @@ function haveSameObjectShape(
 
     const propPairs: [ts.Symbol, ts.Symbol][] = [];
     for (const nProp of nProps) {
-      const wProp = wider.getProperty(nProp.name);
+      const wProp = tsutils.getPropertyOfType(wider, nProp.escapedName);
       if (
         wProp == null ||
         hasDisallowedProp(nProp) ||
