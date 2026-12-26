@@ -101,6 +101,12 @@ interface Base extends ReadonlyArray<string> {
             `).not.toBeReadOnly(options);
           });
 
+          it('handles mutable values in lib-declared properties', () => {
+            expect(
+              'type Test = Readonly<PromiseFulfilledResult<string[]>>;',
+            ).not.toBeReadOnly(options);
+          });
+
           it('handles mutable values in readonly symbol-keyed properties', () => {
             expect(`
 type Test = { readonly [key]: { value: string } };

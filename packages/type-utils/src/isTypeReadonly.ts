@@ -6,6 +6,7 @@ import * as ts from 'typescript';
 
 import type { TypeOrValueSpecifier } from './TypeOrValueSpecifier';
 
+import { isSymbolFromDefaultLibrary } from './isSymbolFromDefaultLibrary';
 import { getTypeOfPropertyOfType } from './propertyTypes';
 import {
   typeMatchesSomeSpecifier,
