@@ -20,6 +20,17 @@ describe(misc.isDefinitionFile, () => {
   );
 
   it.for([
+    ['/Users/a.d.smith/project/index.ts'],
+    ['C:\\Users\\a.d.smith\\project\\index.ts'],
+    ['src/foo.d.bar/component.tsx'],
+  ] as const)(
+    'returns false when only a directory contains .d.: %s',
+    ([filename], { expect }) => {
+      expect(misc.isDefinitionFile(filename)).toBe(false);
+    },
+  );
+
+  it.for([
     ['index.ts'],
     ['app.tsx'],
     ['styles.css.ts'],
