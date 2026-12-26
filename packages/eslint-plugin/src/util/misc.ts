@@ -19,7 +19,10 @@ const DEFINITION_EXTENSIONS = [
  * Check if the context file name is *.d.ts or *.d.tsx
  */
 export function isDefinitionFile(fileName: string): boolean {
-  const lowerFileName = fileName.toLowerCase();
+  // Only the final path segment matters: a directory containing `.d.`
+  // (e.g. `/Users/a.d.smith/project/index.ts`) is not a definition file.
+  const baseName = fileName.split(/[\\/]/).pop() ?? fileName;
+  const lowerFileName = baseName.toLowerCase();
   for (const definitionExt of DEFINITION_EXTENSIONS) {
     if (lowerFileName.endsWith(definitionExt)) {
       return true;
