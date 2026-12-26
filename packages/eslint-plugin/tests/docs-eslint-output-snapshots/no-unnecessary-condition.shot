@@ -152,6 +152,10 @@ assertIsString(s); // Unnecessary; s is always a string.
 assertIsString(n); // Unnecessary; n can never be a string.
                ~ Unnecessary conditional, expression can never have the type being checked by the assertion function.
 
+declare const strings: string[];
+strings.filter(isString); // Unnecessary; each element is already a string.
+               ~~~~~~~~ Unnecessary conditional, expression already has the type being checked by the type guard.
+
 
 
 const array: string[] = [];
