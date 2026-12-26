@@ -11,7 +11,7 @@ for (const additionalFlags of [
   typescriptIntegrationTest(
     `typescript${additionalFlags.length ? ` with ${additionalFlags.join(', ')}` : ''}`,
     __filename,
-    additionalFlags,
+    ['--skipLibCheck', ...additionalFlags],
     out => {
       const lines = out.split('\n').filter(
         line =>

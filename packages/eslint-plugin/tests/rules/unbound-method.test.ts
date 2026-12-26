@@ -3311,6 +3311,21 @@ const f = collator.compare;
         },
       ],
     },
+    {
+      code: `
+declare const o: { m: () => void } & { m(): void };
+const f = o.m;
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 14,
+          endLine: 3,
+          line: 3,
+          messageId: 'unboundWithoutThisAnnotation',
+        },
+      ],
+    },
   ],
 });
 

@@ -10,7 +10,7 @@ import * as tsutils from 'ts-api-utils';
 
 import { getStaticMemberAccessValue } from './misc';
 
-const ARRAY_PREDICATE_FUNCTIONS = new Set<unknown>([
+export const ARRAY_PREDICATE_FUNCTIONS = new Set<unknown>([
   'every',
   'filter',
   'find',

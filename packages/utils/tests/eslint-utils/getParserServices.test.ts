@@ -4,6 +4,7 @@ import type { ParserServices, TSESLint, TSESTree } from '../../src';
 import type { FlatConfig } from '../../src/ts-eslint';
 
 import { ESLintUtils } from '../../src';
+import { EXPERIMENTAL_getNativeParserServices } from '../../src/native';
 
 type UnknownRuleContext = Readonly<TSESLint.RuleContext<string, unknown[]>>;
 
@@ -189,6 +190,39 @@ describe(ESLintUtils.getParserServices, () => {
     const context = createMockRuleContext();
 
     expect(ESLintUtils.getParserServices(context)).toBe(
+      context.sourceCode.parserServices,
+    );
+  });
+});
+
+describe(EXPERIMENTAL_getNativeParserServices, () => {
+  it.for([undefined, 'classic'] as const)(
+    'throws when the backend is %s',
+    EXPERIMENTAL_backend => {
+      const context = createMockRuleContext({
+        sourceCode: {
+          ...defaults.sourceCode,
+          parserServices: createMockParserServices({ EXPERIMENTAL_backend }),
+        },
+      });
+
+      expect(() => EXPERIMENTAL_getNativeParserServices(context)).toThrow(
+        'Expected parser services from a native backend, but this file was parsed by the classic backend.',
+      );
+    },
+  );
+
+  it('returns when the backend is native', () => {
+    const context = createMockRuleContext({
+      sourceCode: {
+        ...defaults.sourceCode,
+        parserServices: createMockParserServices({
+          EXPERIMENTAL_backend: 'tsgo',
+        }),
+      },
+    });
+
+    expect(EXPERIMENTAL_getNativeParserServices(context)).toBe(
       context.sourceCode.parserServices,
     );
   });
