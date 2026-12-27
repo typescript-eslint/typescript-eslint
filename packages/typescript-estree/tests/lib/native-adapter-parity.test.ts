@@ -40,6 +40,54 @@ describe('native adapter parity', () => {
     expect(native).toEqual(classic);
   });
 
+  it('answers types in circular control flow after signatures are resolved', () => {
+    const code = `
+interface P { type: 'p'; value: N | null; parent: N }
+interface F { type: 'f'; parent: N }
+interface S { type: 's'; parent: N }
+interface R { type: 'r'; parent?: undefined }
+type N = P | F | S | R;
+declare const nodes: Set<N>;
+function mark(node: F | S): void {
+  let current: N = node;
+  while (current.parent) {
+    const { parent }: N = current;
+    switch (parent.type) {
+      case 'f': nodes.add(parent); return;
+      case 'p': if (parent.value === current) { return; } break;
+      case 's': return;
+    }
+    current = parent;
+  }
+}
+    `;
+    const { checker, sourceFile } = parseOnBackend(code, true);
+    const findCall = (node: ts.Node): ts.CallExpression | undefined =>
+      ts.isCallExpression(node) ? node : ts.forEachChild(node, findCall);
+    const call = findCall(sourceFile)!;
+    checker.getResolvedSignature(call);
+
+    expect(
+      checker.typeToString(checker.getTypeAtLocation(call.arguments[0])),
+    ).toBe('F');
+  });
+
+  it("reads the contextual type of a decorator's expression", () => {
+    const { native } = onBothBackends(
+      'declare const decorator: any;\nclass C { @(decorator as PropertyDecorator) x = 1; }',
+      ({ ast, checker, tsNode }) => {
+        const [property] = (ast.body[1] as TSESTree.ClassDeclaration).body.body;
+        const { expression } = (property as TSESTree.PropertyDefinition)
+          .decorators[0];
+        return checker
+          .getContextualType(tsNode(expression) as ts.Expression)
+          ?.getCallSignatures().length;
+      },
+    );
+
+    expect(native).toBeUndefined();
+  });
+
   it('answers the type of a symbol away from an identifier', () => {
     const { classic, native } = onBothBackends(
       [

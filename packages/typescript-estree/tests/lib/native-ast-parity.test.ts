@@ -106,6 +106,10 @@ describe.for([
     'JSDoc @satisfies casts',
     'const a = /** @satisfies {object} */ ({});\n/** @satisfies {object} */\nconst b = {};\nconst o = {\n  /** @satisfies {object} */\n  p: {},\n};\n/** @satisfies {object} */\nexport default {};',
   ],
+  [
+    'functions with a JSDoc @type',
+    'x = /** @type {F} */ (a) => a;\nx(/** @type {F} */ async (a) => {});\nx(/** @type {F} */ function (a) {});\n/** @type {F} */\nfunction f(a) {}\n/** @type {F} */\nexport default function* (a, b = 1) {}',
+  ],
   ['non-null assertions', 'declare const x: number;\nx!;'],
   ['optional parameters', 'function f(x?) {}'],
   ['parameter properties', 'class C { constructor(public x) {} }'],

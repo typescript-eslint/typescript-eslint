@@ -11,7 +11,10 @@ import { getNativeAst } from './nativeModules';
 import { createFlagTranslations, translateFlags } from './translateFlags';
 
 const {
+  isArrowFunction,
   isAsExpression,
+  isFunctionDeclaration,
+  isFunctionExpression,
   isSatisfiesExpression,
   NodeFlags: NativeNodeFlags,
   SyntaxKind: NativeSyntaxKind,
@@ -29,6 +32,9 @@ export interface NativeNodeAdapterOptions {
     fileName: string,
     sourceFile: NativeSourceFile,
   ) => readonly NativeDiagnostic[];
+
+  /** Whether nodes' children include their JSDoc comments, as classic's do if it parses those. */
+  includeJSDoc?: boolean;
 
   /** Whether to include the types that native hoists from JSDoc comments. */
   includeReparsed?: boolean;
@@ -318,8 +324,34 @@ function isNativeNodeArray(
   );
 }
 
+/**
+ * TypeScript 7.1 leaves a function's JSDoc `@type` out of the mask of children
+ * that it has, so reads the children after it as each other.
+ */
+function readFunctionChild(node: NativeNode, property: string): unknown {
+  const value: unknown = Reflect.get(node, property);
+  if (
+    !isNativeNode(value) ||
+    !(
+      isArrowFunction(node) ||
+      isFunctionExpression(node) ||
+      isFunctionDeclaration(node)
+    )
+  ) {
+    return value;
+  }
+  const children: NativeNode[] = [];
+  node.forEachChild(child => {
+    children.push(child);
+  });
+  return children.at(property === 'body' ? -1 : -2);
+}
+
+const FUNCTION_CHILDREN = new Set(['body', 'equalsGreaterThanToken']);
+
 export function createNativeNodeAdapter({
   getSyntacticDiagnostics,
+  includeJSDoc = true,
   includeReparsed = false,
 }: NativeNodeAdapterOptions): NativeNodeAdapter {
   const VIEW = Symbol('view');
@@ -419,7 +451,10 @@ export function createNativeNodeAdapter({
 
     const parent = wrapNode(node);
     const children = node.getChildren().flatMap(child => {
-      if (isHidden(child)) {
+      if (
+        isHidden(child) ||
+        (!includeJSDoc && child.kind === NativeSyntaxKind.JSDoc)
+      ) {
         return [];
       }
       if (child.kind !== NativeSyntaxKind.LessThanSlashToken) {
@@ -455,7 +490,9 @@ export function createNativeNodeAdapter({
   }
 
   function readNative(target: NativeNode, property: string): unknown {
-    const value: unknown = Reflect.get(target, property);
+    const value = FUNCTION_CHILDREN.has(property)
+      ? readFunctionChild(target, property)
+      : (Reflect.get(target, property) as unknown);
     if (typeof value === 'number' && KIND_PROPERTIES.has(property)) {
       // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- a kind read from a native node
       return translateKind(value);

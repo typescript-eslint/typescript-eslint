@@ -205,6 +205,13 @@ export function createTypeScriptFromNative({
         ModifierFlags.ParameterPropertyModifier
       ),
     isPropertySignature: isKind(SyntaxKind.PropertySignature),
+    // TypeScript 7 always parses JSDoc comments, but classic's tokens leave them out by default.
+    JSDocParsingMode: {
+      ParseAll: 0,
+      ParseForTypeErrors: 2,
+      ParseForTypeInfo: 3,
+      ParseNone: 1,
+    },
     NodeFlags: {
       ...omitMembers(ast.NodeFlags, NATIVE_ONLY_NODE_FLAGS),
       ...SYNTHETIC_NODE_FLAGS,
@@ -221,7 +228,7 @@ export function createTypeScriptFromNative({
     },
     ScriptTarget: {
       ...sync.ScriptTarget,
-      LatestStandard: sync.ScriptTarget.ES2025,
+      LatestStandard: sync.ScriptTarget.ES2026,
     },
     SyntaxKind: {
       ...omitMembers(SyntaxKind, NATIVE_ONLY_SYNTAX_KINDS),

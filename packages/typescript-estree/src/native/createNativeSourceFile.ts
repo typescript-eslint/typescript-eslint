@@ -3,15 +3,20 @@ import type {
   Diagnostic as NativeDiagnostic,
   API as NativeAPI,
 } from '@typescript/native/sync';
-import type * as ts from 'typescript';
 
 import path from 'node:path';
 
 import type { ParseSettings } from '../parseSettings';
 
+import * as ts from '../../use-at-your-own-risk/typescript';
 import { registerNativeSourceFiles } from '../create-program/createSourceFile';
 import { DEFAULT_EXTRA_FILE_EXTENSIONS } from '../create-program/shared';
-import { isNativeProcessFailure, toCompilerPath } from './compilerProcess';
+import {
+  closeCompiler,
+  hasCompilerExited,
+  isNativeProcessFailure,
+  toCompilerPath,
+} from './compilerProcess';
 import { JS_ONLY_SYNTACTIC_CODES } from './jsOnlySyntacticCodes';
 import { getTypeScriptNativeModules } from './nativeModules';
 import { createNativeNodeAdapter } from './nativeNodeAdapter';
@@ -26,20 +31,20 @@ const diagnosticsByFile = new WeakMap<
   readonly NativeDiagnostic[]
 >();
 
-const nodeAdapter = createNativeNodeAdapter({
-  getSyntacticDiagnostics: (_fileName, sourceFile) =>
-    diagnosticsByFile.get(sourceFile) ?? [],
-});
+const [nodeAdapter, nodeAdapterWithoutJSDoc] = [true, false].map(includeJSDoc =>
+  createNativeNodeAdapter({
+    getSyntacticDiagnostics: (_fileName, sourceFile) =>
+      diagnosticsByFile.get(sourceFile) ?? [],
+    includeJSDoc,
+  }),
+);
 
 let api: NativeAPI | undefined;
 
 function closeNativeSourceFileAPI(): void {
-  const closing = api;
-  api = undefined;
-  try {
-    closing?.close();
-  } catch {
-    // Intentionally ignored.
+  if (api) {
+    closeCompiler(api);
+    api = undefined;
   }
 }
 
@@ -98,6 +103,9 @@ function parse(parseSettings: ParseSettings) {
 /** Parses a file without type information, for when there is no classic `ts.createSourceFile`. */
 function createNativeSourceFile(parseSettings: ParseSettings): ts.SourceFile {
   let sourceFile: NativeSourceFile;
+  if (api && hasCompilerExited(api)) {
+    closeNativeSourceFileAPI();
+  }
   try {
     sourceFile = parse(parseSettings);
   } catch (error) {
@@ -107,7 +115,11 @@ function createNativeSourceFile(parseSettings: ParseSettings): ts.SourceFile {
     closeNativeSourceFileAPI();
     sourceFile = parse(parseSettings);
   }
-  return nodeAdapter.wrapNode(sourceFile) as ts.SourceFile;
+  const { wrapNode } =
+    parseSettings.jsDocParsingMode === ts.JSDocParsingMode.ParseNone
+      ? nodeAdapterWithoutJSDoc
+      : nodeAdapter;
+  return wrapNode(sourceFile) as ts.SourceFile;
 }
 
 registerNativeSourceFiles({

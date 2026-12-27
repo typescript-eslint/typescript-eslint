@@ -9,6 +9,7 @@ import type { TSESTreeOptions } from '../../src/parser-options';
 import * as parser from '../../src';
 import * as sharedParserUtilsModule from '../../src/create-program/shared';
 import { clearGlobResolutionCache } from '../../src/parseSettings/resolveProjectList';
+import { AST_TOKEN_TYPES } from '../../src/ts-estree';
 import { isNativeTypeScript } from '../../src/version-check';
 
 const FIXTURES_DIR = join(__dirname, '..', 'fixtures', 'simpleProject');
@@ -369,6 +370,17 @@ x
       jsxContent: false,
       jsxSetting: false,
     });
+  });
+
+  it('does not find comments inside of JSDoc comments without type information', () => {
+    const { ast } = parser.parseAndGenerateServices(
+      '/**\n * @remarks // @ts-ignore\n */\nexport function f() {}',
+      { comment: true, filePath: 'file.ts' },
+    );
+
+    expect(ast.comments.map(({ type }) => type)).toStrictEqual([
+      AST_TOKEN_TYPES.Block,
+    ]);
   });
 
   describe('ESM parsing', () => {

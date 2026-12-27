@@ -105,6 +105,20 @@ function isTypeOfSymbolLocation(symbol: ts.Symbol, node: ts.Node) {
   );
 }
 
+/** TypeScript 7.1 crashes on reading the signatures of a decorator's contextual type. */
+function isDecoratorExpression(node: ts.Node) {
+  let { parent } = node;
+  while (
+    ts.isParenthesizedExpression(parent) ||
+    ts.isNonNullExpression(parent) ||
+    ts.isConditionalExpression(parent) ||
+    ts.isBinaryExpression(parent)
+  ) {
+    parent = parent.parent;
+  }
+  return ts.isDecorator(parent);
+}
+
 /** Native flags are unsigned, and classic reads a missing meaning as none. */
 function toNativeMeaning(meaning: ts.SymbolFlags | undefined) {
   return ((meaning ?? ts.SymbolFlags.None) >>>
@@ -208,6 +222,12 @@ export function createNativeChecker({
     const sourceFile = unwrapNode(node).getSourceFile();
     const nodes = pending.get(sourceFile);
     pending.delete(sourceFile);
+    const types = nodes && pendingTypes.get(sourceFile);
+    if (types) {
+      // In circular control flow, the first question decides the types, so ask in source order.
+      pendingTypes.delete(sourceFile);
+      fetchTypes(types.nodes);
+    }
     return nodes;
   }
 
@@ -401,7 +421,12 @@ export function createNativeChecker({
     getBooleanType: () => wrapType(checker.getBooleanType()),
     getConstantValue: node => checker.getConstantValue(unwrapNode(node)),
     getContextualType: node => {
-      const candidates = takePending(pendingContextual, node);
+      if (isDecoratorExpression(node)) {
+        return undefined;
+      }
+      const candidates = takePending(pendingContextual, node)?.filter(
+        candidate => !isDecoratorExpression(candidate),
+      );
       if (candidates) {
         const types = batch(
           candidates.map(candidate =>
