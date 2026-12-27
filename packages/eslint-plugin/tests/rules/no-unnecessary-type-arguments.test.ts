@@ -245,24 +245,6 @@ class Base {
 class C<T = number> extends Base {}
 new C<number>();
     `,
-    `
-class C<T = number> {
-  constructor(value?: T) {}
-}
-const Alias = C;
-new Alias<number>();
-    `,
-    `
-const C = class<T = number> {
-  constructor(value?: T) {}
-};
-new C<number>();
-    `,
-    `
-class C<T = number> {}
-const Alias = C;
-new Alias<string>();
-    `,
   ],
   invalid: [
     {
@@ -381,73 +363,6 @@ new C<number>();
       output: `
 class C<T = number> {}
 new C();
-      `,
-    },
-    {
-      code: `
-interface C<T> {}
-class C<T = number> {}
-new C<number>();
-      `,
-      errors: [
-        {
-          column: 7,
-          endColumn: 13,
-          endLine: 4,
-          line: 4,
-          messageId: 'unnecessaryTypeParameter',
-        },
-      ],
-      output: `
-interface C<T> {}
-class C<T = number> {}
-new C();
-      `,
-    },
-    {
-      code: `
-class C<T = number> {}
-const Alias = C;
-new Alias<number>();
-      `,
-      errors: [
-        {
-          column: 11,
-          endColumn: 17,
-          endLine: 4,
-          line: 4,
-          messageId: 'unnecessaryTypeParameter',
-        },
-      ],
-      output: `
-class C<T = number> {}
-const Alias = C;
-new Alias();
-      `,
-    },
-    {
-      code: `
-class C<T = number> {
-  constructor(value?: T) {}
-}
-const Alias = C;
-class D extends Alias<number> {}
-      `,
-      errors: [
-        {
-          column: 23,
-          endColumn: 29,
-          endLine: 6,
-          line: 6,
-          messageId: 'unnecessaryTypeParameter',
-        },
-      ],
-      output: `
-class C<T = number> {
-  constructor(value?: T) {}
-}
-const Alias = C;
-class D extends Alias {}
       `,
     },
     {

@@ -6,9 +6,9 @@ import type { TSNodeWithTypeArguments } from '../../util';
 import {
   findLastIndex,
   getDeclaredTypeParameters,
-  getTypeParametersForTypeArguments,
   nullThrows,
 } from '../../util';
+import { getReceivingTypeParameters } from './getReceivingTypeParameters';
 
 /**
  * How a type parameter is used, as far as passing `void` to it goes.
@@ -246,7 +246,7 @@ export function getTypeParameterUses(
       visit(typeArgument, {
         getTypeParameter() {
           if (!resolved) {
-            typeParameters = getTypeParametersForTypeArguments(node, checker);
+            typeParameters = getReceivingTypeParameters(node, checker);
             resolved = true;
           }
           return getSymbolOfTypeParameter(typeParameters?.[index]);

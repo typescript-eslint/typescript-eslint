@@ -82,10 +82,11 @@ function getTypeParametersFromType(
       return getDeclaredTypeParameters(decl);
     }
     if (ts.isVariableDeclaration(decl)) {
-      const type = checker.getTypeOfSymbol(symAtLocation);
-      return getTypeParametersFromConstructSignature(
-        type.getConstructSignatures().at(0),
+      const signature = getConstructSignatureDeclaration(
+        symAtLocation,
+        checker,
       );
+      return signature && getDeclaredTypeParameters(signature);
     }
     return undefined;
   });
@@ -102,44 +103,15 @@ function getTypeParametersFromCall(
 ): readonly ts.TypeParameterDeclaration[] | undefined {
   const sig = checker.getResolvedSignature(node);
   const sigDecl = sig?.getDeclaration();
-  if (sigDecl && !ts.isConstructorDeclaration(sigDecl)) {
-    return getDeclaredTypeParameters(sigDecl);
-  }
-  if (!ts.isNewExpression(node)) {
-    return undefined;
+  // Constructors, declared or inherited, use their class's type parameters:
+  // the class that `new` names, which might extend the one declaring them.
+  if (!sigDecl || ts.isConstructorDeclaration(sigDecl)) {
+    return ts.isNewExpression(node)
+      ? getTypeParametersFromType(node, node.expression, checker)
+      : undefined;
   }
 
-  // The type arguments have replaced the type parameters of the resolved
-  // signature. The signature it comes from still has them.
-  const signatures = checker
-    .getTypeAtLocation(node.expression)
-    .getConstructSignatures();
-  return getTypeParametersFromConstructSignature(
-    signatures.find(signature => signature.getDeclaration() === sigDecl) ??
-      signatures.at(0),
-  );
-}
-
-/**
- * Gets the declared type parameters of a construct signature. A constructor
- * doesn't declare any: its signature has those of the class it constructs,
- * which might be an anonymous one, or one that inherits the constructor.
- */
-function getTypeParametersFromConstructSignature(
-  signature: ts.Signature | undefined,
-): readonly ts.TypeParameterDeclaration[] | undefined {
-  const declarations = signature?.typeParameters?.map(typeParameter =>
-    typeParameter
-      .getSymbol()
-      ?.getDeclarations()
-      ?.filter(ts.isTypeParameterDeclaration)
-      // An interface merged with the class declares them as well.
-      .find(declaration => !ts.isInterfaceDeclaration(declaration.parent)),
-  );
-  // Type parameters that the checker makes up don't have a declaration.
-  return declarations?.every(declaration => declaration != null)
-    ? declarations
-    : undefined;
+  return getDeclaredTypeParameters(sigDecl);
 }
 
 // An instantiation expression, such as `make<string>`, has no resolved
@@ -258,4 +230,13 @@ function sortDeclarationsByTypeValueContext(
     return sorted;
   }
   return sorted.reverse();
+}
+
+function getConstructSignatureDeclaration(
+  symbol: ts.Symbol,
+  checker: ts.TypeChecker,
+): ts.SignatureDeclaration | undefined {
+  const type = checker.getTypeOfSymbol(symbol);
+  const sig = type.getConstructSignatures();
+  return sig.at(0)?.getDeclaration();
 }

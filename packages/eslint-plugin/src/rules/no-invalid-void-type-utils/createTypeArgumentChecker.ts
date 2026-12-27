@@ -11,12 +11,12 @@ import type { TypeParameterUses } from './getTypeParameterUses';
 
 import {
   getAliasedSymbol,
-  getTypeParametersForTypeArguments,
   nullThrows,
   NullThrowsReasons,
   symbolMatchesSomeSpecifier,
   typeMatchesSomeSpecifier,
 } from '../../util';
+import { getReceivingTypeParameters } from './getReceivingTypeParameters';
 import {
   getTypeParameterOwner,
   getTypeParameterUses,
@@ -260,7 +260,7 @@ export function createTypeArgumentChecker(
 
   return {
     acceptsTypeArgument(node, typeArguments) {
-      const typeParameter = getTypeParametersForTypeArguments(
+      const typeParameter = getReceivingTypeParameters(
         services.esTreeNodeToTSNodeMap.get(typeArguments),
         checker,
       )?.[typeArguments.params.indexOf(node)];
