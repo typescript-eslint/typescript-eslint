@@ -1450,7 +1450,18 @@ class Impl implements Service {
   async #load() {}
 }
       `
-    }
+    },
+    {
+      code: `
+const s = Symbol.for('s');
+
+type Input = { [s]: () => Promise<void> };
+type Output = { [s]: () => void };
+declare function convert(input: Input): Output;
+
+convert({ async [s]() {} });
+      `
+    },
   ],
 
   invalid: [
@@ -3560,7 +3571,22 @@ const box: Box<() => void> = {
       `,
       errors: [
         {
-          data: { heritageTypeName: 'Box' },
+          line: 7,
+          messageId: 'voidReturnProperty',
+        }
+      ]
+    },
+    {
+      code: `
+const s = Symbol.for('s');
+
+type O = { [s]: () => void };
+declare function take(o: O): void;
+
+take({ async [s]() {} });
+      `,
+      errors: [
+        {
           line: 7,
           messageId: 'voidReturnProperty',
         }

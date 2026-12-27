@@ -1,5 +1,4 @@
 import type {
-  ParserServicesWithTypeInformation,
   TSESLint,
   TSESTree,
 } from '@typescript-eslint/utils';
@@ -671,17 +670,16 @@ export default createRule<Options, MessageId>({
         }
 
         const escapedName = getMemberEscapedName(memberName);
-
         if(escapedName == null){
           continue;
         }
 
-        for (const heritageType of heritageTypes) {
-          const staticAccessValue = getStaticMemberAccessValue(
-            node as NodeWithKey,
-            context,
-          );
+        const staticAccessValue = getStaticMemberAccessValue(
+          node as NodeWithKey,
+          context,
+        );
 
+        for (const heritageType of heritageTypes) {
           const heritageMember = getMemberIfExists(
             heritageType,
             staticAccessValue,
@@ -703,11 +701,11 @@ export default createRule<Options, MessageId>({
     }
 
     /**
-     * Checks `heritageType` for a member named `memberName` that returns void; reports the
-     * 'voidReturnInheritedMethod' message if found.
+     * Checks whether heritageMember returns void; reports the
+     * 'voidReturnInheritedMethod' message if so.
      * @param nodeMember Node member that returns a Promise
-     * @param heritageType Heritage type to check against
-     * @param memberName Name of the member to check for
+     * @param heritageType Heritage type that heritageMember comes from
+     * @param heritageMember Member of heritageType to check against
      */
     function checkHeritageTypeForMemberReturningVoid(
       nodeMember: ts.Node,
@@ -1097,10 +1095,6 @@ function getMemberIfExists(
 
   if(symbol){
     return symbol;
-  }
-
-  if(staticAccessValue == null){
-    return undefined;
   }
 
   if (typeof staticAccessValue === 'string') {
