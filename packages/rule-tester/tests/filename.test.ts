@@ -265,6 +265,7 @@ describe('rule tester per-test relative tsconfigRootDir', () => {
 
 describe('rule tester nested type-aware filenames', () => {
   new RuleTester({
+    cwd: __dirname,
     defaultFilenames: {
       ts: 'fixture/file.ts',
       tsx: 'react.tsx',
@@ -304,6 +305,26 @@ describe('rule tester suggestion syntax error checks', () => {
     valid: [],
   });
 
+  new RuleTester({ cwd: __dirname }).run(
+    'verifies suggestion with explicit cwd and an absolute path',
+    rule,
+    {
+      invalid: [
+        {
+          code: ';',
+          errors: [
+            {
+              messageId: 'foo',
+              suggestions: [{ messageId: 'createError', output: '//' }],
+            },
+          ],
+          filename: path.join(__dirname, 'file.js'),
+        },
+      ],
+      valid: [],
+    },
+  );
+
   new RuleTester().run('verifies suggestion with relative path', rule, {
     invalid: [
       {
@@ -330,6 +351,65 @@ describe('rule tester suggestion syntax error checks', () => {
             suggestions: [{ messageId: 'createError', output: '//' }],
           },
         ],
+      },
+    ],
+    valid: [],
+  });
+});
+
+describe('rule tester cwd', () => {
+  it.each(['', '.', 'relative-directory'])(
+    'rejects a non-absolute cwd: %j',
+    cwd => {
+      expect(() => new RuleTester({ cwd })).toThrow(
+        'RuleTester cwd must be an absolute path.',
+      );
+    },
+  );
+
+  it.each([false, null, 42])('rejects a non-string cwd: %j', cwd => {
+    expect(
+      // @ts-expect-error -- Simulate an invalid value from a JavaScript caller.
+      () => new RuleTester({ cwd }),
+    ).toThrow('RuleTester cwd must be an absolute path.');
+  });
+
+  const cwd = path.join(__dirname, 'fixtures');
+  const cwdRule = ESLintUtils.RuleCreator.withoutDocs({
+    meta: {
+      docs: {
+        description: 'reports the working directory',
+      },
+      messages: {
+        cwd: '{{cwd}}',
+      },
+      schema: [],
+      type: 'problem',
+    },
+    create: context => ({
+      Program(node): void {
+        context.report({
+          data: { cwd: context.cwd },
+          messageId: 'cwd',
+          node,
+        });
+      },
+    }),
+  });
+
+  new RuleTester({ cwd }).run('explicit cwd', cwdRule, {
+    invalid: [
+      {
+        name: 'absolute filename inside cwd',
+        code: '_',
+        errors: [{ data: { cwd }, messageId: 'cwd' }],
+        filename: path.join(cwd, 'file.ts'),
+      },
+      {
+        name: 'relative filename inside cwd',
+        code: '_',
+        errors: [{ data: { cwd }, messageId: 'cwd' }],
+        filename: 'file.ts',
       },
     ],
     valid: [],

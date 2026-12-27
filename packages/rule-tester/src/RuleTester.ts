@@ -187,6 +187,15 @@ export class RuleTester extends TestFramework {
       rules: { [`${RULE_TESTER_PLUGIN_PREFIX}validate-ast`]: 'error' },
     });
 
+    const { cwd } = this.#testerConfig;
+    if (
+      // eslint-disable-next-line @typescript-eslint/internal/eqeq-nullish -- null is invalid; undefined leaves cwd unset.
+      cwd !== undefined &&
+      (typeof cwd !== 'string' || !path.isAbsolute(cwd))
+    ) {
+      throw new TypeError('RuleTester cwd must be an absolute path.');
+    }
+
     this.#lintersByBasePath = new Map();
 
     // make sure that the parser doesn't hold onto file handles between tests
@@ -202,8 +211,9 @@ export class RuleTester extends TestFramework {
   }
 
   #getLinterForFilename(filename: string | undefined): Linter {
-    let basePath: string | undefined =
-      this.#testerConfig.languageOptions.parserOptions?.tsconfigRootDir;
+    const { cwd, languageOptions } = this.#testerConfig;
+    let basePath = cwd ?? languageOptions.parserOptions?.tsconfigRootDir;
+    // Without an explicit cwd, keep the file eligible for flat config matching.
     // For an absolute path (`/foo.ts`), or a path that steps
     // up (`../foo.ts`), resolve the path relative to the base
     // path (using the current working directory if the parser
@@ -212,6 +222,7 @@ export class RuleTester extends TestFramework {
     // path. For any other path, which would just be a plain
     // file name (`foo.ts`), don't change the base path.
     if (
+      cwd == null &&
       filename != null &&
       (path.isAbsolute(filename) || path.normalize(filename).startsWith('..'))
     ) {
