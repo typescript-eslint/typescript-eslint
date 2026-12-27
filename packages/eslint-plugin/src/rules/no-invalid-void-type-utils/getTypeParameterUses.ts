@@ -535,6 +535,16 @@ export function getTypeParameterUses(
     ]) {
       visitNested(signature.getReturnType(), 'return');
 
+      // An explicit `this` parameter isn't among the parameters.
+      if (signature.thisParameter) {
+        const thisType = checker.getTypeOfSymbol(signature.thisParameter);
+        if (thisType === typeParameterType) {
+          thisParameter = true;
+        } else {
+          visitNested(thisType, 'other');
+        }
+      }
+
       const parameters = signature.getParameters();
       const lastRequired = findLastIndex(
         parameters,

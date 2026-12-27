@@ -4644,6 +4644,74 @@ type Example = WithThis<void>;
       `,
       options: [{ allowAsThisParameter: true }],
     },
+    // The `this` parameter of an inferred type
+    {
+      code: `
+function createHandler<T>() {
+  return function (this: T, event: string): number {
+    return event.length;
+  };
+}
+createHandler<void>();
+      `,
+      options: [{ allowAsThisParameter: true }],
+    },
+    {
+      code: `
+declare function createHandler<T>(): (this: T, event: string) => number;
+createHandler<void>();
+      `,
+      options: [{ allowAsThisParameter: true }],
+    },
+    {
+      code: `
+function createHandler<T>() {
+  return (listener: (this: T, event: string) => number) => {};
+}
+createHandler<void>();
+      `,
+      options: [{ allowAsThisParameter: true }],
+    },
+    {
+      code: `
+function createHandler<T>() {
+  return {} as {
+    (event: string): number;
+    (this: T, event: string, count: number): number;
+  };
+}
+createHandler<void>();
+      `,
+      options: [{ allowAsThisParameter: true }],
+    },
+    {
+      code: `
+class Emitter<T> {
+  readonly handlers = {
+    onLoad(this: T, event: string): void {},
+  };
+}
+new Emitter<void>();
+      `,
+      options: [{ allowAsThisParameter: true }],
+    },
+    // Whatever the option is, `void` may be passed on through one, and a last parameter may be left out.
+    `
+function createHandler<T>() {
+  return function (this: () => T, event: string): number {
+    return event.length;
+  };
+}
+createHandler<void>();
+    `,
+    `
+function createHandler<T>() {
+  return function (this: string, event: T): number {
+    return this.length;
+  };
+}
+createHandler<void>();
+    `,
     // An object type that is used in two positions
     `
 declare function wrap<X>(value: X): { inner: X };
@@ -4863,6 +4931,143 @@ type VoidStore = Store<void>;
           messageId: 'invalidVoidForTypeParameter',
         },
       ],
+    },
+    // The `this` parameter of an inferred type
+    {
+      code: `
+function createHandler<T>() {
+  return function (this: T, event: string): number {
+    return event.length;
+  };
+}
+createHandler<void>();
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 19,
+          endLine: 7,
+          line: 7,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+function createHandler<T>() {
+  return function (this: T, event: string): number {
+    return event.length;
+  };
+}
+createHandler<void>();
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 19,
+          endLine: 7,
+          line: 7,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+      options: [{ allowAsThisParameter: false }],
+    },
+    {
+      code: `
+function createHandler<T>() {
+  return (listener: (this: T, event: string) => number) => {};
+}
+createHandler<void>();
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 19,
+          endLine: 5,
+          line: 5,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    // It isn't the last parameter, which may be left out.
+    {
+      code: `
+function createHandler<T>() {
+  return function (this: T): number {
+    return 1;
+  };
+}
+createHandler<void>();
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 19,
+          endLine: 7,
+          line: 7,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+function createHandler<T>() {
+  return function (this: T, event: T, label: string): number {
+    return label.length;
+  };
+}
+createHandler<void>();
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 19,
+          endLine: 7,
+          line: 7,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    // Only a `this` parameter that is the type parameter itself may be `void`.
+    {
+      code: `
+function createHandler<T>() {
+  return function (this: T | string, event: string): number {
+    return event.length;
+  };
+}
+createHandler<void>();
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 19,
+          endLine: 7,
+          line: 7,
+          messageId: 'invalidVoidForTypeParameterOrThisParam',
+        },
+      ],
+      options: [{ allowAsThisParameter: true }],
+    },
+    {
+      code: `
+function createHandler<T>() {
+  return function (this: string, event: T, label: string): number {
+    return label.length;
+  };
+}
+createHandler<void>();
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 19,
+          endLine: 7,
+          line: 7,
+          messageId: 'invalidVoidForTypeParameterOrThisParam',
+        },
+      ],
+      options: [{ allowAsThisParameter: true }],
     },
     {
       code: 'type alias = void;',
