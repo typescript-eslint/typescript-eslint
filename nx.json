@@ -112,7 +112,9 @@
       "inputs": [
         "default",
         "^production",
+        "{workspaceRoot}/tools/typescript-7-only.mts",
         "{workspaceRoot}/vitest.config.base.mts",
+        { "env": "NODE_OPTIONS" },
         { "env": "TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND" },
         { "env": "TYPESCRIPT_ESLINT_PROJECT_SERVICE" }
       ],

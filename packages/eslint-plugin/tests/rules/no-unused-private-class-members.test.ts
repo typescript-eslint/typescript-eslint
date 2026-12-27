@@ -3,6 +3,8 @@
 // License      : https://github.com/eslint/eslint/blob/522d8a32f326c52886c531f43cf6a1ff15af8286/LICENSE
 
 import { noFormat, RuleTester } from '@typescript-eslint/rule-tester';
+// eslint-disable-next-line @typescript-eslint/internal/no-typescript-estree-import -- Isn't exported by utils.
+import { typescriptVersionIsAtLeast } from '@typescript-eslint/typescript-estree';
 
 import rule from '../../src/rules/no-unused-private-class-members';
 import { createRuleTesterWithTypes } from '../RuleTester';
@@ -1474,6 +1476,7 @@ class Foo {
 });
 
 const isNativeBackend =
+  typescriptVersionIsAtLeast['7.0'] ||
   process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsgo' ||
   process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsrs';
 

@@ -1,4 +1,6 @@
 import { noFormat } from '@typescript-eslint/rule-tester';
+// eslint-disable-next-line @typescript-eslint/internal/no-typescript-estree-import -- Isn't exported by utils.
+import { typescriptVersionIsAtLeast } from '@typescript-eslint/typescript-estree';
 import * as path from 'node:path';
 
 import rule from '../../src/rules/no-deprecated';
@@ -5106,6 +5108,7 @@ override.value;
 });
 
 const isNativeBackend =
+  typescriptVersionIsAtLeast['7.0'] ||
   process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsgo' ||
   process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsrs';
 

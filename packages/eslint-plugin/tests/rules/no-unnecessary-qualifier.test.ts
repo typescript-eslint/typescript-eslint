@@ -1,4 +1,6 @@
 import { noFormat } from '@typescript-eslint/rule-tester';
+// eslint-disable-next-line @typescript-eslint/internal/no-typescript-estree-import -- Isn't exported by utils.
+import { typescriptVersionIsAtLeast } from '@typescript-eslint/typescript-estree';
 
 import rule from '../../src/rules/no-unnecessary-qualifier';
 import { createRuleTesterWithTypes } from '../RuleTester';
@@ -317,6 +319,7 @@ declare module './foo' {
 });
 
 const isNativeBackend =
+  typescriptVersionIsAtLeast['7.0'] ||
   process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsgo' ||
   process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsrs';
 
