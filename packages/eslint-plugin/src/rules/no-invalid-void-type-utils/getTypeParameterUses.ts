@@ -83,11 +83,21 @@ export function getTypeParameterUses(
   let thisParameter = false;
   const passedTo = new Set<ts.Symbol | undefined>();
   const typeParameterType = checker.getDeclaredTypeOfSymbol(typeParameter);
+  const owners = nullThrows(
+    typeParameter.getDeclarations(),
+    'Expected a type parameter symbol to have declarations.',
+  ).map(getTypeParameterOwner);
   // Inferring a type has the checker check a function's body or a field's
   // initializer, so it waits until the syntax of every declaration turns out
   // not to be enough.
-  const inferredTypes: (ts.PropertyDeclaration | ts.SignatureDeclaration)[] =
-    [];
+  const inferredTypes: [ts.Node, Position][] = [];
+  // Classes and interfaces in the scope of the type parameter can use it without
+  // being passed it. Each has its members visited once in either position.
+  const localDeclarations = {
+    other: new Set<ts.Node>(),
+    return: new Set<ts.Node>(),
+  };
+  let inLocalDeclaration = false;
   const passedOnPositions = new Map<ts.Symbol | undefined, PassedOn>();
   // The types from each declaration that `visitNestedTypes` has expanded for
   // the current inferred type, and all types it has for any of them.
@@ -125,6 +135,22 @@ export function getTypeParameterUses(
     );
   }
 
+  /**
+   * Whether a type in a local declaration names a value or a type in the scope
+   * of the type parameter, which may use it as well.
+   */
+  function refersToScope(node: ts.Node): boolean {
+    if (!ts.isTypeReferenceNode(node)) {
+      return ts.isTypeQueryNode(node);
+    }
+    const symbol = checker.getSymbolAtLocation(node.typeName);
+    return !!symbol
+      ?.getDeclarations()
+      ?.some(declaration =>
+        ts.findAncestor(declaration.parent, parent => owners.includes(parent)),
+      );
+  }
+
   function getSymbolOfTypeParameter(
     declaration: ts.TypeParameterDeclaration | undefined,
   ): ts.Symbol | undefined {
@@ -137,6 +163,10 @@ export function getTypeParameterUses(
     }
 
     const nested = position === 'return' ? 'return' : 'other';
+
+    if (inLocalDeclaration && refersToScope(node)) {
+      inferredTypes.push([node, position]);
+    }
 
     // Parentheses, unions and intersections don't change where a type is used.
     if (ts.isParenthesizedTypeNode(node)) {
@@ -207,6 +237,7 @@ export function getTypeParameterUses(
     if (
       ts.isPropertyDeclaration(node) ||
       ts.isPropertySignature(node) ||
+      ts.isParameter(node) ||
       ts.isMappedTypeNode(node)
     ) {
       const type = node.type ?? getJSDocType(node);
@@ -217,15 +248,21 @@ export function getTypeParameterUses(
       // A field initialized with a function, such as
       // `get = (): T => this.value`, is used as a method is. The types of
       // other initializers are inferred. Mapped type keys aren't uses.
-      if (ts.isPropertyDeclaration(node) && node.initializer) {
+      if (ts.isPropertyDeclaration(node) || ts.isParameter(node)) {
+        const { initializer } = node;
         if (
-          ts.isArrowFunction(node.initializer) ||
-          ts.isFunctionExpression(node.initializer)
+          initializer &&
+          (ts.isArrowFunction(initializer) ||
+            ts.isFunctionExpression(initializer))
         ) {
-          return visitSignature(node.initializer);
+          return visitSignature(initializer);
         }
-        if (mayUseTypeParameter(node.initializer)) {
-          inferredTypes.push(node);
+        // Those of a local class may use any variable around it.
+        if (
+          inLocalDeclaration ||
+          (initializer && mayUseTypeParameter(initializer))
+        ) {
+          inferredTypes.push([node, nested]);
         }
       }
       return false;
@@ -333,7 +370,7 @@ export function getTypeParameterUses(
         return true;
       }
     } else if (hasInferredReturnType(node)) {
-      inferredTypes.push(node);
+      inferredTypes.push([node, 'return']);
     }
 
     const lastRequiredParameter = getLastRequiredParameter(node);
@@ -358,15 +395,25 @@ export function getTypeParameterUses(
     return node.typeParameters?.some(child => visit(child, 'other')) ?? false;
   }
 
+  function visitInferredTypes(): boolean {
+    // Visiting a local declaration adds to them.
+    for (const [node, position] of inferredTypes) {
+      // `void` is accepted once a use is unknown, whatever the others are.
+      if (meaningful || passedTo.has(undefined)) {
+        break;
+      }
+      visitInferredType(node, position);
+    }
+    return meaningful;
+  }
+
   /**
-   * Looks for the type parameter in the type the checker inferred for a field,
+   * Looks for the type parameter in the type the checker inferred for a node,
    * or for what a function returns, the way `visit` does in a type node. The
    * types to visit wait in a queue, as they can be nested deeper than recursion
    * can go.
    */
-  function visitInferredType(
-    node: ts.PropertyDeclaration | ts.SignatureDeclaration,
-  ): boolean {
+  function visitInferredType(node: ts.Node, nodePosition: Position): void {
     // A type from the same declaration in each of many members isn't one that
     // expands without end, so each member has a count of its own.
     expanded.clear();
@@ -388,23 +435,72 @@ export function getTypeParameterUses(
       }
     }
 
-    if (ts.isPropertyDeclaration(node)) {
-      enqueue(checker.getTypeAtLocation(node), 'other');
-    } else {
+    if (ts.isFunctionLike(node)) {
       const signature = checker.getSignatureFromDeclaration(node);
       if (signature) {
-        enqueue(checker.getReturnTypeOfSignature(signature), 'return');
+        enqueue(checker.getReturnTypeOfSignature(signature), nodePosition);
       }
+    } else {
+      enqueue(checker.getTypeAtLocation(node), nodePosition);
     }
 
     for (const [type, position] of queue) {
-      if (type !== typeParameterType) {
-        visitNestedTypes(type, position, enqueue);
-      } else if (use(position)) {
-        return true;
+      if (type === typeParameterType) {
+        use(position);
+      } else {
+        visitNestedTypes(type, position, enqueue, node);
+      }
+      if (meaningful) {
+        return;
       }
     }
-    return false;
+  }
+
+  /**
+   * Visits the members of a class or interface declared in the scope of the
+   * type parameter the way `visit` does those of what declares it. Their types
+   * don't tell everything about them, such as which type a predicate is for.
+   */
+  function visitLocalDeclaration(
+    { symbol }: ts.InterfaceType,
+    position: 'other' | 'return',
+    from: ts.Node,
+  ): void {
+    const declarations =
+      symbol.getDeclarations()?.filter(isClassOrInterfaceDeclaration) ?? [];
+
+    // A member that returns its own class doesn't use the type parameter by
+    // that, only if another member does.
+    const container = ts.findAncestor(from, isClassOrInterfaceDeclaration);
+    if (container && declarations.includes(container)) {
+      return;
+    }
+
+    inLocalDeclaration = true;
+    for (const declaration of declarations) {
+      if (localDeclarations[position].has(declaration)) {
+        continue;
+      }
+      localDeclarations[position].add(declaration);
+
+      for (const { types } of declaration.heritageClauses ?? []) {
+        for (const type of types) {
+          inferredTypes.push([type, position]);
+        }
+      }
+      for (const member of declaration.members) {
+        // Instances only have the parameter properties of a constructor.
+        if (ts.isConstructorDeclaration(member)) {
+          for (const parameter of member.parameters) {
+            if (ts.isParameterPropertyDeclaration(parameter, member)) {
+              visit(parameter, position);
+            }
+          }
+        } else if (!isStatic(member)) {
+          visit(member, position);
+        }
+      }
+    }
   }
 
   /**
@@ -426,6 +522,7 @@ export function getTypeParameterUses(
     type: ts.Type,
     position: Position,
     visitNested: (type: ts.Type, position: Position) => void,
+    from: ts.Node,
   ): void {
     const nested = position === 'return' ? 'return' : 'other';
 
@@ -494,15 +591,14 @@ export function getTypeParameterUses(
       // A type parameter in scope looks as if it were passed on to itself. How
       // the class uses it shows in its members instead, which its other type
       // arguments don't change.
-      if (!isCaptured) {
-        return;
+      if (isCaptured) {
+        visitLocalDeclaration(target, nested, from);
       }
-      if (type !== target) {
-        visitNested(target, nested);
-        return;
-      }
-    } else if (type.isClassOrInterface()) {
-      // An interface that uses a type parameter in scope is a type reference.
+      return;
+    }
+
+    // A class or interface in the scope of a type parameter is a type reference.
+    if (type.isClassOrInterface()) {
       return;
     }
 
@@ -559,18 +655,7 @@ export function getTypeParameterUses(
     }
 
     for (const property of type.getProperties()) {
-      // A getter is used as a method is.
-      const isGetter = property
-        .getDeclarations()
-        ?.some(ts.isGetAccessorDeclaration);
-      visitNested(
-        checker.getTypeOfSymbol(property),
-        isGetter ? 'return' : nested,
-      );
-    }
-
-    for (const indexInfo of checker.getIndexInfosOfType(type)) {
-      visitNested(indexInfo.type, nested);
+      visitNested(checker.getTypeOfSymbol(property), nested);
     }
   }
 
@@ -598,14 +683,7 @@ export function getTypeParameterUses(
   }
 
   const found =
-    nullThrows(
-      typeParameter.getDeclarations(),
-      'Expected a type parameter symbol to have declarations.',
-    ).some(declaration => visit(getTypeParameterOwner(declaration), 'other')) ||
-    // `void` is accepted once a use is unknown, whatever the others are.
-    inferredTypes.some(
-      node => !passedTo.has(undefined) && visitInferredType(node),
-    );
+    owners.some(owner => visit(owner, 'other')) || visitInferredTypes();
 
   return found ? meaningfulUses : { meaningful, passedTo, thisParameter };
 }
@@ -638,6 +716,19 @@ export function getTypeParameterOwner(declaration: ts.Declaration): ts.Node {
  */
 function inIntersection(position: Position): Position {
   return position === 'parameter' ? 'other' : position;
+}
+
+function isClassOrInterfaceDeclaration(
+  node: ts.Node,
+): node is ts.ClassLikeDeclaration | ts.InterfaceDeclaration {
+  return ts.isClassLike(node) || ts.isInterfaceDeclaration(node);
+}
+
+function isStatic(node: ts.ClassElement | ts.TypeElement): boolean {
+  return (
+    ts.isClassStaticBlockDeclaration(node) ||
+    tsutils.isModifierFlagSet(node, ts.ModifierFlags.Static)
+  );
 }
 
 function isThisParameter(node: ts.ParameterDeclaration): boolean {

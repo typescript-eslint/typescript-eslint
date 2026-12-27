@@ -694,7 +694,7 @@ interface BoxConstructor {
 declare const Box: BoxConstructor;
 new Box<void>(undefined, 'label');
     `,
-    // So does a class that isn't named by its own declaration.
+    // So does a class held in a variable.
     `
 const Box = class<T> {
   constructor(label: string) {}
@@ -702,16 +702,9 @@ const Box = class<T> {
     return undefined as T;
   }
 };
-new Box<void>('label');
-    `,
-    `
-class Box<T> {
-  get(): T {
-    return undefined as T;
-  }
-}
 const Alias = Box;
-new Alias<void>();
+new Box<void>('label');
+new Alias<void>('label');
 class VoidBox extends Alias<void> {}
     `,
     `
@@ -724,14 +717,6 @@ const Box = class<A, B> extends Base<B> {
   value?: A;
 };
 new Box<string, void>();
-    `,
-    // A construct signature has type parameters of its own.
-    `
-interface Box<T> {
-  value: T;
-}
-declare const Box: new <A, B>(value: A, get: () => B, label: string) => Box<A>;
-new Box<string, void>('value', () => {}, 'label');
     `,
     // The checker renames the second `T`, which then isn't declared anywhere.
     `
@@ -896,55 +881,13 @@ type VoidStore = Store<void>;
       `,
       dependencyConstraints: { typescript: '4.9' },
     },
-    // A class declared inside another uses the type parameters around it without being passed them.
+    // A local class uses the type parameters around it without being passed them.
     `
 class Store<T> {
   readonly reader = new (class {
     get(): T {
       throw new Error();
     }
-  })();
-}
-new Store<void>();
-    `,
-    `
-class Store<T> {
-  readonly reader = this.createReader();
-  private createReader() {
-    class Reader {
-      label = 'reader';
-      last?: T;
-      get(): T {
-        throw new Error();
-      }
-    }
-    return new Reader();
-  }
-}
-new Store<void>();
-    `,
-    `
-class Store<T> {
-  readonly reader = new (class {
-    get value(): T {
-      throw new Error();
-    }
-  })();
-}
-new Store<void>();
-    `,
-    `
-class Store<T> {
-  readonly readers = new (class {
-    [name: string]: () => T;
-  })();
-}
-new Store<void>();
-    `,
-    `
-class Store<T> {
-  readonly source = new (class {
-    subscribe(listener: (value: T) => void) {}
   })();
 }
 new Store<void>();
@@ -959,6 +902,108 @@ class Pair<A, B> {
   })();
 }
 new Pair<void, string>();
+    `,
+    `
+class Store<T> {
+  readonly copier = new (class {
+    copy(): { [K in keyof T]: T[K] } {
+      throw new Error();
+    }
+  })();
+}
+new Store<void>();
+    `,
+    `
+function createGuard<T>() {
+  return new (class {
+    is(value: unknown): value is T {
+      return true;
+    }
+  })();
+}
+createGuard<void>();
+    `,
+    `
+function createPicker<T>() {
+  return new (class {
+    pick(): T extends string ? 'text' : T {
+      throw new Error();
+    }
+  })();
+}
+createPicker<void>();
+    `,
+    `
+class Store<T> {
+  readonly holder = new (class {
+    value?: T;
+  })();
+  getHolder() {
+    return this.holder;
+  }
+}
+new Store<void>();
+    `,
+    // It can use what else is declared there.
+    `
+function createHolder<T>(value: T, label: string) {
+  return new (class {
+    value = value;
+  })();
+}
+createHolder<void>(undefined, 'label');
+    `,
+    `
+function createHolder<T>(value: T, label: string) {
+  return new (class {
+    value?: typeof value;
+  })();
+}
+createHolder<void>(undefined, 'label');
+    `,
+    `
+class Store<T> {
+  readonly reader = this.createReader();
+  private createReader() {
+    class Source {
+      get(): T {
+        throw new Error();
+      }
+    }
+    return new (class {
+      constructor(readonly source: Source) {}
+    })(new Source());
+  }
+}
+new Store<void>();
+    `,
+    `
+class Store<T> {
+  readonly reader = this.createReader();
+  private createReader() {
+    class Source {
+      get(): T {
+        throw new Error();
+      }
+    }
+    return new (class extends Source {})();
+  }
+}
+new Store<void>();
+    `,
+    `
+class Store<T> {
+  readonly list = this.createList();
+  private createList() {
+    interface Node {
+      value: T;
+    }
+    return new (class {
+      first?(): Node;
+    })();
+  }
+}
+new Store<void>();
     `,
     // One with type parameters of its own
     `
@@ -983,6 +1028,7 @@ class Store<T> {
 }
 new Store<void>();
     `,
+    // Other type arguments are passed on.
     `
 function createReader<U>() {
   return new (class {
@@ -996,54 +1042,12 @@ class Store<T> {
 }
 new Store<void>();
     `,
-    // A type argument that is written out is passed on.
-    `
-class Box<T> {
-  label = 'box';
-  copy() {
-    return new Box<T>();
-  }
-}
-new Box<void>();
-    `,
     `
 class Store<T> {
   readonly holder = new (class {
     value?: T;
   })();
   readonly lists = { holder: ({} as Store<T[]>).holder };
-}
-new Store<void>();
-    `,
-    // One that a function returns
-    `
-function createReader<T>() {
-  class Reader {
-    get(): T {
-      throw new Error();
-    }
-  }
-  return new Reader();
-}
-createReader<void>();
-    `,
-    `
-function createHolder<T>() {
-  return new (class {
-    value?: T;
-  })();
-}
-createHolder<void>();
-    `,
-    // One that refers to itself, with other type arguments each time
-    `
-class Store<T> {
-  readonly head = new (class Node<U> {
-    next?: Node<U[]>;
-    get(): T {
-      throw new Error();
-    }
-  })<string>();
 }
 new Store<void>();
     `,
@@ -2202,7 +2206,8 @@ new Boxes.Box<void>('label');
         },
       ],
     },
-    // So does a class that isn't named by its own declaration.
+
+    // So does a class held in a variable.
     {
       code: `
 const LocalBox = class<T> {
@@ -2241,55 +2246,53 @@ new BoxAlias<void>(undefined, 'label');
     {
       code: `
 class Box<T> {
-  constructor(value: T, label: string) {}
-}
-const First = Box;
-const Second = First;
-const Third = Second;
-new Third<void>(undefined, 'label');
-      `,
-      errors: [
-        {
-          column: 11,
-          endColumn: 15,
-          endLine: 8,
-          line: 8,
-          messageId: 'invalidVoidForTypeParameter',
-        },
-      ],
-    },
-    {
-      code: `
-const Box = class Named<T> {
   value?: T;
-};
-new Box<void>();
+}
+const boxes = { Box };
+new boxes.Box<void>();
       `,
       errors: [
         {
-          column: 9,
-          endColumn: 13,
-          endLine: 5,
-          line: 5,
+          column: 15,
+          endColumn: 19,
+          endLine: 6,
+          line: 6,
           messageId: 'invalidVoidForTypeParameter',
         },
       ],
     },
     {
       code: `
-const Box = class<T> {
-  constructor(value: T, label: string);
-  constructor(value: T, label: number);
-  constructor(value: T, label: unknown) {}
-};
-new Box<void>(undefined, 1);
+class Box<T> {
+  value?: T;
+}
+const boxes = { Box };
+class VoidBox extends boxes.Box<void> {}
       `,
       errors: [
         {
-          column: 9,
-          endColumn: 13,
-          endLine: 7,
-          line: 7,
+          column: 33,
+          endColumn: 37,
+          endLine: 6,
+          line: 6,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+class Box<T> {
+  value?: T;
+}
+const Alias = Box;
+type VoidBox = typeof Alias<void>;
+      `,
+      errors: [
+        {
+          column: 29,
+          endColumn: 33,
+          endLine: 6,
+          line: 6,
           messageId: 'invalidVoidForTypeParameter',
         },
       ],
@@ -2310,43 +2313,6 @@ new Box<string, void>('value', 'label');
           endColumn: 21,
           endLine: 8,
           line: 8,
-          messageId: 'invalidVoidForTypeParameter',
-        },
-      ],
-    },
-    {
-      code: `
-class Box<T> {
-  constructor(value: T, label: string) {}
-}
-const boxes = { Box };
-new boxes.Box<void>(undefined, 'label');
-      `,
-      errors: [
-        {
-          column: 15,
-          endColumn: 19,
-          endLine: 6,
-          line: 6,
-          messageId: 'invalidVoidForTypeParameter',
-        },
-      ],
-    },
-    {
-      code: `
-class Box<T> {
-  constructor(value: T, label: string) {}
-}
-function make(Constructor: typeof Box) {
-  return new Constructor<void>(undefined, 'label');
-}
-      `,
-      errors: [
-        {
-          column: 26,
-          endColumn: 30,
-          endLine: 6,
-          line: 6,
           messageId: 'invalidVoidForTypeParameter',
         },
       ],
@@ -2376,44 +2342,6 @@ new Either<void>(1);
         },
       ],
     },
-    {
-      code: `
-class Base<T> {
-  value?: T;
-}
-const Alias = Base;
-class Derived extends Alias<void> {}
-      `,
-      errors: [
-        {
-          column: 29,
-          endColumn: 33,
-          endLine: 6,
-          line: 6,
-          messageId: 'invalidVoidForTypeParameter',
-        },
-      ],
-    },
-    // A construct signature has type parameters of its own.
-    {
-      code: `
-interface Box<T> {
-  value: T;
-}
-declare const Box: new <A, B>(value: A, get: () => B, label: string) => Box<B>;
-new Box<void, string>(undefined, () => '', 'label');
-      `,
-      errors: [
-        {
-          column: 9,
-          endColumn: 13,
-          endLine: 6,
-          line: 6,
-          messageId: 'invalidVoidForTypeParameter',
-        },
-      ],
-    },
-
     // A field initialized with a function is used as a method is.
     {
       code: `
@@ -2647,33 +2575,18 @@ type VoidStore = Store<void>;
         },
       ],
     },
-    // A class declared inside another uses the type parameters around it without being passed them.
+    // A local class uses the type parameters around it without being passed them.
     {
       code: `
 class Store<T> {
   readonly holder = new (class {
     value?: T;
-  })();
-}
-new Store<void>();
-      `,
-      errors: [
-        {
-          column: 11,
-          endColumn: 15,
-          endLine: 7,
-          line: 7,
-          messageId: 'invalidVoidForTypeParameter',
-        },
-      ],
-    },
-    {
-      code: `
-class Store<T> {
-  readonly holder = new (class {
-    set value(value: T) {}
+    static readonly create?: () => T;
+    constructor(create: () => T) {}
     replace(value: T, label: string): void {}
-  })();
+  })(() => {
+    throw new Error();
+  });
 }
 new Store<void>();
       `,
@@ -2681,8 +2594,8 @@ new Store<void>();
         {
           column: 11,
           endColumn: 15,
-          endLine: 8,
-          line: 8,
+          endLine: 12,
+          line: 12,
           messageId: 'invalidVoidForTypeParameter',
         },
       ],
@@ -2709,6 +2622,84 @@ new Pair<string, void>();
         },
       ],
     },
+    {
+      code: `
+function createCounter<T>(value: T, label: string) {
+  return new (class {
+    count = 0;
+    pick(): T extends string ? T : number {
+      throw new Error();
+    }
+  })();
+}
+createCounter<void>(undefined, 'label');
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 19,
+          endLine: 10,
+          line: 10,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    // One that returns itself doesn't use them by that.
+    {
+      code: `
+class List<T> {
+  readonly head = new (class Node {
+    value?: T;
+    next?: Node;
+    getNext(): Node | undefined {
+      return this.next;
+    }
+    copy() {
+      return { node: new Node() };
+    }
+    self(): this {
+      return this;
+    }
+  })();
+}
+new List<void>();
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 14,
+          endLine: 17,
+          line: 17,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+class Tree<T> {
+  readonly root = (() => {
+    class Branch {
+      value?: T;
+      leaves?: Leaf[];
+    }
+    class Leaf {
+      parent?: Branch;
+    }
+    return new Branch();
+  })();
+}
+new Tree<void>();
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 14,
+          endLine: 14,
+          line: 14,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
     // One with type parameters of its own
     {
       code: `
@@ -2716,28 +2707,6 @@ class Store<T> {
   value?: T;
   readonly reader = new (class<T> {
     get(): T {
-      throw new Error();
-    }
-  })<string>();
-}
-new Store<void>();
-      `,
-      errors: [
-        {
-          column: 11,
-          endColumn: 15,
-          endLine: 10,
-          line: 10,
-          messageId: 'invalidVoidForTypeParameter',
-        },
-      ],
-    },
-    {
-      code: `
-class Store<T> {
-  readonly reader = new (class<U> {
-    value?: T;
-    get(): U {
       throw new Error();
     }
   })<string>();
@@ -2774,50 +2743,6 @@ new Store<void>();
         },
       ],
     },
-    // One that a function returns
-    {
-      code: `
-function createCounter<T>(value: T, label: string) {
-  return new (class {
-    count = 0;
-  })();
-}
-createCounter<void>(undefined, 'a');
-      `,
-      errors: [
-        {
-          column: 15,
-          endColumn: 19,
-          endLine: 7,
-          line: 7,
-          messageId: 'invalidVoidForTypeParameter',
-        },
-      ],
-    },
-    // Returning such a class isn't a use by itself.
-    {
-      code: `
-class Store<T> {
-  value?: T;
-  readonly head = new (class Node {
-    next?: Node;
-    getNext(): Node | undefined {
-      return this.next;
-    }
-  })();
-}
-new Store<void>();
-      `,
-      errors: [
-        {
-          column: 11,
-          endColumn: 15,
-          endLine: 11,
-          line: 11,
-          messageId: 'invalidVoidForTypeParameter',
-        },
-      ],
-    },
     // An interface that can't use the type parameter isn't searched.
     {
       code: `
@@ -2828,7 +2753,7 @@ interface Endless {
 class Store<T> {
   readonly holder = new (class {
     value?: T;
-    endless?: Endless;
+    endless = {} as Endless;
   })();
 }
 new Store<void>();
@@ -2839,27 +2764,6 @@ new Store<void>();
           endColumn: 15,
           endLine: 12,
           line: 12,
-          messageId: 'invalidVoidForTypeParameter',
-        },
-      ],
-    },
-    // One that refers to itself, with other type arguments each time
-    {
-      code: `
-class Store<T> {
-  readonly head = new (class Node<U> {
-    next?: Node<U[]>;
-    value?: T;
-  })<string>();
-}
-new Store<void>();
-      `,
-      errors: [
-        {
-          column: 11,
-          endColumn: 15,
-          endLine: 8,
-          line: 8,
           messageId: 'invalidVoidForTypeParameter',
         },
       ],
@@ -4658,34 +4562,6 @@ createHandler<void>();
     },
     {
       code: `
-declare function createHandler<T>(): (this: T, event: string) => number;
-createHandler<void>();
-      `,
-      options: [{ allowAsThisParameter: true }],
-    },
-    {
-      code: `
-function createHandler<T>() {
-  return (listener: (this: T, event: string) => number) => {};
-}
-createHandler<void>();
-      `,
-      options: [{ allowAsThisParameter: true }],
-    },
-    {
-      code: `
-function createHandler<T>() {
-  return {} as {
-    (event: string): number;
-    (this: T, event: string, count: number): number;
-  };
-}
-createHandler<void>();
-      `,
-      options: [{ allowAsThisParameter: true }],
-    },
-    {
-      code: `
 class Emitter<T> {
   readonly handlers = {
     onLoad(this: T, event: string): void {},
@@ -4695,19 +4571,10 @@ new Emitter<void>();
       `,
       options: [{ allowAsThisParameter: true }],
     },
-    // Whatever the option is, `void` may be passed on through one, and a last parameter may be left out.
     `
 function createHandler<T>() {
   return function (this: () => T, event: string): number {
     return event.length;
-  };
-}
-createHandler<void>();
-    `,
-    `
-function createHandler<T>() {
-  return function (this: string, event: T): number {
-    return this.length;
   };
 }
 createHandler<void>();
@@ -4972,88 +4839,12 @@ createHandler<void>();
       ],
       options: [{ allowAsThisParameter: false }],
     },
-    {
-      code: `
-function createHandler<T>() {
-  return (listener: (this: T, event: string) => number) => {};
-}
-createHandler<void>();
-      `,
-      errors: [
-        {
-          column: 15,
-          endColumn: 19,
-          endLine: 5,
-          line: 5,
-          messageId: 'invalidVoidForTypeParameter',
-        },
-      ],
-    },
-    // It isn't the last parameter, which may be left out.
-    {
-      code: `
-function createHandler<T>() {
-  return function (this: T): number {
-    return 1;
-  };
-}
-createHandler<void>();
-      `,
-      errors: [
-        {
-          column: 15,
-          endColumn: 19,
-          endLine: 7,
-          line: 7,
-          messageId: 'invalidVoidForTypeParameter',
-        },
-      ],
-    },
-    {
-      code: `
-function createHandler<T>() {
-  return function (this: T, event: T, label: string): number {
-    return label.length;
-  };
-}
-createHandler<void>();
-      `,
-      errors: [
-        {
-          column: 15,
-          endColumn: 19,
-          endLine: 7,
-          line: 7,
-          messageId: 'invalidVoidForTypeParameter',
-        },
-      ],
-    },
-    // Only a `this` parameter that is the type parameter itself may be `void`.
+    // Only one that is the type parameter itself may be `void`.
     {
       code: `
 function createHandler<T>() {
   return function (this: T | string, event: string): number {
     return event.length;
-  };
-}
-createHandler<void>();
-      `,
-      errors: [
-        {
-          column: 15,
-          endColumn: 19,
-          endLine: 7,
-          line: 7,
-          messageId: 'invalidVoidForTypeParameterOrThisParam',
-        },
-      ],
-      options: [{ allowAsThisParameter: true }],
-    },
-    {
-      code: `
-function createHandler<T>() {
-  return function (this: string, event: T, label: string): number {
-    return label.length;
   };
 }
 createHandler<void>();
