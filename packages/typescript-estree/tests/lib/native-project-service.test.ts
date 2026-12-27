@@ -768,6 +768,68 @@ describe('native project service lifecycle', () => {
       );
     });
 
+    it("resolves an extra file's imports of referenced projects from source", () => {
+      withFiles(
+        {
+          'app/file.vue': '',
+          'app/tsconfig.json': JSON.stringify({
+            references: [{ path: '../library' }],
+          }),
+          'library/index.ts': 'export const value = 1;',
+          'library/tsconfig.json': JSON.stringify({
+            compilerOptions: { composite: true, outDir: 'dist' },
+          }),
+        },
+        (service, directory) => {
+          const extra = service.findFile({
+            ...request,
+            code: 'import { value } from "../library/dist/index";',
+            filePath: nativePath(directory, 'app/file.vue'),
+            isExtraFile: true,
+          });
+
+          expect(
+            extra?.project.program.getSourceFile(
+              nativePath(directory, 'library/index.ts'),
+            ),
+          ).toBeDefined();
+        },
+      );
+    });
+
+    it.each(['commonjs', 'nodenext'])(
+      "resolves an extra file's imports without its package's format in %s",
+      module => {
+        withFiles(
+          {
+            'file.vue': '',
+            'node_modules/dependency/import.d.mts': 'export {};',
+            'node_modules/dependency/package.json': JSON.stringify({
+              exports: { import: './import.mjs', require: './require.cjs' },
+            }),
+            'node_modules/dependency/require.d.cts': 'export {};',
+            'package.json': JSON.stringify({ type: 'module' }),
+            'tsconfig.json': JSON.stringify({ compilerOptions: { module } }),
+          },
+          (service, directory) => {
+            const extra = service.findFile({
+              ...request,
+              code: 'import "dependency";',
+              filePath: nativePath(directory, 'file.vue'),
+              isExtraFile: true,
+            });
+
+            expect(
+              extra?.project.program
+                .getSourceFileNames()
+                .filter(name => name.includes('dependency'))
+                .map(name => path.basename(name)),
+            ).toEqual(['require.d.cts']);
+          },
+        );
+      },
+    );
+
     it('opens a file with an extra extension through a symlink to its listed project', () => {
       withFiles(
         { 'real/file.vue': '', 'real/tsconfig.json': '{}' },

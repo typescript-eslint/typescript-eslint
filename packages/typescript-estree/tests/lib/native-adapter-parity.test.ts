@@ -88,6 +88,22 @@ function mark(node: F | S): void {
     expect(native).toBeUndefined();
   });
 
+  it('answers no signatures for a type that no file declares', () => {
+    const code = 'class C { @(target => target) get x() { return 1; } }';
+    const { checker, sourceFile } = parseOnBackend(code, true);
+    const findParameter = (
+      node: ts.Node,
+    ): ts.ParameterDeclaration | undefined =>
+      ts.isParameter(node) ? node : ts.forEachChild(node, findParameter);
+    const type = checker.getTypeAtLocation(findParameter(sourceFile)!);
+
+    expect(checker.typeToString(type)).toBe('() => number');
+    expect(type.getCallSignatures()).toEqual([]);
+    expect(checker.getSignaturesOfType(type, ts.SignatureKind.Call)).toEqual(
+      [],
+    );
+  });
+
   it('names the declarations of JSDoc properties', () => {
     const { classic, native } = onBothBackends(
       '/**\n * @typedef {object} P\n * @property {string} a\n */\n/** @type {P} */\nconst p = { a: "" };',

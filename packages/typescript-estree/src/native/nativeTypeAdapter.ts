@@ -25,6 +25,23 @@ const {
   sync: { CheckFlags, ElementFlags, ObjectFlags, SymbolFlags, TypeFlags },
 } = getNativeModules();
 
+/** TypeScript 7.1 crashes on reading signatures that no file declares, such as those of decorators' types. */
+export function readSignatures(
+  read: () => readonly NativeSignature[],
+): readonly NativeSignature[] {
+  try {
+    return read();
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message.includes('nil pointer dereference')
+    ) {
+      return [];
+    }
+    throw error;
+  }
+}
+
 export interface NativeTypeAdapter {
   toSignature: (signature: NativeSignature) => ts.Signature;
   toSymbol: (symbol: NativeSymbol) => ts.Symbol;
@@ -265,13 +282,17 @@ export function createNativeTypeAdapter({
       return unwrapType(this).getBaseTypes()?.map(toType);
     },
     getCallSignatures(this: ts.Type) {
-      return unwrapType(this).getCallSignatures().map(toSignature);
+      return readSignatures(() => unwrapType(this).getCallSignatures()).map(
+        toSignature,
+      );
     },
     getConstraint(this: ts.Type) {
       return wrapType(checker.getBaseConstraintOfType(unwrapType(this)));
     },
     getConstructSignatures(this: ts.Type) {
-      return unwrapType(this).getConstructSignatures().map(toSignature);
+      return readSignatures(() =>
+        unwrapType(this).getConstructSignatures(),
+      ).map(toSignature);
     },
     getDefault(this: ts.Type) {
       return (this as { default?: ts.Type }).default;

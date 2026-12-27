@@ -29,10 +29,7 @@ export function closeCompiler(api: API): void {
 
 export function isNativeProcessFailure(error: unknown): boolean {
   return (
-    error instanceof Error &&
-    /EBADF|EPIPE|Unexpected EOF while reading from child process/.test(
-      error.message,
-    )
+    error instanceof Error && /\b(?:EBADF|EOF|EPIPE)\b/.test(error.message)
   );
 }
 

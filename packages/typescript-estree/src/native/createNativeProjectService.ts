@@ -1,4 +1,5 @@
 import type {
+  CreateSnapshotProgramParams,
   CreateSnapshotParams,
   Diagnostic,
   ParsedCommandLine,
@@ -53,17 +54,18 @@ function startupError(error: unknown): Error {
 }
 
 /**
- * Makes files modules, as classic does for extra file extensions, except where
- * that would change how they resolve imports. TSConfigs' patterns don't match
- * names that start with a dot, so this doesn't become a file of their projects.
+ * Makes files modules that resolve imports as classic does for extra file
+ * extensions, whose format doesn't depend on a package.json. TSConfigs' patterns
+ * don't match names that start with a dot, so this doesn't become a file of
+ * their projects.
  */
 function toVirtualPath(filePath: string, { module }: RawCompilerOptions) {
-  const extension =
-    module &&
-    module >= sync.ModuleKind.Node16 &&
-    module <= sync.ModuleKind.NodeNext
-      ? 'ts'
-      : 'mts';
+  const resolvesAsCommonJS =
+    module === sync.ModuleKind.CommonJS ||
+    (module &&
+      module >= sync.ModuleKind.Node16 &&
+      module <= sync.ModuleKind.NodeNext);
+  const extension = resolvesAsCommonJS ? 'cts' : 'mts';
   return path.join(
     path.dirname(filePath),
     `.${path.basename(filePath)}.${extension}`,
@@ -199,8 +201,7 @@ export function createNativeProjectService(
 
   /** Creates a program for a file that no configured project has, replacing the previous such file's. */
   function openSyntheticProgram(
-    compilerOptions: RawCompilerOptions,
-    rootFiles: string[],
+    program: CreateSnapshotProgramParams,
     compilerPath: string,
     code: string,
     virtualizedPath?: string,
@@ -213,26 +214,26 @@ export function createNativeProjectService(
         ? [previousPath]
         : [];
     let nextSnapshot = replaceSnapshot({
-      createPrograms: [{ compilerOptions, rootFiles }],
+      createPrograms: [program],
       fileSystem: createFileSystemLayer([[compilerPath, code]], {
         removedPaths,
       }),
     });
-    const program = nextSnapshot.operation.createdPrograms?.[0];
-    if (!program) {
+    const createdProgram = nextSnapshot.operation.createdPrograms?.[0];
+    if (!createdProgram) {
       throw new Error(
         `The ${backendName} project service created no program for '${compilerPath}'.`,
       );
     }
     syntheticProgram = {
-      id: program.id,
+      id: createdProgram.id,
       virtualPath: virtualizedPath == null ? undefined : compilerPath,
     };
     // TypeScript 7.1 crashes on creating and removing programs at once.
     if (previousProgram) {
       nextSnapshot = replaceSnapshot({ removePrograms: [previousProgram.id] });
     }
-    const project = nextSnapshot.getProject(program.id);
+    const project = nextSnapshot.getProject(createdProgram.id);
     const sourceFile = project?.program.getSourceFile(compilerPath);
     if (!project || !sourceFile) {
       throw new Error(
@@ -247,11 +248,18 @@ export function createNativeProjectService(
     filePath: string,
     code: string,
   ) {
-    const { fileNames = [], options = {} } = parseConfig(configFileName) ?? {};
+    const {
+      fileNames = [],
+      options = {},
+      projectReferences,
+    } = parseConfig(configFileName) ?? {};
     const compilerPath = toCompilerPath(toVirtualPath(filePath, options));
     return openSyntheticProgram(
-      options,
-      [...fileNames, compilerPath],
+      {
+        compilerOptions: options,
+        options: { projectReferences },
+        rootFiles: [...fileNames, compilerPath],
+      },
       compilerPath,
       code,
       filePath,
@@ -536,8 +544,10 @@ export function createNativeProjectService(
       isExtraFile ? toVirtualPath(filePath, options) : filePath,
     );
     return openSyntheticProgram(
-      { ...options, allowJs: true },
-      [compilerPath],
+      {
+        compilerOptions: { ...options, allowJs: true },
+        rootFiles: [compilerPath],
+      },
       compilerPath,
       code,
       isExtraFile ? filePath : undefined,

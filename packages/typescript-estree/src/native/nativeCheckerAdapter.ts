@@ -19,7 +19,7 @@ import * as ts from '../../use-at-your-own-risk/typescript';
 import { isNativeTypeScript } from '../version-check';
 import { getNativeModules } from './nativeModules';
 import { createNativeNodeAdapter, toNativeKind } from './nativeNodeAdapter';
-import { createNativeTypeAdapter } from './nativeTypeAdapter';
+import { createNativeTypeAdapter, readSignatures } from './nativeTypeAdapter';
 import { rebuildSynthesizedNode } from './rebuildSynthesizedNode';
 import { throwOnUnsupportedMembers } from './throwOnUnsupportedMembers';
 
@@ -609,8 +609,10 @@ export function createNativeChecker({
         checker.getSignatureFromDeclaration(unwrapNode(declaration)),
       ),
     getSignaturesOfType: (type, kind) =>
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
-      checker.getSignaturesOfType(unwrapType(type), kind).map(toSignature),
+      readSignatures(() =>
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
+        checker.getSignaturesOfType(unwrapType(type), kind),
+      ).map(toSignature),
     getStringLiteralType: value =>
       wrapType(checker.getStringLiteralType(value)) as ts.StringLiteralType,
     getStringType: () => wrapType(checker.getStringType()),
