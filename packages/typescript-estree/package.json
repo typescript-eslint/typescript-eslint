@@ -4,6 +4,7 @@
   "description": "A parser that converts TypeScript source code into an ESTree compatible form",
   "files": [
     "dist",
+    "use-at-your-own-risk",
     "!**/*.js.map",
     "!**/*.tsbuildinfo"
   ],
@@ -17,6 +18,10 @@
     "./use-at-your-own-risk": {
       "types": "./dist/use-at-your-own-risk.d.ts",
       "default": "./dist/use-at-your-own-risk.js"
+    },
+    "./use-at-your-own-risk/typescript": {
+      "types": "./use-at-your-own-risk/typescript.d.ts",
+      "default": "./use-at-your-own-risk/typescript.js"
     }
   },
   "types": "./dist/index.d.ts",
@@ -77,7 +82,7 @@
   "peerDependencies": {
     "@typescript/native": "npm:typescript@>=7.1.2 <7.2.0",
     "tsrs": ">=7.1.0 <7.2.0",
-    "typescript": ">=4.8.4 <6.1.0"
+    "typescript": ">=4.8.4 <6.1.0 || >=7.1.2 <7.2.0"
   },
   "peerDependenciesMeta": {
     "@typescript/native": {

@@ -17,9 +17,12 @@ import {
   parseAndGenerateServices,
   typescriptVersionIsAtLeast,
 } from '@typescript-eslint/typescript-estree';
+import {
+  JsxEmit,
+  ScriptTarget,
+} from '@typescript-eslint/typescript-estree/use-at-your-own-risk/typescript';
 import { visitorKeys } from '@typescript-eslint/visitor-keys';
 import debug from 'debug';
-import { JsxEmit, ScriptTarget } from 'typescript';
 
 const log = debug('typescript-eslint:parser:parser');
 

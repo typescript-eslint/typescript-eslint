@@ -1,6 +1,6 @@
 import { isTypeLiteralType } from '@typescript-eslint/type-utils';
+import * as ts from '@typescript-eslint/typescript-estree/use-at-your-own-risk/typescript';
 import * as tsutils from 'ts-api-utils';
-import * as ts from 'typescript';
 
 import { getValueOfLiteralType } from './getValueOfLiteralType';
 

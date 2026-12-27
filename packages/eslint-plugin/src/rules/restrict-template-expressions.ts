@@ -4,8 +4,8 @@ import {
   typeMatchesSomeSpecifier,
   typeOrValueSpecifiersSchema,
 } from '@typescript-eslint/type-utils';
+import { TypeFlags } from '@typescript-eslint/typescript-estree/use-at-your-own-risk/typescript';
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
-import { TypeFlags } from 'typescript';
 
 import type { TypeOrValueSpecifier } from '../util';
 import type * as NativeRestrictTemplateExpressions from './native/restrict-template-expressions';

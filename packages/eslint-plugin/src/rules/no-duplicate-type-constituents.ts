@@ -1,9 +1,9 @@
 import type { TSESTree } from '@typescript-eslint/utils';
 import type { Type } from 'typescript';
 
+import * as ts from '@typescript-eslint/typescript-estree/use-at-your-own-risk/typescript';
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
-import * as ts from 'typescript';
 
 import type * as NativeNoDuplicateTypeConstituents from './native/no-duplicate-type-constituents';
 

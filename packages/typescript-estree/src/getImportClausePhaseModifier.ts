@@ -1,5 +1,4 @@
-import * as ts from 'typescript';
-
+import * as ts from '../use-at-your-own-risk/typescript';
 import { typescriptVersionIsAtLeast } from './version-check';
 
 const isAtLeast59 = typescriptVersionIsAtLeast['5.9'];

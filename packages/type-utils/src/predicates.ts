@@ -1,6 +1,6 @@
+import * as ts from '@typescript-eslint/typescript-estree/use-at-your-own-risk/typescript';
 import debug from 'debug';
 import * as tsutils from 'ts-api-utils';
-import * as ts from 'typescript';
 
 import { isTypeFlagSet } from './typeFlagUtils';
 

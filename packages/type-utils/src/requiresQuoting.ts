@@ -1,4 +1,4 @@
-import * as ts from 'typescript';
+import * as ts from '@typescript-eslint/typescript-estree/use-at-your-own-risk/typescript';
 /*** Indicates whether identifiers require the use of quotation marks when accessing property definitions and dot notation. */
 export function requiresQuoting(
   name: string,

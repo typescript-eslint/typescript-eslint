@@ -1,8 +1,8 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
 import { parseRegExpLiteral } from '@eslint-community/regexpp';
+import * as ts from '@typescript-eslint/typescript-estree/use-at-your-own-risk/typescript';
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
-import * as ts from 'typescript';
 
 import {
   createRule,

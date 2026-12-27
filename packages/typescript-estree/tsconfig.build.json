@@ -1,5 +1,10 @@
 {
   "extends": "../../tsconfig.build.json",
+  "include": [
+    "${configDir}/src/**/*.ts",
+    "${configDir}/typings",
+    "${configDir}/use-at-your-own-risk/*.d.ts"
+  ],
   "references": [
     {
       "path": "../project-service/tsconfig.build.json"

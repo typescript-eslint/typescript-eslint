@@ -12,10 +12,9 @@ import type {
   TypePredicate as NativeTypePredicate,
 } from '@typescript/native/sync';
 
-import * as ts from 'typescript';
-
 import type { NativeNodeAdapter } from './nativeNodeAdapter';
 
+import * as ts from '../../use-at-your-own-risk/typescript';
 import { getModifiers } from '../getModifiers';
 import { getNativeModules } from './nativeModules';
 import { hasClassicKind } from './nativeNodeAdapter';

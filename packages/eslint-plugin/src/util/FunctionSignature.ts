@@ -1,5 +1,5 @@
+import * as ts from '@typescript-eslint/typescript-estree/use-at-your-own-risk/typescript';
 import { ESLintUtils } from '@typescript-eslint/utils';
-import * as ts from 'typescript';
 
 import { isRestParameterDeclaration } from './misc';
 

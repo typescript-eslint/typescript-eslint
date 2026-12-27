@@ -3,8 +3,8 @@ import type {
   TSESTree,
 } from '@typescript-eslint/utils';
 
+import * as ts from '@typescript-eslint/typescript-estree/use-at-your-own-risk/typescript';
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
-import * as ts from 'typescript';
 
 /**
  * Inspect a call expression to see if it's a call to an assertion function.

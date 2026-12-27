@@ -1,9 +1,9 @@
 import type { ParserServicesWithTypeInformation } from '@typescript-eslint/utils';
 import type { InterfaceType, Type } from 'typescript';
 
+import * as ts from '@typescript-eslint/typescript-estree/use-at-your-own-risk/typescript';
 import { isObjectFlagSet, isObjectType } from 'ts-api-utils';
 import * as tsutils from 'ts-api-utils';
-import * as ts from 'typescript';
 
 function getBaseTypesForType(
   checker: ts.TypeChecker,

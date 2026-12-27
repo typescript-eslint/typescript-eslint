@@ -1,6 +1,6 @@
+import * as ts from '@typescript-eslint/typescript-estree/use-at-your-own-risk/typescript';
 import path from 'node:path';
 import * as tsutils from 'ts-api-utils';
-import * as ts from 'typescript';
 
 import type { Pattern } from './patternMatches';
 

@@ -4,6 +4,7 @@ import type {
 } from '@typescript-eslint/utils';
 import type { SourceCode } from '@typescript-eslint/utils/ts-eslint';
 
+import * as ts from '@typescript-eslint/typescript-estree/use-at-your-own-risk/typescript';
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import {
   intersectionConstituents,
@@ -13,7 +14,6 @@ import {
   isStringLiteralType,
   unionConstituents,
 } from 'ts-api-utils';
-import * as ts from 'typescript';
 
 import type { PreferOptionalChainOptions } from './PreferOptionalChainOptions';
 

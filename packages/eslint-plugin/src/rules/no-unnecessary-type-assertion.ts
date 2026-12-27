@@ -5,9 +5,9 @@ import type {
   RuleFix,
 } from '@typescript-eslint/utils/ts-eslint';
 
+import * as ts from '@typescript-eslint/typescript-estree/use-at-your-own-risk/typescript';
 import { AST_NODE_TYPES, AST_TOKEN_TYPES } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
-import * as ts from 'typescript';
 
 import type * as NativeNoUnnecessaryTypeAssertion from './native/no-unnecessary-type-assertion';
 

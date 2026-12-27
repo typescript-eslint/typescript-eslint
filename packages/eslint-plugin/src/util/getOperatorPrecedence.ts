@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/prefer-literal-enum-member -- the enums come from TS so to make merging upstream easier we purposely avoid adding literal values. */
 import type { TSESTree } from '@typescript-eslint/utils';
 
+import { SyntaxKind } from '@typescript-eslint/typescript-estree/use-at-your-own-risk/typescript';
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
-import { SyntaxKind } from 'typescript';
 
 import type { ValueOf } from './types';
 

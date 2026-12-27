@@ -12,6 +12,7 @@ ruleTester.run('no-typescript-estree-import', rule, {
     "import { foo } from '@typescript-eslint/utils';",
     "import foo from '@typescript-eslint/utils';",
     "import * as foo from '@typescript-eslint/utils';",
+    "import * as ts from '@typescript-eslint/typescript-estree/use-at-your-own-risk/typescript';",
   ],
   invalid: [
     {

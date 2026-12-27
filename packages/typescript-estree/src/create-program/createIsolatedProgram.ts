@@ -1,9 +1,9 @@
 import debug from 'debug';
-import * as ts from 'typescript';
 
 import type { ParseSettings } from '../parseSettings';
 import type { ASTAndDefiniteProgram } from './shared';
 
+import * as ts from '../../use-at-your-own-risk/typescript';
 import { getScriptKind } from './getScriptKind';
 import { createDefaultCompilerOptionsFromExtra } from './shared';
 

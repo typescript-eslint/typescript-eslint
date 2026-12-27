@@ -9,7 +9,7 @@ import { DEFAULT_EXTRA_FILE_EXTENSIONS } from './shared';
 
 export function createProjectProgramError(
   parseSettings: ParseSettings,
-  programsForProjects: readonly ts.Program[],
+  programsForProjects: readonly Pick<ts.Program, 'getProjectReferences'>[],
 ): string[] {
   const describedFilePath = describeFilePath(
     parseSettings.filePath,
@@ -41,7 +41,7 @@ function getErrorStart(
 function getErrorDetails(
   describedFilePath: string,
   parseSettings: ParseSettings,
-  programsForProjects: readonly ts.Program[],
+  programsForProjects: readonly Pick<ts.Program, 'getProjectReferences'>[],
 ): string[] {
   if (
     programsForProjects.length === 1 &&

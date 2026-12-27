@@ -759,9 +759,13 @@ export default defineConfig(
     },
   },
   {
-    name: 'typescript-estree/native-backend-imports',
+    name: 'typescript-estree/typescript-imports',
     files: [
       'packages/eslint-plugin/src/**/*.ts',
+      'packages/parser/src/**/*.ts',
+      'packages/rule-tester/src/**/*.ts',
+      'packages/type-utils/src/**/*.ts',
+      'packages/typescript-eslint/src/**/*.ts',
       'packages/typescript-estree/src/**/*.ts',
       'packages/utils/src/**/*.ts',
     ],
@@ -770,6 +774,14 @@ export default defineConfig(
       '@typescript-eslint/no-restricted-imports': [
         'error',
         {
+          paths: [
+            {
+              name: 'typescript',
+              allowTypeImports: true,
+              message:
+                "TypeScript 7 only exports its version. Use typescript-estree's use-at-your-own-risk/typescript instead.",
+            },
+          ],
           patterns: [
             {
               allowTypeImports: true,

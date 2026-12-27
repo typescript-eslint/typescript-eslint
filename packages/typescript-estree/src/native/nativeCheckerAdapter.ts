@@ -12,10 +12,11 @@ import type {
 
 import debug from 'debug';
 import * as tsutils from 'ts-api-utils';
-import * as ts from 'typescript';
 
 import type { NativeNodeAdapter } from './nativeNodeAdapter';
 
+import * as ts from '../../use-at-your-own-risk/typescript';
+import { isNativeTypeScript } from '../version-check';
 import { getNativeModules } from './nativeModules';
 import { createNativeNodeAdapter, toNativeKind } from './nativeNodeAdapter';
 import { createNativeTypeAdapter } from './nativeTypeAdapter';
@@ -154,10 +155,11 @@ export function createNativeChecker({
     node: NativeNode | undefined,
     flags: ts.NodeBuilderFlags | undefined,
   ) {
-    return (
-      node &&
-      rebuildSynthesizedNode(synthesizedNodeAdapter.wrapNode(node), flags)
-    );
+    const wrapped = node && synthesizedNodeAdapter.wrapNode(node);
+    // Only classic's printer needs nodes that its own factory made.
+    return wrapped && !isNativeTypeScript
+      ? rebuildSynthesizedNode(wrapped, flags)
+      : wrapped;
   }
 
   const typeOfSymbolElsewhereRoot = new MemoEntry();

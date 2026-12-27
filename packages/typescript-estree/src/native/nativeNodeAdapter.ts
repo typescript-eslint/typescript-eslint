@@ -6,9 +6,8 @@ import type {
 } from '@typescript/native/ast';
 import type { Diagnostic as NativeDiagnostic } from '@typescript/native/sync';
 
-import * as ts from 'typescript';
-
-import { getNativeModules } from './nativeModules';
+import * as ts from '../../use-at-your-own-risk/typescript';
+import { getNativeAst } from './nativeModules';
 import { createFlagTranslations, translateFlags } from './translateFlags';
 
 const {
@@ -16,7 +15,7 @@ const {
   isSatisfiesExpression,
   NodeFlags: NativeNodeFlags,
   SyntaxKind: NativeSyntaxKind,
-} = getNativeModules().ast;
+} = getNativeAst();
 export type NativeSyntaxKind = NativeSyntaxKindEnum;
 
 export interface NativeNodeAdapter {
@@ -26,7 +25,10 @@ export interface NativeNodeAdapter {
 }
 
 export interface NativeNodeAdapterOptions {
-  getSyntacticDiagnostics: (fileName: string) => readonly NativeDiagnostic[];
+  getSyntacticDiagnostics: (
+    fileName: string,
+    sourceFile: NativeSourceFile,
+  ) => readonly NativeDiagnostic[];
 
   /** Whether to include the types that native hoists from JSDoc comments. */
   includeReparsed?: boolean;
@@ -89,6 +91,10 @@ for (const [name, value] of Object.entries(NativeSyntaxKind)) {
 nativeToClassicKind.set(
   NativeSyntaxKind.EndOfFile,
   ts.SyntaxKind.EndOfFileToken,
+);
+nativeToClassicKind.set(
+  NativeSyntaxKind.JSDocUnknownTag,
+  ts.SyntaxKind.JSDocTag,
 );
 // Classic has no `source` keyword, so it reads as the identifier it would be.
 nativeToClassicKind.set(
@@ -371,15 +377,31 @@ export function createNativeNodeAdapter({
     end: number,
     parent: ts.Node,
   ) {
-    const token = ts.factory.createIdentifier('');
-    Object.defineProperties(token, {
-      end: { value: end },
-      kind: { value: kind },
-      parent: { value: parent },
-      pos: { value: pos },
-    });
-    (token as unknown as NodeView)[NATIVE_NODE] = native;
-    return token;
+    const sourceFile = parent.getSourceFile();
+    const getStart = () => Math.max(pos, native.getStart());
+    return {
+      end,
+      flags: ts.NodeFlags.None,
+      forEachChild: () => undefined,
+      getChildAt: () => undefined,
+      getChildCount: () => 0,
+      getChildren: () => [],
+      getEnd: () => end,
+      getFirstToken: () => undefined,
+      getFullStart: () => pos,
+      getFullText: () => sourceFile.text.slice(pos, end),
+      getFullWidth: () => end - pos,
+      getLastToken: () => undefined,
+      getLeadingTriviaWidth: () => getStart() - pos,
+      getSourceFile: () => sourceFile,
+      getStart,
+      getText: () => sourceFile.text.slice(getStart(), end),
+      getWidth: () => end - getStart(),
+      kind,
+      [NATIVE_NODE]: native,
+      parent,
+      pos,
+    } as unknown as ts.Node;
   }
 
   /** Classic splits a JSX closing tag's `</` into `<` and `/`; native keeps it whole. */
@@ -596,9 +618,10 @@ export function createNativeNodeAdapter({
         if (target.kind !== NativeSyntaxKind.SourceFile) {
           return undefined;
         }
-        const { fileName } = target as NativeSourceFile;
-        return getSyntacticDiagnostics(fileName).map(diagnostic =>
-          toClassicDiagnostic(diagnostic, () => receiver as ts.SourceFile),
+        const sourceFile = target as NativeSourceFile;
+        return getSyntacticDiagnostics(sourceFile.fileName, sourceFile).map(
+          diagnostic =>
+            toClassicDiagnostic(diagnostic, () => receiver as ts.SourceFile),
         );
       }
       case 'questionToken':

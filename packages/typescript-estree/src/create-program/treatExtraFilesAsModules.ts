@@ -1,6 +1,6 @@
 import path from 'node:path';
-import * as ts from 'typescript';
 
+import * as ts from '../../use-at-your-own-risk/typescript';
 import { DEFAULT_EXTRA_FILE_EXTENSIONS } from './shared';
 
 type SourceFileOptions = ts.CreateSourceFileOptions | ts.ScriptTarget;

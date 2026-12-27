@@ -13,7 +13,7 @@ import type {
 import type { NativeModules } from '../../src/native/nativeModules.js';
 
 import { clearCaches, parseAndGenerateServices } from '../../src/index.js';
-import { toCompilerPath } from '../../src/native/createNativeProjectService.js';
+import { toCompilerPath } from '../../src/native/compilerProcess.js';
 import { nativeBackendName } from '../test-utils/nativeBackend.js';
 
 export function nativePath(...segments: string[]): string {

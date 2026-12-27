@@ -5,7 +5,10 @@ import type {
   SourceFile,
 } from 'typescript';
 
-import { flattenDiagnosticMessageText, sys } from 'typescript';
+import {
+  flattenDiagnosticMessageText,
+  sys,
+} from '../use-at-your-own-risk/typescript';
 
 export interface SemanticOrSyntacticError extends Diagnostic {
   message: string;

@@ -272,6 +272,7 @@ catalogs:
       version: 2.9.1
 
 overrides:
+  ts-api-utils: file:../ts-api-utils
   typescript: npm:@typescript/typescript6@6.0.2
 
 importers:
@@ -503,6 +504,9 @@ importers:
       '@typescript-eslint/type-utils':
         specifier: workspace:*
         version: link:../type-utils
+      '@typescript-eslint/typescript-estree':
+        specifier: workspace:*
+        version: link:../typescript-estree
       '@typescript-eslint/utils':
         specifier: workspace:*
         version: link:../utils
@@ -516,8 +520,8 @@ importers:
         specifier: ^1.4.0
         version: 1.4.0
       ts-api-utils:
-        specifier: ^2.5.0
-        version: 2.5.0(@typescript/typescript6@6.0.2)
+        specifier: file:../../../ts-api-utils
+        version: file:../ts-api-utils(@typescript/typescript6@6.0.2)
     devDependencies:
       '@types/json-schema':
         specifier: ^7.0.15
@@ -837,8 +841,8 @@ importers:
         specifier: ^4.4.3
         version: 4.4.3(supports-color@8.1.1)
       ts-api-utils:
-        specifier: ^2.5.0
-        version: 2.5.0(@typescript/typescript6@6.0.2)
+        specifier: file:../../../ts-api-utils
+        version: file:../ts-api-utils(@typescript/typescript6@6.0.2)
     devDependencies:
       '@types/babel__code-frame':
         specifier: 'catalog:'
@@ -947,8 +951,8 @@ importers:
         specifier: ^0.2.15
         version: 0.2.17
       ts-api-utils:
-        specifier: ^2.5.0
-        version: 2.5.0(@typescript/typescript6@6.0.2)
+        specifier: file:../../../ts-api-utils
+        version: file:../ts-api-utils(@typescript/typescript6@6.0.2)
     devDependencies:
       '@typescript/native':
         specifier: 'catalog:'
@@ -10055,11 +10059,11 @@ packages:
   trough@2.2.0:
     resolution: {integrity: sha512-tmMpK00BjZiUyVyvrBK7knerNgmgvcV/KLVyuma/SC+TQN167GrMRciANTz09+k3zW8L8t60jWO1GpfkZdjTaw==}
 
-  ts-api-utils@2.5.0:
-    resolution: {integrity: sha512-OJ/ibxhPlqrMM0UiNHJ/0CKQkoKF243/AEmplt3qpRgkW8VG7IfOS41h7V8TjITqdByHzrjcS/2si+y4lIh8NA==}
+  ts-api-utils@file:../ts-api-utils:
+    resolution: {directory: ../ts-api-utils, type: directory}
     engines: {node: '>=18.12'}
     peerDependencies:
-      typescript: '>=4.8.4'
+      typescript: '>=4.8.4 <7.0.0 || >=7.1.2'
 
   ts-declaration-location@1.0.7:
     resolution: {integrity: sha512-EDyGAwH1gO0Ausm9gV6T2nUvBgXT5kGoCMJPllOaooZ+4VvJiKBdZE7wK18N1deEowhcUptS+5GXZK8U/fvpwA==}
@@ -15128,7 +15132,7 @@ snapshots:
       minimatch: 10.2.6
       semver: 7.8.0
       tinyglobby: 0.2.17
-      ts-api-utils: 2.5.0(@typescript/typescript6@6.0.2)
+      ts-api-utils: file:../ts-api-utils(@typescript/typescript6@6.0.2)
       typescript: '@typescript/typescript6@6.0.2'
     transitivePeerDependencies:
       - supports-color
@@ -21445,7 +21449,7 @@ snapshots:
 
   trough@2.2.0: {}
 
-  ts-api-utils@2.5.0(@typescript/typescript6@6.0.2):
+  ts-api-utils@file:../ts-api-utils(@typescript/typescript6@6.0.2):
     dependencies:
       typescript: '@typescript/typescript6@6.0.2'
 

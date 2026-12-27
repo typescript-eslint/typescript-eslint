@@ -26,7 +26,8 @@ export interface OptionsSelectorParams {
   readonly tsVersions: readonly string[];
 }
 
-const MIN_TS_VERSION_SEMVER = '>=4.7.4';
+// TypeScript 7 has no build that runs in browsers.
+const TS_VERSION_SEMVER = '>=4.7.4 <7.0.0';
 
 function OptionsSelectorContent({
   setState,
@@ -53,9 +54,7 @@ function OptionsSelectorContent({
 
   const tsVersionsFiltered = useMemo(
     () =>
-      tsVersions.filter(version =>
-        semverSatisfies(version, MIN_TS_VERSION_SEMVER),
-      ),
+      tsVersions.filter(version => semverSatisfies(version, TS_VERSION_SEMVER)),
     [tsVersions],
   );
 

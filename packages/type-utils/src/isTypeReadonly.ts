@@ -1,8 +1,8 @@
 import type { JSONSchema4 } from '@typescript-eslint/utils/json-schema';
 
+import * as ts from '@typescript-eslint/typescript-estree/use-at-your-own-risk/typescript';
 import { ESLintUtils } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
-import * as ts from 'typescript';
 
 import type { TypeOrValueSpecifier } from './TypeOrValueSpecifier';
 

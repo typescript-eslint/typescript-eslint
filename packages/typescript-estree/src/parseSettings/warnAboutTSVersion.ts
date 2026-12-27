@@ -1,14 +1,14 @@
 import semver from 'semver';
-import * as ts from 'typescript';
 
 import type { ParseSettings } from './index';
 
+import * as ts from '../../use-at-your-own-risk/typescript';
 import { version as TYPESCRIPT_ESTREE_VERSION } from '../version';
 
 /**
  * This needs to be kept in sync with package.json in the typescript-eslint monorepo
  */
-export const SUPPORTED_TYPESCRIPT_VERSIONS = '>=4.8.4 <6.1.0';
+export const SUPPORTED_TYPESCRIPT_VERSIONS = '>=4.8.4 <6.1.0 || >=7.1.2 <7.2.0';
 
 /*
  * The semver package will ignore prerelease ranges, and we don't want to explicitly document every one

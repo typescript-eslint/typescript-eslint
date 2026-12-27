@@ -1,7 +1,6 @@
-import * as ts from 'typescript';
-
 import type { TSNode } from './ts-estree';
 
+import * as ts from '../use-at-your-own-risk/typescript';
 import { checkModifiers } from './check-modifiers';
 import { getImportClausePhaseModifier } from './getImportClausePhaseModifier';
 import {

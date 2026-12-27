@@ -1,7 +1,6 @@
-import * as ts from 'typescript';
-
 import type { TSESTree } from './ts-estree';
 
+import * as ts from '../use-at-your-own-risk/typescript';
 import { getModifiers } from './getModifiers';
 import { xhtmlEntities } from './jsx/xhtml-entities';
 import { AST_NODE_TYPES, AST_TOKEN_TYPES } from './ts-estree';

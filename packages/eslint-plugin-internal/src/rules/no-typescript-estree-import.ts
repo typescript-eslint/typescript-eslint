@@ -1,6 +1,7 @@
 import { createRule } from '../util/index.js';
 
 const TSESTREE_NAME = '@typescript-eslint/typescript-estree';
+const TYPESCRIPT_NAME = `${TSESTREE_NAME}/use-at-your-own-risk/typescript`;
 const TYPES_NAME = '@typescript-eslint/types';
 const UTILS_NAME = '@typescript-eslint/utils';
 
@@ -31,7 +32,10 @@ export default createRule({
   create(context) {
     return {
       ImportDeclaration(node): void {
-        if (typeof node.source.value !== 'string') {
+        if (
+          typeof node.source.value !== 'string' ||
+          node.source.value === TYPESCRIPT_NAME
+        ) {
           return;
         }
 

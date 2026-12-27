@@ -1,5 +1,4 @@
-import * as ts from 'typescript';
-
+import * as ts from '../../use-at-your-own-risk/typescript';
 import { getNativeModules } from './nativeModules';
 
 const { TokenFlags } = getNativeModules().ast;

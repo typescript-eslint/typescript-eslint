@@ -1,5 +1,4 @@
 import debug from 'debug';
-import * as ts from 'typescript';
 
 import type {
   ASTAndDefiniteProgram,
@@ -15,6 +14,7 @@ import type {
 import type { ParseSettings } from './parseSettings';
 import type { TSESTree } from './ts-estree';
 
+import * as ts from '../use-at-your-own-risk/typescript';
 import { astConverter } from './ast-converter';
 import { convertError } from './convert';
 import { createIsolatedProgram } from './create-program/createIsolatedProgram';

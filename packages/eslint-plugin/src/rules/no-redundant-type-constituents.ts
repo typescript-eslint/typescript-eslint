@@ -1,6 +1,6 @@
+import * as ts from '@typescript-eslint/typescript-estree/use-at-your-own-risk/typescript';
 import { AST_NODE_TYPES, TSESTree } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
-import * as ts from 'typescript';
 
 import type * as NativeNoRedundantTypeConstituents from './native/no-redundant-type-constituents';
 

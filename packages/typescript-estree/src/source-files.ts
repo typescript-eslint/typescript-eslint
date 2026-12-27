@@ -1,4 +1,4 @@
-import * as ts from 'typescript';
+import * as ts from '../use-at-your-own-risk/typescript';
 
 export function isSourceFile(code: unknown): code is ts.SourceFile {
   if (typeof code !== 'object' || code == null) {

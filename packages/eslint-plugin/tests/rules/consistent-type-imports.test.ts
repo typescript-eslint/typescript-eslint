@@ -1,4 +1,6 @@
 import { noFormat, RuleTester } from '@typescript-eslint/rule-tester';
+// eslint-disable-next-line @typescript-eslint/internal/no-typescript-estree-import -- Isn't exported by utils.
+import { typescriptVersionIsAtLeast } from '@typescript-eslint/typescript-estree';
 
 import rule from '../../src/rules/consistent-type-imports';
 import { createRuleTesterWithTypes } from '../RuleTester';
@@ -133,13 +135,6 @@ import * as Type from 'foo';
 
 type T = typeof Type;
 type T = typeof Type.foo;
-          `,
-          options: [{ prefer: 'no-type-imports' }],
-        },
-        {
-          code: `
-import * as Type from 'foo' assert { type: 'json' };
-const a: typeof Type = Type;
           `,
           options: [{ prefer: 'no-type-imports' }],
         },
@@ -2809,7 +2804,24 @@ export const el = <div />;
   });
 });
 
+// TypeScript 7 removed import assertions.
+describe.skipIf(typescriptVersionIsAtLeast['7.0'])('import assertions', () => {
+  createRuleTesterWithTypes().run('consistent-type-imports', rule, {
+    valid: [
+      {
+        code: `
+import * as Type from 'foo' assert { type: 'json' };
+const a: typeof Type = Type;
+        `,
+        options: [{ prefer: 'no-type-imports' }],
+      },
+    ],
+    invalid: [],
+  });
+});
+
 const isNativeBackend =
+  typescriptVersionIsAtLeast['7.0'] ||
   process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsgo' ||
   process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsrs';
 

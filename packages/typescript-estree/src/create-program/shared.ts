@@ -2,9 +2,10 @@ import type { Program } from 'typescript';
 
 import { CORE_COMPILER_OPTIONS } from '@typescript-eslint/tsconfig-utils';
 import path from 'node:path';
-import * as ts from 'typescript';
 
 import type { ParseSettings } from '../parseSettings';
+
+import * as ts from '../../use-at-your-own-risk/typescript';
 
 export interface ASTAndNoProgram {
   ast: ts.SourceFile;
@@ -94,7 +95,7 @@ export function clearRealPathCache(): void {
   realPathCache.clear();
 }
 
-function getRealPath(filePath: string): string {
+export function getRealPath(filePath: string): string {
   let realPath = realPathCache.get(filePath);
   if (realPath == null) {
     // ts.sys doesn't exist in browser environments and isn't required to

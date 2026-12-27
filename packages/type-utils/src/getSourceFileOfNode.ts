@@ -1,4 +1,4 @@
-import * as ts from 'typescript';
+import * as ts from '@typescript-eslint/typescript-estree/use-at-your-own-risk/typescript';
 
 /**
  * @deprecated

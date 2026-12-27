@@ -1,8 +1,8 @@
 import * as tsutils from 'ts-api-utils';
-import * as ts from 'typescript';
 
 import type { TSESTree } from './ts-estree';
 
+import * as ts from '../use-at-your-own-risk/typescript';
 import { getLocFor } from './node-utils';
 import { AST_TOKEN_TYPES } from './ts-estree';
 

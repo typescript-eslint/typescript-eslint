@@ -1,3 +1,4 @@
+import { clearNativeSourceFiles } from './create-program/createSourceFile';
 import { clearWatchCaches } from './create-program/getWatchProgramsForProjects';
 import { clearRealPathCache } from './create-program/shared';
 import { clearNativeBackendCaches } from './nativeParserRegistry';
@@ -30,6 +31,7 @@ export function clearCaches(): void {
   clearTSServerProjectService();
   clearGlobCache();
   clearNativeBackendCaches();
+  clearNativeSourceFiles();
   clearBackendFallbackWarning();
 }
 

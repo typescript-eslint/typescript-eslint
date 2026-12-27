@@ -7,17 +7,20 @@ import type { ProjectServiceOptions } from '@typescript-eslint/types';
 import { createProjectService } from '@typescript-eslint/project-service';
 import debug from 'debug';
 import path from 'node:path';
-import * as ts from 'typescript';
 
 import type { NativeBackendName } from '../nativeParserRegistry';
 import type { TSESTreeOptions } from '../parser-options';
 import type { MutableParseSettings } from './index';
 
+import * as ts from '../../use-at-your-own-risk/typescript';
 import { ensureAbsolutePath } from '../create-program/shared';
 import { treatExtraFilesAsModulesInProjectService } from '../create-program/treatExtraFilesAsModules';
 import { validateDefaultProjectForFilesGlob } from '../create-program/validateDefaultProjectForFilesGlob';
 import { isSourceFile } from '../source-files';
-import { typescriptVersionIsAtLeast } from '../version-check';
+import {
+  isNativeTypeScript,
+  typescriptVersionIsAtLeast,
+} from '../version-check';
 import { getInferredTSConfigRootDir } from './candidateTSConfigRootDirs';
 import {
   DEFAULT_TSCONFIG_CACHE_DURATION_SECONDS,
@@ -54,7 +57,7 @@ export function createParseSettings(
 ): MutableParseSettings {
   const codeFullText = enforceCodeString(code);
   const singleRun = inferSingleRun(tsestreeOptions);
-  const { backend, fallbackReason, runExternalCode } =
+  const { backend, fallbackReason, nativeProjectService, runExternalCode } =
     resolveBackend(tsestreeOptions);
 
   const tsconfigRootDir = (() => {
@@ -151,6 +154,7 @@ export function createParseSettings(
         : tsestreeOptions.loggerFn === false
           ? (): void => {} // eslint-disable-line @typescript-eslint/no-empty-function
           : console.log, // eslint-disable-line no-console
+    nativeProjectService,
     preserveNodeMaps: tsestreeOptions.preserveNodeMaps !== false,
     programs: Array.isArray(tsestreeOptions.programs)
       ? tsestreeOptions.programs
@@ -193,7 +197,8 @@ export function createParseSettings(
   // TODO: Eventually, parse settings will be validated more thoroughly.
   // https://github.com/typescript-eslint/typescript-eslint/issues/6403
   if (
-    parseSettings.projectService &&
+    (parseSettings.projectService ||
+      (isNativeTypeScript && parseSettings.nativeProjectService)) &&
     tsestreeOptions.project &&
     process.env.TYPESCRIPT_ESLINT_IGNORE_PROJECT_AND_PROJECT_SERVICE_ERROR !==
       'true'
@@ -231,9 +236,13 @@ export function createParseSettings(
     );
   }
 
-  if (backend === 'classic') {
+  if (backend === 'classic' || isNativeTypeScript) {
     // Providing a program or project service overrides project resolution
-    if (!parseSettings.programs && !parseSettings.projectService) {
+    if (
+      !parseSettings.programs &&
+      !parseSettings.projectService &&
+      !parseSettings.nativeProjectService
+    ) {
       parseSettings.projects = resolveProjectList({
         cacheLifetime: tsestreeOptions.cacheLifetime,
         project: getProjectConfigFiles(parseSettings, tsestreeOptions.project),
@@ -255,6 +264,15 @@ export function createParseSettings(
     }
   }
 
+  // Files without type information only need to be parsed.
+  if (
+    isNativeTypeScript &&
+    !parseSettings.nativeProjectService &&
+    parseSettings.projects.size === 0
+  ) {
+    parseSettings.backend = 'classic';
+  }
+
   warnAboutBackendFallback(parseSettings, fallbackReason, passedLoggerFn);
   handleUnsupportedTSVersion(
     parseSettings,
@@ -263,6 +281,51 @@ export function createParseSettings(
   );
 
   return parseSettings;
+}
+
+interface ResolvedBackend {
+  backend: MutableParseSettings['backend'];
+  fallbackReason?: string;
+  nativeProjectService?: ProjectServiceOptions | undefined;
+  runExternalCode: boolean;
+}
+
+/** TypeScript 7 has no classic compiler API, so all type information is from a native backend. */
+function resolveNativeTypeScriptBackend(
+  { programs, project, projectService }: Partial<TSESTreeOptions>,
+  projectServiceOptions: ProjectServiceOptions,
+  requested: NativeBackendName | undefined,
+  runExternalCode: boolean,
+): ResolvedBackend {
+  const backend =
+    requested ??
+    toNativeBackendName(process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND) ??
+    'tsgo';
+  const usesProjectService =
+    !!projectService ||
+    (!!project &&
+      projectService !== false &&
+      process.env.TYPESCRIPT_ESLINT_PROJECT_SERVICE === 'true');
+
+  if (programs != null && !usesProjectService) {
+    throw new Error(
+      `parserOptions.programs is not supported with TypeScript ${ts.version}, which can't create them. Use parserOptions.projectService instead.`,
+    );
+  }
+  if (projectServiceOptions.loadTypeScriptPlugins) {
+    throw new Error(
+      `loadTypeScriptPlugins is not supported with TypeScript ${ts.version}.`,
+    );
+  }
+  validateDefaultProjectForFilesGlob(projectServiceOptions.allowDefaultProject);
+
+  return {
+    backend,
+    nativeProjectService: usesProjectService
+      ? projectServiceOptions
+      : undefined,
+    runExternalCode,
+  };
 }
 
 function findUnsupportedNativeOption(
@@ -298,7 +361,9 @@ function toNativeBackendName(value: unknown): NativeBackendName | undefined {
   return value === 'tsgo' || value === 'tsrs' ? value : undefined;
 }
 
-function resolveBackend(tsestreeOptions: Partial<TSESTreeOptions>) {
+function resolveBackend(
+  tsestreeOptions: Partial<TSESTreeOptions>,
+): ResolvedBackend {
   const { projectService } = tsestreeOptions;
   const projectServiceOptions =
     projectService && typeof projectService === 'object' ? projectService : {};
@@ -307,6 +372,16 @@ function resolveBackend(tsestreeOptions: Partial<TSESTreeOptions>) {
       ? { type: projectServiceOptions.EXPERIMENTAL_backend }
       : projectServiceOptions.EXPERIMENTAL_backend;
   const requested = toNativeBackendName(backendOptions?.type);
+  const runExternalCode = backendOptions?.runExternalCode === true;
+
+  if (isNativeTypeScript) {
+    return resolveNativeTypeScriptBackend(
+      tsestreeOptions,
+      projectServiceOptions,
+      requested,
+      runExternalCode,
+    );
+  }
 
   const fromEnvironment =
     !requested &&
@@ -335,7 +410,8 @@ function resolveBackend(tsestreeOptions: Partial<TSESTreeOptions>) {
   if (!unsupportedReason) {
     return {
       backend,
-      runExternalCode: backendOptions?.runExternalCode === true,
+      nativeProjectService: projectServiceOptions,
+      runExternalCode,
     } as const;
   }
 

@@ -8,8 +8,8 @@ import type {
 } from '@typescript-eslint/utils/ts-eslint';
 
 import { isTypeFlagSet } from '@typescript-eslint/type-utils';
+import * as ts from '@typescript-eslint/typescript-estree/use-at-your-own-risk/typescript';
 import { unionConstituents } from 'ts-api-utils';
-import * as ts from 'typescript';
 
 import type {
   PreferOptionalChainMessageIds,

@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 
 import type { NativeProjectService } from '../../src/native/types';
 
@@ -180,6 +181,72 @@ describe('native project service lifecycle', () => {
         service.openFile(secondPath, readFixture(secondPath)).project
           .configFileName,
       ).toBe(nativePath(nativeFixtures, 'solution/tsconfig.app.json'));
+    });
+  });
+
+  describe('files that no project includes, by a TSConfig with references', () => {
+    const files = {
+      'app/loose.ts': 'export const looseApp = 1;',
+      'app/src/file.ts': "import '../../shared/imported';",
+      'app/tsconfig.json': JSON.stringify({
+        compilerOptions: { composite: true },
+        include: ['src'],
+        references: [{ path: '../library' }],
+      }),
+      'library/src/file.ts': 'export const library = 1;',
+      'library/tsconfig.json': JSON.stringify({
+        compilerOptions: { composite: true },
+        include: ['src'],
+      }),
+      'loose.ts': 'export const loose = 1;',
+      'shared/imported.ts': 'export const imported = 1;',
+      'tsconfig.json': JSON.stringify({
+        files: [],
+        references: [{ path: './app' }, { path: './missing' }],
+      }),
+    };
+
+    function withSolution(
+      callback: (
+        openFile: (name: keyof typeof files) => string | undefined,
+      ) => void,
+    ) {
+      withTemporaryProject(directory => {
+        for (const [name, code] of Object.entries(files)) {
+          const absolutePath = nativePath(directory, name);
+          fs.mkdirSync(path.dirname(absolutePath), { recursive: true });
+          fs.writeFileSync(absolutePath, code);
+        }
+        withService(service => {
+          callback(name =>
+            service
+              .openFile(nativePath(directory, name), files[name])
+              .project.configFileName?.slice(directory.length + 1),
+          );
+        });
+      });
+    }
+
+    it.for(['loose.ts', 'app/loose.ts', 'shared/imported.ts'] as const)(
+      'rejects %s and stays usable',
+      name => {
+        withSolution(openFile => {
+          expect(() => openFile(name)).toThrow(
+            'was not found by the project service',
+          );
+          expect(openFile('app/src/file.ts')).toBe('app/tsconfig.json');
+        });
+      },
+    );
+
+    it('rejects an imported file after opening the project that imports it', () => {
+      withSolution(openFile => {
+        openFile('app/src/file.ts');
+
+        expect(() => openFile('shared/imported.ts')).toThrow(
+          'was not found by the project service',
+        );
+      });
     });
   });
 

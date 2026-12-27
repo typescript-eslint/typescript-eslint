@@ -1,14 +1,53 @@
 import type { SourceFile } from '@typescript/native/ast';
-import type { API, Project } from '@typescript/native/sync';
+import type {
+  API,
+  Project,
+  ProjectReference,
+  SyntheticProjectId,
+} from '@typescript/native/sync';
 
 export interface NativeProjectContext {
   api: API;
-  configFileName: string;
-  project: Project;
+  project: Project | Project<SyntheticProjectId>;
   sourceFile: SourceFile;
+}
+
+export interface NativeConfiguredProjectContext extends NativeProjectContext {
+  configFileName: string;
+}
+
+export interface NativeDefaultProject {
+  configFileName: string;
+
+  /** Whether to throw if the config file can't be read, because the user specified it. */
+  isRequired: boolean;
+}
+
+export interface NativeFileRequest {
+  code: string;
+  filePath: string;
+  isDefaultProjectAllowed: boolean;
+
+  /** Whether the file has an extension that TypeScript doesn't know. */
+  isExtraFile: boolean;
+
+  /** Whether the file may have been created since its project was opened. */
+  mayBeNew: boolean;
 }
 
 export interface NativeProjectService {
   close(): void;
+  findFile(request: NativeFileRequest): NativeProjectContext | undefined;
+  getProjectReferences(
+    configFileName: string,
+  ): readonly ProjectReference[] | undefined;
   openFile(filePath: string, code: string): NativeProjectContext;
+  openFileInDefaultProject(
+    defaultProject: NativeDefaultProject,
+    request: NativeFileRequest,
+  ): NativeProjectContext;
+  openFileInProjects(
+    configFileNames: readonly string[],
+    request: NativeFileRequest,
+  ): NativeProjectContext | undefined;
 }

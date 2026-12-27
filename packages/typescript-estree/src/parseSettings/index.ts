@@ -1,4 +1,5 @@
 import type { ProjectServiceAndMetadata } from '@typescript-eslint/project-service';
+import type { ProjectServiceOptions } from '@typescript-eslint/types';
 import type * as ts from 'typescript';
 
 import type { CanonicalPath } from '../create-program/shared';
@@ -107,6 +108,11 @@ export interface MutableParseSettings {
    * Log function, if not `console.log`.
    */
   log: (message: string) => void;
+
+  /**
+   * Options for the native backend's own project service, if it's in use.
+   */
+  nativeProjectService: ProjectServiceOptions | undefined;
 
   /**
    * Whether two-way AST node maps are preserved during the AST conversion process.

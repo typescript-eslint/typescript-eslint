@@ -1,5 +1,6 @@
 import * as semver from 'semver';
-import * as ts from 'typescript';
+
+import * as ts from '../use-at-your-own-risk/typescript';
 
 function semverCheck(version: string): boolean {
   return semver.satisfies(
@@ -27,6 +28,8 @@ const versions = [
   '5.9',
   '6.0',
   '6.1',
+  '7.0',
+  '7.1',
 ] as const;
 export type Versions = typeof versions extends ArrayLike<infer U> ? U : never;
 
@@ -34,3 +37,6 @@ export const typescriptVersionIsAtLeast = {} as Record<Versions, boolean>;
 for (const version of versions) {
   typescriptVersionIsAtLeast[version] = semverCheck(version);
 }
+
+/** Whether `typescript` itself is TypeScript 7, which has no classic compiler API. */
+export const isNativeTypeScript: boolean = semver.major(ts.version) >= 7;

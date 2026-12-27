@@ -2,6 +2,8 @@ import type { ParseAndGenerateServicesResult } from './parser';
 import type { TSESTreeOptions } from './parser-options';
 import type { ParseSettings } from './parseSettings';
 
+import { isNativeTypeScript } from './version-check';
+
 export type NativeBackendName = 'tsgo' | 'tsrs';
 
 export type ParseAndGenerateNativeServices = <T extends TSESTreeOptions>(
@@ -15,7 +17,9 @@ export interface NativeBackend {
 
 // Bundlers follow literal and template literal require() paths into the optional native packages.
 const nativeBackendPaths: Record<NativeBackendName, string> = {
-  tsgo: './native/backends/tsgo',
+  tsgo: isNativeTypeScript
+    ? './native/backends/typescript'
+    : './native/backends/tsgo',
   tsrs: './native/backends/tsrs',
 };
 

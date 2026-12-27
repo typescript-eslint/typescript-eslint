@@ -1,9 +1,7 @@
 import type { ProjectServiceAndMetadata } from '@typescript-eslint/project-service';
 
 import debug from 'debug';
-import { minimatch } from 'minimatch';
 import path from 'node:path';
-import * as ts from 'typescript';
 
 import type {
   ASTAndDefiniteProgram,
@@ -12,14 +10,20 @@ import type {
 } from './create-program/shared';
 import type { MutableParseSettings } from './parseSettings';
 
+import * as ts from '../use-at-your-own-risk/typescript';
 import { createProjectProgram } from './create-program/createProjectProgram';
 import { createNoProgram } from './create-program/createSourceFile';
 import {
+  addDefaultProjectFile,
+  createDefaultProjectConflictError,
+  createNotFoundError,
+  filePathMatchedBy,
+  hasKnownExtension,
+} from './create-program/defaultProjectFiles';
+import {
   createSymlinkedDirectories,
-  DEFAULT_EXTRA_FILE_EXTENSIONS,
   getPathToSameFile,
 } from './create-program/shared';
-import { DEFAULT_PROJECT_FILES_ERROR_EXPLANATION } from './create-program/validateDefaultProjectForFilesGlob';
 
 const RELOAD_THROTTLE_MS = 250;
 
@@ -94,9 +98,7 @@ function openClientFileFromProjectService(
 
   if (opened.configFileName) {
     if (isDefaultProjectAllowed) {
-      throw new Error(
-        `${parseSettings.filePath} was included by allowDefaultProject but also was found in the project service. Consider removing it from allowDefaultProject.`,
-      );
+      throw createDefaultProjectConflictError(parseSettings.filePath);
     }
   } else {
     const fromSymlinkedPath = openFromSymlinkedPath();
@@ -104,45 +106,14 @@ function openClientFileFromProjectService(
       return fromSymlinkedPath;
     }
 
-    const wasNotFound = `${parseSettings.filePath} was not found by the project service`;
-
-    const fileExtension = path.extname(parseSettings.filePath);
-    const extraFileExtensions = parseSettings.extraFileExtensions;
     if (
-      !DEFAULT_EXTRA_FILE_EXTENSIONS.has(fileExtension) &&
-      !extraFileExtensions.includes(fileExtension)
+      !isDefaultProjectAllowed ||
+      !hasKnownExtension(filePathAbsolute, parseSettings.extraFileExtensions)
     ) {
-      const nonStandardExt = `${wasNotFound} because the extension for the file (\`${fileExtension}\`) is non-standard`;
-      if (extraFileExtensions.length > 0) {
-        throw new Error(
-          `${nonStandardExt}. It should be added to your existing \`parserOptions.extraFileExtensions\`.`,
-        );
-      } else {
-        throw new Error(
-          `${nonStandardExt}. You should add \`parserOptions.extraFileExtensions\` to your config.`,
-        );
-      }
-    }
-
-    if (!isDefaultProjectAllowed) {
-      const baseMessage = `${wasNotFound}. Consider either including it in the tsconfig.json or including it in allowDefaultProject.`;
-      const allowDefaultProject =
-        parseSettings.projectService?.allowDefaultProject;
-
-      if (!allowDefaultProject) {
-        throw new Error(baseMessage);
-      }
-
-      const relativeFilePath = path.relative(
-        parseSettings.tsconfigRootDir,
+      throw createNotFoundError(
+        parseSettings,
         filePathAbsolute,
-      );
-
-      throw new Error(
-        [
-          baseMessage,
-          `allowDefaultProject is set to ${JSON.stringify(allowDefaultProject)}, which does not match '${relativeFilePath}'.`,
-        ].join('\n'),
+        serviceAndSettings.allowDefaultProject,
       );
     }
   }
@@ -150,28 +121,11 @@ function openClientFileFromProjectService(
   // No a configFileName indicates this file wasn't included in a TSConfig.
   // That means it must get its type information from the default project.
   if (!opened.configFileName) {
-    defaultProjectMatchedFiles.add(filePathAbsolute);
-    if (
-      defaultProjectMatchedFiles.size >
-      serviceAndSettings.maximumDefaultProjectFileMatchCount
-    ) {
-      const filePrintLimit = 20;
-      const filesToPrint = [...defaultProjectMatchedFiles].slice(
-        0,
-        filePrintLimit,
-      );
-      const truncatedFileCount =
-        defaultProjectMatchedFiles.size - filesToPrint.length;
-
-      throw new Error(
-        `Too many files (>${serviceAndSettings.maximumDefaultProjectFileMatchCount}) have matched the default project.${DEFAULT_PROJECT_FILES_ERROR_EXPLANATION}
-Matching files:
-${filesToPrint.map(file => `- ${file}`).join('\n')}
-${truncatedFileCount ? `...and ${truncatedFileCount} more files\n` : ''}
-If you absolutely need more files included, set parserOptions.projectService.maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING to a larger value.
-`,
-      );
-    }
+    addDefaultProjectFile(
+      defaultProjectMatchedFiles,
+      filePathAbsolute,
+      serviceAndSettings.maximumDefaultProjectFileMatchCount,
+    );
   }
 
   return { filePathAbsolute, opened };
@@ -414,13 +368,4 @@ function absolutify(
         serviceAndSettings.service.host.getCurrentDirectory(),
         filePath,
       );
-}
-
-function filePathMatchedBy(
-  filePath: string,
-  allowDefaultProject: string[] | undefined,
-): boolean {
-  return !!allowDefaultProject?.some(pattern =>
-    minimatch(filePath, pattern, { dot: true }),
-  );
 }

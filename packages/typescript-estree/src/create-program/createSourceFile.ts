@@ -1,15 +1,41 @@
 import debug from 'debug';
-import * as ts from 'typescript';
 
 import type { ParseSettings } from '../parseSettings';
 import type { ASTAndNoProgram } from './shared';
 
+import * as ts from '../../use-at-your-own-risk/typescript';
 import { isSourceFile } from '../source-files';
+import { isNativeTypeScript } from '../version-check';
 import { getScriptKind } from './getScriptKind';
 
 const log = debug(
   'typescript-eslint:typescript-estree:create-program:createSourceFile',
 );
+
+export interface NativeSourceFiles {
+  close: () => void;
+  create: (parseSettings: ParseSettings) => ts.SourceFile;
+}
+
+let nativeSourceFiles: NativeSourceFiles | undefined;
+
+export function registerNativeSourceFiles(registered: NativeSourceFiles): void {
+  nativeSourceFiles = registered;
+}
+
+/** TypeScript 7's modules can only be loaded when it is what's installed. */
+function createNativeSourceFile(parseSettings: ParseSettings) {
+  if (!nativeSourceFiles) {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    require('../native/createNativeSourceFile');
+  }
+  // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- loading the module registers it
+  return nativeSourceFiles!.create(parseSettings);
+}
+
+export function clearNativeSourceFiles(): void {
+  nativeSourceFiles?.close();
+}
 
 export function createSourceFile(parseSettings: ParseSettings): ts.SourceFile {
   log(
@@ -17,6 +43,10 @@ export function createSourceFile(parseSettings: ParseSettings): ts.SourceFile {
     parseSettings.jsx ? 'TSX' : 'TS',
     parseSettings.filePath,
   );
+
+  if (isNativeTypeScript && !isSourceFile(parseSettings.code)) {
+    return createNativeSourceFile(parseSettings);
+  }
 
   return isSourceFile(parseSettings.code)
     ? parseSettings.code

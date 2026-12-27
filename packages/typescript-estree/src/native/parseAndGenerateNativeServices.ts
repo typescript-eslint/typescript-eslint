@@ -18,11 +18,12 @@ import { astConverter } from '../ast-converter';
 import { convertError } from '../convert';
 import { createParserServices } from '../createParserServices';
 import { getFirstSemanticOrSyntacticError } from '../semantic-or-syntactic-errors';
-import { getNativeProjectService } from './createNativeProjectService';
+import { JS_ONLY_SYNTACTIC_CODES } from './jsOnlySyntacticCodes';
 import { createNativeChecker } from './nativeCheckerAdapter';
 import { getNativeBackendName, getNativeModules } from './nativeModules';
 import { createNativeNodeAdapter } from './nativeNodeAdapter';
 import { createNativeProgram } from './nativeProgramAdapter';
+import { openNativeFile } from './openNativeFile';
 
 const { SyntaxKind: NativeSyntaxKind } = getNativeModules().ast;
 type NativeSyntaxKind = NativeSyntaxKindEnum;
@@ -111,12 +112,6 @@ function collectPrefetchNodes(sourceFile: NativeSourceFile) {
   return { calls, contextual, typed };
 }
 
-/** Classic's `parseDiagnostics` leave out the grammar errors that `getJSSyntacticDiagnosticsForFile` adds for JavaScript files. */
-const JS_ONLY_SYNTACTIC_CODES = new Set([
-  1206, 1486, 8002, 8003, 8004, 8005, 8006, 8008, 8009, 8010, 8011, 8012, 8013,
-  8016, 8017, 8037, 8038,
-]);
-
 function createAdapters({ api, project }: NativeProjectContext) {
   let diagnosticsByFile: Map<string, NativeDiagnostic[]> | undefined;
   const { checker, getTypesAtLocations, prefetch } = createNativeChecker({
@@ -177,10 +172,7 @@ function getAdapters(context: NativeProjectContext) {
 export function parseAndGenerateNativeServices<
   T extends TSESTreeOptions = TSESTreeOptions,
 >(parseSettings: ParseSettings): ParseAndGenerateServicesResult<T> {
-  const context = getNativeProjectService(
-    parseSettings.tsconfigRootDir,
-    parseSettings.runExternalCode,
-  ).openFile(parseSettings.filePath, parseSettings.codeFullText);
+  const context = openNativeFile(parseSettings);
   currentAdapters = getAdapters(context);
 
   const { getTypesAtLocations, prefetch, prefetchedSourceFiles, program } =

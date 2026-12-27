@@ -1,5 +1,6 @@
 import path from 'node:path';
-import * as ts from 'typescript';
+
+import * as ts from '../../use-at-your-own-risk/typescript';
 
 export function getScriptKind(filePath: string, jsx: boolean): ts.ScriptKind {
   // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment

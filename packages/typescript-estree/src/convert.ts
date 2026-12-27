@@ -1,7 +1,5 @@
 // There's lots of funny stuff due to the typing of ts.Node
 /* eslint-disable @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unnecessary-condition, @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-member-access */
-import * as ts from 'typescript';
-
 import type { TSError } from './node-utils';
 import type {
   ParserWeakMap,
@@ -10,6 +8,7 @@ import type {
 import type { SemanticOrSyntacticError } from './semantic-or-syntactic-errors';
 import type { TSESTree, TSESTreeToTSNode, TSNode } from './ts-estree';
 
+import * as ts from '../use-at-your-own-risk/typescript';
 import { checkSyntaxError } from './check-syntax-errors';
 import { getImportClausePhaseModifier } from './getImportClausePhaseModifier';
 import { getDecorators, getModifiers } from './getModifiers';

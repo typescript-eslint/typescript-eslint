@@ -4,6 +4,9 @@ import type * as NativeSync from '@typescript/native/sync';
 
 import type { NativeBackendName } from '../nativeParserRegistry';
 
+import { requireNative } from '../requireNative';
+import { isNativeTypeScript } from '../version-check';
+
 export interface NativeModules {
   ast: typeof NativeAst;
   fs: typeof NativeFs;
@@ -31,6 +34,22 @@ function getSelected(): SelectedNativeModules {
     );
   }
   return selected;
+}
+
+/** TypeScript 7's own modules, for when it is what's installed as `typescript`. */
+export function getTypeScriptNativeModules(): NativeModules {
+  return {
+    ast: requireNative('typescript/ast'),
+    fs: requireNative('typescript/fs'),
+    sync: requireNative('typescript/sync'),
+  };
+}
+
+/** Parsing without type information needs no backend, only TypeScript 7's AST. */
+export function getNativeAst(): NativeModules['ast'] {
+  return !selected && isNativeTypeScript
+    ? getTypeScriptNativeModules().ast
+    : getSelected().modules.ast;
 }
 
 export function getNativeModules(): NativeModules {
