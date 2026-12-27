@@ -123,9 +123,9 @@ function* mayBeMethod(
       .map(constituent => constituent.getProperty.gen(propName)),
   );
 
-  return properties.some(property => {
-    const kind = property?.valueDeclaration?.kind;
-
-    return kind != null && METHOD_LIKE_KINDS.has(kind);
-  });
+  // Properties of mapped types may only have `declarations`, without a
+  // `valueDeclaration`.
+  return properties.some(property =>
+    property?.declarations.some(({ kind }) => METHOD_LIKE_KINDS.has(kind)),
+  );
 }
