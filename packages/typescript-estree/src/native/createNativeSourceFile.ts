@@ -13,8 +13,9 @@ import { registerNativeSourceFiles } from '../create-program/createSourceFile';
 import { DEFAULT_EXTRA_FILE_EXTENSIONS } from '../create-program/shared';
 import {
   closeCompiler,
-  hasCompilerExited,
+  isCompilerUnusable,
   isNativeProcessFailure,
+  stopAfterInterruptions,
   toCompilerPath,
 } from './compilerProcess';
 import { JS_ONLY_SYNTACTIC_CODES } from './jsOnlySyntacticCodes';
@@ -60,7 +61,9 @@ function getVirtualPath({ filePath, jsx }: ParseSettings) {
 
 function parse(parseSettings: ParseSettings) {
   const compilerPath = toCompilerPath(getVirtualPath(parseSettings));
-  api ??= new API({ cwd: parseSettings.tsconfigRootDir });
+  api ??= stopAfterInterruptions(
+    new API({ cwd: parseSettings.tsconfigRootDir }),
+  );
   const snapshot = api.createSnapshot({
     createPrograms: [
       {
@@ -103,7 +106,7 @@ function parse(parseSettings: ParseSettings) {
 /** Parses a file without type information, for when there is no classic `ts.createSourceFile`. */
 function createNativeSourceFile(parseSettings: ParseSettings): ts.SourceFile {
   let sourceFile: NativeSourceFile;
-  if (api && hasCompilerExited(api)) {
+  if (api && isCompilerUnusable(api)) {
     closeNativeSourceFileAPI();
   }
   try {

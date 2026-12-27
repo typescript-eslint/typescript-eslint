@@ -768,6 +768,55 @@ describe('native project service lifecycle', () => {
       );
     });
 
+    it("keeps the order of a project's files after a file that no project includes", () => {
+      const names = Array.from({ length: 30 }, (_, index) => `${index}.ts`);
+      withFiles(
+        {
+          ...Object.fromEntries(names.map(name => [name, 'export {};'])),
+          'excluded.js': '',
+          'tsconfig.json': JSON.stringify({ include: ['*.ts'] }),
+        },
+        (service, directory) => {
+          const open = (name: string, code: string) =>
+            service.findFile({
+              ...request,
+              code,
+              filePath: nativePath(directory, name),
+              mayBeNew: true,
+            });
+          const fileNames = open('0.ts', 'export {};')?.project
+            .parsedCommandLine.fileNames;
+
+          expect(open('excluded.js', '')).toBeUndefined();
+          expect(
+            open('0.ts', 'export {};')?.project.parsedCommandLine.fileNames,
+          ).toEqual(fileNames);
+        },
+      );
+    });
+
+    it('restarts the compiler after a request is interrupted', () => {
+      withFiles(
+        { 'file.ts': 'export {};', 'tsconfig.json': '{}' },
+        (service, directory) => {
+          const open = () =>
+            service.openFile(nativePath(directory, 'file.ts'), 'export {};');
+          const { project } = open();
+          vi.spyOn(fs, 'readSync').mockImplementationOnce(() => {
+            throw new RangeError('Maximum call stack size exceeded');
+          });
+
+          expect(() => project.checker.getStringType()).toThrow(
+            'Maximum call stack size exceeded',
+          );
+          expect(() => project.checker.getNumberType()).toThrow(
+            'The connection to the native compiler was interrupted.',
+          );
+          expect(open().sourceFile.text).toBe('export {};');
+        },
+      );
+    });
+
     it("resolves an extra file's imports of referenced projects from source", () => {
       withFiles(
         {

@@ -57,6 +57,7 @@ TypeScript 7 doesn't have TypeScript 6's JavaScript API, so with it:
 - Lint rules and parsers that use the `typescript` package at runtime need to support TypeScript 7 themselves: ones that install their own TypeScript 6 may report incorrectly instead of failing
 - Types from the `typescript` package in our packages' type definitions, such as `ts.Program`, are `any`, and are type errors without [`skipLibCheck`](https://www.typescriptlang.org/tsconfig/#skipLibCheck)
 - [`jsDocParsingMode`](../packages/Parser.mdx#jsdocparsingmode) doesn't speed up parsing: TypeScript 7 always parses JSDoc comments
+- [`parserOptions.project`](../packages/Parser.mdx#project) reads referenced projects from their source files instead of their built declaration files, as `projectService` always does
 - Each linted file that is in the [default project](../packages/Parser.mdx#allowdefaultproject) or that has one of the [`extraFileExtensions`](../packages/Parser.mdx#extrafileextensions) has its own program, so other such files aren't in `program.getSourceFiles()`
 
 Stay on TypeScript 6 if you need any of those.

@@ -28,8 +28,9 @@ import {
 } from '../create-program/shared';
 import {
   closeCompiler,
-  hasCompilerExited,
+  isCompilerUnusable,
   isNativeProcessFailure,
+  stopAfterInterruptions,
   toCompilerPath,
 } from './compilerProcess';
 import { findDefaultConfig } from './findDefaultConfig';
@@ -108,6 +109,7 @@ export function createNativeProjectService(
   cwd: string = process.cwd(),
   runExternalCode = false,
 ): NativeProjectService {
+  const createdFiles = new Set<string>();
   const fileConfigs = new Map<string, string>();
   const fileContexts = new Map<string, NativeConfiguredProjectContext>();
   const openProjects = new Set<string>();
@@ -119,7 +121,7 @@ export function createNativeProjectService(
 
   function startAPI() {
     try {
-      return new sync.API({ cwd, runExternalCode });
+      return stopAfterInterruptions(new sync.API({ cwd, runExternalCode }));
     } catch (error) {
       throw startupError(error);
     }
@@ -130,6 +132,7 @@ export function createNativeProjectService(
   function reset() {
     closeCompiler(api);
     snapshot = undefined;
+    createdFiles.clear();
     fileConfigs.clear();
     fileContexts.clear();
     openProjects.clear();
@@ -409,8 +412,7 @@ export function createNativeProjectService(
       restart();
       return find();
     }
-    refresh(toCompilerPath(filePath));
-    return find();
+    return findAfterChanges(toCompilerPath(filePath), find);
   }
 
   function findConfig(
@@ -435,22 +437,64 @@ export function createNativeProjectService(
     return configFileName;
   }
 
-  /** Makes changes on disk visible, such as files created since their project was loaded. */
-  function refresh(compilerPath: string) {
+  /** Makes changes to TSConfigs and what files import visible, but not files created since. */
+  function refresh() {
     parsedConfigs.clear();
-    const deleted = [...openProjects].filter(name => !fs.existsSync(name));
+    fileConfigs.clear();
+    const previousProjects = [...openProjects];
+    const deleted = previousProjects.filter(name => !fs.existsSync(name));
     for (const configFileName of deleted) {
       openProjects.delete(configFileName);
     }
     replaceSnapshot({
-      closeProjects: deleted,
+      closeProjects: previousProjects,
+      fileNotifications: { changed: [...openProjects], deleted },
+      removePrograms: syntheticProgram && [syntheticProgram.id],
+    });
+    syntheticProgram = undefined;
+    replaceSnapshot({ ensurePrograms: true, openProjects: [...openProjects] });
+  }
+
+  function mayIncludeFile(configFileName: string, compilerPath: string) {
+    const config = parseConfig(configFileName);
+    return (
+      !!config &&
+      (config.options.allowJs ||
+        config.options.checkJs ||
+        !/\.[cm]?jsx?$/i.test(compilerPath)) &&
+      matchesConfigPatterns(config, configFileName, compilerPath)
+    );
+  }
+
+  function findAfterChanges<Found>(
+    compilerPath: string,
+    find: () => Found | undefined,
+  ) {
+    refresh();
+    const found = find();
+    const cacheKey = getCanonicalFileName(compilerPath);
+    if (
+      found ||
+      createdFiles.has(cacheKey) ||
+      !fs.existsSync(compilerPath) ||
+      ![...openProjects, ...parsedConfigs.keys()].some(name =>
+        mayIncludeFile(name, compilerPath),
+      )
+    ) {
+      return found;
+    }
+    // TypeScript 7.1 shuffles projects' files when notified, so this is only for files it needs to find.
+    createdFiles.add(cacheKey);
+    parsedConfigs.clear();
+    fileConfigs.clear();
+    replaceSnapshot({
       ensurePrograms: true,
       fileNotifications: {
         changed: [...openProjects],
         created: [compilerPath],
-        deleted,
       },
     });
+    return find();
   }
 
   function openFileAt(filePath: string, request: NativeFileRequest) {
@@ -513,9 +557,9 @@ export function createNativeProjectService(
     if (found || !mayBeOutdated) {
       return found;
     }
-    fileConfigs.clear();
-    refresh(toCompilerPath(request.filePath));
-    return findKnownFile(request);
+    return findAfterChanges(toCompilerPath(request.filePath), () =>
+      findKnownFile(request),
+    );
   }
 
   function openFileInDefaultProject(
@@ -558,7 +602,7 @@ export function createNativeProjectService(
     if (closed) {
       throw new Error(CLOSED_ERROR);
     }
-    if (hasCompilerExited(api)) {
+    if (isCompilerUnusable(api)) {
       restart();
     }
     try {
