@@ -795,6 +795,142 @@ describe('native project service lifecycle', () => {
       );
     });
 
+    describe('files created since the compiler started', () => {
+      const isolated = { include: ['src'] };
+      const openAll = (
+        service: NativeProjectService,
+        directory: string,
+        names: readonly string[],
+      ) =>
+        names.map(name => {
+          const context = service.findFile({
+            ...request,
+            code: 'export {};',
+            filePath: nativePath(directory, name),
+            mayBeNew: true,
+          });
+          return (
+            context &&
+            path.relative(directory, context.project.configFileName ?? '')
+          );
+        });
+      const create = (directory: string, name: string) => {
+        const filePath = nativePath(directory, name);
+        fs.writeFileSync(filePath, 'export {};');
+        // Some file systems' timestamps are too coarse for how quickly this runs.
+        const { ctimeMs } = fs.statSync(filePath);
+        while (Date.now() <= ctimeMs) {
+          // Wait.
+        }
+      };
+
+      it('finds them after an outer TSConfig changes', () => {
+        withFiles(
+          {
+            'inner/src/a.ts': 'export {};',
+            'inner/tsconfig.json': JSON.stringify(isolated),
+            'src/a.ts': 'export {};',
+            'tsconfig.json': JSON.stringify(isolated),
+          },
+          (service, directory) => {
+            openAll(service, directory, ['inner/src/a.ts', 'src/a.ts']);
+            fs.writeFileSync(
+              nativePath(directory, 'tsconfig.json'),
+              JSON.stringify({ include: ['src', 'inner/src'] }),
+            );
+            create(directory, 'inner/src/b.ts');
+
+            expect(openAll(service, directory, ['inner/src/b.ts'])).toEqual([
+              path.join('inner', 'tsconfig.json'),
+            ]);
+          },
+        );
+      });
+
+      it('finds them in their nearest project', () => {
+        withFiles(
+          {
+            'inner/src/a.ts': 'export {};',
+            'inner/tsconfig.json': JSON.stringify(isolated),
+            'tsconfig.json': '{}',
+          },
+          (service, directory) => {
+            openAll(service, directory, ['inner/src/a.ts']);
+            create(directory, 'inner/src/b.ts');
+
+            expect(openAll(service, directory, ['inner/src/b.ts'])).toEqual([
+              path.join('inner', 'tsconfig.json'),
+            ]);
+          },
+        );
+      });
+
+      it('finds them by a real path behind a symlink', () => {
+        withFiles(
+          {
+            'real/a.ts': 'export {};',
+            'src/a.ts': 'export {};',
+            'tsconfig.json': JSON.stringify(isolated),
+          },
+          (service, directory) => {
+            fs.symlinkSync(
+              nativePath(directory, 'real'),
+              nativePath(directory, 'src/linked'),
+              'junction',
+            );
+            openAll(service, directory, ['src/a.ts']);
+            create(directory, 'real/b.ts');
+
+            expect(openAll(service, directory, ['real/b.ts'])).toEqual([
+              'tsconfig.json',
+            ]);
+          },
+        );
+      });
+
+      it('finds a renamed file whose previous name took precedence', () => {
+        withFiles(
+          {
+            'a.ts': 'export {};',
+            'b.ts': 'export {};',
+            'tsconfig.json': '{}',
+          },
+          (service, directory) => {
+            openAll(service, directory, ['a.ts', 'b.ts']);
+            fs.renameSync(
+              nativePath(directory, 'a.ts'),
+              nativePath(directory, 'a.tsx'),
+            );
+
+            expect(openAll(service, directory, ['a.tsx'])).toEqual([
+              'tsconfig.json',
+            ]);
+          },
+        );
+      });
+
+      it('finds them in a moved directory', () => {
+        withFiles(
+          {
+            'a.ts': 'export {};',
+            'before/b.ts': 'export {};',
+            'tsconfig.json': '{}',
+          },
+          (service, directory) => {
+            openAll(service, directory, ['a.ts']);
+            fs.renameSync(
+              nativePath(directory, 'before'),
+              nativePath(directory, 'after'),
+            );
+
+            expect(openAll(service, directory, ['after/b.ts'])).toEqual([
+              'tsconfig.json',
+            ]);
+          },
+        );
+      });
+    });
+
     it('restarts the compiler after a request is interrupted', () => {
       withFiles(
         { 'file.ts': 'export {};', 'tsconfig.json': '{}' },

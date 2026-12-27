@@ -109,17 +109,22 @@ export function createNativeProjectService(
   cwd: string = process.cwd(),
   runExternalCode = false,
 ): NativeProjectService {
-  const createdFiles = new Set<string>();
   const fileConfigs = new Map<string, string>();
   const fileContexts = new Map<string, NativeConfiguredProjectContext>();
   const openProjects = new Set<string>();
   const parsedConfigs = new Map<string, ParsedCommandLine | undefined>();
+  /** Files that were checked for being newer than the compiler. */
+  const seenFiles = new Set<string>();
+  /** Files, with those of the same name, that a new compiler didn't find either. */
+  const searchedFiles = new Set<string>();
   let closed = false;
+  let startTime = 0;
   let snapshot: Snapshot | undefined;
   let syntheticProgram:
     { id: SyntheticProjectId; virtualPath: string | undefined } | undefined;
 
   function startAPI() {
+    startTime = Date.now();
     try {
       return stopAfterInterruptions(new sync.API({ cwd, runExternalCode }));
     } catch (error) {
@@ -132,7 +137,6 @@ export function createNativeProjectService(
   function reset() {
     closeCompiler(api);
     snapshot = undefined;
-    createdFiles.clear();
     fileConfigs.clear();
     fileContexts.clear();
     openProjects.clear();
@@ -399,6 +403,9 @@ export function createNativeProjectService(
         configs,
         request,
       ) || undefined;
+    if (mayBeNew && !isExtraFile) {
+      restartForNewFile(filePath);
+    }
     try {
       const found = find();
       if (found || !mayBeNew) {
@@ -412,7 +419,7 @@ export function createNativeProjectService(
       restart();
       return find();
     }
-    return findAfterChanges(toCompilerPath(filePath), find);
+    return findAfterChanges(filePath, find);
   }
 
   function findConfig(
@@ -466,34 +473,53 @@ export function createNativeProjectService(
     );
   }
 
+  /**
+   * TypeScript 7.1 lists a directory once, and being notified of files created
+   * since then can miss or shuffle a project's files. So this starts over.
+   */
+  function restartForNewFile(filePath: string) {
+    const cacheKey = getCanonicalFileName(filePath);
+    if (seenFiles.has(cacheKey)) {
+      return;
+    }
+    const changeTime = fs.statSync(filePath, {
+      throwIfNoEntry: false,
+    })?.ctimeMs;
+    if (changeTime == null) {
+      return;
+    }
+    seenFiles.add(cacheKey);
+    if (changeTime > startTime) {
+      restart();
+    }
+  }
+
   function findAfterChanges<Found>(
-    compilerPath: string,
+    filePath: string,
     find: () => Found | undefined,
   ) {
     refresh();
     const found = find();
-    const cacheKey = getCanonicalFileName(compilerPath);
     if (
       found ||
-      createdFiles.has(cacheKey) ||
-      !fs.existsSync(compilerPath) ||
+      !fs.existsSync(filePath) ||
       ![...openProjects, ...parsedConfigs.keys()].some(name =>
-        mayIncludeFile(name, compilerPath),
+        mayIncludeFile(name, toCompilerPath(filePath)),
       )
     ) {
       return found;
     }
-    // TypeScript 7.1 shuffles projects' files when notified, so this is only for files it needs to find.
-    createdFiles.add(cacheKey);
-    parsedConfigs.clear();
-    fileConfigs.clear();
-    replaceSnapshot({
-      ensurePrograms: true,
-      fileNotifications: {
-        changed: [...openProjects],
-        created: [compilerPath],
-      },
-    });
+    // A moved directory's files don't look new. Files of the same name can also hide each other.
+    const { dir, name } = path.parse(filePath);
+    const searched = [
+      filePath,
+      ...fs.readdirSync(dir).filter(sibling => sibling.startsWith(`${name}.`)),
+    ].join('\0');
+    if (searchedFiles.has(searched)) {
+      return undefined;
+    }
+    searchedFiles.add(searched);
+    restart();
     return find();
   }
 
@@ -553,13 +579,14 @@ export function createNativeProjectService(
       request.mayBeNew &&
       !request.isDefaultProjectAllowed &&
       (parsedConfigs.size > 0 || openProjects.size > 0);
+    if (mayBeOutdated && !request.isExtraFile) {
+      restartForNewFile(request.filePath);
+    }
     const found = findKnownFile(request);
     if (found || !mayBeOutdated) {
       return found;
     }
-    return findAfterChanges(toCompilerPath(request.filePath), () =>
-      findKnownFile(request),
-    );
+    return findAfterChanges(request.filePath, () => findKnownFile(request));
   }
 
   function openFileInDefaultProject(
