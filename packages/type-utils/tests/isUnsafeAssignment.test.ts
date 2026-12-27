@@ -50,6 +50,24 @@ describe(isUnsafeAssignment, () => {
         senderStr: 'any',
       });
     });
+
+    it('any in a deeply nested generic position to a non-any', () => {
+      expect('const test: string[][][][][] = [] as any[][][][][];').toHaveTypes(
+        {
+          receiverStr: 'string[][][][][]',
+          senderStr: 'any[][][][][]',
+        },
+      );
+    });
+
+    it('any next to a type that keeps expanding', () => {
+      expect(`type Nest<T> = [Nest<Set<T>>, T];
+        const test: Nest<string> = {} as Nest<any>;`).toHaveTypes({
+        declarationIndex: 1,
+        receiverStr: 'Nest<string>',
+        senderStr: 'Nest<any>',
+      });
+    });
   });
 
   describe('safe', () => {
@@ -117,6 +135,20 @@ describe(isUnsafeAssignment, () => {
         const test: T = ["string", []] as T;`).toBeSafeAssignment({
         declarationIndex: 1,
         passSenderNode: true,
+      });
+    });
+
+    it('type that keeps expanding', () => {
+      expect(`type Nest<T> = Nest<Set<T>>[];
+        const test: Nest<unknown> = [] as Nest<string>;`).toBeSafeAssignment({
+        declarationIndex: 1,
+      });
+    });
+
+    it('type that keeps expanding in several positions', () => {
+      expect(`type Nest<T> = [Nest<Set<T>>, Nest<Map<T, T>>, Nest<T[]>];
+        const test: Nest<unknown> = {} as Nest<string>;`).toBeSafeAssignment({
+        declarationIndex: 1,
       });
     });
   });

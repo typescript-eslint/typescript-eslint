@@ -6,6 +6,13 @@ import * as tsutils from 'ts-api-utils';
 
 import { isTypeAnyType, isTypeUnknownType } from './predicates';
 
+/**
+ * How many nested type arguments to look through. Types such as
+ * `type Nest<T> = Nest<Set<T>>[]` have a new type at every level, so checking
+ * for already visited types isn't enough to stop.
+ */
+const maximumTypeArgumentDepth = 5;
+
 export interface UnsafeAssignment {
   receiver: ts.Type;
   sender: ts.Type;
@@ -42,6 +49,7 @@ function isUnsafeAssignmentWorker(
   checker: ts.TypeChecker,
   senderNode: TSESTree.Node | null,
   visited: Map<ts.Type, Set<ts.Type>>,
+  depth = 0,
 ): false | UnsafeAssignment {
   if (isTypeAnyType(type)) {
     // Allow assignment of any ==> unknown.
@@ -52,6 +60,10 @@ function isUnsafeAssignmentWorker(
     if (!isTypeAnyType(receiver)) {
       return { receiver, sender: type };
     }
+  }
+
+  if (depth >= maximumTypeArgumentDepth) {
+    return false;
   }
 
   const typeAlreadyVisited = visited.get(type);
@@ -111,6 +123,7 @@ function isUnsafeAssignmentWorker(
         checker,
         senderNode,
         visited,
+        depth + 1,
       );
       if (unsafe) {
         return { receiver, sender: type };
