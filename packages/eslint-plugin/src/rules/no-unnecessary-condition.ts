@@ -820,18 +820,63 @@ export default createRule<Options, MessageId>({
       );
     }
 
-    function getIdentifierTypePredicate(type: ts.Type): ts.Type | undefined {
+    function getIdentifierTypePredicate(type: ts.Type):
+      | {
+          predicateType: ts.Type;
+          signature: ts.Signature;
+        }
+      | undefined {
       for (const signature of tsutils.getCallSignaturesOfType(type)) {
         const predicate = checker.getTypePredicateOfSignature(signature);
         if (
           predicate?.type != null &&
-          predicate.kind === ts.TypePredicateKind.Identifier
+          predicate.kind === ts.TypePredicateKind.Identifier &&
+          predicate.parameterIndex === 0
         ) {
-          return predicate.type;
+          return { predicateType: predicate.type, signature };
         }
       }
 
       return undefined;
+    }
+
+    function getCallbackPredicateType(
+      signature: ts.Signature,
+      predicateType: ts.Type,
+      elementType: ts.Type,
+    ): ts.Type {
+      if (
+        !tsutils.isTypeParameter(predicateType) ||
+        !signature.typeParameters?.includes(predicateType)
+      ) {
+        return predicateType;
+      }
+
+      const parameter = signature.getParameters()[0];
+      const parameterType = checker.getTypeOfSymbol(parameter);
+      const parameterParts = tsutils.unionConstituents(parameterType);
+      if (
+        !parameterParts.includes(predicateType) ||
+        !parameterParts.every(
+          part => part === predicateType || isNullishType(part),
+        )
+      ) {
+        return predicateType;
+      }
+
+      const acceptedNullishFlags = parameterParts.reduce(
+        (flags, part) => flags | (part.flags & nullishFlag),
+        0,
+      );
+      const elementNullishFlags = tsutils
+        .unionConstituents(elementType)
+        .reduce((flags, part) => flags | (part.flags & nullishFlag), 0);
+
+      if ((elementNullishFlags & ~acceptedNullishFlags) !== 0) {
+        return predicateType;
+      }
+
+      return checker.getNonNullableType(elementType);
     }
 
     // `every` / `filter` / `find` / `findLast` instantiate generic guards on
@@ -846,18 +891,32 @@ export default createRule<Options, MessageId>({
         return undefined;
       }
 
-      // Array method arguments are contextually typed.
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-      const contextualType = services.getContextualType(callback)!;
-      const signatures = tsutils.getCallSignaturesOfType(contextualType);
-      if (signatures.length === 0) {
+      const contextualType = services.getContextualType(callback);
+      const contextualPredicate =
+        contextualType == null
+          ? undefined
+          : getIdentifierTypePredicate(contextualType);
+      const elementParameter =
+        contextualType == null
+          ? undefined
+          : tsutils
+              .getCallSignaturesOfType(contextualType)
+              .at(0)
+              ?.getParameters()
+              .at(0);
+      if (elementParameter == null) {
         return undefined;
       }
 
       return {
-        elementType: checker.getTypeOfSymbol(signatures[0].getParameters()[0]),
+        elementType: checker.getTypeOfSymbol(elementParameter),
         predicateType:
-          getIdentifierTypePredicate(contextualType) ?? declaredPredicate,
+          contextualPredicate?.predicateType ??
+          getCallbackPredicateType(
+            declaredPredicate.signature,
+            declaredPredicate.predicateType,
+            checker.getTypeOfSymbol(elementParameter),
+          ),
       };
     }
 

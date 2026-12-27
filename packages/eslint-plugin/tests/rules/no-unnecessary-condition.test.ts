@@ -1362,6 +1362,30 @@ mixed.filter(isString);
     },
     {
       code: `
+declare function isString(value: unknown): value is string;
+declare const arr: unknown[];
+arr.filter(isString);
+      `,
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isString(value: unknown): value is string;
+declare const arr: string[] | number[];
+arr.filter(isString);
+      `,
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isSecondString(value: string, index: unknown): index is string;
+declare const arr: string[];
+arr.find(isSecondString);
+      `,
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
 declare function isNotNil<T>(value: T | null | undefined): value is T;
 declare const arr: any[];
 arr.filter(isNotNil);
@@ -1381,6 +1405,22 @@ arr.filter(hasLength);
 declare function isString(value: unknown): value is string;
 declare const mixed: (string | number)[];
 mixed.some(isString);
+      `,
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isNotNil<T>(value: T | null | undefined): value is T;
+declare const arr: (string | null)[];
+arr.some(isNotNil);
+      `,
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isNotUndefined<T>(value: T | undefined): value is T;
+declare const arr: (string | null)[];
+arr.some(isNotUndefined);
       `,
       options: [{ checkTypePredicates: true }],
     },
@@ -5439,6 +5479,262 @@ if (isNarrower(w)) {
           endColumn: 17,
           endLine: 11,
           line: 11,
+          messageId: 'typeGuardAlreadyIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isNotNil<T>(value: T | null | undefined): value is T;
+declare const arr: string[];
+arr.some(isNotNil);
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 18,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardAlreadyIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isString(value: unknown): value is string;
+declare const arr: string[];
+arr.filter(isString);
+      `,
+      errors: [
+        {
+          column: 12,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 20,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardAlreadyIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isString(value: unknown): value is string;
+declare const arr: string[];
+arr.every(isString);
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 19,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardAlreadyIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isString(value: unknown): value is string;
+declare const arr: string[];
+arr.some(isString);
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 18,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardAlreadyIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isString(value: unknown): value is string;
+declare const arr: string[];
+arr.find(isString);
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 18,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardAlreadyIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isString(value: unknown): value is string;
+declare const arr: string[];
+arr.findIndex(isString);
+      `,
+      errors: [
+        {
+          column: 15,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 23,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardAlreadyIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isString(value: unknown): value is string;
+declare const arr: string[];
+arr.findLast(isString);
+      `,
+      errors: [
+        {
+          column: 14,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 22,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardAlreadyIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isString(value: unknown): value is string;
+declare const arr: string[];
+arr.findLastIndex(isString);
+      `,
+      errors: [
+        {
+          column: 19,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 27,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardAlreadyIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isNotNil<T>(value: T | null | undefined): value is T;
+declare const arr: string[];
+arr.filter(isNotNil);
+      `,
+      errors: [
+        {
+          column: 12,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 20,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardAlreadyIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isString(value: unknown): value is string;
+declare const arr: readonly string[];
+arr.filter(isString);
+      `,
+      errors: [
+        {
+          column: 12,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 20,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardAlreadyIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+const guards = {
+  isString(value: unknown): value is string {
+    return typeof value === 'string';
+  },
+};
+declare const arr: string[];
+arr.filter(guards.isString);
+      `,
+      errors: [
+        {
+          column: 12,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 27,
+          endLine: 8,
+          line: 8,
+          messageId: 'typeGuardAlreadyIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isString(value: unknown): value is string;
+declare const arr: string[];
+arr.filter(isString as (value: unknown) => value is string);
+      `,
+      errors: [
+        {
+          column: 12,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 59,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardAlreadyIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isNotNil<T>(value: T | null | undefined): value is T;
+declare const pair: [string, string];
+pair.filter(isNotNil);
+      `,
+      errors: [
+        {
+          column: 13,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 21,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardAlreadyIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isString(value: unknown): value is string;
+declare const intersection: string[] & { extra: true };
+intersection.filter(isString);
+      `,
+      errors: [
+        {
+          column: 21,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 29,
+          endLine: 4,
+          line: 4,
           messageId: 'typeGuardAlreadyIsType',
         },
       ],
