@@ -34,7 +34,7 @@ export function readSignatures(
   } catch (error) {
     if (
       error instanceof Error &&
-      error.message.includes('nil pointer dereference')
+      /nil pointer dereference|node has no source file/.test(error.message)
     ) {
       return [];
     }
