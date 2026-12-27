@@ -56,10 +56,7 @@ describe.for(testFiles)('services', async filename => {
   });
 
   it.runIf(program)(`${snapshotName} services with provided program`, () => {
-    const { services } = parseForESLint(code, {
-      ...config,
-      programs: program && [program],
-    });
+    const { services } = parseForESLint(code, { ...config, program });
 
     assert.isNotNull(services.program);
   });

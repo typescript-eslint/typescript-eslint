@@ -42,7 +42,7 @@ const NATIVE_ONLY_NODE_FLAGS = [
   'HasJSDoc',
   'PossiblyContainsDeprecatedTag',
   'Reparsed',
-  'ReparserTransformedLiteral',
+  'ReparserTransformedLiteral', // cspell:disable-line
 ];
 const NATIVE_ONLY_SYNTAX_KINDS = [
   'EndOfFile',
@@ -75,7 +75,7 @@ const UNAVAILABLE_FUNCTIONS = [
 export function createTypeScriptFromNative({
   version,
   versionMajorMinor,
-}: Pick<typeof ts, 'version' | 'versionMajorMinor'>): typeof ts {
+}: Record<'version' | 'versionMajorMinor', string>): typeof ts {
   if (!semver.satisfies(version, SUPPORTED_VERSIONS)) {
     throw new Error(
       `typescript-eslint does not support TypeScript ${version}. Install TypeScript 6, or TypeScript ${SUPPORTED_VERSIONS}.`,

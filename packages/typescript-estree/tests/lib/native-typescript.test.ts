@@ -1,4 +1,5 @@
 import * as native from '@typescript/native';
+import { SyntaxKind as NativeSyntaxKind } from '@typescript/native/ast';
 import * as ts from 'typescript';
 
 import { createTypeScriptFromNative } from '../../src/createTypeScriptFromNative';
@@ -38,18 +39,14 @@ describe(createTypeScriptFromNative, () => {
   });
 
   it('keeps the numbers of native syntax kinds', () => {
-    expect(composed.SyntaxKind.Identifier).not.toBe(ts.SyntaxKind.Identifier);
-    expect(
-      (composed.SyntaxKind as Record<number, string>)[
-        composed.SyntaxKind.Identifier
-      ],
-    ).toBe('Identifier');
+    expect(composed.SyntaxKind.Block).not.toBe(ts.SyntaxKind.Block);
+    expect(composed.SyntaxKind.Block).toBe(NativeSyntaxKind.Block);
   });
 
   it.for(['createProgram', 'createSourceFile', 'resolveModuleName'] as const)(
     'explains that %s is not available',
     name => {
-      expect(() => (composed[name] as () => void)()).toThrow(
+      expect(() => Reflect.apply(composed[name], undefined, [])).toThrow(
         `\`ts.${name}\` is not available in TypeScript 7.1. Install TypeScript 6 to use it.`,
       );
     },
@@ -92,7 +89,7 @@ describe(createTypeScriptFromNative, () => {
     expect(() =>
       createTypeScriptFromNative({
         version,
-        versionMajorMinor: version.slice(0, 3) as typeof ts.versionMajorMinor,
+        versionMajorMinor: version.slice(0, 3),
       }),
     ).toThrow(`typescript-eslint does not support TypeScript ${version}.`);
   });
