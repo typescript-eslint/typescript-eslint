@@ -9,6 +9,7 @@ import type { TSESTreeOptions } from '../../src/parser-options';
 import * as parser from '../../src';
 import * as sharedParserUtilsModule from '../../src/create-program/shared';
 import { clearGlobResolutionCache } from '../../src/parseSettings/resolveProjectList';
+import { isNativeTypeScript } from '../../src/version-check';
 
 const FIXTURES_DIR = join(__dirname, '..', 'fixtures', 'simpleProject');
 
@@ -772,26 +773,26 @@ x
       );
     });
 
-    it.runIf(process.env.TYPESCRIPT_ESLINT_PROJECT_SERVICE !== 'true')(
-      'should turn on typescript debugger',
-      () => {
-        expect(() =>
-          parser.parseAndGenerateServices('const x = 1;', {
-            debugLevel: ['typescript'],
-            disallowAutomaticSingleRunInference: true,
-            filePath: './path-that-doesnt-exist.ts',
-            project: ['./tsconfig-that-doesnt-exist.json'],
-          }),
-        ) // should throw because the file and tsconfig don't exist
-          .toThrow();
-        expect(createDefaultCompilerOptionsFromExtra).toHaveBeenCalledOnce();
-        expect(createDefaultCompilerOptionsFromExtra).toHaveLastReturnedWith(
-          expect.objectContaining({
-            extendedDiagnostics: true,
-          }),
-        );
-      },
-    );
+    it.runIf(
+      !isNativeTypeScript &&
+        process.env.TYPESCRIPT_ESLINT_PROJECT_SERVICE !== 'true',
+    )('should turn on typescript debugger', () => {
+      expect(() =>
+        parser.parseAndGenerateServices('const x = 1;', {
+          debugLevel: ['typescript'],
+          disallowAutomaticSingleRunInference: true,
+          filePath: './path-that-doesnt-exist.ts',
+          project: ['./tsconfig-that-doesnt-exist.json'],
+        }),
+      ) // should throw because the file and tsconfig don't exist
+        .toThrow();
+      expect(createDefaultCompilerOptionsFromExtra).toHaveBeenCalledOnce();
+      expect(createDefaultCompilerOptionsFromExtra).toHaveLastReturnedWith(
+        expect.objectContaining({
+          extendedDiagnostics: true,
+        }),
+      );
+    });
   });
 
   describe.runIf(process.env.TYPESCRIPT_ESLINT_PROJECT_SERVICE !== 'true')(

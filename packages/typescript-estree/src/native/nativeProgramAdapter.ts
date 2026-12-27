@@ -15,6 +15,7 @@ import { throwOnUnsupportedMembers } from './throwOnUnsupportedMembers';
 
 export interface NativeProgramAdapterContext {
   checker: ts.TypeChecker;
+  currentDirectory?: string | undefined;
   nodeAdapter: NativeNodeAdapter;
   project: NativeProject;
 }
@@ -32,6 +33,7 @@ const UNSUPPORTED_PROGRAM_MEMBERS = new Set([
 
 export function createNativeProgram({
   checker,
+  currentDirectory,
   nodeAdapter,
   project,
 }: NativeProgramAdapterContext): ts.Program {
@@ -65,7 +67,8 @@ export function createNativeProgram({
       program.getCompilerOptions() as unknown as ts.CompilerOptions,
     getConfigFileParsingDiagnostics: () =>
       program.getConfigFileParsingDiagnostics().map(wrapDiagnostic),
-    getCurrentDirectory: () => program.getCurrentDirectory(),
+    getCurrentDirectory: () =>
+      currentDirectory ?? program.getCurrentDirectory(),
     getDeclarationDiagnostics: file =>
       locatedDiagnosticsFor(program.getDeclarationDiagnostics, file),
     getGlobalDiagnostics: () =>

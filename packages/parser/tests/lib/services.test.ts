@@ -1,4 +1,7 @@
-import { createProgram } from '@typescript-eslint/typescript-estree';
+import {
+  createProgram,
+  typescriptVersionIsAtLeast,
+} from '@typescript-eslint/typescript-estree';
 import * as glob from 'glob';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
@@ -23,7 +26,9 @@ const testFiles = glob.sync('**/*.src.ts', {
 // Tests
 //------------------------------------------------------------------------------
 
-const program = createProgram(path.join(FIXTURES_DIR, 'tsconfig.json'));
+const program = typescriptVersionIsAtLeast['7.0']
+  ? undefined
+  : createProgram(path.join(FIXTURES_DIR, 'tsconfig.json'));
 
 describe.for(testFiles)('services', async filename => {
   const code = await fs.readFile(filename, {
@@ -50,8 +55,11 @@ describe.for(testFiles)('services', async filename => {
     assert.isNotNull(services.program);
   });
 
-  it(`${snapshotName} services with provided program`, () => {
-    const { services } = parseForESLint(code, { ...config, program });
+  it.runIf(program)(`${snapshotName} services with provided program`, () => {
+    const { services } = parseForESLint(code, {
+      ...config,
+      programs: program && [program],
+    });
 
     assert.isNotNull(services.program);
   });

@@ -38,3 +38,6 @@ packages/website/build
 /.nx/cache
 /.nx/workspace-data
 .nx/self-healing
+
+# Intentional syntax error
+packages/integration-tests/fixtures/ts7/untyped/syntax-error.ts

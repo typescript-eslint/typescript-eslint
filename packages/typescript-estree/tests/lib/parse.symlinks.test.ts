@@ -7,6 +7,7 @@ import type { TSESTreeOptions } from '../../src/parser-options';
 
 import { clearCaches } from '../../src/clear-caches';
 import { parseAndGenerateServices } from '../../src/parser';
+import { isNativeTypeScript } from '../../src/version-check';
 import { isNativeBackendRun } from '../test-utils/nativeBackend.js';
 
 const CODE = 'export const value = 1;';
@@ -141,63 +142,66 @@ describe('symlinked directories', () => {
     expect(result.services.program).toBeDefined();
   });
 
-  it('rechecks a symlinked file after deletion invalidation', async () => {
-    const tmpDir = await createProjectWithSymlinkedDirectory();
-    const config = {
-      disallowAutomaticSingleRunInference: true,
-      project: ['./tsconfig.json'],
-      projectService: false,
-      tsconfigRootDir: tmpDir,
-    } satisfies Parameters<typeof parseAndGenerateServices>[1];
+  it.skipIf(isNativeTypeScript)(
+    'rechecks a symlinked file after deletion invalidation',
+    async () => {
+      const tmpDir = await createProjectWithSymlinkedDirectory();
+      const config = {
+        disallowAutomaticSingleRunInference: true,
+        project: ['./tsconfig.json'],
+        projectService: false,
+        tsconfigRootDir: tmpDir,
+      } satisfies Parameters<typeof parseAndGenerateServices>[1];
 
-    parseAndGenerateServices(CODE, {
-      ...config,
-      filePath: path.join(tmpDir, 'apps', 'app', 'src', 'index.ts'),
-    });
-
-    const newFilePath = path.join(tmpDir, 'libs', 'lib', 'src', 'new.ts');
-    const existingFilePath = path.join(
-      tmpDir,
-      'libs',
-      'lib',
-      'src',
-      'index.ts',
-    );
-    const symlinkedExistingFilePath = path.join(
-      tmpDir,
-      'apps',
-      'app',
-      'libs',
-      'lib',
-      'src',
-      'index.ts',
-    );
-    const existsSync = fsSync.existsSync;
-    let createdNewFile = false;
-    // Simulate a rename occurring after the watch program's initial resync but
-    // before its deletion check for the old, symlinked root file.
-    vi.spyOn(fsSync, 'existsSync').mockImplementation(filePath => {
-      if (
-        !createdNewFile &&
-        typeof filePath === 'string' &&
-        path.normalize(filePath) === symlinkedExistingFilePath
-      ) {
-        fsSync.renameSync(existingFilePath, newFilePath);
-        createdNewFile = true;
-        return false;
-      }
-      return existsSync(filePath);
-    });
-
-    expect(() =>
       parseAndGenerateServices(CODE, {
         ...config,
-        filePath: newFilePath,
-      }),
-    ).toThrow(/However, that TSConfig does not include this file./);
+        filePath: path.join(tmpDir, 'apps', 'app', 'src', 'index.ts'),
+      });
 
-    expect(createdNewFile).toBe(true);
-  });
+      const newFilePath = path.join(tmpDir, 'libs', 'lib', 'src', 'new.ts');
+      const existingFilePath = path.join(
+        tmpDir,
+        'libs',
+        'lib',
+        'src',
+        'index.ts',
+      );
+      const symlinkedExistingFilePath = path.join(
+        tmpDir,
+        'apps',
+        'app',
+        'libs',
+        'lib',
+        'src',
+        'index.ts',
+      );
+      const existsSync = fsSync.existsSync;
+      let createdNewFile = false;
+      // Simulate a rename occurring after the watch program's initial resync but
+      // before its deletion check for the old, symlinked root file.
+      vi.spyOn(fsSync, 'existsSync').mockImplementation(filePath => {
+        if (
+          !createdNewFile &&
+          typeof filePath === 'string' &&
+          path.normalize(filePath) === symlinkedExistingFilePath
+        ) {
+          fsSync.renameSync(existingFilePath, newFilePath);
+          createdNewFile = true;
+          return false;
+        }
+        return existsSync(filePath);
+      });
+
+      expect(() =>
+        parseAndGenerateServices(CODE, {
+          ...config,
+          filePath: newFilePath,
+        }),
+      ).toThrow(/However, that TSConfig does not include this file./);
+
+      expect(createdNewFile).toBe(true);
+    },
+  );
 
   // Native backends keep the file under its symlinked path, so its real path isn't found.
   it.skipIf(isNativeBackendRun)(

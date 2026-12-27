@@ -112,7 +112,11 @@ function collectPrefetchNodes(sourceFile: NativeSourceFile) {
   return { calls, contextual, typed };
 }
 
-function createAdapters({ api, project }: NativeProjectContext) {
+function createAdapters({
+  api,
+  currentDirectory,
+  project,
+}: NativeProjectContext) {
   let diagnosticsByFile: Map<string, NativeDiagnostic[]> | undefined;
   const { checker, getTypesAtLocations, prefetch } = createNativeChecker({
     api,
@@ -142,7 +146,12 @@ function createAdapters({ api, project }: NativeProjectContext) {
     getTypesAtLocations,
     prefetch,
     prefetchedSourceFiles: new WeakSet<NativeSourceFile>(),
-    program: createNativeProgram({ checker, nodeAdapter, project }),
+    program: createNativeProgram({
+      checker,
+      currentDirectory,
+      nodeAdapter,
+      project,
+    }),
   };
 }
 

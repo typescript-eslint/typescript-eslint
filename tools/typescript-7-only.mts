@@ -9,6 +9,8 @@ import { registerHooks } from 'node:module';
 const packageFile =
   /\/packages\/[^/]+\/(?:dist|src|use-at-your-own-risk)\/|\/ts-api-utils\/lib\//;
 
+process.env.TYPESCRIPT_7_ONLY = 'true';
+
 registerHooks({
   resolve(specifier, context, nextResolve) {
     return /^typescript(?:\/|$)/.test(specifier) &&

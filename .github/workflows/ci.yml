@@ -507,6 +507,45 @@ jobs:
           flags: tsgo-backend
           name: tsgo-backend-${{ strategy.job-index }}
 
+  unit_tests_typescript_7:
+    name: Run Unit Tests with only TypeScript 7 (${{ matrix.name }})
+    environment: ${{ (github.repository == 'typescript-eslint/typescript-eslint' && github.ref == 'refs/heads/main') && 'main' || '' }} # Have to specify per job
+    needs: [build]
+    if: ${{ needs.build.outputs.is_plugin_affected == 'true' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: 'eslint-plugin, 1/4'
+            args: test eslint-plugin -- --shard=1/4
+          - name: 'eslint-plugin, 2/4'
+            args: test eslint-plugin -- --shard=2/4
+          - name: 'eslint-plugin, 3/4'
+            args: test eslint-plugin -- --shard=3/4
+          - name: 'eslint-plugin, 4/4'
+            args: test eslint-plugin -- --shard=4/4
+          - name: other packages
+            args: run-many -t test --projects=parser,rule-tester,scope-manager,type-utils,typescript-eslint,typescript-estree,utils
+    env:
+      NX_CI_EXECUTION_ENV: 'ubuntu-latest - TypeScript 7'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Install
+        uses: ./.github/actions/prepare-install
+        with:
+          node-version: 24
+
+      - name: Run unit tests
+        run: pnpm exec nx ${{ matrix.args }}
+        env:
+          CI: true
+          NODE_OPTIONS: --import ${{ github.workspace }}/tools/typescript-7-only.mts
+
   # Some test jobs are created dynamically and conditionally skipped (see the affected projects step in the build job),
   # so they can't be marked in the branch ruleset as required.
   # This static job aggregates all other jobs and is the single check we require in the branch ruleset.
@@ -524,6 +563,7 @@ jobs:
       - plugin_unit_tests_tsgo
       - unit_tests
       - unit_tests_project_service
+      - unit_tests_typescript_7
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any dependency failed or was cancelled

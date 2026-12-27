@@ -5,6 +5,7 @@ import type { TSESTreeOptions } from '../../src/parser-options';
 
 import { clearCaches } from '../../src/clear-caches';
 import { parseAndGenerateServices } from '../../src/parser';
+import { isNativeTypeScript } from '../../src/version-check';
 
 const FIXTURES_DIR = path.join(
   __dirname,
@@ -116,35 +117,38 @@ describe('extraFileExtensions', () => {
     });
   });
 
-  it('treats a file as a module after it was first linted without its extension configured', () => {
-    vi.stubEnv('TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND', 'classic');
+  it.skipIf(isNativeTypeScript)(
+    'treats a file as a module after it was first linted without its extension configured',
+    () => {
+      vi.stubEnv('TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND', 'classic');
 
-    const parse = (extraFileExtensions: string[]) =>
-      parseAndGenerateServices('const props = { b: 2 };', {
-        disallowAutomaticSingleRunInference: true,
-        extraFileExtensions,
-        filePath: path.join(FIXTURES_DIR, 'two.vue'),
-        projectService: true,
-        tsconfigRootDir: FIXTURES_DIR,
-      });
+      const parse = (extraFileExtensions: string[]) =>
+        parseAndGenerateServices('const props = { b: 2 };', {
+          disallowAutomaticSingleRunInference: true,
+          extraFileExtensions,
+          filePath: path.join(FIXTURES_DIR, 'two.vue'),
+          projectService: true,
+          tsconfigRootDir: FIXTURES_DIR,
+        });
 
-    expect(() => parse([])).toThrow('was not found by the project service');
+      expect(() => parse([])).toThrow('was not found by the project service');
 
-    const sourceFiles = parse(['.vue'])
-      .services.program?.getSourceFiles()
-      .filter(sourceFile => sourceFile.fileName.endsWith('.vue'))
-      .map(sourceFile => [
-        path.basename(sourceFile.fileName),
-        !!sourceFile.externalModuleIndicator,
+      const sourceFiles = parse(['.vue'])
+        .services.program?.getSourceFiles()
+        .filter(sourceFile => sourceFile.fileName.endsWith('.vue'))
+        .map(sourceFile => [
+          path.basename(sourceFile.fileName),
+          !!sourceFile.externalModuleIndicator,
+        ]);
+
+      expect(sourceFiles).toStrictEqual([
+        ['one.vue', true],
+        ['two.vue', true],
       ]);
+    },
+  );
 
-    expect(sourceFiles).toStrictEqual([
-      ['one.vue', true],
-      ['two.vue', true],
-    ]);
-  });
-
-  it.each([
+  it.skipIf(isNativeTypeScript).each([
     ['project', { project: './tsconfig.json', projectService: false }],
     ['projectService', { projectService: true }],
   ] satisfies [string, TSESTreeOptions][])(

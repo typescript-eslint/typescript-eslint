@@ -1,0 +1,412 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`ts7 > eslint > should work successfully 1`] = `
+[
+  {
+    "errorCount": 0,
+    "fatalErrorCount": 0,
+    "filePath": "<root>/eslint.config.js",
+    "fixableErrorCount": 0,
+    "fixableWarningCount": 0,
+    "messages": [],
+    "suppressedMessages": [],
+    "usedDeprecatedRules": [],
+    "warningCount": 0,
+  },
+  {
+    "errorCount": 3,
+    "fatalErrorCount": 0,
+    "filePath": "<root>/outside.js",
+    "fixableErrorCount": 0,
+    "fixableWarningCount": 0,
+    "messages": [
+      {
+        "column": 7,
+        "endColumn": 31,
+        "endLine": 1,
+        "line": 1,
+        "message": "Unsafe assignment of an \`any\` value.",
+        "messageId": "anyAssignment",
+        "ruleId": "@typescript-eslint/no-unsafe-assignment",
+        "severity": 2,
+      },
+      {
+        "column": 1,
+        "endColumn": 33,
+        "endLine": 3,
+        "line": 3,
+        "message": "Promises must be awaited, end with a call to .catch, end with a call to .then with a rejection handler or be explicitly marked as ignored with the \`void\` operator.",
+        "messageId": "floatingVoid",
+        "ruleId": "@typescript-eslint/no-floating-promises",
+        "severity": 2,
+        "suggestions": [
+          {
+            "desc": "Add void operator to ignore.",
+            "fix": {
+              "range": [
+                33,
+                33,
+              ],
+              "text": "void ",
+            },
+            "messageId": "floatingFixVoid",
+          },
+          {
+            "desc": "Add await operator.",
+            "fix": {
+              "range": [
+                33,
+                33,
+              ],
+              "text": "await ",
+            },
+            "messageId": "floatingFixAwait",
+          },
+        ],
+      },
+      {
+        "column": 23,
+        "endColumn": 31,
+        "endLine": 3,
+        "line": 3,
+        "message": "Unsafe member access .property on an \`any\` value.",
+        "messageId": "unsafeMemberExpression",
+        "ruleId": "@typescript-eslint/no-unsafe-member-access",
+        "severity": 2,
+      },
+    ],
+    "source": "const value = JSON.parse('{}');
+
+Promise.resolve(value.property);
+",
+    "suppressedMessages": [],
+    "usedDeprecatedRules": [],
+    "warningCount": 0,
+  },
+  {
+    "errorCount": 1,
+    "fatalErrorCount": 0,
+    "filePath": "<root>/src/dependency.ts",
+    "fixableErrorCount": 0,
+    "fixableWarningCount": 0,
+    "messages": [
+      {
+        "column": 33,
+        "endColumn": 38,
+        "endLine": 10,
+        "line": 10,
+        "message": "\`color\` is deprecated. Use Color instead.",
+        "messageId": "deprecatedWithReason",
+        "ruleId": "@typescript-eslint/no-deprecated",
+        "severity": 2,
+      },
+    ],
+    "source": "export enum Color {
+  Blue,
+  Red,
+}
+
+/** @deprecated Use Color instead. */
+export const color = 'red';
+
+export async function load(): Promise<string[]> {
+  return await Promise.resolve([color]);
+}
+",
+    "suppressedMessages": [],
+    "usedDeprecatedRules": [],
+    "warningCount": 0,
+  },
+  {
+    "errorCount": 4,
+    "fatalErrorCount": 0,
+    "filePath": "<root>/src/project.ts",
+    "fixableErrorCount": 0,
+    "fixableWarningCount": 0,
+    "messages": [
+      {
+        "column": 51,
+        "endColumn": 54,
+        "endLine": 3,
+        "line": 3,
+        "message": "Unexpected any. Specify a different type.",
+        "messageId": "unexpectedAny",
+        "ruleId": "@typescript-eslint/no-explicit-any",
+        "severity": 2,
+        "suggestions": [
+          {
+            "desc": "Use \`unknown\` instead, this will force you to explicitly, and safely assert the type is correct.",
+            "fix": {
+              "range": [
+                98,
+                101,
+              ],
+              "text": "unknown",
+            },
+            "messageId": "suggestUnknown",
+          },
+          {
+            "desc": "Use \`never\` instead, this is useful when instantiating generic type parameters that you don't need to know the type of.",
+            "fix": {
+              "range": [
+                98,
+                101,
+              ],
+              "text": "never",
+            },
+            "messageId": "suggestNever",
+          },
+        ],
+      },
+      {
+        "column": 3,
+        "endColumn": 35,
+        "endLine": 4,
+        "line": 4,
+        "message": "For-in loops over arrays skips holes, returns indices as strings, and may visit the prototype chain or other enumerable properties. Use a more robust iteration method such as for-of or array.forEach instead.",
+        "messageId": "forInViolation",
+        "ruleId": "@typescript-eslint/no-for-in-array",
+        "severity": 2,
+      },
+      {
+        "column": 17,
+        "endColumn": 28,
+        "endLine": 5,
+        "line": 5,
+        "message": "The two values in this comparison do not have a shared enum type.",
+        "messageId": "mismatchedCondition",
+        "ruleId": "@typescript-eslint/no-unsafe-enum-comparison",
+        "severity": 2,
+        "suggestions": [
+          {
+            "desc": "Replace with an enum value comparison.",
+            "fix": {
+              "range": [
+                168,
+                169,
+              ],
+              "text": "Color.Red",
+            },
+            "messageId": "replaceValueWithEnum",
+          },
+        ],
+      },
+      {
+        "column": 31,
+        "endColumn": 36,
+        "endLine": 6,
+        "line": 6,
+        "message": "Unsafe member access .value on an \`any\` value.",
+        "messageId": "unsafeMemberExpression",
+        "ruleId": "@typescript-eslint/no-unsafe-member-access",
+        "severity": 2,
+      },
+    ],
+    "source": "import { Color, load } from './dependency.js';
+
+export async function find(color: Color): Promise<any> {
+  for (const name in await load()) {
+    if (name || color === 1) {
+      return JSON.parse(name).value;
+    }
+  }
+}
+",
+    "suppressedMessages": [],
+    "usedDeprecatedRules": [],
+    "warningCount": 0,
+  },
+  {
+    "errorCount": 5,
+    "fatalErrorCount": 0,
+    "filePath": "<root>/src/service.tsx",
+    "fixableErrorCount": 0,
+    "fixableWarningCount": 0,
+    "messages": [
+      {
+        "column": 3,
+        "endColumn": 10,
+        "endLine": 4,
+        "line": 4,
+        "message": "Promises must be awaited, end with a call to .catch, end with a call to .then with a rejection handler or be explicitly marked as ignored with the \`void\` operator.",
+        "messageId": "floatingVoid",
+        "ruleId": "@typescript-eslint/no-floating-promises",
+        "severity": 2,
+        "suggestions": [
+          {
+            "desc": "Add void operator to ignore.",
+            "fix": {
+              "range": [
+                111,
+                111,
+              ],
+              "text": "void ",
+            },
+            "messageId": "floatingFixVoid",
+          },
+          {
+            "desc": "Add await operator.",
+            "fix": {
+              "range": [
+                111,
+                111,
+              ],
+              "text": "await ",
+            },
+            "messageId": "floatingFixAwait",
+          },
+        ],
+      },
+      {
+        "column": 17,
+        "endColumn": 23,
+        "endLine": 5,
+        "line": 5,
+        "message": "Forbidden non-null assertion.",
+        "messageId": "noNonNull",
+        "ruleId": "@typescript-eslint/no-non-null-assertion",
+        "severity": 2,
+        "suggestions": [
+          {
+            "desc": "Consider using the optional chain operator \`?.\` instead. This operator includes runtime checks, so it is safer than the compile-only non-null assertion operator.",
+            "fix": {
+              "range": [
+                140,
+                141,
+              ],
+              "text": "?.",
+            },
+            "messageId": "suggestOptionalChain",
+          },
+        ],
+      },
+      {
+        "column": 3,
+        "endColumn": 53,
+        "endLine": 7,
+        "line": 7,
+        "message": "Unsafe return of a value of type error.",
+        "messageId": "unsafeReturn",
+        "ruleId": "@typescript-eslint/no-unsafe-return",
+        "severity": 2,
+      },
+      {
+        "column": 22,
+        "endColumn": 27,
+        "endLine": 7,
+        "line": 7,
+        "message": "\`color\` is deprecated. Use Color instead.",
+        "messageId": "deprecatedWithReason",
+        "ruleId": "@typescript-eslint/no-deprecated",
+        "severity": 2,
+      },
+      {
+        "column": 30,
+        "endColumn": 35,
+        "endLine": 7,
+        "line": 7,
+        "message": "Unnecessary conditional, expected left-hand side of \`??\` operator to be possibly null or undefined.",
+        "messageId": "neverNullish",
+        "ruleId": "@typescript-eslint/no-unnecessary-condition",
+        "severity": 2,
+      },
+    ],
+    "output": "import { color, load } from './dependency.js';
+
+export function Component({ names }: { names?: string[] }) {
+  load();
+  const first = names![0];
+
+  return <div title={color}>{first ?? 'none'}</div>;
+}
+",
+    "suppressedMessages": [],
+    "usedDeprecatedRules": [],
+    "warningCount": 0,
+  },
+  {
+    "errorCount": 2,
+    "fatalErrorCount": 0,
+    "filePath": "<root>/untyped/file.ts",
+    "fixableErrorCount": 0,
+    "fixableWarningCount": 0,
+    "messages": [
+      {
+        "column": 8,
+        "endColumn": 2,
+        "endLine": 3,
+        "line": 1,
+        "message": "ES2015 module syntax is preferred over namespaces.",
+        "messageId": "moduleSyntaxIsPreferred",
+        "ruleId": "@typescript-eslint/no-namespace",
+        "severity": 2,
+      },
+      {
+        "column": 23,
+        "endColumn": 26,
+        "endLine": 2,
+        "line": 2,
+        "message": "Unexpected any. Specify a different type.",
+        "messageId": "unexpectedAny",
+        "ruleId": "@typescript-eslint/no-explicit-any",
+        "severity": 2,
+        "suggestions": [
+          {
+            "desc": "Use \`unknown\` instead, this will force you to explicitly, and safely assert the type is correct.",
+            "fix": {
+              "range": [
+                48,
+                51,
+              ],
+              "text": "unknown",
+            },
+            "messageId": "suggestUnknown",
+          },
+          {
+            "desc": "Use \`never\` instead, this is useful when instantiating generic type parameters that you don't need to know the type of.",
+            "fix": {
+              "range": [
+                48,
+                51,
+              ],
+              "text": "never",
+            },
+            "messageId": "suggestNever",
+          },
+        ],
+      },
+    ],
+    "source": "export namespace Values {
+  export const value: any = 1;
+}
+
+export type Union = 'a' | 'a';
+",
+    "suppressedMessages": [],
+    "usedDeprecatedRules": [],
+    "warningCount": 0,
+  },
+  {
+    "errorCount": 1,
+    "fatalErrorCount": 1,
+    "filePath": "<root>/untyped/syntax-error.ts",
+    "fixableErrorCount": 0,
+    "fixableWarningCount": 0,
+    "messages": [
+      {
+        "column": 20,
+        "fatal": true,
+        "line": 1,
+        "message": "Parsing error: Type expected.",
+        "ruleId": null,
+        "severity": 2,
+      },
+    ],
+    "source": "export const value: = 1;
+",
+    "suppressedMessages": [],
+    "usedDeprecatedRules": [],
+    "warningCount": 0,
+  },
+]
+`;

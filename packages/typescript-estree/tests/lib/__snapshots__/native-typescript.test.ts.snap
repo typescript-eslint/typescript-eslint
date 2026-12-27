@@ -1,0 +1,49 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`createTypeScriptFromNative > has only names in Extension that classic TypeScript also has 1`] = `[]`;
+
+exports[`createTypeScriptFromNative > has only names in JsxEmit that classic TypeScript also has 1`] = `[]`;
+
+exports[`createTypeScriptFromNative > has only names in ModifierFlags that classic TypeScript also has 1`] = `
+[
+  "JavaScript",
+]
+`;
+
+exports[`createTypeScriptFromNative > has only names in ModuleKind that classic TypeScript also has 1`] = `[]`;
+
+exports[`createTypeScriptFromNative > has only names in ObjectFlags that classic TypeScript also has 1`] = `
+[
+  "MembersResolved",
+  "FromTypeNode",
+  "IsUniformEnumComputed",
+  "IsUniformEnum",
+]
+`;
+
+exports[`createTypeScriptFromNative > has only names in ScriptKind that classic TypeScript also has 1`] = `[]`;
+
+exports[`createTypeScriptFromNative > has only names in ScriptTarget that classic TypeScript also has 1`] = `
+[
+  "ES2026",
+]
+`;
+
+exports[`createTypeScriptFromNative > has only names in SignatureKind that classic TypeScript also has 1`] = `[]`;
+
+exports[`createTypeScriptFromNative > has only names in SymbolFlags that classic TypeScript also has 1`] = `
+[
+  "ConstEnumOnlyModule",
+  "ReplaceableByMethod",
+  "GlobalLookup",
+  "NameProxy",
+]
+`;
+
+exports[`createTypeScriptFromNative > has only names in SyntaxKind that classic TypeScript also has 1`] = `[]`;
+
+exports[`createTypeScriptFromNative > has only names in TypeFlags that classic TypeScript also has 1`] = `
+[
+  "None",
+]
+`;

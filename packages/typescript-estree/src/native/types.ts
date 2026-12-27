@@ -8,6 +8,9 @@ import type {
 
 export interface NativeProjectContext {
   api: API;
+
+  /** The program's directory, if it isn't its TSConfig's. */
+  currentDirectory?: string | undefined;
   project: Project | Project<SyntheticProjectId>;
   sourceFile: SourceFile;
 }

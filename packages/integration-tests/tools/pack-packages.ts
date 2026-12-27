@@ -119,7 +119,8 @@ export const setup = async (project: TestProject): Promise<void> => {
   const BASE_DEPENDENCIES: PackageJSON['devDependencies'] = {
     ...tseslintPackages,
     eslint: PNPM_CATALOG.eslint,
-    typescript: PNPM_CATALOG.typescript,
+    // The ts7 fixtures have TypeScript 7 instead.
+    typescript: '~6.0.0',
     vitest: PNPM_CATALOG.vitest,
   };
 
@@ -248,7 +249,7 @@ async function getPnpmCatalog() {
 
   const parsed: PnpmWorkspace = yaml.parse(pnpmWorkspace);
 
-  const expectedPackages = ['eslint', 'typescript', 'vitest'];
+  const expectedPackages = ['eslint', 'vitest'];
 
   for (const packageName of expectedPackages) {
     if (!(packageName in parsed.catalog)) {
@@ -275,7 +276,17 @@ async function getPnpmWorkspaceContent({
 
   delete parsed.packages;
 
-  parsed.overrides = overrides;
+  // TODO: remove with the root pnpm-workspace.yaml's override
+  const { 'ts-api-utils': tsApiUtils } = parsed.overrides as Partial<
+    Record<string, string>
+  >;
+
+  parsed.overrides = {
+    ...overrides,
+    ...(tsApiUtils && {
+      'ts-api-utils': `file:${path.resolve(ROOT_DIR, tsApiUtils.replace('file:', ''))}`,
+    }),
+  };
 
   // the ts7 fixture installs typescript releases newer than the root
   // minimumReleaseAge allows; `@typescript/*` covers TS 7's native binaries

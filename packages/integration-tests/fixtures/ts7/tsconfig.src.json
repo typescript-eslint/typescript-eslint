@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "composite": true,
+    "jsx": "preserve",
+    "module": "nodenext",
+    "noEmit": true,
+    "strict": true,
+    "types": []
+  },
+  "include": ["src"]
+}

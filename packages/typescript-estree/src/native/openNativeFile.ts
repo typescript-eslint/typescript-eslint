@@ -30,9 +30,9 @@ function openFileInProjects(
   request: NativeFileRequest,
 ): NativeProjectContext {
   const configFileNames = [...parseSettings.projects.values()];
-  // As with classic, these programs' directory is the process's, which file specifiers are relative to.
+  const currentDirectory = process.cwd();
   const service = getNativeProjectService(
-    process.cwd(),
+    currentDirectory,
     parseSettings.runExternalCode,
     'project',
   );
@@ -49,7 +49,7 @@ function openFileInProjects(
       ).join('\n'),
     );
   }
-  return context;
+  return { ...context, currentDirectory };
 }
 
 export function openNativeFile(

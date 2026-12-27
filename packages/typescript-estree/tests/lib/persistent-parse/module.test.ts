@@ -1,3 +1,4 @@
+import { isNativeTypeScript } from '../../../src/version-check';
 import {
   parseFile,
   setup,
@@ -10,7 +11,8 @@ setupPersistentParseTests();
 describe('persistent parse', () => {
   describe('tsconfig with module set', () => {
     const moduleTypes = [
-      'None',
+      // TypeScript 7 removed this.
+      ...(isNativeTypeScript ? [] : ['None']),
       'CommonJS',
       'AMD',
       'System',

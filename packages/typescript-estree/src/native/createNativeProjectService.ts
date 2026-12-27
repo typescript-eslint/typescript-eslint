@@ -239,24 +239,29 @@ export function createNativeProjectService(
     compilerPath: string,
     code: string,
   ) {
-    const nextSnapshot = replaceSnapshot({
+    let nextSnapshot = replaceSnapshot({
       createPrograms: [{ compilerOptions, rootFiles }],
       fileNotifications: { created: [compilerPath] },
       fileSystem: createFileSystemLayer([[compilerPath, code]]),
-      removePrograms: [...syntheticPrograms],
     });
-    syntheticPrograms.clear();
     const program = nextSnapshot.operation.createdPrograms?.[0];
-    const sourceFile = program?.getSourceFile(compilerPath);
-    if (!program || !sourceFile) {
+    if (!program) {
       throw new Error(
-        `The ${backendName} program did not contain '${compilerPath}'.`,
+        `The ${backendName} project service created no program for '${compilerPath}'.`,
       );
     }
+    // TypeScript 7.1 crashes on creating and removing programs at once.
+    if (syntheticPrograms.size) {
+      nextSnapshot = replaceSnapshot({
+        removePrograms: [...syntheticPrograms],
+      });
+      syntheticPrograms.clear();
+    }
     const project = nextSnapshot.getProject(program.id);
-    if (!project) {
+    const sourceFile = project?.program.getSourceFile(compilerPath);
+    if (!project || !sourceFile) {
       throw new Error(
-        `The ${backendName} program for '${compilerPath}' had no project.`,
+        `The ${backendName} program did not contain '${compilerPath}'.`,
       );
     }
     syntheticPrograms.add(program.id);
