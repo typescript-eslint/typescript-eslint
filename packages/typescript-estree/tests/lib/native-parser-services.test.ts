@@ -1,5 +1,6 @@
 import type { TSESTree } from '@typescript-eslint/types';
 
+import fs from 'node:fs';
 import v8 from 'node:v8';
 import vm from 'node:vm';
 import * as ts from 'typescript';
@@ -7,6 +8,7 @@ import * as ts from 'typescript';
 import type { NativeQueryContext } from './nativeTestUtils';
 
 import { parseAndGenerateServices } from '../../src/index.js';
+import { getNativeProjectService } from '../../src/native/createNativeProjectService.js';
 import { nativeBackendName } from '../test-utils/nativeBackend.js';
 import {
   isolateNativeBackend,
@@ -155,6 +157,66 @@ describe('native parser services', () => {
         jsFilePath,
       );
 
+      expect(native).toEqual(classic);
+    });
+
+    it('looks up a base type once for all inherited tags', () => {
+      const code = `
+        interface Base {
+          /** @deprecated */
+          a(): void;
+          /** @deprecated */
+          b(): void;
+          /** @deprecated */
+          c(): void;
+        }
+
+        export interface Derived extends Base {
+          a(): void;
+          b(): void;
+          c(): void;
+          own(): void;
+        }
+      `;
+
+      const { ast, checker, tsNode } = parse(code);
+
+      const declaration = ast.body[1] as TSESTree.ExportNamedDeclaration;
+
+      const members = checker
+        .getTypeAtLocation(tsNode(declaration.declaration!))
+        .getProperties();
+
+      const getTypeAtLocation = vi.spyOn(
+        getNativeProjectService().openFile(filePath, code).project.checker,
+        'getTypeAtLocation',
+      );
+
+      members.forEach(member => member.getJsDocTags(checker));
+
+      expect(getTypeAtLocation).toHaveBeenCalledOnce();
+    });
+
+    it('skips inherited tags of a member that is also a @typedef', () => {
+      const { classic, native } = onBothBackends(
+        `
+          type Lib = typeof import('./deprecated.js');
+
+          export interface Extended extends Lib {
+            Mode: { A: 'a'; B: 'b' };
+          }
+        `,
+        ({ ast, checker, tsNode }) => {
+          const declaration = ast.body[1] as TSESTree.ExportNamedDeclaration;
+
+          return checker
+            .getTypeAtLocation(tsNode(declaration.declaration!))
+            .getProperty('Mode')
+            ?.getJsDocTags(checker);
+        },
+      );
+
+      expect(native).toEqual([]);
       expect(native).toEqual(classic);
     });
 
@@ -323,6 +385,31 @@ describe('native parser services', () => {
     expect(services.tsNodeToESTreeNodeMap.get(tsNode)).toBe(estreeNode);
   });
 
+  it('gets any for a node without a TypeScript node', () => {
+    const { ast, services } = parse('declare const value: string;');
+    const declaration = ast.body[0] as TSESTree.VariableDeclaration;
+    const typeAnnotation = declaration.declarations[0].id.typeAnnotation!;
+
+    const [type] = services.native.getTypesAtLocations([typeAnnotation]);
+
+    expect(type).toBe(services.native.checker.getAnyType());
+  });
+
+  it('counts prefetched types used through getTypeAtLocation', () => {
+    // Each file prefetches the rest once rules asked for 10% of its types.
+    expect(countTypeIPCCalls('fiftyTypes.ts')).toBe(5);
+    expect(countTypeIPCCalls('hundredTypes.ts')).toBe(10);
+  });
+
+  it('keeps prefetching after a file used none of its prefetched types', () => {
+    // Gets 5 of its 50 types, which prefetches the other 45, then never uses
+    // them. That raises the prefetch bar for the next file to 20%.
+    expect(countTypeIPCCalls('fiftyTypes.ts', 5)).toBe(5);
+
+    // Prefetches the rest once rules asked for 20% of its types.
+    expect(countTypeIPCCalls('hundredTypes.ts')).toBe(20);
+  });
+
   it('locates diagnostics in the source file they came from', () => {
     const { ast, services } = parse('function test(...values,) {}');
     const sourceFile = services.esTreeNodeToTSNodeMap
@@ -400,3 +487,37 @@ describe('native parser services', () => {
     },
   );
 });
+
+function countTypeIPCCalls(fileName: string, typesToGet = Infinity) {
+  const filePath = nativePath(nativeFixtures, 'prefetch', fileName);
+
+  const { ast, services } = parseOnBackend(
+    fs.readFileSync(filePath, 'utf8'),
+    true,
+    filePath,
+  );
+
+  const { checker } = services.native;
+
+  // `getTypeAtLocation` is a lazy getter, reading it so it'll be available for `vi.spyOn`.
+  const { getTypeAtLocation: _ } = checker;
+
+  const getTypeAtLocation = vi.spyOn(checker, 'getTypeAtLocation');
+
+  const statements = ast.body.slice(
+    0,
+    typesToGet,
+  ) as TSESTree.ExportNamedDeclaration[];
+
+  for (const statement of statements) {
+    const declaration = statement.declaration as TSESTree.VariableDeclaration;
+
+    services.getTypeAtLocation(declaration.declarations[0].id);
+  }
+
+  const calls = getTypeAtLocation.mock.calls.length;
+
+  getTypeAtLocation.mockRestore();
+
+  return calls;
+}

@@ -2,7 +2,7 @@ import semver from 'semver';
 
 import type { NativeBackendName } from '../nativeParserRegistry';
 
-const SUPPORTED_VERSIONS = '>=7.1.0-dev.20261009.1 || >=7.1.0-beta <7.1.0-dev';
+const SUPPORTED_VERSIONS = '>=7.1.2 <7.2.0';
 
 export interface NativePackageJson {
   tsrs?: { typescriptVersion?: string };
@@ -20,11 +20,7 @@ export function checkNativeVersion(
   const typescriptVersion =
     packageJson.tsrs?.typescriptVersion ?? packageJson.version;
 
-  if (
-    semver.satisfies(typescriptVersion, SUPPORTED_VERSIONS, {
-      includePrerelease: true,
-    })
-  ) {
+  if (semver.satisfies(typescriptVersion, SUPPORTED_VERSIONS)) {
     return;
   }
 
