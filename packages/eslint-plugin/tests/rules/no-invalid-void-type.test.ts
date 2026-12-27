@@ -896,6 +896,157 @@ type VoidStore = Store<void>;
       `,
       dependencyConstraints: { typescript: '4.9' },
     },
+    // A class declared inside another uses the type parameters around it without being passed them.
+    `
+class Store<T> {
+  readonly reader = new (class {
+    get(): T {
+      throw new Error();
+    }
+  })();
+}
+new Store<void>();
+    `,
+    `
+class Store<T> {
+  readonly reader = this.createReader();
+  private createReader() {
+    class Reader {
+      label = 'reader';
+      last?: T;
+      get(): T {
+        throw new Error();
+      }
+    }
+    return new Reader();
+  }
+}
+new Store<void>();
+    `,
+    `
+class Store<T> {
+  readonly reader = new (class {
+    get value(): T {
+      throw new Error();
+    }
+  })();
+}
+new Store<void>();
+    `,
+    `
+class Store<T> {
+  readonly readers = new (class {
+    [name: string]: () => T;
+  })();
+}
+new Store<void>();
+    `,
+    `
+class Store<T> {
+  readonly source = new (class {
+    subscribe(listener: (value: T) => void) {}
+  })();
+}
+new Store<void>();
+    `,
+    `
+class Pair<A, B> {
+  readonly reader = new (class {
+    second?: B;
+    get(): A {
+      throw new Error();
+    }
+  })();
+}
+new Pair<void, string>();
+    `,
+    // One with type parameters of its own
+    `
+class Store<T> {
+  readonly reader = new (class<U> {
+    label?: U;
+    get(): T {
+      throw new Error();
+    }
+  })<string>();
+}
+new Store<void>();
+    `,
+    `
+class Store<T> {
+  readonly reader = new (class<U> {
+    last?: T;
+    get(): U {
+      throw new Error();
+    }
+  })<T>();
+}
+new Store<void>();
+    `,
+    `
+function createReader<U>() {
+  return new (class {
+    get(): U {
+      throw new Error();
+    }
+  })();
+}
+class Store<T> {
+  readonly reader = createReader<T>();
+}
+new Store<void>();
+    `,
+    // A type argument that is written out is passed on.
+    `
+class Box<T> {
+  label = 'box';
+  copy() {
+    return new Box<T>();
+  }
+}
+new Box<void>();
+    `,
+    `
+class Store<T> {
+  readonly holder = new (class {
+    value?: T;
+  })();
+  readonly lists = { holder: ({} as Store<T[]>).holder };
+}
+new Store<void>();
+    `,
+    // One that a function returns
+    `
+function createReader<T>() {
+  class Reader {
+    get(): T {
+      throw new Error();
+    }
+  }
+  return new Reader();
+}
+createReader<void>();
+    `,
+    `
+function createHolder<T>() {
+  return new (class {
+    value?: T;
+  })();
+}
+createHolder<void>();
+    `,
+    // One that refers to itself, with other type arguments each time
+    `
+class Store<T> {
+  readonly head = new (class Node<U> {
+    next?: Node<U[]>;
+    get(): T {
+      throw new Error();
+    }
+  })<string>();
+}
+new Store<void>();
+    `,
     // A type is checked in every position it is used in.
     `
 type Maybe<V> = V | null;
@@ -2492,6 +2643,223 @@ type VoidStore = Store<void>;
           endColumn: 28,
           endLine: 5,
           line: 5,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    // A class declared inside another uses the type parameters around it without being passed them.
+    {
+      code: `
+class Store<T> {
+  readonly holder = new (class {
+    value?: T;
+  })();
+}
+new Store<void>();
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 15,
+          endLine: 7,
+          line: 7,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+class Store<T> {
+  readonly holder = new (class {
+    set value(value: T) {}
+    replace(value: T, label: string): void {}
+  })();
+}
+new Store<void>();
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 15,
+          endLine: 8,
+          line: 8,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+class Pair<A, B> {
+  readonly reader = new (class {
+    second?: B;
+    get(): A {
+      throw new Error();
+    }
+  })();
+}
+new Pair<string, void>();
+      `,
+      errors: [
+        {
+          column: 18,
+          endColumn: 22,
+          endLine: 10,
+          line: 10,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    // One with type parameters of its own
+    {
+      code: `
+class Store<T> {
+  value?: T;
+  readonly reader = new (class<T> {
+    get(): T {
+      throw new Error();
+    }
+  })<string>();
+}
+new Store<void>();
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 15,
+          endLine: 10,
+          line: 10,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+class Store<T> {
+  readonly reader = new (class<U> {
+    value?: T;
+    get(): U {
+      throw new Error();
+    }
+  })<string>();
+}
+new Store<void>();
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 15,
+          endLine: 10,
+          line: 10,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+class Store<T> {
+  readonly holder = new (class<U> {
+    value?: T;
+    other?: U;
+  })<T>();
+}
+new Store<void>();
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 15,
+          endLine: 8,
+          line: 8,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    // One that a function returns
+    {
+      code: `
+function createCounter<T>(value: T, label: string) {
+  return new (class {
+    count = 0;
+  })();
+}
+createCounter<void>(undefined, 'a');
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 19,
+          endLine: 7,
+          line: 7,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    // Returning such a class isn't a use by itself.
+    {
+      code: `
+class Store<T> {
+  value?: T;
+  readonly head = new (class Node {
+    next?: Node;
+    getNext(): Node | undefined {
+      return this.next;
+    }
+  })();
+}
+new Store<void>();
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 15,
+          endLine: 11,
+          line: 11,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    // An interface that can't use the type parameter isn't searched.
+    {
+      code: `
+declare function nest<X>(value: X): { inner: ReturnType<typeof nest<[X]>> };
+interface Endless {
+  nested: ReturnType<typeof nest<string>>;
+}
+class Store<T> {
+  readonly holder = new (class {
+    value?: T;
+    endless?: Endless;
+  })();
+}
+new Store<void>();
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 15,
+          endLine: 12,
+          line: 12,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    // One that refers to itself, with other type arguments each time
+    {
+      code: `
+class Store<T> {
+  readonly head = new (class Node<U> {
+    next?: Node<U[]>;
+    value?: T;
+  })<string>();
+}
+new Store<void>();
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 15,
+          endLine: 8,
+          line: 8,
           messageId: 'invalidVoidForTypeParameter',
         },
       ],

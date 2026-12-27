@@ -471,15 +471,38 @@ export function getTypeParameterUses(
     }
 
     if (tsutils.isTypeReference(type)) {
+      const { target } = type;
       const typeArguments = checker.getTypeArguments(type);
-      for (const [index, target] of (
-        type.target.typeParameters ?? []
+      let isCaptured = false;
+      for (const [index, parameter] of (
+        target.typeParameters ?? []
       ).entries()) {
+        if (
+          parameter === typeParameterType &&
+          parameter === typeArguments[index] &&
+          target.outerTypeParameters?.includes(parameter)
+        ) {
+          isCaptured = true;
+          continue;
+        }
         visitNested(
           typeArguments[index],
-          position === 'return' ? nested : passedOnTo(target.getSymbol()),
+          position === 'return' ? nested : passedOnTo(parameter.getSymbol()),
         );
       }
+
+      // A type parameter in scope looks as if it were passed on to itself. How
+      // the class uses it shows in its members instead, which its other type
+      // arguments don't change.
+      if (!isCaptured) {
+        return;
+      }
+      if (type !== target) {
+        visitNested(target, nested);
+        return;
+      }
+    } else if (type.isClassOrInterface()) {
+      // An interface that uses a type parameter in scope is a type reference.
       return;
     }
 
@@ -526,7 +549,18 @@ export function getTypeParameterUses(
     }
 
     for (const property of type.getProperties()) {
-      visitNested(checker.getTypeOfSymbol(property), nested);
+      // A getter is used as a method is.
+      const isGetter = property
+        .getDeclarations()
+        ?.some(ts.isGetAccessorDeclaration);
+      visitNested(
+        checker.getTypeOfSymbol(property),
+        isGetter ? 'return' : nested,
+      );
+    }
+
+    for (const indexInfo of checker.getIndexInfosOfType(type)) {
+      visitNested(indexInfo.type, nested);
     }
   }
 
