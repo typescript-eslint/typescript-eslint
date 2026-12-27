@@ -219,6 +219,39 @@ interface B {
 }
 type T = B[] | [A];
     `,
+    `
+type Symbols = string[] | 'nope';
+type Primitives = string | null;
+type Combined = Symbols | Primitives;
+    `,
+    `
+type B = 'a' | 1;
+type T = B | string;
+    `,
+    `
+type B = 'a' | number;
+type T = B | string;
+    `,
+    `
+type B = 'a' | null;
+type T = B | string;
+    `,
+    `
+enum E {
+  X,
+  Y,
+}
+type A = 'a' | number;
+type T = A | string | E;
+    `,
+    `
+type A = 'auto' | { height: number; width: number };
+type T = A | string | { width: number };
+    `,
+    `
+type A = 'a' | (() => string);
+type T = A | string | (() => void);
+    `,
   ],
 
   invalid: [
@@ -837,6 +870,171 @@ type T = B | string;
           endColumn: 11,
           endLine: 3,
           line: 3,
+          messageId: 'literalOverridden',
+        },
+      ],
+    },
+    {
+      code: `
+type B = 'a' | 'b';
+type T = B | string;
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { literal: '"a" | "b"', primitive: 'string' },
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'literalOverridden',
+        },
+      ],
+    },
+    {
+      code: `
+type B = 'a' | number;
+type T = B | string | number;
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { literal: '"a"', primitive: 'string' },
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'literalOverridden',
+        },
+      ],
+    },
+    {
+      code: `
+type B = 'a' | null;
+type T = B | string | null;
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { literal: '"a"', primitive: 'string' },
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'literalOverridden',
+        },
+      ],
+    },
+    {
+      code: `
+type B = 'a' | string[];
+type T = (B | 'x') | string;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { literal: '"x"', primitive: 'string' },
+          endColumn: 18,
+          endLine: 3,
+          line: 3,
+          messageId: 'literalOverridden',
+        },
+      ],
+    },
+    {
+      code: `
+type A = 'a' | string[];
+type T = A | string | string[];
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { literal: '"a"', primitive: 'string' },
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'literalOverridden',
+        },
+      ],
+    },
+    {
+      code: `
+type A = 'a' | string[];
+type T = string[] | A | string;
+      `,
+      errors: [
+        {
+          column: 21,
+          data: { literal: '"a"', primitive: 'string' },
+          endColumn: 22,
+          endLine: 3,
+          line: 3,
+          messageId: 'literalOverridden',
+        },
+      ],
+    },
+    {
+      code: `
+type B = 'a' | 1;
+type T = B | string | 1;
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { literal: '"a"', primitive: 'string' },
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'literalOverridden',
+        },
+      ],
+    },
+    {
+      code: `
+enum E {
+  X,
+  Y,
+}
+type C = E.X | 'a';
+type T = C | E | string;
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { literal: '"a"', primitive: 'string' },
+          endColumn: 11,
+          endLine: 7,
+          line: 7,
+          messageId: 'literalOverridden',
+        },
+      ],
+    },
+    {
+      code: `
+type D = Uppercase<string> | 'a';
+type T = D | string;
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { literal: '"a"', primitive: 'string' },
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'literalOverridden',
+        },
+      ],
+    },
+    {
+      code: `
+type A = 'a' | number;
+type B = 'b' | number;
+type T = A | B | string;
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { literal: '"a"', primitive: 'string' },
+          endColumn: 11,
+          endLine: 4,
+          line: 4,
           messageId: 'literalOverridden',
         },
       ],

@@ -13,15 +13,30 @@ import {
   createRule,
   getOperatorPrecedence,
   getParserServices,
+  isUndefinedIdentifier,
   OperatorPrecedence,
   defineRuleListener,
 } from '../util';
-import { analyzeChain } from './prefer-optional-chain-utils/analyzeChain';
+import {
+  analyzeChain,
+  getOptionalChain,
+} from './prefer-optional-chain-utils/analyzeChain';
 import { checkNullishAndReport } from './prefer-optional-chain-utils/checkNullishAndReport';
+import {
+  compareNodes,
+  NodeComparisonResult,
+} from './prefer-optional-chain-utils/compareNodes';
 import {
   gatherLogicalOperands,
   OperandValidity,
 } from './prefer-optional-chain-utils/gatherLogicalOperands';
+
+function isNullOrUndefined(node: TSESTree.Node): boolean {
+  return (
+    (node.type === AST_NODE_TYPES.Literal && node.raw === 'null') ||
+    isUndefinedIdentifier(node)
+  );
+}
 
 export default createRule<
   [PreferOptionalChainOptions],
@@ -117,6 +132,68 @@ export default createRule<
     const seenLogicals = new Set<TSESTree.LogicalExpression>();
 
     return defineRuleListener({
+      // specific handling for `foo == null ? undefined : foo.bar`
+      ConditionalExpression(node): void {
+        const { test } = node;
+        if (
+          test.type !== AST_NODE_TYPES.BinaryExpression ||
+          (test.operator !== '==' && test.operator !== '!=')
+        ) {
+          return;
+        }
+
+        let comparedNode: TSESTree.Expression;
+        if (isNullOrUndefined(test.right)) {
+          comparedNode = test.left;
+        } else if (isNullOrUndefined(test.left)) {
+          comparedNode = test.right;
+        } else {
+          return;
+        }
+
+        const [nullishBranch, nonNullishBranch] =
+          test.operator === '=='
+            ? [node.consequent, node.alternate]
+            : [node.alternate, node.consequent];
+        if (!isUndefinedIdentifier(nullishBranch)) {
+          return;
+        }
+
+        const chain =
+          nonNullishBranch.type === AST_NODE_TYPES.ChainExpression
+            ? nonNullishBranch.expression
+            : nonNullishBranch;
+        if (
+          // the fix would drop the `!` of `foo.bar!`, which can change the type
+          chain.type === AST_NODE_TYPES.TSNonNullExpression ||
+          compareNodes(comparedNode, chain) !== NodeComparisonResult.Subset
+        ) {
+          return;
+        }
+
+        checkNullishAndReport(
+          context,
+          parserServices,
+          options,
+          [comparedNode],
+          {
+            node,
+            messageId: 'preferOptionalChain',
+            fix: (fixer): RuleFix | null => {
+              const { sourceCode } = context;
+              // rebuilding the chain would drop the comments
+              if (sourceCode.getCommentsInside(node).length > 0) {
+                return null;
+              }
+              return fixer.replaceText(
+                node,
+                getOptionalChain(sourceCode, [comparedNode, chain]).text,
+              );
+            },
+          },
+        );
+      },
+
       IfStatement(node): void {
         if (!options.checkIfStatements || node.alternate) {
           return;

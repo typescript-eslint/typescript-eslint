@@ -1,26 +1,22 @@
 import { checkNativeVersion } from '../../src/native/checkNativeVersion.js';
 
 describe(checkNativeVersion, () => {
-  it.each([
-    ['the minimum version', '7.1.2'],
-    ['a later minor version', '7.2.0'],
-  ])('accepts @typescript/native when it is %s', (_name, version) => {
+  it('accepts @typescript/native when it is the minimum release', () => {
     expect(() =>
-      checkNativeVersion('tsgo', '@typescript/native', { version }),
+      checkNativeVersion('tsgo', '@typescript/native', { version: '7.1.2' }),
     ).not.toThrow();
   });
 
   it.each([
-    ['the 7.1 beta', '7.1.0-beta'],
-    ['the 7.1 release candidate', '7.1.1-rc'],
-    ['a later nightly', '7.2.0-dev.20261217.1'],
+    ['before the minimum release', '7.1.1-rc'],
+    ['a 7.2 nightly', '7.2.0-dev.20261217.1'],
   ])('rejects @typescript/native when it is %s', (_name, version) => {
     expect(() =>
       checkNativeVersion('tsgo', '@typescript/native', { version }),
     ).toThrow(`@typescript/native ${version} is not supported`);
   });
 
-  it('accepts tsrs when the TypeScript version it ports is supported', () => {
+  it('accepts tsrs when it ports a supported TypeScript version', () => {
     expect(() =>
       checkNativeVersion('tsrs', 'tsrs', {
         tsrs: { typescriptVersion: '7.1.2' },
@@ -32,11 +28,11 @@ describe(checkNativeVersion, () => {
   it('rejects tsrs when the TypeScript version it ports is unsupported', () => {
     expect(() =>
       checkNativeVersion('tsrs', 'tsrs', {
-        tsrs: { typescriptVersion: '7.1.1-rc' },
-        version: '7.1.0-rc.4',
+        tsrs: { typescriptVersion: '7.1.0-dev.20260929' },
+        version: '0.12.0-ts7.1.0-dev.20260929',
       }),
     ).toThrow(
-      'tsrs 7.1.0-rc.4 (TypeScript 7.1.1-rc) is not supported; the experimental tsrs backend needs TypeScript',
+      'tsrs 0.12.0-ts7.1.0-dev.20260929 (TypeScript 7.1.0-dev.20260929) is not supported; the experimental tsrs backend needs TypeScript',
     );
   });
 
