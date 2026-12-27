@@ -602,14 +602,12 @@ function outer(x: string): number {
 }
     `,
     `
-// Coverage: block-scoped variable shadowing an arrow parameter —
-// isShadowedBetween should find the VariableDeclaration and return true.
-const shadowed = (x: string): number => {
-  if (true) {
-    const x = 'hi';
-    return x.length;
-  }
-  return 0;
+// Coverage: VariableDeclaration as an ancestor of an identifier usage inside an
+// arrow — isShadowedBetween should find the VariableDeclaration node while
+// walking up (line 375), even though it has a different name.
+const covered = (x: string): number => {
+  const y = x;
+  return y;
 };
     `,
   ],
