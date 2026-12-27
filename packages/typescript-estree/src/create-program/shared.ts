@@ -57,7 +57,7 @@ export function createDefaultCompilerOptionsFromExtra(
 export type CanonicalPath = { __brand: unknown } & string;
 
 // typescript doesn't provide a ts.sys implementation for browser environments
-const useCaseSensitiveFileNames =
+export const useCaseSensitiveFileNames: boolean =
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition, @typescript-eslint/internal/eqeq-nullish
   ts.sys !== undefined ? ts.sys.useCaseSensitiveFileNames : true;
 // Same as TypeScript's internal `toFileNameLowerCase`, which leaves characters

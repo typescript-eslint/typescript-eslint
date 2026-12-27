@@ -41,6 +41,7 @@ import { createParseSettings } from './parseSettings/createParseSettings';
 import { getProjectConfigFiles } from './parseSettings/getProjectConfigFiles';
 import { getFirstSemanticOrSyntacticError } from './semantic-or-syntactic-errors';
 import { useProgramFromProjectService } from './useProgramFromProjectService';
+import { isNativeTypeScript } from './version-check';
 
 const log = debug('typescript-eslint:typescript-estree:parser');
 
@@ -293,7 +294,11 @@ export function parseAndGenerateServices<
       throw new Error(
         `The experimental ${parseSettings.backend} backend could not be loaded${
           cause instanceof Error ? `: ${cause.message}` : ''
-        }. ${nativeInstallHints[parseSettings.backend]}`,
+        }. ${
+          isNativeTypeScript
+            ? 'Try reinstalling TypeScript.'
+            : nativeInstallHints[parseSettings.backend]
+        }`,
         { cause },
       );
     }

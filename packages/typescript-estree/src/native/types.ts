@@ -37,6 +37,9 @@ export interface NativeFileRequest {
   /** Whether the file may have been created since its project was opened. */
   mayBeNew: boolean;
 
+  /** Whether a project may include no files that TypeScript knows of. */
+  mayHaveNoInputs: boolean;
+
   /** Directory that files inside it aren't matched to TSConfigs above. */
   rootDirectory?: string | undefined;
 }

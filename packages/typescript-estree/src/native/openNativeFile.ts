@@ -86,6 +86,7 @@ export function openNativeFile(
       !DEFAULT_EXTRA_FILE_EXTENSIONS.has(extension) &&
       extraFileExtensions.includes(extension),
     mayBeNew: !parseSettings.singleRun,
+    mayHaveNoInputs: !parseSettings.singleRun || extraFileExtensions.length > 0,
     rootDirectory: tsconfigRootDir,
   };
 

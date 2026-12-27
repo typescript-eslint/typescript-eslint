@@ -1,4 +1,8 @@
+import type { ChildProcess } from 'node:child_process';
+
+import { once } from 'node:events';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 import type { NativeProjectService } from '../../src/native/types';
@@ -255,6 +259,7 @@ describe('native project service lifecycle', () => {
       isDefaultProjectAllowed: false,
       isExtraFile: false,
       mayBeNew: false,
+      mayHaveNoInputs: false,
     };
 
     function withFiles(
@@ -565,6 +570,208 @@ describe('native project service lifecycle', () => {
           ).toBeDefined();
         },
       );
+    });
+
+    it('opens a file in the listed project that directly includes it, if it may be new', () => {
+      withFiles(
+        {
+          'app/file.ts': "import '../library/file';",
+          'app/tsconfig.json': '{}',
+          'library/file.ts': 'export {};',
+          'library/tsconfig.json': '{}',
+        },
+        (service, directory) => {
+          const configs = ['app', 'library'].map(name =>
+            nativePath(directory, `${name}/tsconfig.json`),
+          );
+          const file = {
+            ...request,
+            code: 'export {};',
+            filePath: nativePath(directory, 'library/file.ts'),
+          };
+
+          expect(
+            service.openFileInProjects(configs, { ...file, mayBeNew: true })
+              ?.project.configFileName,
+          ).toBe(configs[1]);
+          expect(
+            service.openFileInProjects(configs, file)?.project.configFileName,
+          ).toBe(configs[0]);
+        },
+      );
+    });
+
+    it('skips a listed project without inputs only if it may have none', () => {
+      withFiles(
+        {
+          'empty/tsconfig.json': '{}',
+          'file.ts': 'export {};',
+          'tsconfig.json': JSON.stringify({ files: ['file.ts'] }),
+        },
+        (service, directory) => {
+          const configs = ['empty/tsconfig.json', 'tsconfig.json'].map(name =>
+            nativePath(directory, name),
+          );
+          const file = {
+            ...request,
+            code: 'export {};',
+            filePath: nativePath(directory, 'file.ts'),
+          };
+
+          expect(() => service.openFileInProjects(configs, file)).toThrow(
+            'No inputs were found in config file',
+          );
+          expect(
+            service.openFileInProjects(configs, {
+              ...file,
+              mayHaveNoInputs: true,
+            })?.project.configFileName,
+          ).toBe(configs[1]);
+        },
+      );
+    });
+
+    it.for([
+      ["'}' expected.", '{'],
+      [
+        "Unknown compiler option 'unknown'.",
+        JSON.stringify({ compilerOptions: { unknown: true } }),
+      ],
+    ] as const)(
+      'opens a file once its listed project no longer has the error "%s"',
+      ([message, broken]) => {
+        withFiles(
+          { 'file.ts': 'export {};', 'tsconfig.json': broken },
+          (service, directory) => {
+            const configs = [nativePath(directory, 'tsconfig.json')];
+            const open = () =>
+              service.openFileInProjects(configs, {
+                ...request,
+                code: 'export {};',
+                filePath: nativePath(directory, 'file.ts'),
+                mayBeNew: true,
+              });
+
+            expect(open).toThrow(message);
+
+            fs.writeFileSync(configs[0], '{}');
+
+            expect(open()?.project.configFileName).toBe(configs[0]);
+          },
+        );
+      },
+    );
+
+    it('opens a file with an extra extension through a symlink to its listed project', () => {
+      withFiles(
+        { 'real/file.vue': '', 'real/tsconfig.json': '{}' },
+        (service, directory) => {
+          fs.symlinkSync(
+            nativePath(directory, 'real'),
+            nativePath(directory, 'linked'),
+            'junction',
+          );
+
+          expect(
+            service.openFileInProjects(
+              [nativePath(directory, 'real/tsconfig.json')],
+              {
+                ...request,
+                code: '',
+                filePath: nativePath(directory, 'linked/file.vue'),
+                isExtraFile: true,
+              },
+            ),
+          ).toBeDefined();
+        },
+      );
+    });
+
+    it('keeps files with extra extensions out of configured projects', () => {
+      withFiles(
+        { 'file.ts': 'export {};', 'tsconfig.json': '{}' },
+        (service, directory) => {
+          const open = (name: string, isExtraFile: boolean) =>
+            service.findFile({
+              ...request,
+              code: 'export {};',
+              filePath: nativePath(directory, name),
+              isExtraFile,
+            });
+          for (const name of ['first.vue', 'second.vue']) {
+            open(name, true);
+
+            expect(
+              open('file.ts', false)
+                ?.project.program.getSourceFileNames()
+                .filter(fileName => fileName.startsWith(directory)),
+            ).toStrictEqual([nativePath(directory, 'file.ts')]);
+          }
+        },
+      );
+    });
+
+    it('finds the references of a listed project that it only searched for an extra extension', () => {
+      withFiles(
+        {
+          'library/tsconfig.json': '{}',
+          'tsconfig.json': JSON.stringify({
+            files: [],
+            references: [{ path: './library' }],
+          }),
+        },
+        (service, directory) => {
+          const config = nativePath(directory, 'tsconfig.json');
+
+          expect(
+            service.openFileInProjects([config], {
+              ...request,
+              code: '',
+              filePath: nativePath(directory, 'library/file.vue'),
+              isExtraFile: true,
+            }),
+          ).toBeUndefined();
+          expect(service.getProjectReferences(config)).toHaveLength(1);
+        },
+      );
+    });
+
+    it('restarts after the compiler exits, without using its file descriptors', async () => {
+      const directory = fs.mkdtempSync(
+        path.join(os.tmpdir(), 'native-service-exit-'),
+      );
+      const filePath = nativePath(directory, 'file.ts');
+      fs.writeFileSync(filePath, 'export {};');
+      fs.writeFileSync(nativePath(directory, 'tsconfig.json'), '{}');
+      const service = createNativeProjectService();
+      try {
+        const { api } = service.openFile(filePath, 'export {};');
+        const { child } = (
+          api as unknown as {
+            client: { channel: { child: ChildProcess } };
+          }
+        ).client.channel;
+        const closed = once(child, 'close');
+        child.kill('SIGKILL');
+        await closed;
+        const others = ['a', 'b', 'c', 'd'].map(name => {
+          const otherPath = path.join(directory, `${name}.txt`);
+          return { fd: fs.openSync(otherPath, 'w+'), otherPath };
+        });
+
+        for (const code of ['export const a = 1;', 'export const b = 1;']) {
+          expect(service.openFile(filePath, code).sourceFile.text).toBe(code);
+        }
+
+        for (const { fd, otherPath } of others) {
+          fs.closeSync(fd);
+
+          expect(fs.readFileSync(otherPath, 'utf8')).toBe('');
+        }
+      } finally {
+        service.close();
+        fs.rmSync(directory, { force: true, recursive: true });
+      }
     });
   });
 
