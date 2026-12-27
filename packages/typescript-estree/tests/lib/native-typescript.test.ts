@@ -39,8 +39,12 @@ describe(createTypeScriptFromNative, () => {
   });
 
   it('keeps the numbers of native syntax kinds', () => {
-    expect(composed.SyntaxKind.Block).not.toBe(ts.SyntaxKind.Block);
-    expect(composed.SyntaxKind.Block).toBe(NativeSyntaxKind.Block);
+    expect(composed.SyntaxKind.PrivateIdentifier).not.toBe(
+      ts.SyntaxKind.PrivateIdentifier,
+    );
+    expect(composed.SyntaxKind.PrivateIdentifier).toBe(
+      NativeSyntaxKind.PrivateIdentifier,
+    );
   });
 
   it.for(['createProgram', 'createSourceFile', 'resolveModuleName'] as const)(

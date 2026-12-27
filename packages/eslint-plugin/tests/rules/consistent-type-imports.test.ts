@@ -2806,7 +2806,7 @@ export const el = <div />;
 
 // TypeScript 7 removed import assertions.
 describe.skipIf(typescriptVersionIsAtLeast['7.0'])('import assertions', () => {
-  createRuleTesterWithTypes().run('consistent-type-imports', rule, {
+  new RuleTester().run('consistent-type-imports', rule, {
     valid: [
       {
         code: `

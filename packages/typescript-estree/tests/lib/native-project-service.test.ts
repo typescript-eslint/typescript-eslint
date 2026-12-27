@@ -273,6 +273,87 @@ describe('native project service lifecycle', () => {
       });
     }
 
+    it('opens a file in the project of a parent directory that includes it', () => {
+      withFiles(
+        {
+          'nested/file.ts': 'export {};',
+          'nested/tsconfig.json': JSON.stringify({ files: [] }),
+          'tsconfig.json': JSON.stringify({ include: ['nested'] }),
+        },
+        (service, directory) => {
+          const filePath = nativePath(directory, 'nested/file.ts');
+
+          expect(
+            service.openFile(filePath, 'export {};', directory).project
+              .configFileName,
+          ).toBe(nativePath(directory, 'tsconfig.json'));
+        },
+      );
+    });
+
+    it.for([
+      ['the root directory is below it', {}, 'nested'],
+      [
+        'a nested config disables searching',
+        { disableSolutionSearching: true },
+        '.',
+      ],
+    ] as const)(
+      "does not open a file in a parent directory's project if %s",
+      ([, compilerOptions, rootDirectory]) => {
+        withFiles(
+          {
+            'nested/file.ts': 'export {};',
+            'nested/tsconfig.json': JSON.stringify({
+              compilerOptions,
+              files: [],
+            }),
+            'tsconfig.json': JSON.stringify({ include: ['nested'] }),
+          },
+          (service, directory) => {
+            expect(() =>
+              service.openFile(
+                nativePath(directory, 'nested/file.ts'),
+                'export {};',
+                nativePath(directory, rootDirectory),
+              ),
+            ).toThrow('was not found by the project service');
+          },
+        );
+      },
+    );
+
+    it('prefers the referenced project that has a file over the project that imports it', () => {
+      withFiles(
+        {
+          'app/file.ts': "import '../library/file';",
+          'library/file.ts': 'export {};',
+          'library/tsconfig.library.json': JSON.stringify({
+            compilerOptions: { composite: true },
+            include: ['*.ts'],
+          }),
+          'tsconfig.json': JSON.stringify({
+            include: ['app'],
+            references: [{ path: './library/tsconfig.library.json' }],
+          }),
+        },
+        (service, directory) => {
+          const open = (name: string) =>
+            service.openFile(
+              nativePath(directory, name),
+              fs.readFileSync(nativePath(directory, name), 'utf8'),
+            ).project.configFileName;
+
+          expect(open('app/file.ts')).toBe(
+            nativePath(directory, 'tsconfig.json'),
+          );
+          expect(open('library/file.ts')).toBe(
+            nativePath(directory, 'library/tsconfig.library.json'),
+          );
+        },
+      );
+    });
+
     it('opens files with extra extensions beside their project without restarting the compiler', () => {
       withFiles(
         {

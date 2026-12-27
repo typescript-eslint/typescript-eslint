@@ -36,6 +36,9 @@ export interface NativeFileRequest {
 
   /** Whether the file may have been created since its project was opened. */
   mayBeNew: boolean;
+
+  /** Directory that files inside it aren't matched to TSConfigs above. */
+  rootDirectory?: string | undefined;
 }
 
 export interface NativeProjectService {
@@ -44,7 +47,11 @@ export interface NativeProjectService {
   getProjectReferences(
     configFileName: string,
   ): readonly ProjectReference[] | undefined;
-  openFile(filePath: string, code: string): NativeProjectContext;
+  openFile(
+    filePath: string,
+    code: string,
+    rootDirectory?: string,
+  ): NativeProjectContext;
   openFileInDefaultProject(
     defaultProject: NativeDefaultProject,
     request: NativeFileRequest,

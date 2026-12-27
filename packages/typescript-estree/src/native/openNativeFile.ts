@@ -64,7 +64,7 @@ export function openNativeFile(
   } = parseSettings;
   const service = getNativeProjectService(tsconfigRootDir, runExternalCode);
   if (!isNativeTypeScript) {
-    return service.openFile(filePath, code);
+    return service.openFile(filePath, code, tsconfigRootDir);
   }
 
   const {
@@ -86,6 +86,7 @@ export function openNativeFile(
       !DEFAULT_EXTRA_FILE_EXTENSIONS.has(extension) &&
       extraFileExtensions.includes(extension),
     mayBeNew: !parseSettings.singleRun,
+    rootDirectory: tsconfigRootDir,
   };
 
   if (parseSettings.projects.size > 0) {
