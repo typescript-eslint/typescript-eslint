@@ -694,6 +694,57 @@ interface BoxConstructor {
 declare const Box: BoxConstructor;
 new Box<void>(undefined, 'label');
     `,
+    // So does a class that isn't named by its own declaration.
+    `
+const Box = class<T> {
+  constructor(label: string) {}
+  get(): T {
+    return undefined as T;
+  }
+};
+new Box<void>('label');
+    `,
+    `
+class Box<T> {
+  get(): T {
+    return undefined as T;
+  }
+}
+const Alias = Box;
+new Alias<void>();
+class VoidBox extends Alias<void> {}
+    `,
+    `
+class Base<U> {
+  get(): U {
+    return undefined as U;
+  }
+}
+const Box = class<A, B> extends Base<B> {
+  value?: A;
+};
+new Box<string, void>();
+    `,
+    // A construct signature has type parameters of its own.
+    `
+interface Box<T> {
+  value: T;
+}
+declare const Box: new <A, B>(value: A, get: () => B, label: string) => Box<A>;
+new Box<string, void>('value', () => {}, 'label');
+    `,
+    // The checker renames the second `T`, which then isn't declared anywhere.
+    `
+class Box<T> {
+  constructor(value: T, label: string) {}
+}
+declare function pair<A extends unknown[], B, C extends unknown[], D>(
+  first: new (...args: A) => B,
+  second: new (...args: C) => D,
+): new (...args: [...A, ...C]) => [B, D];
+const Pair = pair(Box, Box);
+class VoidPair extends Pair<string, void> {}
+    `,
 
     // A field initialized with a function is used as a method is.
     `
@@ -1996,6 +2047,217 @@ new Boxes.Box<void>('label');
           endColumn: 19,
           endLine: 8,
           line: 8,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    // So does a class that isn't named by its own declaration.
+    {
+      code: `
+const LocalBox = class<T> {
+  constructor(value: T, label: string) {}
+};
+new LocalBox<void>(undefined, 'label');
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 18,
+          endLine: 5,
+          line: 5,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+class Box<T> {
+  constructor(value: T, label: string) {}
+}
+const BoxAlias = Box;
+new BoxAlias<void>(undefined, 'label');
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 18,
+          endLine: 6,
+          line: 6,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+class Box<T> {
+  constructor(value: T, label: string) {}
+}
+const First = Box;
+const Second = First;
+const Third = Second;
+new Third<void>(undefined, 'label');
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 15,
+          endLine: 8,
+          line: 8,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+const Box = class Named<T> {
+  value?: T;
+};
+new Box<void>();
+      `,
+      errors: [
+        {
+          column: 9,
+          endColumn: 13,
+          endLine: 5,
+          line: 5,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+const Box = class<T> {
+  constructor(value: T, label: string);
+  constructor(value: T, label: number);
+  constructor(value: T, label: unknown) {}
+};
+new Box<void>(undefined, 1);
+      `,
+      errors: [
+        {
+          column: 9,
+          endColumn: 13,
+          endLine: 7,
+          line: 7,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+class Base<U> {
+  constructor(value: U, label: string) {}
+}
+const Box = class<A, B> extends Base<A> {
+  value?: B;
+};
+new Box<string, void>('value', 'label');
+      `,
+      errors: [
+        {
+          column: 17,
+          endColumn: 21,
+          endLine: 8,
+          line: 8,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+class Box<T> {
+  constructor(value: T, label: string) {}
+}
+const boxes = { Box };
+new boxes.Box<void>(undefined, 'label');
+      `,
+      errors: [
+        {
+          column: 15,
+          endColumn: 19,
+          endLine: 6,
+          line: 6,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+class Box<T> {
+  constructor(value: T, label: string) {}
+}
+function make(Constructor: typeof Box) {
+  return new Constructor<void>(undefined, 'label');
+}
+      `,
+      errors: [
+        {
+          column: 26,
+          endColumn: 30,
+          endLine: 6,
+          line: 6,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+class First<T> {
+  constructor(label: string) {}
+  get(): T {
+    return undefined as T;
+  }
+}
+class Second<T> {
+  value?: T;
+  constructor(count: number) {}
+}
+declare const Either: typeof First & typeof Second;
+new Either<void>(1);
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 16,
+          endLine: 13,
+          line: 13,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    {
+      code: `
+class Base<T> {
+  value?: T;
+}
+const Alias = Base;
+class Derived extends Alias<void> {}
+      `,
+      errors: [
+        {
+          column: 29,
+          endColumn: 33,
+          endLine: 6,
+          line: 6,
+          messageId: 'invalidVoidForTypeParameter',
+        },
+      ],
+    },
+    // A construct signature has type parameters of its own.
+    {
+      code: `
+interface Box<T> {
+  value: T;
+}
+declare const Box: new <A, B>(value: A, get: () => B, label: string) => Box<B>;
+new Box<void, string>(undefined, () => '', 'label');
+      `,
+      errors: [
+        {
+          column: 9,
+          endColumn: 13,
+          endLine: 6,
+          line: 6,
           messageId: 'invalidVoidForTypeParameter',
         },
       ],
