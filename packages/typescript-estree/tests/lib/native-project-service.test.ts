@@ -662,6 +662,112 @@ describe('native project service lifecycle', () => {
       },
     );
 
+    it('opens a file once its listed project is created, and again once it is recreated', () => {
+      withFiles({ 'project/file.ts': 'export {};' }, (service, directory) => {
+        const config = nativePath(directory, 'project/tsconfig.json');
+        const open = (name = 'file.ts') =>
+          service.openFileInProjects([config], {
+            ...request,
+            code: 'export {};',
+            filePath: nativePath(directory, `project/${name}`),
+            mayBeNew: true,
+          });
+
+        for (let i = 0; i < 2; i++) {
+          expect(() => open('other.ts')).toThrow('Cannot read file');
+
+          fs.writeFileSync(config, '{}');
+
+          expect(open()?.project.configFileName).toBe(config);
+
+          fs.rmSync(config);
+        }
+      });
+    });
+
+    it('opens a file once the TSConfig that its listed project extends is fixed', () => {
+      withFiles(
+        {
+          'file.ts': 'export {};',
+          'tsconfig.json': JSON.stringify({ extends: './tsconfig.base.json' }),
+        },
+        (service, directory) => {
+          const open = () =>
+            service.openFileInProjects(
+              [nativePath(directory, 'tsconfig.json')],
+              {
+                ...request,
+                code: 'export {};',
+                filePath: nativePath(directory, 'file.ts'),
+                mayBeNew: true,
+              },
+            );
+
+          expect(open).toThrow('Cannot read file');
+
+          fs.writeFileSync(nativePath(directory, 'tsconfig.base.json'), '{}');
+
+          expect(open()).toBeDefined();
+        },
+      );
+    });
+
+    it('finds a file in its open project when another listed project is deleted', () => {
+      withFiles(
+        {
+          'a/file.ts': 'export {};',
+          'a/tsconfig.json': '{}',
+          'b/file.ts': 'export {};',
+          'b/tsconfig.json': '{}',
+        },
+        (service, directory) => {
+          const configs = ['a', 'b'].map(name =>
+            nativePath(directory, `${name}/tsconfig.json`),
+          );
+          const open = () =>
+            service.openFileInProjects(configs, {
+              ...request,
+              code: 'export {};',
+              filePath: nativePath(directory, 'b/file.ts'),
+              mayBeNew: true,
+            });
+          open();
+          fs.rmSync(configs[0]);
+
+          expect(open()?.project.configFileName).toBe(configs[1]);
+        },
+      );
+    });
+
+    it("keeps a real file with an extra file's name and TypeScript's extension", () => {
+      withFiles(
+        {
+          'C.svelte': '',
+          'C.svelte.mts': 'export const real = 1;',
+          'C.svelte.ts': 'export const real = 1;',
+          'tsconfig.json': '{}',
+        },
+        (service, directory) => {
+          const code = 'import { real } from "./C.svelte";';
+          const extra = service.findFile({
+            ...request,
+            code,
+            filePath: nativePath(directory, 'C.svelte'),
+            isExtraFile: true,
+          });
+
+          expect(extra?.sourceFile.text).toBe(code);
+
+          for (const name of ['C.svelte.mts', 'C.svelte.ts']) {
+            expect(
+              extra?.project.program.getSourceFile(nativePath(directory, name))
+                ?.text,
+            ).toBe('export const real = 1;');
+          }
+        },
+      );
+    });
+
     it('opens a file with an extra extension through a symlink to its listed project', () => {
       withFiles(
         { 'real/file.vue': '', 'real/tsconfig.json': '{}' },

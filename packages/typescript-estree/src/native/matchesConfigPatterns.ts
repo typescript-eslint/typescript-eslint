@@ -8,12 +8,6 @@ import {
 } from '../create-program/shared';
 import { toCompilerPath } from './compilerProcess';
 
-interface ConfigPatterns {
-  exclude?: string[];
-  files?: string[];
-  include?: string[];
-}
-
 const NOT_PACKAGE_FOLDER =
   '(?!(?:node_modules|bower_components|jspm_packages)(?:/|$))';
 
@@ -21,7 +15,7 @@ const PARENT_AFTER_RECURSIVE = /(?:^|\/)\*\*\/(?:.*\/)?\.\.(?:\/|$)/;
 
 function getComponents(pattern: string, directory: string) {
   return toCompilerPath(
-    path.resolve(directory, pattern.replace(/^\$\{configDir\}/i, './')),
+    path.resolve(directory, pattern.replace(/^\$\{configDir\}/, './')),
   ).split('/');
 }
 
@@ -85,12 +79,21 @@ function createMatcher(
     expressions.some(expression => expression.test(filePath));
 }
 
+/** Invalid values are config errors, which TypeScript otherwise ignores. */
+function getStrings(value: unknown) {
+  return Array.isArray(value)
+    ? value.filter(item => typeof item === 'string')
+    : undefined;
+}
+
 function createConfigMatcher(
   { options, raw }: ParsedCommandLine,
   configFileName: string,
 ) {
   const directory = path.dirname(configFileName);
-  const { exclude, files, include } = (raw ?? {}) as ConfigPatterns;
+  const [exclude, files, include] = ['exclude', 'files', 'include'].map(key =>
+    getStrings((raw as Partial<Record<string, unknown>> | undefined)?.[key]),
+  );
   const isExcluded = createMatcher(
     exclude ??
       [options.outDir, options.declarationDir].filter(value => value != null),

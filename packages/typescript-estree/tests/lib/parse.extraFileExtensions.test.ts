@@ -61,6 +61,21 @@ describe('extraFileExtensions', () => {
       },
     );
 
+    it("finds the file in its program by the file's own name", () => {
+      const filePath = path.join(FIXTURES_DIR, 'one.vue');
+      const { ast, services } = parseAndGenerateServices('export {};', {
+        ...projectOptions,
+        disallowAutomaticSingleRunInference: true,
+        extraFileExtensions: ['.vue'],
+        filePath,
+        tsconfigRootDir: FIXTURES_DIR,
+      });
+      const sourceFile = services.program?.getSourceFile(filePath);
+
+      expect(sourceFile).toBe(services.esTreeNodeToTSNodeMap.get(ast));
+      expect(sourceFile?.fileName).toMatch(/\/one\.vue$/);
+    });
+
     it('keeps same-named variables separate after files are edited', () => {
       getTypeOfLastVariable('one.vue', 'const props = { a: 1 };');
       getTypeOfLastVariable('two.vue', 'const props = { b: 2 };');

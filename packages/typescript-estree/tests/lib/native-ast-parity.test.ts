@@ -110,6 +110,15 @@ describe.for([
     'functions with a JSDoc @type',
     'x = /** @type {F} */ (a) => a;\nx(/** @type {F} */ async (a) => {});\nx(/** @type {F} */ function (a) {});\n/** @type {F} */\nfunction f(a) {}\n/** @type {F} */\nexport default function* (a, b = 1) {}',
   ],
+  [
+    'members with a JSDoc @type',
+    'const o = {\n  /** @type {F} */\n  m(a) {},\n};\nclass C {\n  /** @type {F} */\n  constructor(a) {}\n  /** @type {F} */\n  m(a) {}\n  /** @type {F} */\n  get g() { return 1; }\n  /** @type {F} */\n  set g(a) {}\n}',
+  ],
+  [
+    'members with only a JSDoc @this parameter',
+    'const o = {\n  /** @this {Date} */\n  m() {},\n};\nclass C {\n  /** @this {Date} */\n  get g() { return 1; }\n}\n/** @this {Date} */\nfunction f() {}',
+  ],
+  ['JSDoc @typedef without a name', '/** @typedef {string} */\nexport let a;'],
   ['non-null assertions', 'declare const x: number;\nx!;'],
   ['optional parameters', 'function f(x?) {}'],
   ['parameter properties', 'class C { constructor(public x) {} }'],

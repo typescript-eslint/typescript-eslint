@@ -11,6 +11,9 @@ export interface NativeProjectContext {
 
   /** The program's directory, if it isn't its TSConfig's. */
   currentDirectory?: string | undefined;
+
+  /** The opened file's own path, if the program knows it by another. */
+  filePath?: string | undefined;
   project: Project | Project<SyntheticProjectId>;
   sourceFile: SourceFile;
 }

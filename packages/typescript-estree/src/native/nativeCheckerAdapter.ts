@@ -112,7 +112,9 @@ function isDecoratorExpression(node: ts.Node) {
     ts.isParenthesizedExpression(parent) ||
     ts.isNonNullExpression(parent) ||
     ts.isConditionalExpression(parent) ||
-    ts.isBinaryExpression(parent)
+    ts.isBinaryExpression(parent) ||
+    (ts.isAssertionExpression(parent) &&
+      tsutils.isConstAssertionExpression(parent))
   ) {
     parent = parent.parent;
   }
@@ -431,7 +433,7 @@ export function createNativeChecker({
         const types = batch(
           candidates.map(candidate =>
             checker.getContextualType.gen(
-              unwrapNode(candidate) as Parameters<
+              unwrapLocation(candidate) as Parameters<
                 NativeChecker['getContextualType']
               >[0],
             ),
@@ -449,7 +451,9 @@ export function createNativeChecker({
       }
       return wrapType(
         checker.getContextualType(
-          unwrapNode(node) as Parameters<NativeChecker['getContextualType']>[0],
+          unwrapLocation(node) as Parameters<
+            NativeChecker['getContextualType']
+          >[0],
         ),
       );
     },
@@ -614,7 +618,7 @@ export function createNativeChecker({
       wrapSymbol(checker.getSymbolAtLocation(unwrapLocation(node))),
     getSymbolsInScope: (location, meaning) =>
       checker
-        .getSymbolsInScope(unwrapNode(location), toNativeMeaning(meaning))
+        .getSymbolsInScope(unwrapLocation(location), toNativeMeaning(meaning))
         .map(toSymbol),
     // Classic looks the symbols up by the parameter's name, which native reads itself.
     getSymbolsOfParameterPropertyDeclaration: (declaration, _name) => {
@@ -692,7 +696,7 @@ export function createNativeChecker({
       toClassicNode(
         checker.indexInfoToIndexSignatureDeclaration(
           unwrapIndexInfo(info),
-          enclosingDeclaration && unwrapNode(enclosingDeclaration),
+          enclosingDeclaration && unwrapLocation(enclosingDeclaration),
           // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
           flags,
         ),
@@ -742,7 +746,7 @@ export function createNativeChecker({
         checker.resolveName(
           name,
           toNativeMeaning(meaning),
-          location && unwrapNode(location),
+          location && unwrapLocation(location),
           excludeGlobals,
         ),
       ),
@@ -756,7 +760,7 @@ export function createNativeChecker({
         checker.signatureToSignatureDeclaration(
           unwrapSignature(signature),
           toNativeKind(kind),
-          enclosingDeclaration && unwrapNode(enclosingDeclaration),
+          enclosingDeclaration && unwrapLocation(enclosingDeclaration),
           // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
           flags,
         ),
@@ -767,7 +771,7 @@ export function createNativeChecker({
     signatureToString: (signature, enclosingDeclaration, flags, kind) => {
       const text = checker.signatureToString(
         unwrapSignature(signature),
-        enclosingDeclaration && unwrapNode(enclosingDeclaration),
+        enclosingDeclaration && unwrapLocation(enclosingDeclaration),
         flags as never,
       );
       if (kind !== ts.SignatureKind.Construct) {
@@ -780,7 +784,7 @@ export function createNativeChecker({
         checker.symbolToEntityName(
           unwrapSymbol(symbol),
           toNativeMeaning(meaning),
-          enclosingDeclaration && unwrapNode(enclosingDeclaration),
+          enclosingDeclaration && unwrapLocation(enclosingDeclaration),
           // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
           flags,
         ),
@@ -791,7 +795,7 @@ export function createNativeChecker({
         checker.symbolToExpression(
           unwrapSymbol(symbol),
           toNativeMeaning(meaning),
-          enclosingDeclaration && unwrapNode(enclosingDeclaration),
+          enclosingDeclaration && unwrapLocation(enclosingDeclaration),
           // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
           flags,
         ),
@@ -801,7 +805,7 @@ export function createNativeChecker({
       toClassicNode(
         checker.symbolToParameterDeclaration(
           unwrapSymbol(symbol),
-          enclosingDeclaration && unwrapNode(enclosingDeclaration),
+          enclosingDeclaration && unwrapLocation(enclosingDeclaration),
           // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
           flags,
         ),
@@ -810,7 +814,7 @@ export function createNativeChecker({
     symbolToString: (symbol, enclosingDeclaration, meaning, flags) =>
       checker.symbolToString(
         unwrapSymbol(symbol),
-        enclosingDeclaration && unwrapNode(enclosingDeclaration),
+        enclosingDeclaration && unwrapLocation(enclosingDeclaration),
         toNativeMeaning(meaning),
         // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
         flags,
@@ -832,7 +836,7 @@ export function createNativeChecker({
       }
       const declarations = checker.symbolToTypeParameterDeclarations(
         unwrapSymbol(symbol),
-        enclosingDeclaration && unwrapNode(enclosingDeclaration),
+        enclosingDeclaration && unwrapLocation(enclosingDeclaration),
         // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
         flags,
       );
@@ -872,7 +876,7 @@ export function createNativeChecker({
           unwrapType(parameter) as Parameters<
             NativeChecker['typeParameterToDeclaration']
           >[0],
-          enclosingDeclaration && unwrapNode(enclosingDeclaration),
+          enclosingDeclaration && unwrapLocation(enclosingDeclaration),
           // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
           flags,
         ),
@@ -881,20 +885,20 @@ export function createNativeChecker({
     typePredicateToString: (predicate, enclosingDeclaration, flags) =>
       checker.typePredicateToString(
         unwrapTypePredicate(predicate),
-        enclosingDeclaration && unwrapNode(enclosingDeclaration),
+        enclosingDeclaration && unwrapLocation(enclosingDeclaration),
         flags as never,
       ),
     typeToString: (type, enclosingDeclaration, flags) =>
       checker.typeToString(
         unwrapType(type),
-        enclosingDeclaration && unwrapNode(enclosingDeclaration),
+        enclosingDeclaration && unwrapLocation(enclosingDeclaration),
         flags as never,
       ),
     typeToTypeNode: (type, enclosingDeclaration, flags) =>
       toClassicNode(
         checker.typeToTypeNode(
           unwrapType(type),
-          enclosingDeclaration && unwrapNode(enclosingDeclaration),
+          enclosingDeclaration && unwrapLocation(enclosingDeclaration),
           flags,
         ),
         flags,

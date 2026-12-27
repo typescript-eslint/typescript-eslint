@@ -88,6 +88,39 @@ function mark(node: F | S): void {
     expect(native).toBeUndefined();
   });
 
+  it('names the declarations of JSDoc properties', () => {
+    const { classic, native } = onBothBackends(
+      '/**\n * @typedef {object} P\n * @property {string} a\n */\n/** @type {P} */\nconst p = { a: "" };',
+      ({ ast, checker, tsNode }) => {
+        const property = checker
+          .getTypeAtLocation(tsNode(declarationOf(ast, 0).id))
+          .getProperty('a')!;
+        return (
+          property.valueDeclaration as ts.PropertySignature
+        ).name.getText();
+      },
+      nativePath(nativeFixtures, 'jsdoc.js'),
+    );
+
+    expect(native).toBe(classic);
+  });
+
+  it("accepts a meta property's keyword as a location", () => {
+    const { classic, native } = onBothBackends(
+      'function C() { new.target; }',
+      ({ ast, checker, tsNode }) => {
+        const { expression } = (ast.body[0] as TSESTree.FunctionDeclaration)
+          .body.body[0] as TSESTree.ExpressionStatement;
+        return checker.typeToString(
+          checker.getStringType(),
+          tsNode((expression as TSESTree.MetaProperty).meta),
+        );
+      },
+    );
+
+    expect(native).toBe(classic);
+  });
+
   it('answers the type of a symbol away from an identifier', () => {
     const { classic, native } = onBothBackends(
       [

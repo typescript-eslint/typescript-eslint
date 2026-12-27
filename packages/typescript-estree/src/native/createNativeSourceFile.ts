@@ -119,7 +119,10 @@ function createNativeSourceFile(parseSettings: ParseSettings): ts.SourceFile {
     parseSettings.jsDocParsingMode === ts.JSDocParsingMode.ParseNone
       ? nodeAdapterWithoutJSDoc
       : nodeAdapter;
-  return wrapNode(sourceFile) as ts.SourceFile;
+  const adapted = wrapNode(sourceFile) as ts.SourceFile;
+  adapted.fileName = parseSettings.filePath;
+  parseSettings.setExternalModuleIndicator?.(adapted);
+  return adapted;
 }
 
 registerNativeSourceFiles({

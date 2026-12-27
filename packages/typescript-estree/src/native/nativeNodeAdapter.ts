@@ -11,10 +11,7 @@ import { getNativeAst } from './nativeModules';
 import { createFlagTranslations, translateFlags } from './translateFlags';
 
 const {
-  isArrowFunction,
   isAsExpression,
-  isFunctionDeclaration,
-  isFunctionExpression,
   isSatisfiesExpression,
   NodeFlags: NativeNodeFlags,
   SyntaxKind: NativeSyntaxKind,
@@ -330,14 +327,7 @@ function isNativeNodeArray(
  */
 function readFunctionChild(node: NativeNode, property: string): unknown {
   const value: unknown = Reflect.get(node, property);
-  if (
-    !isNativeNode(value) ||
-    !(
-      isArrowFunction(node) ||
-      isFunctionExpression(node) ||
-      isFunctionDeclaration(node)
-    )
-  ) {
+  if (!isNativeNode(value)) {
     return value;
   }
   const children: NativeNode[] = [];
@@ -346,6 +336,17 @@ function readFunctionChild(node: NativeNode, property: string): unknown {
   });
   return children.at(property === 'body' ? -1 : -2);
 }
+
+/** Classic keeps syntax errors in JSDoc comments apart from the file's own. */
+function collectJSDoc(node: NativeNode): readonly NativeNode[] {
+  const comments: NativeNode[] = [...(node.jsDoc ?? [])];
+  node.forEachChild(child => {
+    comments.push(...collectJSDoc(child));
+  });
+  return comments;
+}
+
+const REQUIRED_ARRAYS = new Set(['members', 'parameters', 'statements']);
 
 const FUNCTION_CHILDREN = new Set(['body', 'equalsGreaterThanToken']);
 
@@ -357,7 +358,12 @@ export function createNativeNodeAdapter({
   const VIEW = Symbol('view');
 
   function isHidden(node: NativeNode) {
-    return !includeReparsed && isReparsed(node);
+    return (
+      !includeReparsed &&
+      isReparsed(node) &&
+      // Symbols' declarations can be hoisted, and have to be complete.
+      !((node.parent as NativeNode | undefined) && isReparsed(node.parent))
+    );
   }
 
   const nativeArrayToAdapter = new WeakMap<
@@ -507,7 +513,7 @@ export function createNativeNodeAdapter({
     if (isNativeNodeArray(value)) {
       const adapted = adaptArray(value);
       return adapted.length === 0 &&
-        property !== 'statements' &&
+        !REQUIRED_ARRAYS.has(property) &&
         hasReparsedNode(value)
         ? undefined
         : adapted;
@@ -656,10 +662,21 @@ export function createNativeNodeAdapter({
           return undefined;
         }
         const sourceFile = target as NativeSourceFile;
-        return getSyntacticDiagnostics(sourceFile.fileName, sourceFile).map(
-          diagnostic =>
-            toClassicDiagnostic(diagnostic, () => receiver as ts.SourceFile),
+        const diagnostics = getSyntacticDiagnostics(
+          sourceFile.fileName,
+          sourceFile,
         );
+        const comments = diagnostics.length ? collectJSDoc(sourceFile) : [];
+        return diagnostics
+          .filter(
+            ({ pos }) =>
+              !comments.some(
+                comment => comment.pos <= pos && pos < comment.end,
+              ),
+          )
+          .map(diagnostic =>
+            toClassicDiagnostic(diagnostic, () => receiver as ts.SourceFile),
+          );
       }
       case 'questionToken':
         return readPostfixToken(

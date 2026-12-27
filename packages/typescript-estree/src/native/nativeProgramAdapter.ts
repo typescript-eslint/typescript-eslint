@@ -10,6 +10,8 @@ import type * as ts from 'typescript';
 
 import type { NativeNodeAdapter } from './nativeNodeAdapter';
 
+import { getCanonicalFileName } from '../create-program/shared';
+import { toCompilerPath } from './compilerProcess';
 import { toClassicDiagnostic } from './nativeNodeAdapter';
 import { throwOnUnsupportedMembers } from './throwOnUnsupportedMembers';
 
@@ -18,6 +20,13 @@ export interface NativeProgramAdapterContext {
   currentDirectory?: string | undefined;
   nodeAdapter: NativeNodeAdapter;
   project: NativeProject;
+  virtualFile?: VirtualFile | undefined;
+}
+
+/** A file that the program knows by another name, because of its extension. */
+export interface VirtualFile {
+  filePath: string;
+  sourceFile: NativeSourceFile;
 }
 
 const UNSUPPORTED_PROGRAM_MEMBERS = new Set([
@@ -36,11 +45,25 @@ export function createNativeProgram({
   currentDirectory,
   nodeAdapter,
   project,
+  virtualFile,
 }: NativeProgramAdapterContext): ts.Program {
   const { program } = project;
+  const virtualizedPath =
+    virtualFile && getCanonicalFileName(virtualFile.filePath);
+  if (virtualFile) {
+    (nodeAdapter.wrapNode(virtualFile.sourceFile) as ts.SourceFile).fileName =
+      toCompilerPath(virtualFile.filePath);
+  }
+
+  function getNativeFileName(file: ts.SourceFile) {
+    return (nodeAdapter.unwrapNode(file) as NativeSourceFile).fileName;
+  }
 
   function getSourceFile(fileName: string) {
-    const sourceFile = program.getSourceFile(fileName);
+    const sourceFile =
+      virtualFile && getCanonicalFileName(fileName) === virtualizedPath
+        ? virtualFile.sourceFile
+        : program.getSourceFile(fileName);
     return sourceFile && (nodeAdapter.wrapNode(sourceFile) as ts.SourceFile);
   }
 
@@ -54,7 +77,7 @@ export function createNativeProgram({
     get: (fileName?: string) => readonly NativeDiagnostic[],
     file: ts.SourceFile | undefined,
   ) {
-    return get(file?.fileName)
+    return get(file && getNativeFileName(file))
       .map(wrapDiagnostic)
       .filter(
         (diagnostic): diagnostic is ts.DiagnosticWithLocation =>
@@ -75,12 +98,12 @@ export function createNativeProgram({
       program.getGlobalDiagnostics().map(wrapDiagnostic),
     getModeForResolutionAtIndex: (file, index) =>
       // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
-      program.getModeForResolutionAtIndex(file.fileName, index) as
+      program.getModeForResolutionAtIndex(getNativeFileName(file), index) as
         ts.ResolutionMode | undefined,
     getModeForUsageLocation: (file, usage) =>
       // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
       program.getModeForUsageLocation(
-        file.fileName,
+        getNativeFileName(file),
         nodeAdapter.unwrapNode(usage) as NativeStringLiteralLike,
       ) as ts.ResolutionMode | undefined,
     getOptionsDiagnostics: () =>
@@ -88,10 +111,19 @@ export function createNativeProgram({
     getProjectReferences: () =>
       project.parsedCommandLine.projectReferences as
         readonly ts.ProjectReference[] | undefined,
-    getRootFileNames: () => project.parsedCommandLine.fileNames,
+    getRootFileNames: () =>
+      virtualFile
+        ? project.parsedCommandLine.fileNames.map(fileName =>
+            fileName === virtualFile.sourceFile.fileName
+              ? toCompilerPath(virtualFile.filePath)
+              : fileName,
+          )
+        : project.parsedCommandLine.fileNames,
 
     getSemanticDiagnostics: file =>
-      program.getSemanticDiagnostics(file?.fileName).map(wrapDiagnostic),
+      program
+        .getSemanticDiagnostics(file && getNativeFileName(file))
+        .map(wrapDiagnostic),
     getSourceFile,
     getSourceFileByPath: getSourceFile,
 

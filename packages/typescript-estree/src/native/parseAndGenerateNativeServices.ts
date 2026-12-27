@@ -115,7 +115,9 @@ function collectPrefetchNodes(sourceFile: NativeSourceFile) {
 function createAdapters({
   api,
   currentDirectory,
+  filePath,
   project,
+  sourceFile,
 }: NativeProjectContext) {
   let diagnosticsByFile: Map<string, NativeDiagnostic[]> | undefined;
   const { checker, getTypesAtLocations, prefetch } = createNativeChecker({
@@ -151,6 +153,7 @@ function createAdapters({
       currentDirectory,
       nodeAdapter,
       project,
+      virtualFile: filePath == null ? undefined : { filePath, sourceFile },
     }),
   };
 }

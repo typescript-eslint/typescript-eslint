@@ -1,5 +1,6 @@
 import type {
   CreateSnapshotParams,
+  Diagnostic,
   ParsedCommandLine,
   Project,
   RawCompilerOptions,
@@ -8,6 +9,7 @@ import type {
 } from '@typescript/native/sync';
 
 import fs from 'node:fs';
+import path from 'node:path';
 
 import type {
   NativeConfiguredProjectContext,
@@ -50,13 +52,22 @@ function startupError(error: unknown): Error {
   );
 }
 
-/** Makes files modules, as classic does for extra file extensions, except where that would change how they resolve imports. */
+/**
+ * Makes files modules, as classic does for extra file extensions, except where
+ * that would change how they resolve imports. TSConfigs' patterns don't match
+ * names that start with a dot, so this doesn't become a file of their projects.
+ */
 function toVirtualPath(filePath: string, { module }: RawCompilerOptions) {
-  return module &&
+  const extension =
+    module &&
     module >= sync.ModuleKind.Node16 &&
     module <= sync.ModuleKind.NodeNext
-    ? `${filePath}.ts`
-    : `${filePath}.mts`;
+      ? 'ts'
+      : 'mts';
+  return path.join(
+    path.dirname(filePath),
+    `.${path.basename(filePath)}.${extension}`,
+  );
 }
 
 const symlinkedDirectories = new WeakMap<
@@ -192,7 +203,7 @@ export function createNativeProjectService(
     rootFiles: string[],
     compilerPath: string,
     code: string,
-    isVirtual: boolean,
+    virtualizedPath?: string,
   ) {
     const previousProgram = syntheticProgram;
     const previousPath = previousProgram?.virtualPath;
@@ -203,7 +214,6 @@ export function createNativeProjectService(
         : [];
     let nextSnapshot = replaceSnapshot({
       createPrograms: [{ compilerOptions, rootFiles }],
-      fileNotifications: { created: [compilerPath], deleted: removedPaths },
       fileSystem: createFileSystemLayer([[compilerPath, code]], {
         removedPaths,
       }),
@@ -216,7 +226,7 @@ export function createNativeProjectService(
     }
     syntheticProgram = {
       id: program.id,
-      virtualPath: isVirtual ? compilerPath : undefined,
+      virtualPath: virtualizedPath == null ? undefined : compilerPath,
     };
     // TypeScript 7.1 crashes on creating and removing programs at once.
     if (previousProgram) {
@@ -229,21 +239,7 @@ export function createNativeProjectService(
         `The ${backendName} program did not contain '${compilerPath}'.`,
       );
     }
-    return { api, project, sourceFile };
-  }
-
-  /** Configured projects would otherwise include a virtual file as one of their own. */
-  function removeVirtualFile() {
-    if (syntheticProgram?.virtualPath) {
-      const { id, virtualPath } = syntheticProgram;
-      replaceSnapshot({
-        ensurePrograms: true,
-        fileNotifications: { deleted: [virtualPath] },
-        fileSystem: createFileSystemLayer([], { removedPaths: [virtualPath] }),
-        removePrograms: [id],
-      });
-      syntheticProgram = undefined;
-    }
+    return { api, filePath: virtualizedPath, project, sourceFile };
   }
 
   function openExtraFile(
@@ -258,16 +254,37 @@ export function createNativeProjectService(
       [...fileNames, compilerPath],
       compilerPath,
       code,
-      true,
+      filePath,
     );
   }
 
   function loadProject(configFileName: string) {
     if (!openProjects.has(configFileName)) {
+      // TypeScript 7.1 wouldn't find it later if it were opened before it exists.
+      if (!fs.existsSync(configFileName)) {
+        return undefined;
+      }
       replaceSnapshot({ ensurePrograms: true, openProjects: [configFileName] });
       openProjects.add(configFileName);
     }
     return snapshot?.getConfiguredProject(configFileName);
+  }
+
+  function throwForErrors(
+    errors: readonly Pick<Diagnostic, 'code' | 'text'>[],
+    mayHaveNoInputs: boolean,
+  ) {
+    const relevantErrors = errors.filter(
+      ({ code }) => !mayHaveNoInputs || code !== NO_INPUTS_ERROR_CODE,
+    );
+    if (relevantErrors.length) {
+      throw new Error(
+        [
+          "Unable to parse the specified 'tsconfig' file. Ensure it's correct and has valid syntax.",
+          ...relevantErrors.map(({ code, text }) => `error TS${code}: ${text}`),
+        ].join('\n\n'),
+      );
+    }
   }
 
   function openProject(
@@ -278,20 +295,13 @@ export function createNativeProjectService(
     if (!project) {
       throw new Error(`Cannot read file '${configFileName}'.`);
     }
-    // As with classic, only single runs let syntax errors pass.
-    const errors = (
+    throwForErrors(
+      // As with classic, only single runs let syntax errors pass.
       mayBeNew
         ? project.program.getConfigFileParsingDiagnostics()
-        : project.parsedCommandLine.errors
-    ).filter(({ code }) => !mayHaveNoInputs || code !== NO_INPUTS_ERROR_CODE);
-    if (errors.length) {
-      throw new Error(
-        [
-          "Unable to parse the specified 'tsconfig' file. Ensure it's correct and has valid syntax.",
-          ...errors.map(({ code, text }) => `error TS${code}: ${text}`),
-        ].join('\n\n'),
-      );
-    }
+        : project.parsedCommandLine.errors,
+      mayHaveNoInputs,
+    );
     return project;
   }
 
@@ -320,17 +330,18 @@ export function createNativeProjectService(
   ) {
     const configFileName = configFileNames.find(name => {
       const config = parseConfig(name);
-      return (
-        !!config &&
-        [
-          filePath,
-          getRealPath(filePath),
-          findSymlinkedPath(config, filePath),
-        ].some(
-          includedPath =>
-            includedPath &&
-            matchesConfigPatterns(config, name, toCompilerPath(includedPath)),
-        )
+      if (!config) {
+        throw new Error(`Cannot read file '${name}'.`);
+      }
+      throwForErrors(config.errors, /* mayHaveNoInputs */ true);
+      return [
+        filePath,
+        getRealPath(filePath),
+        findSymlinkedPath(config, filePath),
+      ].some(
+        includedPath =>
+          includedPath &&
+          matchesConfigPatterns(config, name, toCompilerPath(includedPath)),
       );
     });
     return configFileName && openExtraFile(configFileName, filePath, code);
@@ -342,14 +353,14 @@ export function createNativeProjectService(
   ) {
     const { code, filePath, mayBeNew } = request;
     const canonicalPath = getCanonicalFileName(filePath);
+    const isListed = (project: Project | undefined) =>
+      !!project && getRootFiles(project.parsedCommandLine).has(canonicalPath);
     // Classic's watch programs are first searched for files they directly include.
-    const listingConfig =
-      mayBeNew &&
-      configFileNames.find(name =>
-        getRootFiles(openProject(name, request).parsedCommandLine).has(
-          canonicalPath,
-        ),
-      );
+    const listingConfig = mayBeNew
+      ? (configFileNames.find(
+          name => openProjects.has(name) && isListed(loadProject(name)),
+        ) ?? configFileNames.find(name => isListed(openProject(name, request))))
+      : undefined;
     for (const configFileName of listingConfig
       ? [listingConfig]
       : configFileNames) {
@@ -377,9 +388,6 @@ export function createNativeProjectService(
         configs,
         request,
       ) || undefined;
-    if (!isExtraFile) {
-      removeVirtualFile();
-    }
     try {
       const found = find();
       if (found || !mayBeNew) {
@@ -389,6 +397,9 @@ export function createNativeProjectService(
       if (!mayBeNew || isNativeProcessFailure(error)) {
         throw error;
       }
+      // The error may since be fixed in any of the files that a TSConfig extends.
+      restart();
+      return find();
     }
     refresh(toCompilerPath(filePath));
     return find();
@@ -419,11 +430,17 @@ export function createNativeProjectService(
   /** Makes changes on disk visible, such as files created since their project was loaded. */
   function refresh(compilerPath: string) {
     parsedConfigs.clear();
+    const deleted = [...openProjects].filter(name => !fs.existsSync(name));
+    for (const configFileName of deleted) {
+      openProjects.delete(configFileName);
+    }
     replaceSnapshot({
+      closeProjects: deleted,
       ensurePrograms: true,
       fileNotifications: {
         changed: [...openProjects],
         created: [compilerPath],
+        deleted,
       },
     });
   }
@@ -484,9 +501,6 @@ export function createNativeProjectService(
       request.mayBeNew &&
       !request.isDefaultProjectAllowed &&
       (parsedConfigs.size > 0 || openProjects.size > 0);
-    if (!request.isExtraFile) {
-      removeVirtualFile();
-    }
     const found = findKnownFile(request);
     if (found || !mayBeOutdated) {
       return found;
@@ -526,7 +540,7 @@ export function createNativeProjectService(
       [compilerPath],
       compilerPath,
       code,
-      isExtraFile,
+      isExtraFile ? filePath : undefined,
     );
   }
 
