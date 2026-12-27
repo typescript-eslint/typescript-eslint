@@ -217,7 +217,12 @@ describe('parser', () => {
 
   it.for([
     ['lib', '5.9'],
-    [`es${new Date().getFullYear() - 1}.full`, '6.0'],
+    [
+      typescriptESTree.typescriptVersionIsAtLeast['7.0']
+        ? 'es2026.full'
+        : 'es2025.full',
+      '6.0',
+    ],
   ] as const)(
     'calls analyze() with `lib: [%s]` as the default when TS version is %s',
     ([lib, tsVersion], { expect }) => {
