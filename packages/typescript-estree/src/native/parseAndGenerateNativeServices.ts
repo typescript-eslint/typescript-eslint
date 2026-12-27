@@ -91,8 +91,12 @@ function isContextualTypeCandidate(node: NativeNode) {
 function collectPrefetchNodes(sourceFile: NativeSourceFile) {
   const calls: NativeNode[] = [];
   const contextual: NativeNode[] = [];
+  const identifiers: NativeNode[] = [];
   const typed: NativeNode[] = [];
   const visit = (node: NativeNode): void => {
+    if (node.kind === NativeSyntaxKind.Identifier) {
+      identifiers.push(node);
+    }
     if (CALL_KINDS.has(node.kind)) {
       calls.push(node);
     }
@@ -109,7 +113,7 @@ function collectPrefetchNodes(sourceFile: NativeSourceFile) {
     node.forEachChild(visit);
   };
   sourceFile.forEachChild(visit);
-  return { calls, contextual, typed };
+  return { calls, contextual, identifiers, typed };
 }
 
 function createAdapters({
@@ -201,12 +205,13 @@ export function parseAndGenerateNativeServices<
     prefetchedSourceFiles.add(context.sourceFile);
     const wrap = (nodes: NativeNode[]) =>
       nodes.map(node => nodeAdapter.wrapNode(node));
-    const { calls, contextual, typed } = collectPrefetchNodes(
+    const { calls, contextual, identifiers, typed } = collectPrefetchNodes(
       context.sourceFile,
     );
     prefetch({
       calls: wrap(calls),
       contextual: wrap(contextual),
+      identifiers: wrap(identifiers),
       typed: wrap(typed),
     });
   }

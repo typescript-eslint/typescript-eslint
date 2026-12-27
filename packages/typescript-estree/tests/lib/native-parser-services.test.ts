@@ -410,6 +410,29 @@ describe('native parser services', () => {
     expect(countTypeIPCCalls('hundredTypes.ts')).toBe(20);
   });
 
+  it("fetches a file's symbols in one call once enough were asked for", () => {
+    const filePath = nativePath(nativeFixtures, 'prefetch', 'fiftyTypes.ts');
+    const { ast, services } = parseOnBackend(
+      fs.readFileSync(filePath, 'utf8'),
+      true,
+      filePath,
+    );
+    const { checker } = services.native;
+    // This is a lazy getter, so it has to be read before it can be spied on.
+    const { getSymbolAtLocation: _ } = checker;
+    const getSymbolAtLocation = vi.spyOn(checker, 'getSymbolAtLocation');
+    const ids = (ast.body as TSESTree.ExportNamedDeclaration[]).map(
+      statement =>
+        (statement.declaration as TSESTree.VariableDeclaration).declarations[0]
+          .id as TSESTree.Identifier,
+    );
+
+    expect(ids.map(id => services.getSymbolAtLocation(id)?.name)).toEqual(
+      ids.map(id => id.name),
+    );
+    expect(getSymbolAtLocation).toHaveBeenCalledTimes(4);
+  });
+
   it('locates diagnostics in the source file they came from', () => {
     const { ast, services } = parse('function test(...values,) {}');
     const sourceFile = services.esTreeNodeToTSNodeMap

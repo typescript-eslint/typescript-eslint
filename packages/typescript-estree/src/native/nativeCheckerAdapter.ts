@@ -33,6 +33,7 @@ const log = debug(
 );
 
 const MINIMUM_PREFETCH_MISSES = 2;
+const PREFETCH_SYMBOLS_AFTER_MISSES = 0.1;
 const PREFETCH_TYPES_AFTER_MISSES = 0.1;
 /**
  * Below this share of prefetched types used, prefetching is delayed.
@@ -130,6 +131,7 @@ function toNativeMeaning(meaning: ts.SymbolFlags | undefined) {
 export interface NativeCheckerPrefetchNodes {
   calls: readonly ts.Node[];
   contextual: readonly ts.Node[];
+  identifiers: readonly ts.Node[];
   typed: readonly ts.Node[];
 }
 
@@ -213,9 +215,23 @@ export function createNativeChecker({
    */
   const prefetchUsage = { fetched: 0, used: 0 };
 
+  const pendingSymbols = new WeakMap<
+    object,
+    { misses: number; nodes: readonly ts.Node[] }
+  >();
+
   const pendingCalls = new WeakMap<object, readonly ts.Node[]>();
   const pendingArguments = new WeakMap<object, readonly ts.Node[]>();
   const pendingContextual = new WeakMap<object, readonly ts.Node[]>();
+
+  // In circular control flow, the first question decides the types, so ask in source order.
+  function fetchPendingTypes(sourceFile: object) {
+    const types = pendingTypes.get(sourceFile);
+    if (types) {
+      pendingTypes.delete(sourceFile);
+      fetchTypes(types.nodes);
+    }
+  }
 
   function takePending(
     pending: WeakMap<object, readonly ts.Node[]>,
@@ -224,13 +240,36 @@ export function createNativeChecker({
     const sourceFile = unwrapNode(node).getSourceFile();
     const nodes = pending.get(sourceFile);
     pending.delete(sourceFile);
-    const types = nodes && pendingTypes.get(sourceFile);
-    if (types) {
-      // In circular control flow, the first question decides the types, so ask in source order.
-      pendingTypes.delete(sourceFile);
-      fetchTypes(types.nodes);
+    if (nodes) {
+      fetchPendingTypes(sourceFile);
     }
     return nodes;
+  }
+
+  /** Once rules have asked for enough identifiers' symbols, fetches the rest of the file's in one IPC call. */
+  function fetchPendingSymbols(sourceFile: object) {
+    const pending = pendingSymbols.get(sourceFile);
+    if (
+      !pending ||
+      ++pending.misses < pending.nodes.length * PREFETCH_SYMBOLS_AFTER_MISSES
+    ) {
+      return;
+    }
+    pendingSymbols.delete(sourceFile);
+    fetchPendingTypes(sourceFile);
+    const root = memoRoots.getSymbolAtLocation;
+    const nodes = pending.nodes.filter(
+      node => !getMemoEntry(root, [node], 1).resolved,
+    );
+    const symbols = batch([
+      checker.getSymbolAtLocation.gen(nodes.map(unwrapLocation)),
+    ])?.[0];
+    if (!symbols) {
+      return;
+    }
+    nodes.forEach((node, index) => {
+      seed(root, [node], wrapSymbol(symbols[index]));
+    });
   }
 
   // Batches also ask after nodes no rule asked about, so a failure falls back to asking alone.
@@ -616,8 +655,16 @@ export function createNativeChecker({
     getStringLiteralType: value =>
       wrapType(checker.getStringLiteralType(value)) as ts.StringLiteralType,
     getStringType: () => wrapType(checker.getStringType()),
-    getSymbolAtLocation: node =>
-      wrapSymbol(checker.getSymbolAtLocation(unwrapLocation(node))),
+    getSymbolAtLocation: node => {
+      if (ts.isIdentifier(node)) {
+        fetchPendingSymbols(unwrapNode(node).getSourceFile());
+        const entry = getMemoEntry(memoRoots.getSymbolAtLocation, [node], 1);
+        if (entry.resolved) {
+          return entry.result as ts.Symbol | undefined;
+        }
+      }
+      return wrapSymbol(checker.getSymbolAtLocation(unwrapLocation(node)));
+    },
     getSymbolsInScope: (location, meaning) =>
       checker
         .getSymbolsInScope(unwrapLocation(location), toNativeMeaning(meaning))
@@ -962,7 +1009,13 @@ export function createNativeChecker({
           : unwrapType(getCachedTypeEntry(node).result as ts.Type),
       );
     },
-    prefetch({ calls, contextual, typed }) {
+    prefetch({ calls, contextual, identifiers, typed }) {
+      if (identifiers.length) {
+        pendingSymbols.set(unwrapNode(identifiers[0]).getSourceFile(), {
+          misses: 0,
+          nodes: identifiers,
+        });
+      }
       if (typed.length) {
         pendingTypes.set(unwrapNode(typed[0]).getSourceFile(), {
           misses: 0,
