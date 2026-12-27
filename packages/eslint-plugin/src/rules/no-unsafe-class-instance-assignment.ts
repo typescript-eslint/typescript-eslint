@@ -275,9 +275,20 @@ export default createRule({
           return;
       }
 
-      const contextualType = checker.getContextualType(
-        services.esTreeNodeToTSNodeMap.get(node) as ts.Expression,
-      );
+      const tsNode = services.esTreeNodeToTSNodeMap.get(node) as ts.Expression;
+
+      // Don't query the type of an identifier that references an enclosing
+      // arrow function's own parameter: before the arrow's parameters have
+      // contextual types, querying such a parameter caches `any` for it and
+      // poisons every later type query (#13274).
+      if (
+        node.type === AST_NODE_TYPES.Identifier &&
+        isArrowParameterReference(tsNode)
+      ) {
+        return;
+      }
+
+      const contextualType = checker.getContextualType(tsNode);
       if (!contextualType) {
         return;
       }
@@ -303,6 +314,87 @@ export default createRule({
       }
     }
 
+    /**
+     * Returns true when `node` is an identifier that references an enclosing
+     * arrow function's own parameter (e.g. `b` in `(a, b) => a.localeCompare(b)`).
+     * Walking the TS node parents avoids any checker call that could resolve
+     * (and thereby poison) the arrow's parameter types.
+     */
+    function isArrowParameterReference(tsNode: ts.Node): boolean {
+      if (!ts.isIdentifier(tsNode)) {
+        return false;
+      }
+
+      let current = tsNode.parent as ts.Node | undefined;
+      while (current) {
+        if (ts.isArrowFunction(current)) {
+          return current.parameters.some(param => {
+            const name = param.name;
+            return (
+              ts.isIdentifier(name) &&
+              name.text === tsNode.text &&
+              !isShadowedBetween(name, tsNode)
+            );
+          });
+        }
+        if (
+          ts.isFunctionDeclaration(current) ||
+          ts.isFunctionExpression(current)
+        ) {
+          return false;
+        }
+        current = current.parent;
+      }
+      return false;
+    }
+
+    /**
+     * Returns true when `name` is re-declared (shadowed) somewhere between the
+     * arrow function that declares it and the identifier usage `tsNode`, so the
+     * usage does not actually refer to the arrow's parameter.
+     */
+    function isShadowedBetween(name: ts.Identifier, tsNode: ts.Node): boolean {
+      let current = tsNode.parent as ts.Node | undefined;
+      const arrow = findEnclosingArrow(tsNode);
+      while (current && current !== arrow) {
+        if (
+          (ts.isFunctionDeclaration(current) ||
+            ts.isFunctionExpression(current) ||
+            ts.isArrowFunction(current)) &&
+          current.parameters.some(
+            param =>
+              ts.isIdentifier(param.name) && param.name.text === name.text,
+          )
+        ) {
+          return true;
+        }
+        if (
+          ts.isVariableDeclaration(current) &&
+          ts.isIdentifier(current.name)
+        ) {
+          return current.name.text === name.text;
+        }
+        current = current.parent;
+      }
+      return false;
+    }
+
+    function findEnclosingArrow(tsNode: ts.Node): ts.Node | undefined {
+      let current = tsNode.parent as ts.Node | undefined;
+      while (current) {
+        if (ts.isArrowFunction(current)) {
+          return current;
+        }
+        if (
+          ts.isFunctionDeclaration(current) ||
+          ts.isFunctionExpression(current)
+        ) {
+          return undefined;
+        }
+        current = current.parent;
+      }
+      return undefined;
+    }
     function checkArguments(
       node: TSESTree.CallExpression | TSESTree.NewExpression,
     ): void {
@@ -370,6 +462,18 @@ export default createRule({
       },
       VariableDeclarator(node) {
         if (node.init) {
+          // A bare identifier used as the source of a destructuring
+          // (`const { compare } = options`) is never a violation target: its
+          // type comes from the binding it's destructured from, not from a
+          // contextual type, so querying it can only resolve (and potentially
+          // poison) other types. Regular identifier initializers (`const x =
+          // source`) are still checked.
+          if (
+            node.init.type === AST_NODE_TYPES.Identifier &&
+            node.id.type === AST_NODE_TYPES.ObjectPattern
+          ) {
+            return;
+          }
           checkSite(node.init);
         }
       },

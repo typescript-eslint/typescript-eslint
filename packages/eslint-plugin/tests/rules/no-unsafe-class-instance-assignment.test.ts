@@ -582,6 +582,18 @@ type Target = (Target | Point)[];
 declare const source: Source;
 const target: Target = source;
     `,
+    `
+// Regression test for #13274: querying the type of a destructuring source
+// whose type references an arrow function (via an interface member) must not
+// poison the arrow's parameter types.
+interface Options {
+  compare?: (a: string, b: string) => number;
+}
+export function sortNames(names: string[], options: Options = {}): string[] {
+  const { compare = (a, b) => a.localeCompare(b) } = options;
+  return names.toSorted(compare);
+}
+    `,
   ],
   invalid: [
     {
