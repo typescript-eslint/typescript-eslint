@@ -53,7 +53,7 @@ It requires a Node.js version that can `require()` ES modules: 20.19, 22.12, or 
 
 TypeScript 7 doesn't have TypeScript 6's JavaScript API, so with it:
 
-- [`parserOptions.programs`](../packages/Parser.mdx#programs), the parser's `createProgram`, and [`loadTypeScriptPlugins`](../packages/Parser.mdx#loadtypescriptplugins) are not supported
+- [`parserOptions.programs`](../packages/Parser.mdx#programs), the parser's `createProgram`, `@typescript-eslint/project-service`, and [`loadTypeScriptPlugins`](../packages/Parser.mdx#loadtypescriptplugins) are not supported
 - Lint rules that use the `typescript` package at runtime need to support TypeScript 7 themselves
 - Types from the `typescript` package in our packages' type definitions, such as `ts.Program`, are `any`, and are type errors without [`skipLibCheck`](https://www.typescriptlang.org/tsconfig/#skipLibCheck)
 - Each linted file that is in the [default project](../packages/Parser.mdx#allowdefaultproject) or that has one of the [`extraFileExtensions`](../packages/Parser.mdx#extrafileextensions) has its own program, so other such files aren't in `program.getSourceFiles()`
