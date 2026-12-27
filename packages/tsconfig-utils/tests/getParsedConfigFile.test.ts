@@ -29,6 +29,15 @@ describe(getParsedConfigFile, () => {
     );
   });
 
+  it('throws an error naming the version for TypeScript 7', () => {
+    expect(() => {
+      getParsedConfigFile(
+        { version: '7.1.2', versionMajorMinor: '7.1' } as unknown as typeof ts,
+        './tsconfig.json',
+      );
+    }).toThrow('`getParsedConfigFile` is not supported with TypeScript 7.1.2.');
+  });
+
   it('uses the cwd as the default project directory', () => {
     getParsedConfigFile(mockTsserver, './tsconfig.json');
     expect(mockGetParsedCommandLineOfConfigFile).toHaveBeenCalledOnce();

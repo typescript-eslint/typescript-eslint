@@ -19,7 +19,9 @@ export function getParsedConfigFile(
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition, @typescript-eslint/internal/eqeq-nullish
   if (tsserver.sys === undefined) {
     throw new Error(
-      '`getParsedConfigFile` is only supported in a Node-like environment.',
+      Number.parseInt(tsserver.versionMajorMinor, 10) >= 7
+        ? `\`getParsedConfigFile\` is not supported with TypeScript ${tsserver.version}.`
+        : '`getParsedConfigFile` is only supported in a Node-like environment.',
     );
   }
 

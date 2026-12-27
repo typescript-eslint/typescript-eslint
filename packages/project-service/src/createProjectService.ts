@@ -93,6 +93,25 @@ export interface CreateProjectServiceSettings {
   host?: Partial<ts.server.ServerHost>;
 }
 
+function requireTSServer() {
+  try {
+    // We import this lazily to avoid its cost for users who don't use the service
+    // TODO: Once we drop support for TS<5.3 we can import from "typescript" directly
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require('typescript/lib/tsserverlibrary') as typeof ts;
+  } catch (error) {
+    if (
+      (error as NodeJS.ErrnoException).code === 'ERR_PACKAGE_PATH_NOT_EXPORTED'
+    ) {
+      throw new Error(
+        '`createProjectService` is not supported with TypeScript 7, which has no JavaScript project service.',
+        { cause: error },
+      );
+    }
+    throw error;
+  }
+}
+
 /**
  * Creates a new Project Service instance, as well as metadata on its creation.
  * @param settings Settings to create a new Project Service instance.
@@ -117,10 +136,7 @@ export function createProjectService({
     ...optionsRaw,
   };
 
-  // We import this lazily to avoid its cost for users who don't use the service
-  // TODO: Once we drop support for TS<5.3 we can import from "typescript" directly
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const tsserver = require('typescript/lib/tsserverlibrary') as typeof ts;
+  const tsserver = requireTSServer();
 
   // TODO: see getWatchProgramsForProjects
   // We don't watch the disk, we just refer to these when ESLint calls us
