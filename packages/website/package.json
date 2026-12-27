@@ -97,7 +97,8 @@
     "stylelint-order": "^7.0.1",
     "tsx": "catalog:",
     "unified": "^11.0.5",
-    "vfile": "^6.0.3"
+    "vfile": "^6.0.3",
+    "vitest": "catalog:"
   },
   "browserslist": {
     "production": [

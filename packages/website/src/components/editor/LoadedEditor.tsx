@@ -18,7 +18,12 @@ import {
   getTypescriptJsonSchema,
 } from '../lib/jsonSchema';
 import { parseTSConfig, tryParseEslintModule } from '../lib/parseConfig';
-import { parseLintResults, parseMarkers } from '../linter/utils';
+import {
+  codeFilePatterns,
+  getCodeFileName,
+  parseLintResults,
+  parseMarkers,
+} from '../linter/utils';
 import { createProvideCodeActions } from './createProvideCodeActions';
 
 export type LoadedEditorProps = CommonEditorProps & SandboxServices;
@@ -106,7 +111,7 @@ export const LoadedEditor: React.FC<LoadedEditorProps> = ({
   }, [webLinter, sourceType]);
 
   useEffect(() => {
-    const newPath = `/input${fileType}`;
+    const newPath = getCodeFileName(fileType);
     if (tabs.code.uri.path !== newPath) {
       const code = tabs.code.getValue();
       const newModel = monaco.editor.createModel(
@@ -118,6 +123,7 @@ export const LoadedEditor: React.FC<LoadedEditorProps> = ({
       if (tabs.code.isAttachedToEditor()) {
         editor.setModel(newModel);
       }
+      system.removeFile(tabs.code.uri.path);
       tabs.code.dispose();
       tabs.code = newModel;
       system.writeFile(newPath, code);
@@ -236,8 +242,8 @@ export const LoadedEditor: React.FC<LoadedEditorProps> = ({
       label: 'Fix eslint problems',
       run(editor) {
         const editorModel = editor.getModel();
-        if (editorModel) {
-          const fixed = webLinter.triggerFix(editor.getValue());
+        if (editorModel === tabs.code) {
+          const fixed = webLinter.triggerFix(editorModel.uri.path);
           if (fixed?.fixed) {
             applyEdit(editorModel, editor, {
               range: editorModel.getFullModelRange(),
@@ -248,7 +254,7 @@ export const LoadedEditor: React.FC<LoadedEditorProps> = ({
       },
     });
     return (): void => disposable.dispose();
-  }, [editor, monaco, webLinter]);
+  }, [editor, monaco, tabs, webLinter]);
 
   useEffect(() => {
     const closable = [
@@ -264,12 +270,14 @@ export const LoadedEditor: React.FC<LoadedEditorProps> = ({
           onChange({ eslintrc: value });
         }
       }),
-      system.watchFile('/input.*', filename => {
-        const value = system.readFile(filename);
-        if (value != null) {
-          onChange({ code: value });
-        }
-      }),
+      ...codeFilePatterns.map(pattern =>
+        system.watchFile(pattern, filename => {
+          const value = system.readFile(filename);
+          if (value != null) {
+            onChange({ code: value });
+          }
+        }),
+      ),
     ];
 
     return (): void => {

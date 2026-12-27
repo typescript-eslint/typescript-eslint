@@ -27,10 +27,16 @@ const vitestConfig = mergeConfig(
 
       projects: [
         'packages/*/vitest.config.mts',
-        '!packages/website/vitest.config.mts',
         '!packages/website-eslint/vitest.config.mts',
         '!packages/types/vitest.config.mts',
         'tools/vitest.config.mts',
+        {
+          extends: true,
+          test: {
+            dir: path.join(import.meta.dirname, 'packages/website/tests'),
+            name: 'website',
+          },
+        },
       ],
 
       root: import.meta.dirname,
