@@ -594,6 +594,24 @@ export function sortNames(names: string[], options: Options = {}): string[] {
   return names.toSorted(compare);
 }
     `,
+    `
+// Coverage: identifier inside a regular function (not an arrow) —
+// isArrowParameterReference should walk up, hit FunctionDeclaration, and return false.
+function outer(x: string): number {
+  return x.length;
+}
+    `,
+    `
+// Coverage: block-scoped variable shadowing an arrow parameter —
+// isShadowedBetween should find the VariableDeclaration and return true.
+const shadowed = (x: string): number => {
+  if (true) {
+    const x = 'hi';
+    return x.length;
+  }
+  return 0;
+};
+    `,
   ],
   invalid: [
     {
