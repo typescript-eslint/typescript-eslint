@@ -101,22 +101,20 @@ function getRootFiles(config: ParsedCommandLine) {
   return files;
 }
 
-const EXTENSION_PRIORITIES = [
-  ['.ts', '.tsx', '.d.ts', '.js', '.jsx'],
-  ['.cts', '.d.cts', '.cjs'],
-  ['.mts', '.d.mts', '.mjs'],
-];
-
 /** TypeScript leaves out files that are beside one of the same name with a preferred extension. */
+const PREFERRED_EXTENSIONS = new Map([
+  ['.cjs', ['.cts', '.d.cts']],
+  ['.d.ts', ['.ts', '.tsx']],
+  ['.js', ['.ts', '.tsx']],
+  ['.jsx', ['.ts', '.tsx', '.js']],
+  ['.mjs', ['.mts', '.d.mts']],
+  ['.tsx', ['.ts']],
+]);
+
 function isHiddenBySibling(config: ParsedCommandLine, filePath: string) {
   const extension = /(?:\.d)?\.[^./]+$/.exec(filePath)?.[0] ?? '';
-  const extensions = EXTENSION_PRIORITIES.find(group =>
-    group.includes(extension),
-  );
-  return !!extensions
-    ?.slice(0, extensions.indexOf(extension))
-    .filter(preferred => preferred !== '.d.ts' || !/^\.jsx?$/.test(extension))
-    .map(preferred => filePath.slice(0, -extension.length) + preferred)
+  return !!PREFERRED_EXTENSIONS.get(extension)
+    ?.map(preferred => filePath.slice(0, -extension.length) + preferred)
     .some(
       sibling =>
         getRootFiles(config).has(getCanonicalFileName(sibling)) &&
@@ -437,7 +435,7 @@ export function createNativeProjectService(
         request,
       ) || undefined;
     try {
-      return findUpToDate(request, find);
+      return findUpToDate(request, find, configs);
     } catch (error) {
       if (!mayBeNew || isNativeProcessFailure(error)) {
         throw error;
@@ -549,6 +547,7 @@ export function createNativeProjectService(
   function findUpToDate<Found>(
     { filePath, isExtraFile, mayBeNew }: NativeFileRequest,
     find: () => Found | undefined,
+    configFileNames: readonly string[] = [],
   ) {
     if (!mayBeNew || (!openProjects.size && !parsedConfigs.size)) {
       return find();
@@ -569,7 +568,7 @@ export function createNativeProjectService(
     }
     if (!found) {
       // Open projects don't notice changes to the TSConfigs that theirs extend.
-      for (const name of openProjects.keys()) {
+      for (const name of configFileNames) {
         parseConfig(name);
       }
     }

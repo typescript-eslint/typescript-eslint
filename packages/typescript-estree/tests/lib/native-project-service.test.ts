@@ -1017,6 +1017,23 @@ describe('native project service lifecycle', () => {
         );
       });
 
+      it('finds a CommonJS definition file beside its source', () => {
+        withFiles(
+          {
+            'src/a.cts': 'export {};',
+            'tsconfig.json': JSON.stringify(isolated),
+          },
+          (service, directory) => {
+            openAll(service, directory, ['src/a.cts']);
+            create(directory, 'src/a.d.cts');
+
+            expect(openAll(service, directory, ['src/a.d.cts'])).toEqual([
+              'tsconfig.json',
+            ]);
+          },
+        );
+      });
+
       it('finds a definition file after the file that took precedence is deleted', () => {
         withFiles(
           {
