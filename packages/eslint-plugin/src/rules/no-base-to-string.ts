@@ -210,11 +210,11 @@ export default createRule<Options, MessageIds>({
 
     function collectTupleCertainty(
       type: ts.TypeReference,
-      elementDepth: number,
+      arrayDepth: number,
     ): Usefulness {
       const typeArgs = checker.getTypeArguments(type);
       const certainties = typeArgs.map(t =>
-        collectToStringCertainty(t, elementDepth),
+        collectToStringCertainty(t, arrayDepth + 1),
       );
       if (certainties.some(certainty => certainty === Usefulness.Never)) {
         return Usefulness.Never;
@@ -229,24 +229,22 @@ export default createRule<Options, MessageIds>({
 
     function collectArrayCertainty(
       type: ts.Type,
-      elementDepth: number,
+      arrayDepth: number,
     ): Usefulness {
       const elemType = nullThrows(
         type.getNumberIndexType(),
         'array should have number index type',
       );
-      return collectToStringCertainty(elemType, elementDepth);
+      return collectToStringCertainty(elemType, arrayDepth + 1);
     }
 
     function collectJoinCertainty(type: ts.Type): Usefulness {
       if (tsutils.isUnionType(type)) {
-        return collectUnionTypeCertainty(type, t => collectJoinCertainty(t));
+        return collectUnionTypeCertainty(type, collectJoinCertainty);
       }
 
       if (tsutils.isIntersectionType(type)) {
-        return collectIntersectionTypeCertainty(type, t =>
-          collectJoinCertainty(t),
-        );
+        return collectIntersectionTypeCertainty(type, collectJoinCertainty);
       }
 
       if (checker.isTupleType(type)) {
@@ -320,11 +318,11 @@ export default createRule<Options, MessageIds>({
       }
 
       if (checker.isTupleType(type)) {
-        return collectTupleCertainty(type, arrayDepth + 1);
+        return collectTupleCertainty(type, arrayDepth);
       }
 
       if (checker.isArrayType(type)) {
-        return collectArrayCertainty(type, arrayDepth + 1);
+        return collectArrayCertainty(type, arrayDepth);
       }
 
       switch (isToStringLikeFromObject(type)) {
@@ -556,7 +554,13 @@ export default createRule<Options, MessageIds>({
     ): Usefulness {
       const resolvedSource = resolveConstraint(source);
       const resolvedTarget = resolveConstraint(target);
-      if (!resolvedSource || !resolvedTarget) {
+      if (
+        !resolvedSource ||
+        !resolvedTarget ||
+        // Skips slow assignability checks between parts that can't be reported
+        !mayRequireOwnStringification(resolvedTarget, arrayDepth) ||
+        !mayUseObjectToString(resolvedSource, arrayDepth)
+      ) {
         return Usefulness.Always;
       }
 
@@ -620,7 +624,7 @@ export default createRule<Options, MessageIds>({
       }
 
       return requiresOwnStringification(resolvedTarget)
-        ? collectToStringCertainty(resolvedSource, 0)
+        ? collectToStringCertainty(resolvedSource, arrayDepth)
         : Usefulness.Always;
     }
 

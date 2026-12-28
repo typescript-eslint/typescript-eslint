@@ -1274,6 +1274,27 @@ type Nest<T> = Nest<T[]>[];
 declare const value: Nest<string>;
 value.join();
     `,
+    // Only five levels of nested arrays are looked through
+    `
+declare const value: object[][][][][][];
+\`\${value}\`;
+    `,
+    `
+declare const value: object[][][][][][];
+value.join();
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+declare const source: object[][][][][][];
+const target: Stringable[][][][][][] = source;
+    `,
+    `
+function stringify<T extends T[]>(value: T) {
+  return \`\${value}\`;
+}
+    `,
     // Following every path through these types would take far too long
     `
 type Expression =
@@ -4639,6 +4660,146 @@ const target: Nest = source;
             type: 'Nest',
           },
           endColumn: 28,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+type Source =
+  | object
+  | string
+  | ['a', Source, Source]
+  | ['b', Source, Source]
+  | ['c', Source, Source]
+  | ['d', Source, Source]
+  | ['e', Source, Source]
+  | ['f', Source, Source]
+  | ['g', Source, Source]
+  | ['h', Source, Source]
+  | ['i', Source, Source]
+  | ['j', Source, Source]
+  | ['k', Source, Source]
+  | ['l', Source, Source];
+type Target =
+  | Stringable
+  | string
+  | ['a', Target, Target]
+  | ['b', Target, Target]
+  | ['c', Target, Target]
+  | ['d', Target, Target]
+  | ['e', Target, Target]
+  | ['f', Target, Target]
+  | ['g', Target, Target]
+  | ['h', Target, Target]
+  | ['i', Target, Target]
+  | ['j', Target, Target]
+  | ['k', Target, Target]
+  | ['l', Target, Target];
+declare const source: Source;
+const target: Target = source;
+      `,
+      errors: [
+        {
+          column: 24,
+          data: {
+            certainty: 'may',
+            name: 'source',
+            type: 'Target',
+          },
+          endColumn: 30,
+          endLine: 36,
+          line: 36,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: object[][][][][];
+value.join();
+      `,
+      errors: [
+        {
+          column: 1,
+          data: {
+            certainty: 'will',
+            name: 'value',
+          },
+          endColumn: 6,
+          endLine: 3,
+          line: 3,
+          messageId: 'baseArrayJoin',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: [[[[[[object]]]]], [object]];
+\`\${value}\`;
+      `,
+      errors: [
+        {
+          column: 4,
+          data: {
+            certainty: 'will',
+            name: 'value',
+          },
+          endColumn: 9,
+          endLine: 3,
+          line: 3,
+          messageId: 'baseToString',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+type Nest<T> = T | [Nest<T[]>, Nest<Set<T>>, Nest<Map<string, T>>];
+type Tree = Stringable | Tree[];
+declare const source: Nest<object>;
+const target: Tree = source;
+      `,
+      errors: [
+        {
+          column: 22,
+          data: {
+            certainty: 'may',
+            name: 'source',
+            type: 'Tree',
+          },
+          endColumn: 28,
+          endLine: 8,
+          line: 8,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+type Nest<T> = T | Nest<T[]>[] | Nest<Set<T>>[] | Nest<Map<string, T>>[];
+declare const source: Nest<object>;
+const target: Nest<Stringable> = source;
+      `,
+      errors: [
+        {
+          column: 34,
+          data: {
+            certainty: 'may',
+            name: 'source',
+            type: 'Nest<Stringable>',
+          },
+          endColumn: 40,
           endLine: 7,
           line: 7,
           messageId: 'baseToStringAssignment',
