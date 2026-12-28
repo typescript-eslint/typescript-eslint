@@ -910,6 +910,7 @@ export default createRule<[], MessageIds>({
       'TSIntersectionType:exit'(node): void {
         checkObjectTypeAssignability(node, 'intersection');
         checkArrayAndTupleTypes(node);
+
         const seenLiteralTypes = new Map<PrimitiveTypeFlag, string[]>();
         const seenPrimitiveTypes = new Map<
           PrimitiveTypeFlag,
@@ -1050,6 +1051,7 @@ export default createRule<[], MessageIds>({
           checkArrayAndTupleTypes(node);
           checkObjectTypeAssignability(node, 'union');
         }
+
         const seenLiteralTypes = new Map<
           PrimitiveTypeFlag,
           TypeNodeWithValue[]
