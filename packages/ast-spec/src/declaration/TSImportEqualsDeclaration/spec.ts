@@ -5,7 +5,7 @@ import type { TSExternalModuleReference } from '../../special/TSExternalModuleRe
 import type { TSQualifiedName } from '../../type/TSQualifiedName/spec';
 import type { ImportKind } from '../ExportAndImportKind';
 
-interface TSImportEqualsDeclarationBase extends BaseNode {
+export interface TSImportEqualsDeclarationBase extends BaseNode {
   type: AST_NODE_TYPES.TSImportEqualsDeclaration;
   /**
    * The locally imported name.

@@ -104,6 +104,70 @@ const { log } = OtherClass;
 log();
 ```
 
+### `checkImplementations`
+
+{/* insert option description */}
+
+By default, this rule allows unbound references to members typed as function properties, such as `onChange: () => void`, or declared with `this: void`.
+However, TypeScript allows those members to be implemented by functions that use `this`, which can crash when called unbound.
+
+Enable `checkImplementations` to additionally report on functions that use `this` when they implement one of those members as:
+
+- A class member that implements or overrides a member of a base type
+- A member of an object literal with a contextual type
+- A value assigned to a class property
+
+<Tabs>
+<TabItem value="❌ Incorrect">
+
+```ts option='{ "checkImplementations": true }'
+interface Callbacks {
+  onChange: () => void;
+}
+
+class Counter implements Callbacks {
+  count = 0;
+
+  onChange() {
+    this.count += 1;
+  }
+}
+
+const callbacks: Callbacks = new Counter();
+
+// TypeError: Cannot read properties of undefined (reading 'count')
+const { onChange } = callbacks;
+onChange();
+```
+
+</TabItem>
+<TabItem value="✅ Correct">
+
+```ts option='{ "checkImplementations": true }'
+interface Callbacks {
+  onChange: () => void;
+}
+
+class Counter implements Callbacks {
+  count = 0;
+
+  onChange = () => {
+    this.count += 1;
+  };
+}
+
+const callbacks: Callbacks = new Counter();
+
+const { onChange } = callbacks;
+onChange();
+```
+
+</TabItem>
+</Tabs>
+
+This option may report many functions if you also use [`method-signature-style`](./method-signature-style.mdx), which by default enforces function properties in interfaces.
+Implement those members with arrow functions, or avoid using `this` in them.
+
 ## When Not To Use It
 
 If your project dynamically changes `this` scopes around in a way TypeScript has difficulties modeling, this rule may not be viable to use.

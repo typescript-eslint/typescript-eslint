@@ -4,7 +4,7 @@ import { typescriptVersionIsAtLeast } from './version-check';
 
 const isAtLeast59 = typescriptVersionIsAtLeast['5.9'];
 
-type ImportClausePhaseModifier = 'defer' | 'type' | null;
+export type ImportClausePhaseModifier = 'defer' | 'type' | null;
 
 // TODO: Remove when we support TS >= 5.9
 export function getImportClausePhaseModifier(

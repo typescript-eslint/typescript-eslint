@@ -3,6 +3,8 @@ import type { TSESTree } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
+import type * as NativeRestrictPlusOperands from './native/restrict-plus-operands';
+
 import {
   createRule,
   getConstrainedTypeAtLocation,
@@ -101,6 +103,7 @@ export default createRule<Options, MessageIds>({
       skipCompoundAssignments: false,
     },
   ],
+
   create(
     context,
     [
@@ -261,6 +264,14 @@ export default createRule<Options, MessageIds>({
           },
         })),
     });
+  },
+
+  EXPERIMENTAL_createNative: createDefault => {
+    const native =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when a native backend is in use
+      require('./native/restrict-plus-operands') as typeof NativeRestrictPlusOperands;
+
+    return native.createNative(createDefault);
   },
 });
 

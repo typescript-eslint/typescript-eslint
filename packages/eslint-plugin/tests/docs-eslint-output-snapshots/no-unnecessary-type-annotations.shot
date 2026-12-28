@@ -1,0 +1,101 @@
+Incorrect
+
+class Counter {
+  count = 0;
+}
+
+declare function getUserName(): string;
+
+let counter: Counter = new Counter();
+           ~~~~~~~~~ This type annotation is unnecessary because it is the same as the type TypeScript infers from the variable's value.
+const userName: string = getUserName();
+              ~~~~~~~~ This type annotation is unnecessary because it is the same as the type TypeScript infers from the variable's value.
+
+Correct
+
+class Counter {
+  count = 0;
+}
+
+declare function getUserName(): string;
+declare function create<T = number>(): T;
+
+let counter = new Counter();
+const userName = getUserName();
+
+// Without the annotation, the type would be just `Counter`
+let possibleCounter: Counter | undefined = new Counter();
+
+// Without the annotation, the type would be `0`
+const count: number = 0;
+
+// Without the annotation, `create` would return its default, `number`
+const created: string = create();
+
+Incorrect
+
+interface User {
+  name: string;
+}
+
+declare const users: User[];
+
+// `forEach` already tells TypeScript that `user` is a `User`
+users.forEach((user: User) => {
+                   ~~~~~~ This type annotation is unnecessary because it is the same as the type TypeScript infers from how the function is used.
+  console.log(user.name);
+});
+
+type Greet = (user: User) => string;
+
+// `Greet` already tells TypeScript that `user` is a `User`
+const greet: Greet = (user: User) => `Hello, ${user.name}!`;
+                          ~~~~~~ This type annotation is unnecessary because it is the same as the type TypeScript infers from how the function is used.
+
+Correct
+
+interface User {
+  name: string;
+}
+
+declare const users: User[];
+
+users.forEach(user => {
+  console.log(user.name);
+});
+
+type Greet = (user: User) => string;
+
+const greet: Greet = user => `Hello, ${user.name}!`;
+
+// Nothing else says what `user` is, so the annotation is needed
+const getLength = (user: User) => user.name.length;
+
+
+
+declare const input: string | number;
+
+const isText: boolean = typeof input === 'string';
+
+if (isText) {
+  input; // string | number
+}
+
+
+
+type Assert = (value: unknown) => asserts value;
+
+declare function createAssert(): Assert;
+
+const check: Assert = createAssert();
+
+declare const value: string | undefined;
+
+check(value);
+
+
+
+function countDown(n: number) {
+  const next: number = n > 0 ? countDown(n - 1) : 0;
+  return next;
+}

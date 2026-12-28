@@ -1,3 +1,17 @@
+## 8.77.0 (2026-12-21)
+
+### 🩹 Fixes
+
+- **scope-manager:** declare nested infer types in the right conditional type ([#13377](https://github.com/typescript-eslint/typescript-eslint/pull/13377))
+
+### ❤️ Thank You
+
+- Maksim @maksimgm
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.77.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning/) and [releases](https://typescript-eslint.io/users/releases/) on our website.
+
 ## 8.76.0 (2026-12-14)
 
 ### 🩹 Fixes

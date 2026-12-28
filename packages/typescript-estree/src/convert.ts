@@ -376,7 +376,7 @@ export class Converter {
       return undefined;
     }
 
-    const greaterThanToken = findNextToken(typeArguments, this.ast, this.ast)!;
+    const greaterThanToken = findNextToken(typeArguments, node, this.ast)!;
     const range: TSESTree.Range = [typeArguments.pos - 1, greaterThanToken.end];
 
     if (typeArguments.length === 0) {
@@ -421,7 +421,7 @@ export class Converter {
       return undefined;
     }
 
-    const greaterThanToken = findNextToken(typeParameters, this.ast, this.ast)!;
+    const greaterThanToken = findNextToken(typeParameters, node, this.ast)!;
     const range: TSESTree.Range = [
       typeParameters.pos - 1,
       greaterThanToken.end,
@@ -561,6 +561,30 @@ export class Converter {
     }
 
     return this.convertJSXIdentifier(node);
+  }
+
+  private convertModuleDeclarationAttributes(
+    attributes: ts.TypeLiteralNode | undefined,
+  ): TSESTree.ImportAttribute[] {
+    return (
+      attributes?.members
+        // These invalid members are possible only with `allowInvalidAST`. Skip them in that case.
+        .filter(ts.isPropertySignature)
+        .flatMap(member => {
+          if (!member.type || !ts.isLiteralTypeNode(member.type)) {
+            return [];
+          }
+
+          const result = this.createNode<TSESTree.ImportAttribute>(member, {
+            type: AST_NODE_TYPES.ImportAttribute,
+            range: [member.name.getStart(this.ast), member.type.end],
+            key: this.convertChild(member.name),
+            value: this.convertChild(member.type.literal),
+          });
+          this.registerTSNodeInNodeMap(member, result);
+          return [result];
+        }) ?? []
+    );
   }
 
   /**
@@ -2634,7 +2658,7 @@ export class Converter {
           type: AST_NODE_TYPES.TSModuleDeclaration,
           ...((): TSESTree.OptionalRangeAndLoc<
             Omit<TSESTree.TSModuleDeclaration, 'parent' | 'type'>
-          > => {
+          > & { attributes?: TSESTree.ImportAttribute[] } => {
             if (node.flags & ts.NodeFlags.GlobalAugmentation) {
               return {
                 body: this.convertChild(node.body) as TSESTree.TSModuleBlock,
@@ -2653,6 +2677,9 @@ export class Converter {
               return {
                 kind: 'module',
                 ...(body != null ? { body } : {}),
+                attributes: this.convertModuleDeclarationAttributes(
+                  node.attributes,
+                ),
                 declare: false,
                 // eslint-disable-next-line @typescript-eslint/no-deprecated -- `global` is a required property
                 global: false,
@@ -3041,9 +3068,12 @@ export class Converter {
       const declarationIsDefault =
         nextModifier?.kind === SyntaxKind.DefaultKeyword;
 
+      // Use the modifier's parent rather than `node` because nested namespace
+      // declarations (e.g. `export namespace A.B {}`) borrow modifiers from
+      // the outermost `ModuleDeclaration`.
       const varToken = declarationIsDefault
-        ? findNextToken(nextModifier, this.ast, this.ast)
-        : findNextToken(exportKeyword, this.ast, this.ast);
+        ? findNextToken(nextModifier, nextModifier.parent, this.ast)
+        : findNextToken(exportKeyword, exportKeyword.parent, this.ast);
 
       result.range[0] = varToken!.getStart(this.ast);
       result.loc = getLocFor(result.range, this.ast);

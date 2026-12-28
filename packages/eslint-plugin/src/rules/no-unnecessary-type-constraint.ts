@@ -106,7 +106,7 @@ export default createRule({
 
     return defineRuleListener({
       ':not(ArrowFunctionExpression) > TSTypeParameterDeclaration > TSTypeParameter[constraint]'(
-        node,
+        node: TypeParameterWithConstraint,
       ): void {
         checkNode(node, false);
       },
