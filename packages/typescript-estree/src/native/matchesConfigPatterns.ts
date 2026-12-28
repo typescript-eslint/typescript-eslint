@@ -111,7 +111,7 @@ function createConfigMatcher(
     ),
   );
   return (filePath: string) =>
-    listedFiles.has(getCanonicalFileName(filePath)) ||
+    (listedFiles.size > 0 && listedFiles.has(getCanonicalFileName(filePath))) ||
     (isIncluded(filePath) && !isExcluded(filePath));
 }
 

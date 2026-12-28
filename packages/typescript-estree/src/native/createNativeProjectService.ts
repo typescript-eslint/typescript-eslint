@@ -85,7 +85,9 @@ function findSymlinkedPath(config: ParsedCommandLine, filePath: string) {
     directories = createSymlinkedDirectories(config.fileNames);
     symlinkedDirectories.set(config, directories);
   }
-  return getPathToSameFile(directories, filePath);
+  return directories.size
+    ? getPathToSameFile(directories, filePath)
+    : undefined;
 }
 
 const rootFiles = new WeakMap<ParsedCommandLine, Set<string>>();
@@ -111,20 +113,16 @@ export function createNativeProjectService(
 ): NativeProjectService {
   const fileConfigs = new Map<string, string>();
   const fileContexts = new Map<string, NativeConfiguredProjectContext>();
-  const openProjects = new Set<string>();
+  const openProjects = new Map<string, ParsedCommandLine | undefined>();
   const parsedConfigs = new Map<string, ParsedCommandLine | undefined>();
-  /** Files that were checked for being newer than the compiler. */
-  const seenFiles = new Set<string>();
-  /** Files, with those of the same name, that a new compiler didn't find either. */
-  const searchedFiles = new Set<string>();
+  /** Projects, with files and those of the same name, that a new compiler doesn't list the files in either. */
+  const unlistedFiles = new Set<string>();
   let closed = false;
-  let startTime = 0;
   let snapshot: Snapshot | undefined;
   let syntheticProgram:
     { id: SyntheticProjectId; virtualPath: string | undefined } | undefined;
 
   function startAPI() {
-    startTime = Date.now();
     try {
       return stopAfterInterruptions(new sync.API({ cwd, runExternalCode }));
     } catch (error) {
@@ -273,14 +271,26 @@ export function createNativeProjectService(
     );
   }
 
+  function openProjectsInCompiler(configFileNames: string[]) {
+    const nextSnapshot = replaceSnapshot({
+      ensurePrograms: true,
+      openProjects: configFileNames,
+    });
+    for (const name of configFileNames) {
+      openProjects.set(
+        name,
+        nextSnapshot.getConfiguredProject(name)?.parsedCommandLine,
+      );
+    }
+  }
+
   function loadProject(configFileName: string) {
     if (!openProjects.has(configFileName)) {
       // TypeScript 7.1 wouldn't find it later if it were opened before it exists.
       if (!fs.existsSync(configFileName)) {
         return undefined;
       }
-      replaceSnapshot({ ensurePrograms: true, openProjects: [configFileName] });
-      openProjects.add(configFileName);
+      openProjectsInCompiler([configFileName]);
     }
     return snapshot?.getConfiguredProject(configFileName);
   }
@@ -396,21 +406,15 @@ export function createNativeProjectService(
     configFileNames: readonly string[],
     request: NativeFileRequest,
   ): NativeProjectContext | undefined {
-    const { filePath, isExtraFile, mayBeNew } = request;
+    const { isExtraFile, mayBeNew } = request;
     const configs = configFileNames.map(toCompilerPath);
     const find = () =>
       (isExtraFile ? findExtraFileInProjects : findFileInProjects)(
         configs,
         request,
       ) || undefined;
-    if (mayBeNew && !isExtraFile) {
-      restartForNewFile(filePath);
-    }
     try {
-      const found = find();
-      if (found || !mayBeNew) {
-        return found;
-      }
+      return findUpToDate(request, find);
     } catch (error) {
       if (!mayBeNew || isNativeProcessFailure(error)) {
         throw error;
@@ -419,7 +423,6 @@ export function createNativeProjectService(
       restart();
       return find();
     }
-    return findAfterChanges(filePath, find);
   }
 
   function findConfig(
@@ -448,28 +451,58 @@ export function createNativeProjectService(
   function refresh() {
     parsedConfigs.clear();
     fileConfigs.clear();
-    const previousProjects = [...openProjects];
+    const previousProjects = [...openProjects.keys()];
     const deleted = previousProjects.filter(name => !fs.existsSync(name));
     for (const configFileName of deleted) {
       openProjects.delete(configFileName);
     }
     replaceSnapshot({
       closeProjects: previousProjects,
-      fileNotifications: { changed: [...openProjects], deleted },
+      fileNotifications: { changed: [...openProjects.keys()], deleted },
       removePrograms: syntheticProgram && [syntheticProgram.id],
     });
     syntheticProgram = undefined;
-    replaceSnapshot({ ensurePrograms: true, openProjects: [...openProjects] });
+    openProjectsInCompiler([...openProjects.keys()]);
   }
 
-  function mayIncludeFile(configFileName: string, compilerPath: string) {
-    const config = parseConfig(configFileName);
-    return (
-      !!config &&
-      (config.options.allowJs ||
-        config.options.checkJs ||
-        !/\.[cm]?jsx?$/i.test(compilerPath)) &&
-      matchesConfigPatterns(config, configFileName, compilerPath)
+  function getUnlistedKey(configFileName: string, filePath: string) {
+    const { base, dir } = path.parse(filePath);
+    const prefix = base.replace(/(?:\.d)?\.[^.]+$/, '.');
+    // Files whose names only differ by extension can hide each other.
+    const siblings = fs
+      .readdirSync(dir)
+      .filter(sibling => sibling.startsWith(prefix));
+    return [configFileName, filePath, ...siblings].join('\0');
+  }
+
+  /** Finds projects that should have a file, but that the compiler doesn't list it in. */
+  function findOutdatedProjects(filePath: string, isFound: boolean) {
+    const directPaths = [
+      ...new Set([filePath, getRealPath(filePath)].map(toCompilerPath)),
+    ];
+    const isOutdated = (name: string, config: ParsedCommandLine) => {
+      const { allowJs, checkJs } = config.options;
+      const symlinkedPath = findSymlinkedPath(config, filePath);
+      const includedPaths = [
+        ...directPaths,
+        ...(symlinkedPath ? [toCompilerPath(symlinkedPath)] : []),
+      ].filter(
+        includedPath =>
+          (allowJs || checkJs || !/\.[cm]?jsx?$/i.test(includedPath)) &&
+          matchesConfigPatterns(config, name, includedPath),
+      );
+      const isListed = includedPaths.some(includedPath =>
+        getRootFiles(config).has(getCanonicalFileName(includedPath)),
+      );
+      return (
+        includedPaths.length > 0 &&
+        !(isFound && isListed) &&
+        fs.existsSync(filePath) &&
+        !unlistedFiles.has(getUnlistedKey(name, filePath))
+      );
+    };
+    return [...parsedConfigs, ...openProjects].flatMap(([name, config]) =>
+      config && isOutdated(name, config) ? [name] : [],
     );
   }
 
@@ -477,50 +510,36 @@ export function createNativeProjectService(
    * TypeScript 7.1 lists a directory once, and being notified of files created
    * since then can miss or shuffle a project's files. So this starts over.
    */
-  function restartForNewFile(filePath: string) {
-    const cacheKey = getCanonicalFileName(filePath);
-    if (seenFiles.has(cacheKey)) {
-      return;
-    }
-    const changeTime = fs.statSync(filePath, {
-      throwIfNoEntry: false,
-    })?.ctimeMs;
-    if (changeTime == null) {
-      return;
-    }
-    seenFiles.add(cacheKey);
-    if (changeTime > startTime) {
-      restart();
-    }
-  }
-
-  function findAfterChanges<Found>(
+  function findInNewCompiler<Found>(
     filePath: string,
     find: () => Found | undefined,
   ) {
-    refresh();
-    const found = find();
-    if (
-      found ||
-      !fs.existsSync(filePath) ||
-      ![...openProjects, ...parsedConfigs.keys()].some(name =>
-        mayIncludeFile(name, toCompilerPath(filePath)),
-      )
-    ) {
-      return found;
-    }
-    // A moved directory's files don't look new. Files of the same name can also hide each other.
-    const { dir, name } = path.parse(filePath);
-    const searched = [
-      filePath,
-      ...fs.readdirSync(dir).filter(sibling => sibling.startsWith(`${name}.`)),
-    ].join('\0');
-    if (searchedFiles.has(searched)) {
-      return undefined;
-    }
-    searchedFiles.add(searched);
     restart();
-    return find();
+    const found = find();
+    for (const name of findOutdatedProjects(filePath, !!found)) {
+      unlistedFiles.add(getUnlistedKey(name, filePath));
+    }
+    return found;
+  }
+
+  function findUpToDate<Found>(
+    { filePath, isExtraFile, mayBeNew }: NativeFileRequest,
+    find: () => Found | undefined,
+  ) {
+    if (!mayBeNew || (!openProjects.size && !parsedConfigs.size)) {
+      return find();
+    }
+    const isOutdated = (isFound: boolean) =>
+      !isExtraFile && findOutdatedProjects(filePath, isFound).length > 0;
+    if (isOutdated(/* isFound */ true)) {
+      return findInNewCompiler(filePath, find);
+    }
+    let found = find();
+    if (!found) {
+      refresh();
+      found = find();
+    }
+    return isOutdated(!!found) ? findInNewCompiler(filePath, find) : found;
   }
 
   function openFileAt(filePath: string, request: NativeFileRequest) {
@@ -575,18 +594,10 @@ export function createNativeProjectService(
   }
 
   function findFile(request: NativeFileRequest) {
-    const mayBeOutdated =
-      request.mayBeNew &&
-      !request.isDefaultProjectAllowed &&
-      (parsedConfigs.size > 0 || openProjects.size > 0);
-    if (mayBeOutdated && !request.isExtraFile) {
-      restartForNewFile(request.filePath);
-    }
-    const found = findKnownFile(request);
-    if (found || !mayBeOutdated) {
-      return found;
-    }
-    return findAfterChanges(request.filePath, () => findKnownFile(request));
+    const find = () => findKnownFile(request);
+    return request.isDefaultProjectAllowed
+      ? find()
+      : findUpToDate(request, find);
   }
 
   function openFileInDefaultProject(

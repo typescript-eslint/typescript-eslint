@@ -929,6 +929,114 @@ describe('native project service lifecycle', () => {
           },
         );
       });
+
+      it('finds them each time they come back', () => {
+        withFiles(
+          {
+            'src/a.ts': 'export {};',
+            'tsconfig.json': JSON.stringify(isolated),
+          },
+          (service, directory) => {
+            openAll(service, directory, ['src/a.ts']);
+            const found = [1, 2, 3].flatMap(index => {
+              create(directory, 'src/b.ts');
+              const projects = openAll(service, directory, ['src/b.ts']);
+              fs.rmSync(nativePath(directory, 'src/b.ts'));
+              create(directory, `src/c${index}.ts`);
+              return [
+                ...projects,
+                ...openAll(service, directory, [`src/c${index}.ts`]),
+              ];
+            });
+
+            expect(found).toEqual(Array(6).fill('tsconfig.json'));
+          },
+        );
+      });
+
+      it('finds recreated files and those in a moved directory in their nearest project', () => {
+        withFiles(
+          {
+            'inner/lib/b.ts': 'export {};',
+            'inner/src/a.ts': 'export {};',
+            'inner/tsconfig.json': JSON.stringify(isolated),
+            'tsconfig.json': '{}',
+          },
+          (service, directory) => {
+            openAll(service, directory, ['inner/src/a.ts']);
+            fs.renameSync(
+              nativePath(directory, 'inner/lib'),
+              nativePath(directory, 'inner/src/lib'),
+            );
+            const moved = openAll(service, directory, ['inner/src/lib/b.ts']);
+            create(directory, 'inner/src/c.ts');
+            const created = openAll(service, directory, ['inner/src/c.ts']);
+            fs.rmSync(nativePath(directory, 'inner/src/c.ts'));
+            create(directory, 'inner/src/d.ts');
+            openAll(service, directory, ['inner/src/d.ts']);
+            create(directory, 'inner/src/c.ts');
+            const recreated = openAll(service, directory, ['inner/src/c.ts']);
+
+            expect([...moved, ...created, ...recreated]).toEqual(
+              Array(3).fill(path.join('inner', 'tsconfig.json')),
+            );
+          },
+        );
+      });
+
+      it('finds them in the first listed project that includes them', () => {
+        withFiles(
+          {
+            'inner/lib/b.ts': 'export {};',
+            'inner/src/a.ts': 'export {};',
+            'inner/tsconfig.json': JSON.stringify(isolated),
+            'tsconfig.json': '{}',
+          },
+          (service, directory) => {
+            const open = (name: string) =>
+              service.openFileInProjects(
+                ['inner/tsconfig.json', 'tsconfig.json'].map(config =>
+                  nativePath(directory, config),
+                ),
+                {
+                  ...request,
+                  code: 'export {};',
+                  filePath: nativePath(directory, name),
+                  mayBeNew: true,
+                },
+              )?.project.configFileName;
+            const configFileName = open('inner/src/a.ts');
+            fs.renameSync(
+              nativePath(directory, 'inner/lib'),
+              nativePath(directory, 'inner/src/lib'),
+            );
+
+            expect(configFileName).toMatch(/inner.tsconfig\.json$/);
+            expect(open('inner/src/lib/b.ts')).toBe(configFileName);
+          },
+        );
+      });
+
+      it('finds a definition file after the file that took precedence is deleted', () => {
+        withFiles(
+          {
+            'a.ts': 'export {};',
+            'b.d.ts': 'export {};',
+            'b.ts': 'export {};',
+            'tsconfig.json': '{}',
+          },
+          (service, directory) => {
+            openAll(service, directory, ['a.ts']);
+            const beside = openAll(service, directory, ['b.d.ts']);
+            fs.rmSync(nativePath(directory, 'b.ts'));
+
+            expect([
+              ...beside,
+              ...openAll(service, directory, ['b.d.ts']),
+            ]).toEqual([undefined, 'tsconfig.json']);
+          },
+        );
+      });
     });
 
     it('restarts the compiler after a request is interrupted', () => {
