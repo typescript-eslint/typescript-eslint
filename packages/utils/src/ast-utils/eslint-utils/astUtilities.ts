@@ -3,6 +3,114 @@ import * as eslintUtils from '@eslint-community/eslint-utils';
 import type * as TSESLint from '../../ts-eslint';
 import type { TSESTree } from '../../ts-estree';
 
+import { AST_NODE_TYPES } from '../../ts-estree';
+import { findVariable } from './scopeAnalysis';
+
+const evaluate = eslintUtils.getStaticValue as (
+  node: TSESTree.Node | null | undefined,
+  initialScope?: TSESLint.Scope.Scope | null,
+) => StaticValue | null;
+
+function isJSDocExpression(
+  node: TSESTree.Node | null | undefined,
+): node is TSESTree.JSDocSatisfiesExpression | TSESTree.JSDocTypeAssertion {
+  return (
+    node?.type === AST_NODE_TYPES.JSDocSatisfiesExpression ||
+    node?.type === AST_NODE_TYPES.JSDocTypeAssertion
+  );
+}
+
+/**
+ * @returns The variable an identifier refers to, if its value is known to only be its initializer's.
+ */
+function getConstantVariable(
+  node: TSESTree.Identifier,
+  initialScope: TSESLint.Scope.Scope,
+) {
+  const variable = findVariable(initialScope, node);
+  if (variable?.defs.length !== 1) {
+    return undefined;
+  }
+
+  const definition = variable.defs[0].node;
+  return definition.type === AST_NODE_TYPES.VariableDeclarator &&
+    definition.id.type === AST_NODE_TYPES.Identifier &&
+    definition.init &&
+    variable.references.every(
+      reference => reference.init || !reference.isWrite(),
+    )
+    ? { initializer: definition.init, variable }
+    : undefined;
+}
+
+/**
+ * @returns Whether any property of a variable is written to, such as `variable.property = value`.
+ */
+function hasPropertyWrite(variable: TSESLint.Scope.Variable): boolean {
+  return variable.references.some(({ identifier }) => {
+    let node: TSESTree.Expression | TSESTree.JSXIdentifier = identifier;
+    while (
+      (node.parent.type === AST_NODE_TYPES.MemberExpression &&
+        node.parent.object === node) ||
+      node.parent.type === AST_NODE_TYPES.TSAsExpression ||
+      node.parent.type === AST_NODE_TYPES.TSNonNullExpression ||
+      isJSDocExpression(node.parent)
+    ) {
+      node = node.parent;
+    }
+
+    return (
+      (node.parent.type === AST_NODE_TYPES.AssignmentExpression &&
+        node.parent.left === node) ||
+      node.parent.type === AST_NODE_TYPES.UpdateExpression
+    );
+  });
+}
+
+/**
+ * `@eslint-community/eslint-utils` evaluates through nodes such as `TSAsExpression`,
+ * but it doesn't know about the nodes for JSDoc expressions.
+ * @returns The first node inside of any JSDoc expressions, including those of constant variables.
+ */
+function skipJSDocExpressions<Node extends TSESTree.Node | null | undefined>(
+  node: Node,
+  initialScope: TSESLint.Scope.Scope | null | undefined,
+): Node | TSESTree.Expression {
+  const seen = new Set<TSESTree.Node>();
+  const variables: TSESLint.Scope.Variable[] = [];
+  let current: Node | TSESTree.Expression = node;
+  let skipped: Node | TSESTree.Expression = node;
+
+  while (current && !seen.has(current)) {
+    seen.add(current);
+
+    if (isJSDocExpression(current)) {
+      current = current.expression;
+      skipped = current;
+    } else if (current.type === AST_NODE_TYPES.Identifier && initialScope) {
+      const constant = getConstantVariable(current, initialScope);
+      if (constant) {
+        variables.push(constant.variable);
+        current = constant.initializer;
+      }
+    }
+  }
+
+  if (skipped && variables.length > 0) {
+    const value = evaluate(skipped, initialScope)?.value;
+    if (
+      typeof value === 'object' &&
+      value != null &&
+      (!(value instanceof RegExp) || variables.some(hasPropertyWrite))
+    ) {
+      // The object might have been mutated since it was created.
+      return node;
+    }
+  }
+
+  return skipped;
+}
+
 /**
  * Get the proper location of a given function node to report.
  *
@@ -36,14 +144,32 @@ export const getFunctionNameWithKind = eslintUtils.getFunctionNameWithKind as (
  * @see {@link https://eslint-community.github.io/eslint-utils/api/ast-utils.html#getpropertyname}
  * @returns The property name of the node. If the property name is not constant then it returns `null`.
  */
-export const getPropertyName = eslintUtils.getPropertyName as (
+export function getPropertyName(
   node:
     | TSESTree.MemberExpression
     | TSESTree.MethodDefinition
     | TSESTree.Property
     | TSESTree.PropertyDefinition,
   initialScope?: TSESLint.Scope.Scope,
-) => string | null;
+): string | null {
+  const getName = eslintUtils.getPropertyName as (
+    node: object,
+    initialScope?: TSESLint.Scope.Scope,
+  ) => string | null;
+  if (!node.computed) {
+    return getName(node, initialScope);
+  }
+
+  return getName(
+    node.type === AST_NODE_TYPES.MemberExpression
+      ? {
+          ...node,
+          property: skipJSDocExpressions(node.property, initialScope),
+        }
+      : { ...node, key: skipJSDocExpressions(node.key, initialScope) },
+    initialScope,
+  );
+}
 
 export interface StaticValue {
   value: unknown;
@@ -60,10 +186,12 @@ export interface StaticValue {
  * @returns The `{ value: any }` shaped object. The `value` property is the static value. If it couldn't compute the
  * static value of the node, it returns `null`.
  */
-export const getStaticValue = eslintUtils.getStaticValue as (
+export function getStaticValue(
   node: TSESTree.Node,
   initialScope?: TSESLint.Scope.Scope,
-) => StaticValue | null;
+): StaticValue | null {
+  return evaluate(skipJSDocExpressions(node, initialScope), initialScope);
+}
 
 /**
  * Get the string value of a given node.
@@ -71,10 +199,17 @@ export const getStaticValue = eslintUtils.getStaticValue as (
  *
  * @see {@link https://eslint-community.github.io/eslint-utils/api/ast-utils.html#getstringifconstant}
  */
-export const getStringIfConstant = eslintUtils.getStringIfConstant as (
+export function getStringIfConstant(
   node: TSESTree.Node,
   initialScope?: TSESLint.Scope.Scope,
-) => string | null;
+): string | null {
+  return (
+    eslintUtils.getStringIfConstant as (
+      node: TSESTree.Node,
+      initialScope?: TSESLint.Scope.Scope,
+    ) => string | null
+  )(skipJSDocExpressions(node, initialScope), initialScope);
+}
 
 export interface HasSideEffectOptions {
   considerGetters?: boolean;
