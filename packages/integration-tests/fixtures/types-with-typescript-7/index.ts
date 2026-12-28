@@ -18,4 +18,7 @@ export const options: ParserOptions = { programs: null };
 // @ts-expect-error -- not a program
 export const invalidOptions: ParserOptions = { programs: ['invalid'] };
 
+// inferred, so that emitting declarations needs to be able to name the type
+export const getProgram = (options: ParserOptions) => options.programs?.[0];
+
 export declare const scopeManager: ScopeManager;

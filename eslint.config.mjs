@@ -561,9 +561,15 @@ export default defineConfig(
       '@typescript-eslint/no-restricted-imports': [
         'error',
         {
-          paths: [{ name: 'typescript', message: NO_TYPESCRIPT_MESSAGE }],
+          paths: [
+            { name: '@typescript/native', message: NO_TYPESCRIPT_MESSAGE },
+            { name: 'typescript', message: NO_TYPESCRIPT_MESSAGE },
+          ],
           patterns: [
-            { group: ['typescript/*'], message: NO_TYPESCRIPT_MESSAGE },
+            {
+              group: ['@typescript/native/*', 'typescript/*'],
+              message: NO_TYPESCRIPT_MESSAGE,
+            },
           ],
         },
       ],

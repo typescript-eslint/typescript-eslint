@@ -6,13 +6,14 @@
 export interface TypeScriptTypes {}
 
 /**
- * Looks up a type in {@link TypeScriptTypes}, or `Fallback` if typescript-estree's types aren't loaded.
+ * Looks up a type in {@link TypeScriptTypes}.
+ * `Fallback` is used if typescript-estree's types aren't loaded, or if they augment another version of this package.
  */
 export type TypeScriptType<Name extends string, Fallback> =
   TypeScriptTypes extends Record<Name, infer Type> ? Type : Fallback;
 
 /**
- * The subset of `ts.Program` used if typescript-estree's types aren't loaded.
+ * The subset of `ts.Program` used if typescript-estree doesn't fill in {@link TypeScriptTypes}.
  */
 export interface TypeScriptProgramFallback {
   getCurrentDirectory(): string;

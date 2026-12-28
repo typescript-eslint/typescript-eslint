@@ -279,23 +279,27 @@ declare module './generated/ast-spec' {
     parent: TSESTree.ExportNamedDeclaration;
   }
 
+  /* eslint-disable @typescript-eslint/no-empty-object-type -- interfaces, so that declaration files can refer to them by name */
+
   /** @deprecated Use {@link AssignmentOperator} instead. */
-  type AssignmentOperatorToText = TypeScriptType<
+  interface AssignmentOperatorToText extends TypeScriptType<
     'AssignmentOperatorToText',
     { [Operator in TSESTree.AssignmentOperator]: Operator }
-  >;
+  > {}
 
   /** @deprecated Use {@link BinaryOperator} instead. */
-  type BinaryOperatorToText = TypeScriptType<
+  interface BinaryOperatorToText extends TypeScriptType<
     'BinaryOperatorToText',
     { [Operator in TSESTree.BinaryOperator]: Operator }
-  >;
+  > {}
 
   /** @deprecated Use {@link PunctuatorTokenValue} instead. */
-  type PunctuatorTokenToText = TypeScriptType<
+  interface PunctuatorTokenToText extends TypeScriptType<
     'PunctuatorTokenToText',
     { [Value in TSESTree.PunctuatorTokenValue]: Value }
-  >;
+  > {}
+
+  /* eslint-enable @typescript-eslint/no-empty-object-type */
 }
 
 export * as TSESTree from './generated/ast-spec';
