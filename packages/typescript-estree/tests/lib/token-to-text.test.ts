@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-deprecated -- the deprecated types still need to work */
 import type { TSESTree } from '@typescript-eslint/types';
 import type {
   AssignmentOperator,
@@ -15,6 +16,10 @@ import type {
 type ValueOf<T> = T[keyof T];
 
 describe('AssignmentOperatorToText', () => {
+  it('fills in the deprecated TSESTree type', () => {
+    expectTypeOf<TSESTree.AssignmentOperatorToText>().toEqualTypeOf<AssignmentOperatorToText>();
+  });
+
   it('has a key for each TypeScript assignment operator', () => {
     expectTypeOf<
       keyof AssignmentOperatorToText
@@ -29,6 +34,10 @@ describe('AssignmentOperatorToText', () => {
 });
 
 describe('BinaryOperatorToText', () => {
+  it('fills in the deprecated TSESTree type', () => {
+    expectTypeOf<TSESTree.BinaryOperatorToText>().toEqualTypeOf<BinaryOperatorToText>();
+  });
+
   it('has a key for each TypeScript binary operator in a BinaryExpression', () => {
     expectTypeOf<keyof BinaryOperatorToText>().toEqualTypeOf<
       Exclude<
@@ -51,6 +60,10 @@ describe('BinaryOperatorToText', () => {
 });
 
 describe('PunctuatorTokenToText', () => {
+  it('fills in the deprecated TSESTree type', () => {
+    expectTypeOf<TSESTree.PunctuatorTokenToText>().toEqualTypeOf<PunctuatorTokenToText>();
+  });
+
   it('has a key for each TypeScript punctuation', () => {
     expectTypeOf<
       keyof PunctuatorTokenToText

@@ -1,4 +1,5 @@
 import type * as TSESTree from './generated/ast-spec';
+import type { TypeScriptType } from './typescript-types';
 
 // augment to add the parent property, which isn't part of the spec
 declare module './generated/ast-spec' {
@@ -277,6 +278,24 @@ declare module './generated/ast-spec' {
   interface ExportSpecifierWithStringOrLiteralLocal {
     parent: TSESTree.ExportNamedDeclaration;
   }
+
+  /** @deprecated Use {@link AssignmentOperator} instead. */
+  type AssignmentOperatorToText = TypeScriptType<
+    'AssignmentOperatorToText',
+    { [Operator in TSESTree.AssignmentOperator]: Operator }
+  >;
+
+  /** @deprecated Use {@link BinaryOperator} instead. */
+  type BinaryOperatorToText = TypeScriptType<
+    'BinaryOperatorToText',
+    { [Operator in TSESTree.BinaryOperator]: Operator }
+  >;
+
+  /** @deprecated Use {@link PunctuatorTokenValue} instead. */
+  type PunctuatorTokenToText = TypeScriptType<
+    'PunctuatorTokenToText',
+    { [Value in TSESTree.PunctuatorTokenValue]: Value }
+  >;
 }
 
 export * as TSESTree from './generated/ast-spec';

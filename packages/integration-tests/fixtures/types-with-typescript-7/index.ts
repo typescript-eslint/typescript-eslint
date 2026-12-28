@@ -6,6 +6,16 @@ export type Keys = typeof visitorKeys;
 
 export const operator: TSESTree.BinaryExpression['operator'] = '+';
 
+export const deprecatedOperator: TSESTree.BinaryOperatorToText[keyof TSESTree.BinaryOperatorToText] =
+  '+';
+
+// @ts-expect-error -- not an operator
+export const invalidOperator: TSESTree.BinaryOperatorToText[keyof TSESTree.BinaryOperatorToText] =
+  'invalid';
+
 export const options: ParserOptions = { programs: null };
+
+// @ts-expect-error -- not a program
+export const invalidOptions: ParserOptions = { programs: ['invalid'] };
 
 export declare const scopeManager: ScopeManager;
