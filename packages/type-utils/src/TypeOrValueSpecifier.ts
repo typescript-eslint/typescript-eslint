@@ -19,7 +19,7 @@ export interface FileSpecifier {
   /**
    * Whether to also match types that extend a matched type.
    */
-  includeDerivedTypes?: boolean;
+  includeDerived?: boolean;
 
   /**
    * Type or value name(s) to match on, as exact strings or regex literal strings such as `"/^Foo/u"`.
@@ -42,7 +42,7 @@ export interface LibSpecifier {
   /**
    * Whether to also match types that extend a matched type.
    */
-  includeDerivedTypes?: boolean;
+  includeDerived?: boolean;
 
   /**
    * Type or value name(s) to match on, as exact strings or regex literal strings such as `"/^Foo/u"`.
@@ -60,7 +60,7 @@ export interface PackageSpecifier {
   /**
    * Whether to also match types that extend a matched type.
    */
-  includeDerivedTypes?: boolean;
+  includeDerived?: boolean;
 
   /**
    * Type or value name(s) to match on, as exact strings or regex literal strings such as `"/^Foo/u"`.
@@ -93,7 +93,7 @@ const schema = {
             enum: ['file'],
             type: 'string',
           },
-          includeDerivedTypes: {
+          includeDerived: {
             type: 'boolean',
           },
           name: {
@@ -125,7 +125,7 @@ const schema = {
             enum: ['lib'],
             type: 'string',
           },
-          includeDerivedTypes: {
+          includeDerived: {
             type: 'boolean',
           },
           name: {
@@ -154,7 +154,7 @@ const schema = {
             enum: ['package'],
             type: 'string',
           },
-          includeDerivedTypes: {
+          includeDerived: {
             type: 'boolean',
           },
           name: {
@@ -258,7 +258,7 @@ export function typeMatchesSpecifier(
     return true;
   }
 
-  if (typeof specifier !== 'string' && specifier.includeDerivedTypes) {
+  if (typeof specifier !== 'string' && specifier.includeDerived) {
     return getBaseTypes(type, program).some(baseType =>
       typeMatchesSpecifier(baseType, specifier, program),
     );

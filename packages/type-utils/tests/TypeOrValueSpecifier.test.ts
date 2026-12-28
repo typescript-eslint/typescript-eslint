@@ -56,7 +56,7 @@ describe('TypeOrValueSpecifier', () => {
       [{ from: 'file', name: ['MyType', 'myValue'] }],
       [{ from: 'file', name: 'MyType', path: './filename.js' }],
       [{ from: 'file', name: ['MyType', 'myValue'], path: './filename.js' }],
-      [{ from: 'file', includeDerivedTypes: true, name: 'MyType' }],
+      [{ from: 'file', includeDerived: true, name: 'MyType' }],
     ] as const)(
       'matches a file specifier: %s',
       ([typeOrValueSpecifier], { expect }) => {
@@ -87,7 +87,7 @@ describe('TypeOrValueSpecifier', () => {
         },
       ],
       [{ from: 'file', name: 'MyType', unrelatedProperty: '' }],
-      [{ from: 'file', includeDerivedTypes: 'true', name: 'MyType' }],
+      [{ from: 'file', includeDerived: 'true', name: 'MyType' }],
     ] as const)(
       "doesn't match a malformed file specifier: %s",
       ([typeOrValueSpecifier], { expect }) => {
@@ -98,7 +98,7 @@ describe('TypeOrValueSpecifier', () => {
     it.for([
       [{ from: 'lib', name: 'MyType' }],
       [{ from: 'lib', name: ['MyType', 'myValue'] }],
-      [{ from: 'lib', includeDerivedTypes: true, name: 'MyType' }],
+      [{ from: 'lib', includeDerived: true, name: 'MyType' }],
     ] as const)(
       'matches a lib specifier: %s',
       ([typeOrValueSpecifier], { expect }) => {
@@ -113,7 +113,7 @@ describe('TypeOrValueSpecifier', () => {
       [{ from: 'lib', name: [] }],
       [{ from: 'lib' }],
       [{ from: 'lib', name: 'MyType', unrelatedProperty: '' }],
-      [{ from: 'lib', includeDerivedTypes: 'true', name: 'MyType' }],
+      [{ from: 'lib', includeDerived: 'true', name: 'MyType' }],
     ] as const)(
       "doesn't match a malformed lib specifier: %s",
       ([typeOrValueSpecifier], { expect }) => {
@@ -133,7 +133,7 @@ describe('TypeOrValueSpecifier', () => {
       [
         {
           from: 'package',
-          includeDerivedTypes: true,
+          includeDerived: true,
           name: 'MyType',
           package: 'jquery',
         },
@@ -181,7 +181,7 @@ describe('TypeOrValueSpecifier', () => {
       [
         {
           from: 'package',
-          includeDerivedTypes: 'true',
+          includeDerived: 'true',
           name: 'MyType',
           package: 'jquery',
         },
@@ -928,41 +928,41 @@ describe('TypeOrValueSpecifier', () => {
     it.for([
       [
         'class Foo {}; class Bar extends Foo {}; type Test = Bar;',
-        { from: 'file', includeDerivedTypes: true, name: 'Foo' },
+        { from: 'file', includeDerived: true, name: 'Foo' },
       ],
       [
         'class Foo {}; class Bar extends Foo {}; class Baz extends Bar {}; type Test = Baz;',
-        { from: 'file', includeDerivedTypes: true, name: 'Foo' },
+        { from: 'file', includeDerived: true, name: 'Foo' },
       ],
       [
         'interface Foo {}; interface Bar {}; interface Baz extends Bar, Foo {}; type Test = Baz;',
-        { from: 'file', includeDerivedTypes: true, name: 'Foo' },
+        { from: 'file', includeDerived: true, name: 'Foo' },
       ],
       [
         'class Foo {}; class Bar extends Foo {}; type Test = Foo | Bar;',
-        { from: 'file', includeDerivedTypes: true, name: 'Foo' },
+        { from: 'file', includeDerived: true, name: 'Foo' },
       ],
       [
         'interface A { a: string }; interface B { b: string }; type Foo = A & B; interface Bar extends Foo {}; type Test = Bar;',
-        { from: 'file', includeDerivedTypes: true, name: 'Foo' },
+        { from: 'file', includeDerived: true, name: 'Foo' },
       ],
       [
         'interface A { a: string }; interface B<T> { b: T }; type Foo<T> = A & B<T>; interface Bar<T> extends Foo<T> {}; type Test = Bar<string>;',
-        { from: 'file', includeDerivedTypes: true, name: 'Foo' },
+        { from: 'file', includeDerived: true, name: 'Foo' },
       ],
       [
         'class Foo {}; type Test<T extends Foo> = T;',
-        { from: 'file', includeDerivedTypes: true, name: 'Foo' },
+        { from: 'file', includeDerived: true, name: 'Foo' },
       ],
       [
         'class Foo extends Map<string, string> {}; type Test = Foo;',
-        { from: 'lib', includeDerivedTypes: true, name: 'Map' },
+        { from: 'lib', includeDerived: true, name: 'Map' },
       ],
       [
         'import {SemVer} from "semver"; class Foo extends SemVer {}; type Test = Foo;',
         {
           from: 'package',
-          includeDerivedTypes: true,
+          includeDerived: true,
           name: 'SemVer',
           package: 'semver',
         },
@@ -981,23 +981,23 @@ describe('TypeOrValueSpecifier', () => {
       ],
       [
         'class Foo {}; class Bar extends Foo {}; type Test = Foo;',
-        { from: 'file', includeDerivedTypes: true, name: 'Bar' },
+        { from: 'file', includeDerived: true, name: 'Bar' },
       ],
       [
         'class Foo {}; class Bar implements Foo {}; type Test = Bar;',
-        { from: 'file', includeDerivedTypes: true, name: 'Foo' },
+        { from: 'file', includeDerived: true, name: 'Foo' },
       ],
       [
         'class Foo {}; class Bar extends Foo {}; type Test = Bar;',
-        { from: 'lib', includeDerivedTypes: true, name: 'Foo' },
+        { from: 'lib', includeDerived: true, name: 'Foo' },
       ],
       [
         'class Foo {}; type Test<T> = T;',
-        { from: 'file', includeDerivedTypes: true, name: 'Foo' },
+        { from: 'file', includeDerived: true, name: 'Foo' },
       ],
       [
         'class Foo {}; type Test = string;',
-        { from: 'file', includeDerivedTypes: true, name: 'Foo' },
+        { from: 'file', includeDerived: true, name: 'Foo' },
       ],
     ] as const satisfies [string, TypeOrValueSpecifier][])(
       "doesn't match a mismatched specifier that includes derived types: %s\n\t%s",
