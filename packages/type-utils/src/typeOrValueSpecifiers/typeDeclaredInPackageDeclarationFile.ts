@@ -38,42 +38,6 @@ function typeDeclaredInDeclareModule(
   });
 }
 
-function typeExportedFromDeclareModule(
-  packageName: Pattern,
-  symbol: ts.Symbol | undefined,
-  program: ts.Program,
-): boolean {
-  // TODO: match regexes too, using `checker.getAmbientModules()`.
-  // tsgo added it only in >= 7.1.1-rc.
-  if (!symbol || typeof packageName !== 'string') {
-    return false;
-  }
-
-  const checker = program.getTypeChecker();
-
-  const moduleSymbol = checker.resolveName(
-    `"${packageName}"`,
-    undefined,
-    ts.SymbolFlags.ValueModule,
-    false,
-  );
-
-  if (!moduleSymbol) {
-    return false;
-  }
-
-  return checker.getExportsOfModule(moduleSymbol).some(exportedSymbol => {
-    const resolvedSymbol = tsutils.isSymbolFlagSet(
-      exportedSymbol,
-      ts.SymbolFlags.Alias,
-    )
-      ? checker.getAliasedSymbol(exportedSymbol)
-      : exportedSymbol;
-
-    return resolvedSymbol === symbol;
-  });
-}
-
 /**
  * Whether `packagePath` is `packageName` itself or something inside it, comparing
  * whole path components: `semver` covers `semver` and `semver/classes/semver.d.ts`,
@@ -203,9 +167,123 @@ function getPackageNamesFromPath(packageIdName: string): string[] {
   return [packageName, typedPackageName];
 }
 
+const packageExportsCache = new WeakMap<
+  ts.Program,
+  Map<string, Set<ts.Symbol>>
+>();
+
+function typeExportedFromPackage(
+  packageName: Pattern,
+  symbols: (ts.Symbol | undefined)[],
+  program: ts.Program,
+): boolean {
+  // TODO: match regexes too, using `checker.getAmbientModules()`.
+  // tsgo added it only in >= 7.1.1-rc.
+  if (typeof packageName !== 'string') {
+    return false;
+  }
+
+  let programCache = packageExportsCache.get(program);
+  if (!programCache) {
+    programCache = new Map();
+    packageExportsCache.set(program, programCache);
+  }
+
+  let packageExports = programCache.get(packageName);
+  if (!packageExports) {
+    packageExports = getPackageExports(packageName, program);
+    programCache.set(packageName, packageExports);
+  }
+
+  return symbols.some(symbol => symbol != null && packageExports.has(symbol));
+}
+
+function getPackageExports(
+  packageName: string,
+  program: ts.Program,
+): Set<ts.Symbol> {
+  const checker = program.getTypeChecker();
+  const moduleSymbols = new Set([
+    checker.resolveName(
+      `"${packageName}"`,
+      undefined,
+      ts.SymbolFlags.ValueModule,
+      false,
+    ),
+    ...getPackageEntryFiles(packageName, program).map(entryFile =>
+      checker.getSymbolAtLocation(entryFile),
+    ),
+  ]);
+
+  return new Set(
+    [...moduleSymbols]
+      .filter(moduleSymbol => moduleSymbol != null)
+      .flatMap(moduleSymbol => checker.getExportsOfModule(moduleSymbol))
+      .map(exportedSymbol =>
+        tsutils.isSymbolFlagSet(exportedSymbol, ts.SymbolFlags.Alias)
+          ? checker.getAliasedSymbol(exportedSymbol)
+          : exportedSymbol,
+      ),
+  );
+}
+
+function getPackageEntryFiles(
+  packageName: string,
+  program: ts.Program,
+): ts.SourceFile[] {
+  // typescript doesn't provide a ts.sys implementation for browser environments
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+  if (ts.sys == null) {
+    return [];
+  }
+
+  const compilerOptions = program.getCompilerOptions();
+
+  // Directories share most of their lookups, such as parent `node_modules`.
+  const resolutionCache = ts.createModuleResolutionCache(
+    program.getCurrentDirectory(),
+    fileName =>
+      ts.sys.useCaseSensitiveFileNames ? fileName : fileName.toLowerCase(),
+    compilerOptions,
+  );
+
+  const containingFiles = new Map(
+    program
+      .getRootFileNames()
+      .map(fileName => [path.dirname(fileName), fileName]),
+  );
+
+  return [...containingFiles.values()]
+    .flatMap(containingFile =>
+      ([ts.ModuleKind.ESNext, ts.ModuleKind.CommonJS] as const).map(
+        mode =>
+          ts.resolveModuleName(
+            packageName,
+            containingFile,
+            compilerOptions,
+            ts.sys,
+            resolutionCache,
+            undefined,
+            mode,
+          ).resolvedModule,
+      ),
+    )
+    .map(resolvedModule =>
+      resolvedModule?.isExternalLibraryImport
+        ? program.getSourceFile(resolvedModule.resolvedFileName)
+        : undefined,
+    )
+    .filter(entryFile => entryFile != null);
+}
+
+/**
+ * @param symbols The type's symbol, and its alias symbol if it has one. Packages
+ * export a type alias by its alias symbol, while the type's own symbol can be
+ * anonymous (`__type`) or from elsewhere (`Array`).
+ */
 export function typeDeclaredInPackageDeclarationFile(
   packageName: Pattern,
-  symbol: ts.Symbol | undefined,
+  symbols: (ts.Symbol | undefined)[],
   declarations: ts.Node[],
   declarationFiles: ts.SourceFile[],
   program: ts.Program,
@@ -215,6 +293,6 @@ export function typeDeclaredInPackageDeclarationFile(
   return (
     typeDeclaredInDeclareModule(packageName, declarations) ||
     typeDeclaredInDeclarationFile(packageName, declarationFiles, program) ||
-    typeExportedFromDeclareModule(packageName, symbol, program)
+    typeExportedFromPackage(packageName, symbols, program)
   );
 }
