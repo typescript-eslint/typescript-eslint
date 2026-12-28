@@ -37,7 +37,7 @@ function getFormat({ program }: NativeQueryContext, ...segments: string[]) {
   return sourceFile.impliedNodeFormat;
 }
 
-const code = 'import "cjs"; import "esm";';
+const code = 'import "cjs"; import "esm"; import "./data.json";';
 
 describe('impliedNodeFormat', () => {
   describe.each([
@@ -45,13 +45,20 @@ describe('impliedNodeFormat', () => {
     ['nodenext', { module: 'esnext', moduleResolution: 'nodenext' }, true],
     ['bundler', { module: 'esnext', moduleResolution: 'bundler' }, false],
     ['the default', {}, false],
+    ["esnext module's default", { module: 'esnext' }, false],
+    ["preserve module's default", { module: 'preserve' }, false],
   ])('with %s module resolution', (_name, compilerOptions, readsPackages) => {
     it.each([
       ['module', ts.ModuleKind.ESNext],
       ['commonjs', ts.ModuleKind.CommonJS],
     ])('is the same as classic in a %s package', (type, format) => {
       withTemporaryProject(directory => {
-        writeProject(directory, { allowJs: true, ...compilerOptions });
+        writeProject(directory, {
+          allowJs: true,
+          resolveJsonModule: true,
+          ...compilerOptions,
+        });
+        writeJson(path.join(directory, 'data.json'), {});
         writeJson(path.join(directory, 'package.json'), { type });
         fs.writeFileSync(path.join(directory, 'module.mts'), 'export {};');
         fs.writeFileSync(path.join(directory, 'common.cts'), 'export {};');
@@ -81,6 +88,7 @@ describe('impliedNodeFormat', () => {
               directory,
               'node_modules/cjs/index.d.ts',
             ),
+            data: getFormat(context, directory, 'data.json'),
             file: context.sourceFile.impliedNodeFormat,
             module: getFormat(context, directory, 'module.mts'),
             moduleDependency: getFormat(
@@ -97,6 +105,7 @@ describe('impliedNodeFormat', () => {
         expect(native).toEqual({
           common: ts.ModuleKind.CommonJS,
           commonDependency: ts.ModuleKind.CommonJS,
+          data: undefined,
           file: readsPackages ? format : undefined,
           module: ts.ModuleKind.ESNext,
           moduleDependency: ts.ModuleKind.ESNext,

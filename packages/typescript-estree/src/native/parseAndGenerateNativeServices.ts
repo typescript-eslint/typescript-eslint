@@ -139,18 +139,23 @@ function createAdapters({ api, project }: NativeProjectContext) {
     project,
   });
 
-  // Native falls back to CommonJS where classic has no format: for files whose
-  // `package.json` the module resolution doesn't read.
   function getImpliedNodeFormat({ fileName, path }: NativeSourceFile) {
     const format =
       project.program.getSourceFileMetadataByPath(path)?.impliedNodeFormat;
-    return !format ||
-      (format === ModuleKind.CommonJS &&
-        !/\.c[jt]s$|\/node_modules\//.test(fileName) &&
-        !resolvesLikeNode(project.program.getCompilerOptions()))
-      ? undefined
-      : // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
-        (format as ts.ResolutionMode);
+
+    // Native falls back to CommonJS where classic has no format: for files whose
+    // `package.json` the module resolution doesn't read.
+    const isNativeFallback =
+      format === ModuleKind.CommonJS &&
+      !/\.c[jt]s$|\/node_modules\//.test(fileName) &&
+      !resolvesLikeNode(project.program.getCompilerOptions());
+
+    if (!format || isNativeFallback) {
+      return undefined;
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
+    return format as ts.ResolutionMode;
   }
 
   return {

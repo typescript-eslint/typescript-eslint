@@ -1147,7 +1147,7 @@ export function withProperties(options) {}
 
   it('quotes import types and string literals the same as classic', () => {
     const { classic, native } = onBothBackends(
-      "declare const value: { a: typeof import('./dependency'); b: 'c' };",
+      "declare const value: { a: typeof import('./dependency'); b: 'c'; d: import('./dependency').Foo<'e'> };",
       context => {
         const { checker, print, sourceFile, typeOf } = createQueries(context);
         return [undefined, sourceFile].map(enclosing =>
@@ -1164,6 +1164,7 @@ export function withProperties(options) {}
 
     expect(native).toEqual(classic);
     expect(native[0]?.[1]).toContain("'c'");
+    expect(native[1]?.[1]).toContain("<'e'>");
   });
 
   it('answers that a function is not an optional parameter the same as classic', () => {
