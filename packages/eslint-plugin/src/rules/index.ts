@@ -168,6 +168,8 @@ const rules = lazyRules({
   'require-array-sort-compare': () => require('./require-array-sort-compare'),
   'require-await': () => require('./require-await'),
   'require-types-exports': () => require('./require-types-exports'),
+  'restrict-comparison-operands': () =>
+    require('./restrict-comparison-operands'),
   'restrict-plus-operands': () => require('./restrict-plus-operands'),
   'restrict-template-expressions': () =>
     require('./restrict-template-expressions'),
