@@ -2347,14 +2347,16 @@ export class Converter {
       }
 
       case SyntaxKind.ParenthesizedExpression: {
-        const expression = this.convertChild(node.expression, parent);
         const type = getJSDocExpressionType(node, this.ast);
 
         return type
           ? this.createNode<
               TSESTree.JSDocSatisfiesExpression | TSESTree.JSDocTypeAssertion
-            >(node, { type, expression })
-          : expression;
+            >(node, {
+              type,
+              expression: this.convertChild(node.expression),
+            })
+          : this.convertChild(node.expression, parent);
       }
 
       case SyntaxKind.TypeAliasDeclaration: {

@@ -100,6 +100,46 @@ describe('JSDoc expressions', () => {
       '/** @type {T} @satisfies {U} */ (value);',
       JSDocSatisfiesExpression,
     ],
+    [
+      'both tags in reverse order',
+      '/** @satisfies {U} @type {T} */ (value);',
+      JSDocSatisfiesExpression,
+    ],
+    [
+      'a tag in the middle of a line',
+      '/** Uses @type {T} to cast. */ (value);',
+      JSDocTypeAssertion,
+    ],
+    [
+      'a tag after another tag',
+      '/** @deprecated because @satisfies {T} */ (value);',
+      JSDocSatisfiesExpression,
+    ],
+    [
+      'an asterisk before a tag in the middle of a line',
+      '/** comment *@type {T} */ (value);',
+      Identifier,
+    ],
+    [
+      'an asterisk before a tag at the start of the comment',
+      '/***@type {T} */ (value);',
+      Identifier,
+    ],
+    [
+      'a tag inside of an inline link',
+      '/** {@link target @type {T}} */ (value);',
+      Identifier,
+    ],
+    [
+      'a tag that belongs to a @typedef',
+      '/**\n * @typedef {Object} T\n * @type {U}\n */\n(value);',
+      Identifier,
+    ],
+    [
+      'a tag name inside of a type',
+      `/** @type {' @satisfies '} */ (value);`,
+      JSDocTypeAssertion,
+    ],
     ['a plain block comment', '/* @type {T} */ (value);', Identifier],
     [
       'an empty block comment after the JSDoc comment',
