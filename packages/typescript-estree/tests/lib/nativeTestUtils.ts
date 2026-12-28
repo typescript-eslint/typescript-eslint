@@ -53,6 +53,9 @@ export function withTemporaryProject(
 export function isolateNativeBackend(): void {
   beforeEach(() => {
     vi.stubEnv('TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND', 'classic');
+    // Otherwise on CI, files that tests open directly would start a session after
+    // a single run, which closes the process that earlier answers came from.
+    vi.stubEnv('TSESTREE_SINGLE_RUN', 'false');
   });
   afterEach(clearCaches);
 }
