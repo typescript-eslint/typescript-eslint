@@ -101,6 +101,29 @@ function getRootFiles(config: ParsedCommandLine) {
   return files;
 }
 
+const EXTENSION_PRIORITIES = [
+  ['.ts', '.tsx', '.d.ts', '.js', '.jsx'],
+  ['.cts', '.d.cts', '.cjs'],
+  ['.mts', '.d.mts', '.mjs'],
+];
+
+/** TypeScript leaves out files that are beside one of the same name with a preferred extension. */
+function isHiddenBySibling(config: ParsedCommandLine, filePath: string) {
+  const extension = /(?:\.d)?\.[^./]+$/.exec(filePath)?.[0] ?? '';
+  const extensions = EXTENSION_PRIORITIES.find(group =>
+    group.includes(extension),
+  );
+  return !!extensions
+    ?.slice(0, extensions.indexOf(extension))
+    .filter(preferred => preferred !== '.d.ts' || !/^\.jsx?$/.test(extension))
+    .map(preferred => filePath.slice(0, -extension.length) + preferred)
+    .some(
+      sibling =>
+        getRootFiles(config).has(getCanonicalFileName(sibling)) &&
+        fs.existsSync(sibling),
+    );
+}
+
 function notFoundError(filePath: string): Error {
   return new Error(
     `${filePath} was not found by the project service. Consider including it in the tsconfig.json.`,
@@ -115,8 +138,8 @@ export function createNativeProjectService(
   const fileContexts = new Map<string, NativeConfiguredProjectContext>();
   const openProjects = new Map<string, ParsedCommandLine | undefined>();
   const parsedConfigs = new Map<string, ParsedCommandLine | undefined>();
-  /** Projects, with files and those of the same name, that a new compiler doesn't list the files in either. */
-  const unlistedFiles = new Set<string>();
+  /** Projects and their files that starting a new compiler makes no difference for. */
+  const unresolvedFiles = new Set<string>();
   let closed = false;
   let snapshot: Snapshot | undefined;
   let syntheticProgram:
@@ -465,22 +488,16 @@ export function createNativeProjectService(
     openProjectsInCompiler([...openProjects.keys()]);
   }
 
-  function getUnlistedKey(configFileName: string, filePath: string) {
-    const { base, dir } = path.parse(filePath);
-    const prefix = base.replace(/(?:\.d)?\.[^.]+$/, '.');
-    // Files whose names only differ by extension can hide each other.
-    const siblings = fs
-      .readdirSync(dir)
-      .filter(sibling => sibling.startsWith(prefix));
-    return [configFileName, filePath, ...siblings].join('\0');
-  }
-
   /** Finds projects that should have a file, but that the compiler doesn't list it in. */
   function findOutdatedProjects(filePath: string, isFound: boolean) {
+    const outdated = new Map<string, string>();
     const directPaths = [
       ...new Set([filePath, getRealPath(filePath)].map(toCompilerPath)),
     ];
-    const isOutdated = (name: string, config: ParsedCommandLine) => {
+    for (const [name, config] of [...parsedConfigs, ...openProjects]) {
+      if (!config) {
+        continue;
+      }
       const { allowJs, checkJs } = config.options;
       const symlinkedPath = findSymlinkedPath(config, filePath);
       const includedPaths = [
@@ -494,16 +511,19 @@ export function createNativeProjectService(
       const isListed = includedPaths.some(includedPath =>
         getRootFiles(config).has(getCanonicalFileName(includedPath)),
       );
-      return (
-        includedPaths.length > 0 &&
+      const key = [name, filePath, isListed].join('\0');
+      if (
         !(isFound && isListed) &&
+        includedPaths.some(
+          includedPath => !isHiddenBySibling(config, includedPath),
+        ) &&
         fs.existsSync(filePath) &&
-        !unlistedFiles.has(getUnlistedKey(name, filePath))
-      );
-    };
-    return [...parsedConfigs, ...openProjects].flatMap(([name, config]) =>
-      config && isOutdated(name, config) ? [name] : [],
-    );
+        !unresolvedFiles.has(key)
+      ) {
+        outdated.set(key, name);
+      }
+    }
+    return outdated;
   }
 
   /**
@@ -512,12 +532,16 @@ export function createNativeProjectService(
    */
   function findInNewCompiler<Found>(
     filePath: string,
+    outdatedProjects: Iterable<string>,
     find: () => Found | undefined,
   ) {
     restart();
     const found = find();
-    for (const name of findOutdatedProjects(filePath, !!found)) {
-      unlistedFiles.add(getUnlistedKey(name, filePath));
+    for (const name of outdatedProjects) {
+      parseConfig(name);
+    }
+    for (const key of findOutdatedProjects(filePath, !!found).keys()) {
+      unresolvedFiles.add(key);
     }
     return found;
   }
@@ -529,17 +553,30 @@ export function createNativeProjectService(
     if (!mayBeNew || (!openProjects.size && !parsedConfigs.size)) {
       return find();
     }
-    const isOutdated = (isFound: boolean) =>
-      !isExtraFile && findOutdatedProjects(filePath, isFound).length > 0;
-    if (isOutdated(/* isFound */ true)) {
-      return findInNewCompiler(filePath, find);
+    let outdated = isExtraFile
+      ? new Map<string, string>()
+      : findOutdatedProjects(filePath, /* isFound */ true);
+    if (outdated.size) {
+      return findInNewCompiler(filePath, outdated.values(), find);
     }
     let found = find();
     if (!found) {
       refresh();
       found = find();
     }
-    return isOutdated(!!found) ? findInNewCompiler(filePath, find) : found;
+    if (isExtraFile) {
+      return found;
+    }
+    if (!found) {
+      // Open projects don't notice changes to the TSConfigs that theirs extend.
+      for (const name of openProjects.keys()) {
+        parseConfig(name);
+      }
+    }
+    outdated = findOutdatedProjects(filePath, !!found);
+    return outdated.size
+      ? findInNewCompiler(filePath, outdated.values(), find)
+      : found;
   }
 
   function openFileAt(filePath: string, request: NativeFileRequest) {

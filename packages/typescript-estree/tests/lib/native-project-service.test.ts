@@ -1037,6 +1037,83 @@ describe('native project service lifecycle', () => {
           },
         );
       });
+
+      it('finds them in a project after a TSConfig that it extends includes them', () => {
+        withFiles(
+          {
+            'a.ts': 'export {};',
+            'base.json': JSON.stringify({ files: ['a.ts'] }),
+            'src/b.ts': 'export {};',
+            'tsconfig.json': JSON.stringify({ extends: './base.json' }),
+          },
+          (service, directory) => {
+            const open = (name: string) =>
+              service.openFileInProjects(
+                [nativePath(directory, 'tsconfig.json')],
+                {
+                  ...request,
+                  code: 'export {};',
+                  filePath: nativePath(directory, name),
+                  mayBeNew: true,
+                },
+              );
+            open('a.ts');
+            const before = open('src/b.ts');
+            fs.writeFileSync(
+              nativePath(directory, 'base.json'),
+              JSON.stringify({ files: ['a.ts'], include: ['src'] }),
+            );
+
+            expect(before).toBeUndefined();
+            expect(open('src/b.ts')).toBeDefined();
+          },
+        );
+      });
+
+      it.each([
+        [
+          'files that are hidden by others of the same name',
+          { include: ['src/*.js'] },
+          'inner/src/b.js',
+        ],
+        [
+          "files that aren't in their nearest project",
+          { include: ['src', '../shared'] },
+          'shared/c.ts',
+        ],
+      ])('keeps the same compiler for %s', (_, config, name) => {
+        withFiles(
+          {
+            'inner/src/a.js': 'export {};',
+            'inner/src/b.js': 'export {};',
+            'inner/src/b.ts': 'export {};',
+            'inner/tsconfig.json': JSON.stringify({
+              compilerOptions: { allowJs: true },
+              ...config,
+            }),
+            'outer.ts': 'export {};',
+            'shared/c.ts': 'export {};',
+            'tsconfig.json': JSON.stringify({
+              compilerOptions: { allowJs: true },
+              exclude: ['shared'],
+            }),
+          },
+          (service, directory) => {
+            const getCompiler = (filePath: string) =>
+              service.openFile(nativePath(directory, filePath), 'export {};')
+                .api;
+            const openOthers = () => {
+              openAll(service, directory, [name]);
+              getCompiler('inner/src/a.js');
+              return getCompiler('outer.ts');
+            };
+            openOthers();
+            const compiler = openOthers();
+
+            expect(openOthers()).toBe(compiler);
+          },
+        );
+      });
     });
 
     it('restarts the compiler after a request is interrupted', () => {
