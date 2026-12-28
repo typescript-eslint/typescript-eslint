@@ -1,4 +1,5 @@
 import type { TSESTree } from '@typescript-eslint/types';
+import type { Node } from '@typescript/native/ast';
 
 import fs from 'node:fs';
 import v8 from 'node:v8';
@@ -20,6 +21,10 @@ import {
 } from './nativeTestUtils';
 
 isolateNativeBackend();
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 function parse(code: string) {
   return parseOnBackend(code, true);
@@ -408,6 +413,63 @@ describe('native parser services', () => {
 
     // Prefetches the rest once rules asked for 20% of its types.
     expect(countTypeIPCCalls('hundredTypes.ts')).toBe(20);
+  });
+
+  it('falls back to the requested types when prefetching the rest fails', () => {
+    const { ast, services } = parse(`
+      declare const a: string;
+      declare const b: string;
+      declare const c: string;
+    `);
+
+    const { checker } = services.native;
+
+    const requests: string[][] = [];
+
+    const { getTypeAtLocation: _getTypeAtLocation } = checker;
+
+    vi.spyOn(checker, 'getTypeAtLocation').mockImplementation(
+      (nodes: readonly Node[]) => {
+        requests.push(nodes.map(node => node.getText()));
+
+        if (nodes.length > 1) {
+          throw new Error('Prefetch failed');
+        }
+
+        return _getTypeAtLocation(nodes);
+      },
+    );
+
+    for (const statement of ast.body as TSESTree.VariableDeclaration[]) {
+      services.getTypeAtLocation(statement.declarations[0].id);
+    }
+
+    expect(requests).toStrictEqual([
+      ['a'],
+      ['b', 'c'], // Prefetches the rest, and fails.
+      ['b'], // Retries with only the requested node.
+      ['c'], // Doesn't prefetch again.
+    ]);
+  });
+
+  it('throws when getting the requested types fails', () => {
+    const { ast, services } = parse('const a = 1;');
+    const { checker } = services.native;
+
+    // `getTypeAtLocation` is a lazy getter, reading it so it'll be available for `vi.spyOn`.
+    const { getTypeAtLocation: _ } = checker;
+
+    const getTypeAtLocation = vi
+      .spyOn(checker, 'getTypeAtLocation')
+      .mockImplementation(() => {
+        throw new Error('Request failed');
+      });
+
+    expect(() => services.getTypeAtLocation(ast.body[0])).toThrow(
+      'Request failed',
+    );
+
+    expect(getTypeAtLocation).toHaveBeenCalledOnce();
   });
 
   it('locates diagnostics in the source file they came from', () => {
