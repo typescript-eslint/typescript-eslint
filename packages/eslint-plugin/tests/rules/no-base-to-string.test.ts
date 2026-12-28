@@ -1274,6 +1274,64 @@ type Nest<T> = Nest<T[]>[];
 declare const value: Nest<string>;
 value.join();
     `,
+    // Following every path through these types would take far too long
+    `
+type Expression =
+  | string
+  | ['a', Expression, Expression]
+  | ['b', Expression, Expression]
+  | ['c', Expression, Expression]
+  | ['d', Expression, Expression]
+  | ['e', Expression, Expression]
+  | ['f', Expression, Expression]
+  | ['g', Expression, Expression]
+  | ['h', Expression, Expression]
+  | ['i', Expression, Expression]
+  | ['j', Expression, Expression]
+  | ['k', Expression, Expression]
+  | ['l', Expression, Expression];
+declare const value: Expression;
+\`\${value}\`;
+    `,
+    `
+type Expression =
+  | string
+  | ['a', Expression, Expression]
+  | ['b', Expression, Expression]
+  | ['c', Expression, Expression]
+  | ['d', Expression, Expression]
+  | ['e', Expression, Expression]
+  | ['f', Expression, Expression]
+  | ['g', Expression, Expression]
+  | ['h', Expression, Expression]
+  | ['i', Expression, Expression]
+  | ['j', Expression, Expression]
+  | ['k', Expression, Expression]
+  | ['l', Expression, Expression];
+const value: Expression = ['a', 'b', 'c'];
+    `,
+    `
+interface Stringable {
+  toString(): string;
+}
+type Expression =
+  | Stringable
+  | string
+  | ['a', Expression, Expression]
+  | ['b', Expression, Expression]
+  | ['c', Expression, Expression]
+  | ['d', Expression, Expression]
+  | ['e', Expression, Expression]
+  | ['f', Expression, Expression]
+  | ['g', Expression, Expression]
+  | ['h', Expression, Expression]
+  | ['i', Expression, Expression]
+  | ['j', Expression, Expression]
+  | ['k', Expression, Expression]
+  | ['l', Expression, Expression];
+declare const source: Expression;
+const target: Expression = source;
+    `,
   ],
   invalid: [
     {
@@ -4512,6 +4570,77 @@ const target: Stringable[][][][][] = source;
           endColumn: 44,
           endLine: 6,
           line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+declare const source: [[[[[[object]]]]], [object]];
+const target: [[[[[[Stringable]]]]], [Stringable]] = source;
+      `,
+      errors: [
+        {
+          column: 54,
+          data: {
+            certainty: 'will',
+            name: 'source',
+            type: '[[[[[[Stringable]]]]], [Stringable]]',
+          },
+          endColumn: 60,
+          endLine: 6,
+          line: 6,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+type Wrapped = [Stringable];
+declare const source: [[[[[[object]]]]], [object]];
+const target: [[[[[Wrapped]]]], Wrapped] = source;
+      `,
+      errors: [
+        {
+          column: 44,
+          data: {
+            certainty: 'will',
+            name: 'source',
+            type: '[[[[[Wrapped]]]], Wrapped]',
+          },
+          endColumn: 50,
+          endLine: 7,
+          line: 7,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+interface Stringable {
+  toString(): string;
+}
+type Nest = Stringable | Nest[];
+declare const source: object[][];
+const target: Nest = source;
+      `,
+      errors: [
+        {
+          column: 22,
+          data: {
+            certainty: 'will',
+            name: 'source',
+            type: 'Nest',
+          },
+          endColumn: 28,
+          endLine: 7,
+          line: 7,
           messageId: 'baseToStringAssignment',
         },
       ],

@@ -44,6 +44,35 @@ const stringificationMethodNames = ['toLocaleString', 'toString', 'valueOf'];
  */
 const maximumArrayDepth = 5;
 
+/**
+ * Recursive types can reach the same type through many different paths, so
+ * results are cached. They're cached per depth because a type first seen near
+ * the maximum depth isn't fully looked through.
+ */
+function cacheByArrayDepth<Result>(
+  resultPastMaximum: Result,
+  getResult: (type: ts.Type, arrayDepth: number) => Result,
+) {
+  const caches = Array.from(
+    { length: maximumArrayDepth + 1 },
+    () => new Map<ts.Type, Result>(),
+  );
+
+  return (type: ts.Type, arrayDepth: number): Result => {
+    if (arrayDepth > maximumArrayDepth) {
+      return resultPastMaximum;
+    }
+
+    const cache = caches[arrayDepth];
+    let result = cache.get(type);
+    if (result == null) {
+      result = getResult(type, arrayDepth);
+      cache.set(type, result);
+    }
+    return result;
+  };
+}
+
 const canHaveTypeParameters = (declaration: ts.Declaration) => {
   return (
     ts.isTypeAliasDeclaration(declaration) ||
@@ -111,7 +140,7 @@ export default createRule<Options, MessageIds>({
       }
       const certainty = collectToStringCertainty(
         type ?? services.getTypeAtLocation(node),
-        new Set(),
+        0,
       );
 
       if (certainty === Usefulness.Always) {
@@ -132,7 +161,7 @@ export default createRule<Options, MessageIds>({
       node: TSESTree.Node,
       type: ts.Type,
     ): void {
-      const certainty = collectJoinCertainty(type, new Set());
+      const certainty = collectJoinCertainty(type);
 
       if (certainty === Usefulness.Always) {
         return;
@@ -181,11 +210,11 @@ export default createRule<Options, MessageIds>({
 
     function collectTupleCertainty(
       type: ts.TypeReference,
-      visited: Set<ts.Type>,
+      elementDepth: number,
     ): Usefulness {
       const typeArgs = checker.getTypeArguments(type);
       const certainties = typeArgs.map(t =>
-        collectToStringCertainty(t, visited),
+        collectToStringCertainty(t, elementDepth),
       );
       if (certainties.some(certainty => certainty === Usefulness.Never)) {
         return Usefulness.Never;
@@ -200,55 +229,50 @@ export default createRule<Options, MessageIds>({
 
     function collectArrayCertainty(
       type: ts.Type,
-      visited: Set<ts.Type>,
+      elementDepth: number,
     ): Usefulness {
       const elemType = nullThrows(
         type.getNumberIndexType(),
         'array should have number index type',
       );
-      return collectToStringCertainty(elemType, visited);
+      return collectToStringCertainty(elemType, elementDepth);
     }
 
-    function collectJoinCertainty(
-      type: ts.Type,
-      visited: Set<ts.Type>,
-    ): Usefulness {
+    function collectJoinCertainty(type: ts.Type): Usefulness {
       if (tsutils.isUnionType(type)) {
-        return collectUnionTypeCertainty(type, t =>
-          collectJoinCertainty(t, visited),
-        );
+        return collectUnionTypeCertainty(type, t => collectJoinCertainty(t));
       }
 
       if (tsutils.isIntersectionType(type)) {
         return collectIntersectionTypeCertainty(type, t =>
-          collectJoinCertainty(t, visited),
+          collectJoinCertainty(t),
         );
       }
 
       if (checker.isTupleType(type)) {
-        return collectTupleCertainty(type, visited);
+        return collectTupleCertainty(type, 0);
       }
 
       if (checker.isArrayType(type)) {
-        return collectArrayCertainty(type, visited);
+        return collectArrayCertainty(type, 0);
       }
 
       return Usefulness.Always;
     }
 
-    function collectToStringCertainty(
-      type: ts.Type,
-      visited: Set<ts.Type>,
-    ): Usefulness {
-      if (visited.size > maximumArrayDepth || visited.has(type)) {
-        // don't report if this is a self referencing array or tuple type
-        return Usefulness.Always;
-      }
+    const collectToStringCertainty = cacheByArrayDepth<Usefulness>(
+      Usefulness.Always,
+      collectToStringCertaintyUncached,
+    );
 
+    function collectToStringCertaintyUncached(
+      type: ts.Type,
+      arrayDepth: number,
+    ): Usefulness {
       if (tsutils.isTypeParameter(type)) {
         const constraint = type.getConstraint();
         if (constraint) {
-          return collectToStringCertainty(constraint, visited);
+          return collectToStringCertainty(constraint, arrayDepth);
         }
         // unconstrained generic means `unknown`
         return option.checkUnknown ? Usefulness.Sometimes : Usefulness.Always;
@@ -285,22 +309,22 @@ export default createRule<Options, MessageIds>({
 
       if (type.isIntersection()) {
         return collectIntersectionTypeCertainty(type, t =>
-          collectToStringCertainty(t, visited),
+          collectToStringCertainty(t, arrayDepth),
         );
       }
 
       if (type.isUnion()) {
         return collectUnionTypeCertainty(type, t =>
-          collectToStringCertainty(t, visited),
+          collectToStringCertainty(t, arrayDepth),
         );
       }
 
       if (checker.isTupleType(type)) {
-        return collectTupleCertainty(type, new Set([...visited, type]));
+        return collectTupleCertainty(type, arrayDepth + 1);
       }
 
       if (checker.isArrayType(type)) {
-        return collectArrayCertainty(type, new Set([...visited, type]));
+        return collectArrayCertainty(type, arrayDepth + 1);
       }
 
       switch (isToStringLikeFromObject(type)) {
@@ -473,67 +497,72 @@ export default createRule<Options, MessageIds>({
         : Usefulness.Always;
     }
 
-    function mayRequireOwnStringification(
+    const mayRequireOwnStringification = cacheByArrayDepth<boolean>(
+      false,
+      mayRequireOwnStringificationUncached,
+    );
+
+    function mayRequireOwnStringificationUncached(
       type: ts.Type,
-      visited: Set<ts.Type>,
-      arrayDepth = 0,
+      arrayDepth: number,
     ): boolean {
       const resolved = resolveConstraint(type);
-      if (
-        !resolved ||
-        arrayDepth > maximumArrayDepth ||
-        visited.has(resolved)
-      ) {
+      if (!resolved) {
         return false;
       }
-      visited.add(resolved);
 
       if (resolved.isUnionOrIntersection()) {
         return resolved.types.some(part =>
-          mayRequireOwnStringification(part, visited, arrayDepth),
+          mayRequireOwnStringification(part, arrayDepth),
         );
       }
 
       const elementTypes = getArrayOrTupleElementTypes(resolved);
       if (elementTypes) {
         return elementTypes.some(elementType =>
-          mayRequireOwnStringification(elementType, visited, arrayDepth + 1),
+          mayRequireOwnStringification(elementType, arrayDepth + 1),
         );
       }
 
       return requiresOwnStringification(resolved);
     }
 
-    const mayRequireOwnStringificationCache = new Map<ts.Type, boolean>();
-
-    function mayRequireOwnStringificationCached(type: ts.Type) {
-      let result = mayRequireOwnStringificationCache.get(type);
-      if (result == null) {
-        result = mayRequireOwnStringification(type, new Set());
-        mayRequireOwnStringificationCache.set(type, result);
-      }
-      return result;
-    }
+    const assignmentCertaintyGetters = new Map<
+      ts.Type,
+      (source: ts.Type, arrayDepth: number) => Usefulness
+    >();
 
     function collectAssignmentCertainty(
       source: ts.Type,
       target: ts.Type,
-      visited: Set<ts.Type>,
+      arrayDepth: number,
+    ): Usefulness {
+      let getCertainty = assignmentCertaintyGetters.get(target);
+      if (!getCertainty) {
+        getCertainty = cacheByArrayDepth<Usefulness>(
+          Usefulness.Always,
+          (source, arrayDepth) =>
+            collectAssignmentCertaintyUncached(source, target, arrayDepth),
+        );
+        assignmentCertaintyGetters.set(target, getCertainty);
+      }
+      return getCertainty(source, arrayDepth);
+    }
+
+    function collectAssignmentCertaintyUncached(
+      source: ts.Type,
+      target: ts.Type,
+      arrayDepth: number,
     ): Usefulness {
       const resolvedSource = resolveConstraint(source);
       const resolvedTarget = resolveConstraint(target);
-      if (
-        !resolvedSource ||
-        !resolvedTarget ||
-        visited.size > maximumArrayDepth ||
-        visited.has(resolvedTarget)
-      ) {
+      if (!resolvedSource || !resolvedTarget) {
         return Usefulness.Always;
       }
 
       if (resolvedSource.isUnion()) {
         return collectUnionTypeCertainty(resolvedSource, part =>
-          collectAssignmentCertainty(part, resolvedTarget, visited),
+          collectAssignmentCertainty(part, resolvedTarget, arrayDepth),
         );
       }
 
@@ -544,7 +573,7 @@ export default createRule<Options, MessageIds>({
         const certainties = (
           assignableParts.length ? assignableParts : resolvedTarget.types
         ).map(part =>
-          collectAssignmentCertainty(resolvedSource, part, visited),
+          collectAssignmentCertainty(resolvedSource, part, arrayDepth),
         );
 
         if (certainties.includes(Usefulness.Always)) {
@@ -559,7 +588,7 @@ export default createRule<Options, MessageIds>({
       if (resolvedTarget.isIntersection()) {
         return getWorstCertainty(
           resolvedTarget.types.map(part =>
-            collectAssignmentCertainty(resolvedSource, part, visited),
+            collectAssignmentCertainty(resolvedSource, part, arrayDepth),
           ),
         );
       }
@@ -576,7 +605,6 @@ export default createRule<Options, MessageIds>({
           return Usefulness.Always;
         }
 
-        const elementVisited = new Set([...visited, resolvedTarget]);
         return getWorstCertainty(
           sourceElementTypes.map((sourceElementType, index) => {
             const targetElementIndex = isTargetTuple ? index : 0;
@@ -584,7 +612,7 @@ export default createRule<Options, MessageIds>({
               ? collectAssignmentCertainty(
                   sourceElementType,
                   targetElementTypes[targetElementIndex],
-                  elementVisited,
+                  arrayDepth + 1,
                 )
               : Usefulness.Always;
           }),
@@ -592,38 +620,40 @@ export default createRule<Options, MessageIds>({
       }
 
       return requiresOwnStringification(resolvedTarget)
-        ? collectToStringCertainty(resolvedSource, new Set())
+        ? collectToStringCertainty(resolvedSource, 0)
         : Usefulness.Always;
     }
 
-    function mayUseObjectToString(
+    const mayUseObjectToString = cacheByArrayDepth<boolean>(
+      false,
+      mayUseObjectToStringUncached,
+    );
+
+    function mayUseObjectToStringUncached(
       type: ts.Type,
-      visited: Set<ts.Type>,
+      arrayDepth: number,
     ): boolean {
       const resolved = resolveConstraint(type);
-      if (
-        !resolved ||
-        visited.size > maximumArrayDepth ||
-        visited.has(resolved)
-      ) {
+      if (!resolved) {
         return false;
       }
 
       if (resolved.isUnion()) {
-        return resolved.types.some(part => mayUseObjectToString(part, visited));
+        return resolved.types.some(part =>
+          mayUseObjectToString(part, arrayDepth),
+        );
       }
 
       if (resolved.isIntersection()) {
         return resolved.types.every(part =>
-          mayUseObjectToString(part, visited),
+          mayUseObjectToString(part, arrayDepth),
         );
       }
 
       const elementTypes = getArrayOrTupleElementTypes(resolved);
       if (elementTypes) {
-        const elementVisited = new Set([...visited, resolved]);
         return elementTypes.some(elementType =>
-          mayUseObjectToString(elementType, elementVisited),
+          mayUseObjectToString(elementType, arrayDepth + 1),
         );
       }
 
@@ -715,7 +745,7 @@ export default createRule<Options, MessageIds>({
 
       for (const getTargetType of targetTypeGetters) {
         const targetType = getTargetType();
-        if (!targetType || !mayRequireOwnStringificationCached(targetType)) {
+        if (!targetType || !mayRequireOwnStringification(targetType, 0)) {
           continue;
         }
 
@@ -725,15 +755,11 @@ export default createRule<Options, MessageIds>({
             sourceType = checker.getAwaitedType(sourceType) ?? sourceType;
           }
         }
-        if (!mayUseObjectToString(sourceType, new Set())) {
+        if (!mayUseObjectToString(sourceType, 0)) {
           return;
         }
 
-        const certainty = collectAssignmentCertainty(
-          sourceType,
-          targetType,
-          new Set(),
-        );
+        const certainty = collectAssignmentCertainty(sourceType, targetType, 0);
         if (certainty === Usefulness.Always) {
           continue;
         }
@@ -1050,7 +1076,7 @@ export default createRule<Options, MessageIds>({
         return;
       }
 
-      const certainty = collectToStringCertainty(instanceType, new Set());
+      const certainty = collectToStringCertainty(instanceType, 0);
       if (certainty === Usefulness.Always) {
         return;
       }
@@ -1058,11 +1084,8 @@ export default createRule<Options, MessageIds>({
       for (const implemented of node.implements) {
         const implementedType = services.getTypeAtLocation(implemented);
         if (
-          collectAssignmentCertainty(
-            instanceType,
-            implementedType,
-            new Set(),
-          ) !== Usefulness.Always
+          collectAssignmentCertainty(instanceType, implementedType, 0) !==
+          Usefulness.Always
         ) {
           context.report({
             node: implemented,
