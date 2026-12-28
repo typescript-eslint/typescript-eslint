@@ -9,7 +9,7 @@ export interface NativeProjectContext {
 
 export interface NativeProjectService {
   close(): void;
-  /** Configs are only checked for changes outside of single runs. */
+  /** Configs are checked for changes from the first file opened outside of single runs. */
   openFile(
     filePath: string,
     code: string,

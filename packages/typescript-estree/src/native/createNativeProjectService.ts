@@ -60,7 +60,7 @@ export function createNativeProjectService(
   const nearestConfigs = new Map<string, string | undefined>();
   const openProjects = new Set<string>();
   let closed = false;
-  let singleRun = false;
+  let tracksConfigs = false;
   let snapshot: sync.Snapshot | undefined;
 
   function startAPI() {
@@ -71,11 +71,14 @@ export function createNativeProjectService(
     }
   }
 
-  let api = startAPI();
+  let api: sync.API | undefined = startAPI();
 
   function reset() {
+    const previousAPI = api;
+    // Unset first so that a failure to start another one doesn't leave it closed.
+    api = undefined;
     try {
-      api.close();
+      previousAPI?.close();
     } catch {
       // Intentionally ignored.
     }
@@ -88,9 +91,12 @@ export function createNativeProjectService(
     openProjects.clear();
   }
 
-  function restart() {
+  /** Another process starts once it's needed, which is after the file's configs are tracked again. */
+  function restart(filePath: string) {
     reset();
-    api = startAPI();
+    if (tracksConfigs) {
+      configs.haveChanged(getAncestorConfigs(toCompilerPath(filePath)));
+    }
   }
 
   function findNearestConfig(directory: string): string | undefined {
@@ -100,9 +106,9 @@ export function createNativeProjectService(
     const parent = path.dirname(directory);
     const nearest =
       CONFIG_NAMES.map(name => path.join(directory, name)).find(fileName =>
-        singleRun
-          ? fs.existsSync(fileName)
-          : configs.exists(toCompilerPath(fileName)),
+        tracksConfigs
+          ? configs.exists(toCompilerPath(fileName))
+          : fs.existsSync(fileName),
       ) ?? (parent === directory ? undefined : findNearestConfig(parent));
     nearestConfigs.set(directory, nearest);
     return nearest;
@@ -133,6 +139,7 @@ export function createNativeProjectService(
 
   function replaceSnapshot(params: sync.CreateSnapshotParams) {
     const previousSnapshot = snapshot;
+    api ??= startAPI();
     let nextSnapshot: sync.Snapshot;
     try {
       nextSnapshot = previousSnapshot
@@ -159,7 +166,7 @@ export function createNativeProjectService(
   ) {
     const project = nextSnapshot.getConfiguredProject(configFileName);
     const sourceFile = project?.program.getSourceFile(compilerPath);
-    if (!project || !sourceFile) {
+    if (!api || !project || !sourceFile) {
       throw new Error(
         `The ${backendName} project did not contain '${compilerPath}'.`,
       );
@@ -273,7 +280,7 @@ export function createNativeProjectService(
       if (!isNativeProcessFailure(error)) {
         throw error;
       }
-      restart();
+      restart(filePath);
       return openFileInSnapshot(filePath, code);
     }
   }
@@ -287,18 +294,22 @@ export function createNativeProjectService(
     filePath: string,
     code: string,
   ): NativeProjectContext {
-    const ancestorConfigs = getAncestorConfigs(toCompilerPath(filePath));
-    if (configs.haveChanged(ancestorConfigs)) {
-      restart();
-      configs.haveChanged(ancestorConfigs);
+    const checked = new Set<string>();
+    if (
+      configs.haveChanged(getAncestorConfigs(toCompilerPath(filePath)), checked)
+    ) {
+      restart(filePath);
+      checked.clear();
     }
     const context = openFileInRunningAPI(filePath, code);
     // A project elsewhere may include the file.
-    if (configs.haveChanged([context.configFileName])) {
-      restart();
-      return openFileInCurrentConfigs(filePath, code);
+    if (!configs.haveChanged([context.configFileName], checked)) {
+      return context;
     }
-    return context;
+    restart(filePath);
+    const currentContext = openFileInRunningAPI(filePath, code);
+    configs.haveChanged([currentContext.configFileName]);
+    return currentContext;
   }
 
   return {
@@ -313,10 +324,16 @@ export function createNativeProjectService(
       if (closed) {
         throw new Error(CLOSED_ERROR);
       }
-      singleRun = isSingleRun;
-      return singleRun
-        ? openFileInRunningAPI(filePath, code)
-        : openFileInCurrentConfigs(filePath, code);
+      if (!isSingleRun && !tracksConfigs) {
+        tracksConfigs = true;
+        // What single runs already read may have changed since, untracked.
+        if (snapshot) {
+          restart(filePath);
+        }
+      }
+      return tracksConfigs
+        ? openFileInCurrentConfigs(filePath, code)
+        : openFileInRunningAPI(filePath, code);
     },
   };
 }

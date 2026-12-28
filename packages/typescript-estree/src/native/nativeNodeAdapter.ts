@@ -344,7 +344,6 @@ export function createNativeNodeAdapter(): NativeNodeAdapter {
 
     const adapted: ts.Node[] = [];
     const adaptedNodeArray = adapted as unknown as ts.NodeArray<ts.Node>;
-    nativeArrayToAdapter.set(nodes, adaptedNodeArray);
     Object.assign(adaptedNodeArray, {
       end: nodes.end,
       hasTrailingComma: nodes.hasTrailingComma,
@@ -357,6 +356,8 @@ export function createNativeNodeAdapter(): NativeNodeAdapter {
         adapted.push(child);
       }
     }
+    // Stored last so that failing to wrap a node doesn't leave a partial array.
+    nativeArrayToAdapter.set(nodes, adaptedNodeArray);
     return adaptedNodeArray;
   }
 

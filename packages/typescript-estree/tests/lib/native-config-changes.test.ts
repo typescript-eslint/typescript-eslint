@@ -5,6 +5,7 @@ import type { NativeProjectService } from '../../src/native/types';
 
 import { parseAndGenerateServices } from '../../src';
 import { createNativeProjectService } from '../../src/native/createNativeProjectService';
+import { getAncestorConfigs } from '../../src/native/nativeConfigs';
 import { nativeBackendName } from '../test-utils/nativeBackend';
 import {
   isolateNativeBackend,
@@ -76,6 +77,21 @@ function withSession(
     }
   });
 }
+
+describe(getAncestorConfigs, () => {
+  it.each([
+    ['/a/b.ts', ['/a', '']],
+    ['c:/a/b.ts', ['c:/a', 'c:']],
+    ['//server/share/a/b.ts', ['//server/share/a', '//server/share']],
+  ])('lists the configs above %s up to its root', (fileName, directories) => {
+    expect(getAncestorConfigs(fileName)).toEqual(
+      directories.flatMap(directory => [
+        `${directory}/tsconfig.json`,
+        `${directory}/jsconfig.json`,
+      ]),
+    );
+  });
+});
 
 describe('native TSConfig changes during a session', () => {
   it('uses the new settings of an edited config', () => {
@@ -217,6 +233,87 @@ describe('native TSConfig changes during a session', () => {
       );
     },
   );
+
+  it.each([
+    ['./base', 'base.json'],
+    ['base/tsconfig.json', 'node_modules/base/tsconfig.json'],
+    ['@scope/base', 'node_modules/@scope/base/tsconfig.json'],
+  ])('uses an extended %s that is created later', (extended, baseName) => {
+    withSession(
+      {
+        'a.ts': code,
+        'tsconfig.json': config(undefined, ['*.ts'], { extends: extended }),
+      },
+      ({ lint, write }) => {
+        const before = lint('a.ts');
+
+        write(baseName, JSON.stringify({ compilerOptions: { strict: false } }));
+
+        expect(before).toBe('tsconfig.json undefined');
+        expect(lint('a.ts')).toBe('tsconfig.json false');
+      },
+    );
+  });
+
+  it('uses an extended package whose link is pointed elsewhere', () => {
+    const base = (strict: boolean) =>
+      JSON.stringify({ compilerOptions: { strict } });
+    withSession(
+      {
+        'a.ts': code,
+        'node_modules/.store/base-1/tsconfig.json': base(true),
+        'node_modules/.store/base-2/tsconfig.json': base(false),
+        'tsconfig.json': config(undefined, ['*.ts'], {
+          extends: 'base/tsconfig.json',
+        }),
+      },
+      ({ directory, lint, remove }) => {
+        const link = (target: string) => {
+          fs.symlinkSync(
+            path.join(directory, 'node_modules/.store', target),
+            path.join(directory, 'node_modules/base'),
+            'junction',
+          );
+        };
+        link('base-1');
+        expect(lint('a.ts')).toBe('tsconfig.json true');
+
+        remove('node_modules/base');
+        link('base-2');
+
+        expect(lint('a.ts')).toBe('tsconfig.json false');
+      },
+    );
+  });
+
+  it('notices changes to a config with a null reference', () => {
+    withSession(
+      {
+        'a.ts': code,
+        'tsconfig.json': config(true, ['*.ts'], { references: [null] }),
+      },
+      ({ lint, write }) => {
+        expect(lint('a.ts')).toBe('tsconfig.json true');
+
+        write('tsconfig.json', config(false, ['*.ts'], { references: [null] }));
+
+        expect(lint('a.ts')).toBe('tsconfig.json false');
+      },
+    );
+  });
+
+  it('notices changes made between a single run and a later session', () => {
+    withSession(
+      { 'a.ts': code, 'tsconfig.json': config(true, ['*.ts']) },
+      ({ directory, lint, service, write }) => {
+        service.openFile(nativePath(directory, 'a.ts'), code, true);
+
+        write('tsconfig.json', config(false, ['*.ts']));
+
+        expect(lint('a.ts')).toBe('tsconfig.json false');
+      },
+    );
+  });
 
   it.each(['tsconfig.json', 'jsconfig.json'])(
     'moves a file to and from a nearer %s as it is created and deleted',
