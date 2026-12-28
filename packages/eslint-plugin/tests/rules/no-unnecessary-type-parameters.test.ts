@@ -494,6 +494,354 @@ const f = <T,>(
     `,
 
     "<T extends string>(t: T) => t as { [K in 'a' as T]: 0 };",
+    `
+class Joiner<T extends string | number> {
+  join(el: T, other: string) {
+    return [el, other].join(',');
+  }
+}
+    `,
+    `
+class Box<T> {
+  static count = 0;
+  value: T | undefined;
+}
+    `,
+    `
+class SetterClass<T> {
+  public set value(v: T) {}
+}
+    `,
+    `
+declare class Logger<T> {
+  log(level: T): void;
+}
+    `,
+    `
+declare class Logger2<T> {
+  log2(): (input: T) => void;
+}
+    `,
+    `
+declare class RealContravariant<T> {
+  run(getVal: () => T): void;
+}
+    `,
+    `
+declare class IndexSigClass<T> {
+  [key: string]: T;
+}
+    `,
+    `
+class PublicParamProp<T> {
+  constructor(public value: T) {}
+}
+    `,
+    `
+class OverloadedMethods<T> {
+  set(x: T): void;
+  set(x: T, label: string): void;
+  set(_x: T, _label?: string): void {}
+}
+    `,
+    'declare function createLogger<T>(): { log(level: T): void };',
+    'declare function makeSetter<T>(): (value: T) => void;',
+    'declare function createSetterObj<T>(): { set value(v: T) };',
+    'declare function createBox<T>(): { value: T };',
+    "type Fn = <T>() => { [K in 'a']: T };",
+    `
+declare function remap<T extends string, V>(t: T, v: V): { [K in 'a' as T]: V };
+
+function f<P extends string, N>(p: P) {
+  return remap<P, N>(p, null!);
+}
+    `,
+    'declare function makeRec<K extends string, V>(k: K): { [P in K]: V };',
+    `
+declare class ReadonlyKeyIndexSigClass<T extends string> {
+  readonly [key: \`a\${T}\`]: number;
+}
+    `,
+    `
+class Store<S> {
+  constructor(public state: S) {}
+}
+class ListStore<T> extends Store<T[]> {
+  constructor(initial: T[]) {
+    super(initial);
+  }
+}
+    `,
+    `
+class Container<T> {
+  constructor(private value: T) {}
+  get(): T {
+    return this.value;
+  }
+}
+    `,
+    `
+abstract class Container<T> {
+  constructor(value: T) {}
+  abstract get(): T;
+}
+    `,
+    `
+abstract class Handler<T> {
+  abstract other(): void;
+  handle(value: T): void {}
+}
+    `,
+    `
+declare class Emitter<T> {
+  on(cb: (inner: (v: T) => void) => void): void;
+}
+    `,
+    `
+declare class BoxConsumer<T> {
+  take(box: { value: (x: T) => void }): void;
+}
+    `,
+    `
+type Boxed<O> = { [K in keyof O]: { value: O[K] } };
+type ReadonlyBoxed<O> = { readonly [K in keyof O]: Boxed<O>[K] };
+declare function f<K extends string, V>(k: K): ReadonlyBoxed<{ [P in K]: V }>;
+    `,
+    `
+type ReadonlyRemap<O> = { readonly [K in keyof O as string]: O[K] };
+declare function f<T>(): ReadonlyRemap<{ a: T }>;
+    `,
+    'declare function f<K extends string, V>(k: K): { -readonly [P in K]: V };',
+    `
+interface Store<S> {
+  readonly state: S;
+}
+class ListStore<T> implements Store<T[]> {
+  readonly state: T[];
+  constructor(initial: T[]) {
+    this.state = initial;
+  }
+}
+    `,
+    'class SubArray<T> extends Array<T> {}',
+    `
+class Merged<T> {
+  constructor(value: T) {}
+}
+interface Merged<T> {
+  value: T;
+}
+    `,
+    `
+declare function make<V>(): { set value(next: V) };
+function f<T>() {
+  return make<T>();
+}
+    `,
+    `
+declare function createAccessorPairSetter<T>(): {
+  get x(): string;
+  set x(v: T);
+};
+    `,
+    `
+declare class NameFirst<Events> {
+  on<K extends keyof Events>(name: K, cb: (name: K) => void): void;
+}
+    `,
+    `
+declare class CallbackFirst<Events> {
+  on<K extends keyof Events>(cb: (name: K) => void, name: K): void;
+}
+    `,
+    `
+declare class Lazy<T> {
+  factory: () => T;
+}
+    `,
+    'declare function createLazy<T>(): { factory: () => T };',
+    `
+declare function makeMappedLazy<K extends string, V>(
+  k: K,
+): { [P in K]: () => V };
+    `,
+    `
+declare class ProtectedProperty<T> {
+  protected value: T;
+}
+    `,
+    `
+declare class ProtectedMethod<T> {
+  protected log(value: T): void;
+}
+    `,
+    `
+class ProtectedSetter<T> {
+  protected set value(v: T) {}
+}
+    `,
+    `
+class ProtectedParamProp<T> {
+  constructor(protected value: T) {}
+}
+    `,
+    {
+      code: `
+class AccessorBox<T> {
+  accessor value: T | undefined;
+}
+      `,
+      dependencyConstraints: { typescript: '4.9' },
+    },
+    {
+      code: `
+class ProtectedAccessorBox<T> {
+  protected accessor value: T | undefined;
+}
+      `,
+      dependencyConstraints: { typescript: '4.9' },
+    },
+    `
+const Box = class<T> {
+  value!: T;
+};
+    `,
+    `
+class Store<S> {
+  constructor(public state: S) {}
+}
+class ReadonlyStateStore<T> extends Store<{ readonly a: T }> {}
+    `,
+    `
+class Store<S> {
+  constructor(public state: S) {}
+}
+const AnonSub = class<T> extends Store<{ readonly a: T }> {};
+    `,
+    `
+declare function makeMixin(): new <S>(initial: S) => { readonly value: S };
+class MixinSub<T> extends makeMixin()<readonly T[]> {}
+    `,
+    `
+function make<V>() {
+  let v!: V;
+  return {
+    get value(): V {
+      return v;
+    },
+    set value(next: V) {
+      v = next;
+    },
+  };
+}
+function f<T>() {
+  return make<T>();
+}
+    `,
+    `
+declare function make<T>(): {
+  fn: <K extends (x: T) => void>(a: K, b: K) => void;
+};
+    `,
+    `
+declare class MultiDefault<A, B> {
+  m<X = A, Y = B>(x: X, y: Y): [X, Y];
+}
+    `,
+    'declare function makeShallowRo<T>(): Readonly<{ a: { b: T } }>;',
+    `
+function f<T>() {
+  const leaf = {
+    get x(): T {
+      throw new Error();
+    },
+  };
+  const t3 = [leaf, leaf, leaf] as const;
+  return {
+    wrapper: {
+      get a() {
+        return t3;
+      },
+      get b() {
+        return t3;
+      },
+      get c() {
+        return t3;
+      },
+    },
+  };
+}
+    `,
+    `
+class Store<S> {
+  constructor(public state: S) {}
+}
+export default class<T> extends Store<{ readonly a: T }> {}
+    `,
+    `
+function f<K extends string, V>(k: K, v: V) {
+  return { [k]: v } as Readonly<Record<K, V>>;
+}
+    `,
+    `
+type RoHandlers<T> = { readonly [K in keyof T]: (x: T[K]) => void };
+declare function f<K extends string, V>(k: K): RoHandlers<{ [P in K]: V }>;
+    `,
+    `
+type Handlers<T> = { [K in keyof T]: (x: T[K]) => void };
+declare function f<K extends string, V>(
+  k: K,
+): Readonly<Handlers<{ [P in K]: V }>>;
+    `,
+    `
+export {};
+type Readonly<T> = { readonly [K in keyof T]: (x: T[K]) => void };
+declare function f<K extends string, V>(k: K): Readonly<{ [P in K]: V }>;
+    `,
+    `
+interface Box<T> {
+  readonly value: T;
+}
+declare function make<V>(): Readonly<Box<V>>;
+function f<T>() {
+  return make<T>();
+}
+    `,
+    `
+class Store<S> {
+  constructor(public state: S) {}
+}
+class UserStore<T> extends Store<{ readonly data: T }> {
+  constructor() {
+    super(null!);
+  }
+}
+    `,
+    `
+class Store<S> {
+  constructor(public state: S) {}
+}
+class LazyStore<T> extends Store<() => T> {
+  constructor() {
+    super(null!);
+  }
+}
+    `,
+    `
+class Config {
+  get<T>(value: T): T;
+  get<T>(value: T, other: T): T;
+  get<T>(...args: any[]): T {
+    return args[0];
+  }
+}
+    `,
+    `
+class Pair<T> {
+  constructor(a: T, b: T);
+  constructor(...args: unknown[]) {}
+}
+    `,
   ],
 
   invalid: [
@@ -629,37 +977,6 @@ interface I {
     },
     {
       code: `
-class Joiner<T extends string | number> {
-  join(el: T, other: string) {
-    return [el, other].join(',');
-  }
-}
-      `,
-      errors: [
-        {
-          column: 14,
-          data: { descriptor: 'class', name: 'T', uses: 'used only once' },
-          endColumn: 39,
-          endLine: 2,
-          line: 2,
-          messageId: 'sole',
-          suggestions: [
-            {
-              messageId: 'replaceUsagesWithConstraint',
-              output: `
-class Joiner {
-  join(el: string | number, other: string) {
-    return [el, other].join(',');
-  }
-}
-      `,
-            },
-          ],
-        },
-      ],
-    },
-    {
-      code: `
 declare class C<V> {}
       `,
       errors: [
@@ -688,24 +1005,6 @@ declare class C<T, U> {
 }
       `,
       errors: [
-        {
-          column: 17,
-          data: { descriptor: 'class', name: 'T', uses: 'used only once' },
-          endColumn: 18,
-          endLine: 2,
-          line: 2,
-          messageId: 'sole',
-          suggestions: [
-            {
-              messageId: 'replaceUsagesWithConstraint',
-              output: `
-declare class C<U> {
-  method(param: unknown): U;
-}
-      `,
-            },
-          ],
-        },
         {
           column: 20,
           data: { descriptor: 'class', name: 'U', uses: 'used only once' },
@@ -1839,7 +2138,7 @@ type Fn = () => Other;
       ],
     },
     {
-      code: "type Fn = <T>() => { [K in 'a']: T };",
+      code: "type Fn = <T>() => { readonly [K in 'a']: T };",
       errors: [
         {
           column: 12,
@@ -1851,7 +2150,7 @@ type Fn = () => Other;
           suggestions: [
             {
               messageId: 'replaceUsagesWithConstraint',
-              output: "type Fn = () => { [K in 'a']: unknown };",
+              output: "type Fn = () => { readonly [K in 'a']: unknown };",
             },
           ],
         },
@@ -1859,7 +2158,10 @@ type Fn = () => Other;
     },
     {
       code: `
-declare function remap<T extends string, V>(t: T, v: V): { [K in 'a' as T]: V };
+declare function remap<T extends string, V>(
+  t: T,
+  v: V,
+): { readonly [K in 'a' as T]: V };
 
 function f<P extends string, N>(p: P) {
   return remap<P, N>(p, null!);
@@ -1870,14 +2172,17 @@ function f<P extends string, N>(p: P) {
           column: 30,
           data: { descriptor: 'function', name: 'N', uses: 'used only once' },
           endColumn: 31,
-          endLine: 4,
-          line: 4,
+          endLine: 7,
+          line: 7,
           messageId: 'sole',
           suggestions: [
             {
               messageId: 'replaceUsagesWithConstraint',
               output: `
-declare function remap<T extends string, V>(t: T, v: V): { [K in 'a' as T]: V };
+declare function remap<T extends string, V>(
+  t: T,
+  v: V,
+): { readonly [K in 'a' as T]: V };
 
 function f<P extends string>(p: P) {
   return remap<P, unknown>(p, null!);
@@ -2554,6 +2859,864 @@ declare function foo(
             {
               messageId: 'replaceUsagesWithConstraint',
               output: 'declare function foo(x: (readonly string[])[]): void;',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+class ValueClassGetter<T> {
+  public get value(): T {
+    return null!;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 24,
+          data: { descriptor: 'class', name: 'T', uses: 'used only once' },
+          endColumn: 25,
+          endLine: 2,
+          line: 2,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+class ValueClassGetter {
+  public get value(): unknown {
+    return null!;
+  }
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare class ReadonlyValueClass<T> {
+  public readonly value: T;
+}
+      `,
+      errors: [
+        {
+          column: 34,
+          data: { descriptor: 'class', name: 'T', uses: 'used only once' },
+          endColumn: 35,
+          endLine: 2,
+          line: 2,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+declare class ReadonlyValueClass {
+  public readonly value: unknown;
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare class Logger1<T extends 'debug' | 'info'> {
+  log1(): () => T;
+}
+      `,
+      errors: [
+        {
+          column: 23,
+          data: { descriptor: 'class', name: 'T', uses: 'used only once' },
+          endColumn: 49,
+          endLine: 2,
+          line: 2,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+declare class Logger1 {
+  log1(): () => 'debug' | 'info';
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare class FakeContravariant<T> {
+  on(cb: (val: T) => void): void;
+}
+      `,
+      errors: [
+        {
+          column: 33,
+          data: { descriptor: 'class', name: 'T', uses: 'used only once' },
+          endColumn: 34,
+          endLine: 2,
+          line: 2,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+declare class FakeContravariant {
+  on(cb: (val: unknown) => void): void;
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+class UnnecessaryCtorParam<T> {
+  constructor(arg: T) {}
+}
+      `,
+      errors: [
+        {
+          column: 28,
+          data: { descriptor: 'class', name: 'T', uses: 'used only once' },
+          endColumn: 29,
+          endLine: 2,
+          line: 2,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+class UnnecessaryCtorParam {
+  constructor(arg: unknown) {}
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+class OverloadedCtorSingleUse<T> {
+  constructor(a: T);
+  constructor(a?: T) {}
+}
+      `,
+      errors: [
+        {
+          column: 31,
+          data: { descriptor: 'class', name: 'T', uses: 'used only once' },
+          endColumn: 32,
+          endLine: 2,
+          line: 2,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+class OverloadedCtorSingleUse {
+  constructor(a: unknown);
+  constructor(a?: unknown) {}
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+class OverloadedMethodSingleReturn<T> {
+  get(a: string): T;
+  get(a: number): number;
+  get(_a: string | number): T | number {
+    return 0;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 36,
+          data: { descriptor: 'class', name: 'T', uses: 'used only once' },
+          endColumn: 37,
+          endLine: 2,
+          line: 2,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+class OverloadedMethodSingleReturn {
+  get(a: string): unknown;
+  get(a: number): number;
+  get(_a: string | number): unknown | number {
+    return 0;
+  }
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+class HashPrivatePropOnly<T> {
+  #value?: T;
+}
+      `,
+      errors: [
+        {
+          column: 27,
+          data: { descriptor: 'class', name: 'T', uses: 'used only once' },
+          endColumn: 28,
+          endLine: 2,
+          line: 2,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+class HashPrivatePropOnly {
+  #value?: unknown;
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+class PrivateParamPropOnly<T> {
+  constructor(private value: T) {}
+}
+      `,
+      errors: [
+        {
+          column: 28,
+          data: { descriptor: 'class', name: 'T', uses: 'used only once' },
+          endColumn: 29,
+          endLine: 2,
+          line: 2,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+class PrivateParamPropOnly {
+  constructor(private value: unknown) {}
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: 'declare function createReadonlyBox<T>(): { readonly value: T };',
+      errors: [
+        {
+          column: 36,
+          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 37,
+          endLine: 1,
+          line: 1,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output:
+                'declare function createReadonlyBox(): { readonly value: unknown };',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: 'declare function takeMutableBox<T>(box: { value: T }): void;',
+      errors: [
+        {
+          column: 33,
+          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 34,
+          endLine: 1,
+          line: 1,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output:
+                'declare function takeMutableBox(box: { value: unknown }): void;',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: 'declare function makeRo<K extends string, V>(k: K): { readonly [P in K]: V };',
+      errors: [
+        {
+          column: 43,
+          data: { descriptor: 'function', name: 'V', uses: 'used only once' },
+          endColumn: 44,
+          endLine: 1,
+          line: 1,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output:
+                'declare function makeRo<K extends string>(k: K): { readonly [P in K]: unknown };',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare function createAccessorPairGetter<T>(): {
+  get x(): T;
+  set x(v: string);
+};
+      `,
+      errors: [
+        {
+          column: 43,
+          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 44,
+          endLine: 2,
+          line: 2,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+declare function createAccessorPairGetter(): {
+  get x(): unknown;
+  set x(v: string);
+};
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare class ReadonlyIndexSigClass<T> {
+  readonly [key: string]: T;
+}
+      `,
+      errors: [
+        {
+          column: 37,
+          data: { descriptor: 'class', name: 'T', uses: 'used only once' },
+          endColumn: 38,
+          endLine: 2,
+          line: 2,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+declare class ReadonlyIndexSigClass {
+  readonly [key: string]: unknown;
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: 'function f<T>(x: Readonly<{ a: T }>): void {}',
+      errors: [
+        {
+          column: 12,
+          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 13,
+          endLine: 1,
+          line: 1,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: 'function f(x: Readonly<{ a: unknown }>): void {}',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: 'declare function fetchJson<T>(): Promise<{ readonly data: T }>;',
+      errors: [
+        {
+          column: 28,
+          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 29,
+          endLine: 1,
+          line: 1,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output:
+                'declare function fetchJson(): Promise<{ readonly data: unknown }>;',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: "declare function fetchJson<T>(): Promise<{ readonly [K in 'a']: T }>;",
+      errors: [
+        {
+          column: 28,
+          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 29,
+          endLine: 1,
+          line: 1,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output:
+                "declare function fetchJson(): Promise<{ readonly [K in 'a']: unknown }>;",
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare function fetchMapped<K extends string, V>(
+  k: K,
+): Promise<{ readonly [P in K]: V }>;
+      `,
+      errors: [
+        {
+          column: 48,
+          data: { descriptor: 'function', name: 'V', uses: 'used only once' },
+          endColumn: 49,
+          endLine: 2,
+          line: 2,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+declare function fetchMapped<K extends string>(
+  k: K,
+): Promise<{ readonly [P in K]: unknown }>;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+class PrivateSetter<T> {
+  private set value(v: T) {}
+}
+      `,
+      errors: [
+        {
+          column: 21,
+          data: { descriptor: 'class', name: 'T', uses: 'used only once' },
+          endColumn: 22,
+          endLine: 2,
+          line: 2,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+class PrivateSetter {
+  private set value(v: unknown) {}
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+class PrivateFieldSetter<T> {
+  set #value(v: T) {}
+}
+      `,
+      errors: [
+        {
+          column: 26,
+          data: { descriptor: 'class', name: 'T', uses: 'used only once' },
+          endColumn: 27,
+          endLine: 2,
+          line: 2,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+class PrivateFieldSetter {
+  set #value(v: unknown) {}
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare class ProtectedReadonlyProperty<T> {
+  protected readonly value: T;
+}
+      `,
+      errors: [
+        {
+          column: 41,
+          data: { descriptor: 'class', name: 'T', uses: 'used only once' },
+          endColumn: 42,
+          endLine: 2,
+          line: 2,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+declare class ProtectedReadonlyProperty {
+  protected readonly value: unknown;
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare class ProtectedGetter<T> {
+  protected get value(): T;
+}
+      `,
+      errors: [
+        {
+          column: 31,
+          data: { descriptor: 'class', name: 'T', uses: 'used only once' },
+          endColumn: 32,
+          endLine: 2,
+          line: 2,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+declare class ProtectedGetter {
+  protected get value(): unknown;
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+class PrivateAccessorBox<T> {
+  private accessor value: T | undefined;
+}
+      `,
+      dependencyConstraints: { typescript: '4.9' },
+      errors: [
+        {
+          column: 26,
+          data: { descriptor: 'class', name: 'T', uses: 'used only once' },
+          endColumn: 27,
+          endLine: 2,
+          line: 2,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+class PrivateAccessorBox {
+  private accessor value: unknown | undefined;
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare class ReadonlyLazy<T> {
+  readonly factory: () => T;
+}
+      `,
+      errors: [
+        {
+          column: 28,
+          data: { descriptor: 'class', name: 'T', uses: 'used only once' },
+          endColumn: 29,
+          endLine: 2,
+          line: 2,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+declare class ReadonlyLazy {
+  readonly factory: () => unknown;
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+class Base<S> {
+  constructor(public state: S) {}
+}
+class UnusedHeritage<T> extends Base<string> {
+  constructor(value: T) {
+    super('');
+  }
+}
+      `,
+      errors: [
+        {
+          column: 22,
+          data: { descriptor: 'class', name: 'T', uses: 'used only once' },
+          endColumn: 23,
+          endLine: 5,
+          line: 5,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+class Base<S> {
+  constructor(public state: S) {}
+}
+class UnusedHeritage extends Base<string> {
+  constructor(value: unknown) {
+    super('');
+  }
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: 'declare function roObj<T>(): Readonly<{ a: T }>;',
+      errors: [
+        {
+          column: 24,
+          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 25,
+          endLine: 1,
+          line: 1,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: 'declare function roObj(): Readonly<{ a: unknown }>;',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: 'declare function roFn<T>(): Readonly<{ a: () => T }>;',
+      errors: [
+        {
+          column: 23,
+          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 24,
+          endLine: 1,
+          line: 1,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output:
+                'declare function roFn(): Readonly<{ a: () => unknown }>;',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: 'declare function roMapped<K extends string, V>(k: K): Readonly<{ [P in K]: V }>;',
+      errors: [
+        {
+          column: 45,
+          data: { descriptor: 'function', name: 'V', uses: 'used only once' },
+          endColumn: 46,
+          endLine: 1,
+          line: 1,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output:
+                'declare function roMapped<K extends string>(k: K): Readonly<{ [P in K]: unknown }>;',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: 'declare function roPromise<T>(): Promise<Readonly<{ a: T }>>;',
+      errors: [
+        {
+          column: 28,
+          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 29,
+          endLine: 1,
+          line: 1,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output:
+                'declare function roPromise(): Promise<Readonly<{ a: unknown }>>;',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+namespace Ns {
+  export class Base {}
+}
+class CustomSub<T> extends Ns.Base {
+  constructor(value: T) {
+    super();
+  }
+}
+      `,
+      errors: [
+        {
+          column: 17,
+          data: { descriptor: 'class', name: 'T', uses: 'used only once' },
+          endColumn: 18,
+          endLine: 5,
+          line: 5,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+namespace Ns {
+  export class Base {}
+}
+class CustomSub extends Ns.Base {
+  constructor(value: unknown) {
+    super();
+  }
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: 'declare function roCallable<T>(): Readonly<() => T>;',
+      errors: [
+        {
+          column: 29,
+          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 30,
+          endLine: 1,
+          line: 1,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: 'declare function roCallable(): Readonly<() => unknown>;',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+type RO<O> = { readonly [K in keyof O]: O[K] };
+declare function g<T>(): RO<{ a: T }>;
+      `,
+      errors: [
+        {
+          column: 20,
+          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 21,
+          endLine: 3,
+          line: 3,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+type RO<O> = { readonly [K in keyof O]: O[K] };
+declare function g(): RO<{ a: unknown }>;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: 'declare function f<T>(): { get(): T };',
+      errors: [
+        {
+          column: 20,
+          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 21,
+          endLine: 1,
+          line: 1,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: 'declare function f(): { get(): unknown };',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: 'declare function f<T>(x: { set value(next: T) }): void;',
+      errors: [
+        {
+          column: 20,
+          data: { descriptor: 'function', name: 'T', uses: 'used only once' },
+          endColumn: 21,
+          endLine: 1,
+          line: 1,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output:
+                'declare function f(x: { set value(next: unknown) }): void;',
             },
           ],
         },
