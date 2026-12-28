@@ -921,35 +921,57 @@ describe('native project service lifecycle', () => {
         );
       });
 
-      it('finds extra files by a real path behind a symlink', () => {
-        withFiles(
-          {
-            'a/src/a.ts': 'export {};',
-            'a/tsconfig.json': JSON.stringify(isolated),
-            'shared/b.ts': 'export {};',
-            'shared/c.vue': '',
-          },
-          (service, directory) => {
-            fs.symlinkSync(
-              nativePath(directory, 'shared'),
-              nativePath(directory, 'a/src/linked'),
-              'junction',
-            );
-            openAll(service, directory, ['a/src/a.ts']);
-            const filePath = nativePath(directory, 'shared/c.vue');
+      it.each(['openFileInProjects', 'findFile'] as const)(
+        'finds extra files by a real path behind a symlink with %s',
+        method => {
+          withFiles(
+            {
+              'a/src/a.ts': 'export {};',
+              'a/src/b.vue': '',
+              'a/src/up.ts': 'export const value = 1;',
+              'a/tsconfig.json': JSON.stringify(isolated),
+              'c.vue': '',
+              'shared/d.ts': 'export {};',
+              'shared/e.vue': '',
+            },
+            (service, directory) => {
+              fs.symlinkSync(
+                nativePath(directory, 'shared'),
+                nativePath(directory, 'a/src/linked'),
+                'junction',
+              );
+              const open = (name: string) => {
+                const extraRequest = {
+                  ...request,
+                  code: 'import { value } from "../up";\nvalue;',
+                  filePath: nativePath(directory, name),
+                  isExtraFile: true,
+                  mayBeNew: true,
+                };
+                return method === 'findFile'
+                  ? service.findFile(extraRequest)
+                  : service.openFileInProjects(
+                      [nativePath(directory, 'a/tsconfig.json')],
+                      extraRequest,
+                    );
+              };
+              open('a/src/b.vue');
+              const missing = open('c.vue');
+              const linked = open('shared/e.vue');
 
-            expect(
-              service.findFile({
-                ...request,
-                code: 'export {};',
-                filePath,
-                isExtraFile: true,
-                mayBeNew: true,
-              })?.filePath,
-            ).toBe(filePath);
-          },
-        );
-      });
+              expect(missing).toBeUndefined();
+              expect(linked?.filePath).toBe(
+                nativePath(directory, 'a/src/linked/e.vue'),
+              );
+              expect(
+                linked?.project.program.getSemanticDiagnostics(
+                  linked.sourceFile.fileName,
+                ),
+              ).toEqual([]);
+            },
+          );
+        },
+      );
 
       it('finds them when they are also allowed in the default project', () => {
         withFiles(

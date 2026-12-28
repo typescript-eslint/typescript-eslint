@@ -361,12 +361,13 @@ export function createNativeProjectService(
     if (sourceFile) {
       return sourceFile;
     }
-    const otherPath =
-      getRealPath(filePath) === filePath
+    const realPath = getRealPath(filePath);
+    const realSourceFile =
+      realPath === filePath
         ? undefined
-        : program.getSourceFile(toCompilerPath(getRealPath(filePath)));
-    if (otherPath) {
-      return otherPath;
+        : program.getSourceFile(toCompilerPath(realPath));
+    if (realSourceFile) {
+      return realSourceFile;
     }
     const symlinkedPath = findSymlinkedPath(parsedCommandLine, filePath);
     return symlinkedPath && program.getSourceFile(symlinkedPath);
@@ -376,23 +377,26 @@ export function createNativeProjectService(
     configFileNames: readonly string[],
     { code, filePath }: NativeFileRequest,
   ) {
-    const configFileName = configFileNames.find(name => {
+    for (const name of configFileNames) {
       const config = parseConfig(name);
       if (!config) {
         throw new Error(`Cannot read file '${name}'.`);
       }
       throwForErrors(config.errors, /* mayHaveNoInputs */ true);
-      return [
+      const includedPath = [
         filePath,
         getRealPath(filePath),
         findSymlinkedPath(config, filePath),
-      ].some(
-        includedPath =>
-          includedPath &&
-          matchesConfigPatterns(config, name, toCompilerPath(includedPath)),
+      ].find(
+        possiblePath =>
+          possiblePath &&
+          matchesConfigPatterns(config, name, toCompilerPath(possiblePath)),
       );
-    });
-    return configFileName && openExtraFile(configFileName, filePath, code);
+      if (includedPath) {
+        return openExtraFile(name, includedPath, code);
+      }
+    }
+    return undefined;
   }
 
   function findFileInProjects(
@@ -435,7 +439,7 @@ export function createNativeProjectService(
       (isExtraFile ? findExtraFileInProjects : findFileInProjects)(
         configs,
         request,
-      ) || undefined;
+      );
     try {
       return findUpToDate(request, find, configs);
     } catch (error) {
@@ -488,6 +492,18 @@ export function createNativeProjectService(
     openProjectsInCompiler([...openProjects.keys()]);
   }
 
+  function findPathThroughSymlinks(
+    configFileName: string,
+    config: ParsedCommandLine,
+    filePath: string,
+  ) {
+    const symlinkedPath = findSymlinkedPath(config, filePath);
+    if (symlinkedDirectories.get(config)?.size) {
+      symlinkingProjects.add(configFileName);
+    }
+    return symlinkedPath;
+  }
+
   /** Finds projects that should have a file, but that the compiler doesn't list it in. */
   function findOutdatedProjects(filePath: string, isFound: boolean) {
     const outdated = new Map<string, string>();
@@ -499,10 +515,7 @@ export function createNativeProjectService(
         continue;
       }
       const { allowJs, checkJs } = config.options;
-      const symlinkedPath = findSymlinkedPath(config, filePath);
-      if (symlinkedDirectories.get(config)?.size) {
-        symlinkingProjects.add(name);
-      }
+      const symlinkedPath = findPathThroughSymlinks(name, config, filePath);
       const includedPaths = [
         ...directPaths,
         ...(symlinkedPath ? [toCompilerPath(symlinkedPath)] : []),
@@ -605,7 +618,7 @@ export function createNativeProjectService(
       return undefined;
     }
     if (isExtraFile) {
-      return openExtraFile(configFileName, request.filePath, code);
+      return openExtraFile(configFileName, filePath, code);
     }
     const project = loadProject(configFileName);
     const sourceFile = project?.program.getSourceFile(compilerPath);
@@ -631,12 +644,13 @@ export function createNativeProjectService(
     if (foundByRealPath) {
       return foundByRealPath;
     }
-    const configs = new Set([
-      ...[...symlinkingProjects].map(parseConfig),
-      ...parsedConfigs.values(),
-    ]);
-    for (const config of configs) {
-      const symlinkedPath = config && findSymlinkedPath(config, filePath);
+    for (const name of new Set([
+      ...symlinkingProjects,
+      ...parsedConfigs.keys(),
+    ])) {
+      const config = parseConfig(name);
+      const symlinkedPath =
+        config && findPathThroughSymlinks(name, config, filePath);
       const foundBySymlink =
         symlinkedPath && openFileAt(symlinkedPath, request);
       if (foundBySymlink) {
