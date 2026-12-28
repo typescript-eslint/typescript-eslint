@@ -7,6 +7,7 @@ import type { TSNode } from '../../src';
 import type { ConverterOptions } from '../../src/convert';
 
 import { Converter } from '../../src/convert';
+import { simpleTraverse } from '../../src/simple-traverse';
 
 describe('convert', () => {
   afterEach(() => {
@@ -545,116 +546,86 @@ describe('convert', () => {
     });
   });
 
-  describe('node-scoped findNextToken ranges', () => {
+  describe('type parameter, type argument and export ranges', () => {
     function convertProgram(code: string) {
       return new Converter(convertCode(code)).convertProgram();
+    }
+
+    function getTypeParameterAndArgumentTexts(code: string) {
+      const texts: string[] = [];
+
+      simpleTraverse(convertProgram(code), {
+        enter(node) {
+          if (
+            node.type === AST_NODE_TYPES.TSTypeParameterDeclaration ||
+            node.type === AST_NODE_TYPES.TSTypeParameterInstantiation
+          ) {
+            texts.push(code.slice(...node.range));
+          }
+        },
+      });
+
+      return texts;
     }
 
     it('preserves type parameter and type argument ranges in functions and calls', () => {
       const code = [
         'const a = 1;',
-        'function f<T>(x: Map<string, T>): Promise<T> { return g<T>(x); }',
+        'function f<T>(x: Map<string, T>): Promise<[T]> { return g<T[]>(x); }',
       ].join('\n');
-      const program = convertProgram(code);
 
-      expect(program.body[1]).toMatchObject({
-        body: {
-          body: [
-            {
-              argument: {
-                typeArguments: { range: [68, 71] },
-              },
-            },
-          ],
-        },
-        params: [
-          {
-            typeAnnotation: {
-              typeAnnotation: {
-                typeArguments: { range: [33, 44] },
-              },
-            },
-          },
-        ],
-        returnType: {
-          typeAnnotation: {
-            typeArguments: { range: [54, 57] },
-          },
-        },
-        type: AST_NODE_TYPES.FunctionDeclaration,
-        typeParameters: { range: [23, 26] },
-      });
+      expect(getTypeParameterAndArgumentTexts(code)).toEqual([
+        '<T>',
+        '<string, T>',
+        '<[T]>',
+        '<T[]>',
+      ]);
     });
 
     it('preserves type parameter and type argument ranges on interface members', () => {
       const code = [
         'const a = 1;',
-        'interface I { m<U>(x: Set<U>): Array<U>; }',
+        'interface I { m<U>(x: Set<U[]>): Array<[U]>; }',
       ].join('\n');
-      const program = convertProgram(code);
 
-      expect(program.body[1]).toMatchObject({
-        body: {
-          body: [
-            {
-              params: [
-                {
-                  typeAnnotation: {
-                    typeAnnotation: {
-                      typeArguments: { range: [38, 41] },
-                    },
-                  },
-                },
-              ],
-              returnType: {
-                typeAnnotation: {
-                  typeArguments: { range: [49, 52] },
-                },
-              },
-              type: AST_NODE_TYPES.TSMethodSignature,
-              typeParameters: { range: [28, 31] },
-            },
-          ],
-        },
-        type: AST_NODE_TYPES.TSInterfaceDeclaration,
-      });
+      expect(getTypeParameterAndArgumentTexts(code)).toEqual([
+        '<U>',
+        '<U[]>',
+        '<[U]>',
+      ]);
     });
 
     it.each([
       {
-        declarationRange: [20, 48],
-        exportRange: [13, 48],
+        declaration: 'const x: Array<number> = [];',
         statement: 'export const x: Array<number> = [];',
         type: AST_NODE_TYPES.ExportNamedDeclaration,
       },
       {
-        declarationRange: [28, 41],
-        exportRange: [13, 41],
+        declaration: 'class C<T> {}',
         statement: 'export default class C<T> {}',
         type: AST_NODE_TYPES.ExportDefaultDeclaration,
       },
       {
-        declarationRange: [20, 36],
-        exportRange: [13, 36],
+        declaration: 'namespace A.B {}',
         statement: 'export namespace A.B {}',
         type: AST_NODE_TYPES.ExportNamedDeclaration,
       },
       {
-        declarationRange: [20, 44],
-        exportRange: [13, 44],
+        declaration: 'declare namespace C.D {}',
         statement: 'export declare namespace C.D {}',
         type: AST_NODE_TYPES.ExportNamedDeclaration,
       },
     ])(
       'preserves export declaration range for "$statement"',
-      ({ declarationRange, exportRange, statement, type }) => {
-        const program = convertProgram(`const a = 1;\n${statement}`);
+      ({ declaration, statement, type }) => {
+        const code = `const a = 1;\n${statement}`;
+        const node = convertProgram(code).body[1] as
+          TSESTree.ExportDefaultDeclaration | TSESTree.ExportNamedDeclaration;
 
-        expect(program.body[1]).toMatchObject({
-          declaration: { range: declarationRange },
-          range: exportRange,
-          type,
-        });
+        expect(node.type).toBe(type);
+        expect(code.slice(...node.range)).toBe(statement);
+        expect(code.slice(...node.declaration!.range)).toBe(declaration);
       },
     );
   });
