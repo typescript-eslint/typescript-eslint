@@ -35,9 +35,14 @@ export interface ImportDeclaration extends BaseNode {
    * ```ts
    * import defer * as mod from 'mod';
    * ```
+   * `'source'` when the import is of the module's source, without linking or
+   * evaluating it:
+   * ```ts
+   * import source mod from 'mod';
+   * ```
    * Otherwise `null`.
    */
-  phase: 'defer' | null;
+  phase: 'defer' | 'source' | null;
   /**
    * The source module being imported from.
    */
