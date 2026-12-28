@@ -25,6 +25,11 @@ To enable more complete verbose logging, you can use any of:
 - [`parserOptions.debugLevel`](https://github.com/typescript-eslint/typescript-eslint/blob/7ddadda10845bc53967eeec83ba6b7cdc71a079f/packages/typescript-estree/src/parser-options.ts#L36): a shortcut to set `eslint`, `typescript`, and/or `typescript-eslint`
 - Directly setting the `DEBUG` environment variable for [`debug`](https://github.com/debug-js/debug): e.g. `DEBUG=typescript-eslint:* eslint`
 
+## TypeScript 7
+
+TypeScript 7 is much faster than TypeScript 6 at type checking, but typed linting with it is still experimental and isn't generally faster yet.
+See [Typed Linting with TypeScript 7](/blog/native-typescript-backends#wait-its-not-faster) for why.
+
 ## Slow TypeScript Types
 
 Running typed linting on a project is generally as slow as type checking that same project.
