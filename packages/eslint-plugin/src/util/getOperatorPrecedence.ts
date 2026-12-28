@@ -298,7 +298,7 @@ export function getOperatorPrecedenceForNode(
   }
 }
 
-type TSESTreeOperatorKind =
+export type TSESTreeOperatorKind =
   TSESTree.BinaryOperator | TSESTree.PunctuatorTokenValue;
 
 export function getOperatorPrecedence(

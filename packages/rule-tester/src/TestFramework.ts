@@ -27,12 +27,12 @@ export type RuleTesterTestFrameworkItFunction = {
   skip?: RuleTesterTestFrameworkFunctionBase;
 } & RuleTesterTestFrameworkFunctionBase;
 
-type Maybe<T> = T | null | undefined;
+export type Maybe<T> = T | null | undefined;
 
 /**
  * @param fn a callback called after all the tests are done
  */
-type AfterAll = (fn: () => void) => void;
+export type AfterAll = (fn: () => void) => void;
 
 let OVERRIDE_AFTER_ALL: Maybe<AfterAll> = null;
 let OVERRIDE_DESCRIBE: Maybe<RuleTesterTestFrameworkFunction> = null;

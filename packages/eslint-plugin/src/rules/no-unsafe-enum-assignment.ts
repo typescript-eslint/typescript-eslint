@@ -17,7 +17,7 @@ import {
 import { getParentFunctionNode } from '../util/getParentFunctionNode';
 import { getEnumTypes, getEnumValueType } from './enum-utils/shared';
 
-type MessageIds =
+export type MessageIds =
   | 'unsafeEnumAccess'
   | 'unsafeEnumArgument'
   | 'unsafeEnumAssertion'
@@ -420,7 +420,9 @@ export default createRule<[], MessageIds>({
       'CallExpression, NewExpression'(node) {
         checkArguments(node, node.arguments);
       },
-      'JSXAttribute > JSXExpressionContainer > :not(JSXEmptyExpression)'(node) {
+      'JSXAttribute > JSXExpressionContainer > :not(JSXEmptyExpression)'(
+        node: TSESTree.Expression,
+      ) {
         const receiverType = getContextualType(node);
         if (receiverType) {
           checkAssignment(receiverType, node, node);

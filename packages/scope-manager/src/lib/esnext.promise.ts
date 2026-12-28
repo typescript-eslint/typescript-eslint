@@ -6,8 +6,10 @@
 import type { LibDefinition } from '../variable';
 
 import { TYPE } from './base-config';
+import { es2020_promise } from './es2020.promise';
+import { es2025_promise } from './es2025.promise';
 
 export const esnext_promise: LibDefinition = {
-  libs: [],
+  libs: [es2020_promise, es2025_promise],
   variables: [['PromiseConstructor', TYPE]],
 };

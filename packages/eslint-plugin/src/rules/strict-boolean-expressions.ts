@@ -36,7 +36,7 @@ export type Options = [
   },
 ];
 
-type ConditionErrorMessageId =
+export type ConditionErrorMessageId =
   | 'conditionErrorAny'
   | 'conditionErrorNullableBoolean'
   | 'conditionErrorNullableEnum'
@@ -1055,8 +1055,12 @@ export default createRule<Options, MessageId>({
         }
       }
 
+      const primitives = [...strings, ...numbers];
       if (
-        types.some(type => tsutils.isTypeFlagSet(type, ts.TypeFlags.EnumLike))
+        primitives.length &&
+        primitives.every(type =>
+          tsutils.isTypeFlagSet(type, ts.TypeFlags.EnumLike),
+        )
       ) {
         variantTypes.add('enum');
       }

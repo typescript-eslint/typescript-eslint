@@ -867,6 +867,24 @@ export type Test<U> = U extends (arg: {
   ? I
   : never;
     `,
+    // https://github.com/typescript-eslint/typescript-eslint/issues/6253
+    `
+export type Test<T> = T extends (T extends unknown ? infer R : never)
+  ? R
+  : never;
+    `,
+    `
+export type Test<T> = T extends (T extends {} ? NonNullable<infer R> : infer R)
+  ? { [P in keyof R]: R[P] }
+  : never;
+    `,
+    `
+export type Test<T> = T extends (
+  [infer A] extends [string] ? (arg: infer B) => void : never
+)
+  ? [A, B]
+  : never;
+    `,
     // https://github.com/typescript-eslint/typescript-eslint/issues/2455
     {
       code: `
@@ -903,6 +921,30 @@ export const ComponentFoo: Fragment = () => {
           ecmaFeatures: { jsx: true },
           jsxFragmentName: 'Fragment',
         },
+      },
+    },
+    {
+      code: `
+/* @jsx MD */
+/* @jsxFrag Fragment */
+import MD from '..';
+import { Fragment } from '.';
+<>Test</>;
+      `,
+      languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+    },
+    {
+      code: `
+/** @jsxRuntime classic */
+/** @jsx jsx */
+import { jsx } from '@emotion/react';
+
+export const ComponentFoo = () => {
+  return <div>Foo Foo</div>;
+};
+      `,
+      languageOptions: {
+        parserOptions: { ecmaFeatures: { jsx: true }, jsxPragma: null },
       },
     },
     `
@@ -2261,6 +2303,40 @@ export const ComponentFoo = () => {
       languageOptions: {
         parserOptions: { ecmaFeatures: { jsx: true }, jsxPragma: null },
       },
+    },
+    {
+      code: `
+/** @jsxImportSource preact */
+import React from 'react';
+
+export const ComponentFoo = () => {
+  return <div>Foo Foo</div>;
+};
+      `,
+      errors: [
+        {
+          column: 8,
+          data: { action: 'defined', additional: '', varName: 'React' },
+          endColumn: 13,
+          endLine: 3,
+          line: 3,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'React' },
+              messageId: 'removeUnusedImportDeclaration',
+              output: `
+/** @jsxImportSource preact */
+
+export const ComponentFoo = () => {
+  return <div>Foo Foo</div>;
+};
+      `,
+            },
+          ],
+        },
+      ],
+      languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
     },
     {
       code: `

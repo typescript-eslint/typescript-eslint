@@ -4,7 +4,7 @@ import { AST_NODE_TYPES, AST_TOKEN_TYPES } from '@typescript-eslint/utils';
 
 import { createRule, defineRuleListener } from '../util';
 
-type Values =
+export type Values =
   | 'always'
   | 'in-intersections'
   | 'in-unions'

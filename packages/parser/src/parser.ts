@@ -12,6 +12,7 @@ import type { VisitorKeys } from '@typescript-eslint/visitor-keys';
 import type * as ts from 'typescript';
 
 import { analyze } from '@typescript-eslint/scope-manager';
+import { AST_TOKEN_TYPES } from '@typescript-eslint/types';
 import {
   parseAndGenerateServices,
   typescriptVersionIsAtLeast,
@@ -22,13 +23,13 @@ import { JsxEmit, ScriptTarget } from 'typescript';
 
 const log = debug('typescript-eslint:parser:parser');
 
-interface ESLintProgram extends AST<{ comment: true; tokens: true }> {
+export interface ESLintProgram extends AST<{ comment: true; tokens: true }> {
   comments: TSESTree.Comment[];
   range: [number, number];
   tokens: TSESTree.Token[];
 }
 
-interface ParseForESLintResult {
+export interface ParseForESLintResult {
   ast: ESLintProgram;
   scopeManager: ScopeManager;
   services: ParserServices;
@@ -43,6 +44,103 @@ function validateBoolean(
     return fallback;
   }
   return value;
+}
+
+interface FileJsxPragmas {
+  jsx?: string | undefined;
+  jsxFrag?: string | undefined;
+  jsxImportSource?: string | undefined;
+  jsxRuntime?: string | undefined;
+}
+
+// TypeScript's regex for pragmas in multi-line comments
+const MULTI_LINE_PRAGMA_REGEX = /@(\S+)(\s+(?:\S.*)?)?$/gm;
+// what TypeScript's `parseIsolatedEntityName` accepts, e.g. `h` or `preact.h`
+const ENTITY_NAME_REGEX =
+  /^[$_\p{ID_Start}][$\p{ID_Continue}]*(?:\.[$_\p{ID_Start}][$\p{ID_Continue}]*)*$/u;
+
+/**
+ * TypeScript reads JSX pragmas only from the comments before the first token:
+ * it uses the first `@jsx`/`@jsxFrag` and the last `@jsxImportSource`/`@jsxRuntime`.
+ */
+function readFileJsxPragmas(ast: ESLintProgram): FileJsxPragmas {
+  const pragmas: FileJsxPragmas = {};
+  const codeStart = ast.tokens.length > 0 ? ast.tokens[0].range[0] : Infinity;
+  const leadingBlockComments = ast.comments.filter(
+    comment =>
+      comment.type === AST_TOKEN_TYPES.Block && comment.range[1] <= codeStart,
+  );
+
+  for (const comment of leadingBlockComments) {
+    // TypeScript matches against the raw comment, `*/` included
+    const text = `/*${comment.value}*/`;
+    for (const match of text.matchAll(MULTI_LINE_PRAGMA_REGEX)) {
+      const value = match.at(2)?.trim().split(/\s+/)[0];
+      switch (match[1].toLowerCase()) {
+        case 'jsx':
+          pragmas.jsx ??= value;
+          break;
+        case 'jsxfrag':
+          pragmas.jsxFrag ??= value;
+          break;
+        case 'jsximportsource':
+          pragmas.jsxImportSource = value;
+          break;
+        case 'jsxruntime':
+          pragmas.jsxRuntime = value;
+          break;
+      }
+    }
+  }
+
+  return pragmas;
+}
+
+function getEntityNameRoot(name: string | undefined): string | undefined {
+  return name != null && ENTITY_NAME_REGEX.test(name)
+    ? name.split('.')[0]
+    : undefined;
+}
+
+// the file's JSX pragmas override the options, as they do in TypeScript
+function applyFileJsxPragmas(
+  ast: ESLintProgram,
+  analyzeOptions: AnalyzeOptions,
+): void {
+  const pragmas = readFileJsxPragmas(ast);
+  const isClassicByPragma = pragmas.jsxRuntime === 'classic';
+
+  if (
+    !isClassicByPragma &&
+    (pragmas.jsxRuntime === 'automatic' || pragmas.jsxImportSource != null)
+  ) {
+    analyzeOptions.jsxPragma = null;
+    analyzeOptions.jsxFragmentName = null;
+    log('Resolved jsxPragma from the file: null (automatic JSX runtime)');
+    return;
+  }
+
+  // eslint-disable-next-line eqeqeq, @typescript-eslint/internal/eqeq-nullish -- null means the options chose the automatic runtime
+  const isAutomaticByOptions = analyzeOptions.jsxPragma === null;
+  if (isAutomaticByOptions && !isClassicByPragma) {
+    // the automatic runtime ignores `@jsx` and `@jsxFrag`
+    return;
+  }
+
+  const factory = getEntityNameRoot(pragmas.jsx);
+  if (factory != null) {
+    analyzeOptions.jsxPragma = factory;
+    log('Resolved jsxPragma from the file: %s', factory);
+  } else if (isAutomaticByOptions) {
+    // `@jsxRuntime classic` without `@jsx` uses the default factory
+    analyzeOptions.jsxPragma = undefined;
+  }
+
+  const fragmentFactory = getEntityNameRoot(pragmas.jsxFrag);
+  if (fragmentFactory != null) {
+    analyzeOptions.jsxFragmentName = fragmentFactory;
+    log('Resolved jsxFragmentName from the file: %s', fragmentFactory);
+  }
 }
 
 const LIB_FILENAME_REGEX = /lib\.(.+)\.d\.[cm]?ts$/;
@@ -82,6 +180,9 @@ function getLib(compilerOptions: ts.CompilerOptions): Lib[] {
       return ['es2024.full'];
     case ScriptTarget.ES2025:
       return ['es2025.full'];
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- TS 7.1's `ScriptTarget.ES2026`, which TS 6's enum doesn't have
+    case 13 as ScriptTarget: // ScriptTarget.ES2026
+      return ['es2026.full'];
     case ScriptTarget.ESNext:
       return ['esnext.full'];
     default:
@@ -202,6 +303,8 @@ export function parseForESLint(
       );
     }
   }
+
+  applyFileJsxPragmas(ast, analyzeOptions);
 
   const scopeManager = analyze(ast, analyzeOptions);
 

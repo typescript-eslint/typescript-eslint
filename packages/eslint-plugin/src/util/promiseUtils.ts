@@ -5,6 +5,12 @@ import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
 import { getStaticMemberAccessValue } from './misc';
 
+export interface ThenCall {
+  onFulfilled?: TSESTree.Expression | undefined;
+  onRejected?: TSESTree.Expression | undefined;
+  object: TSESTree.Expression;
+}
+
 /**
  * Parses a syntactically possible `Promise.then()` call. Does not check the
  * type of the callee.
@@ -12,13 +18,7 @@ import { getStaticMemberAccessValue } from './misc';
 export function parseThenCall(
   node: TSESTree.CallExpression,
   context: RuleContext<string, unknown[]>,
-):
-  | {
-      onFulfilled?: TSESTree.Expression | undefined;
-      onRejected?: TSESTree.Expression | undefined;
-      object: TSESTree.Expression;
-    }
-  | undefined {
+): ThenCall | undefined {
   if (node.callee.type === AST_NODE_TYPES.MemberExpression) {
     const methodName = getStaticMemberAccessValue(node.callee, context);
     if (methodName === 'then') {
@@ -57,6 +57,11 @@ export function parseThenCall(
   return undefined;
 }
 
+export interface CatchCall {
+  onRejected?: TSESTree.Expression | undefined;
+  object: TSESTree.Expression;
+}
+
 /**
  * Parses a syntactically possible `Promise.catch()` call. Does not check the
  * type of the callee.
@@ -64,12 +69,7 @@ export function parseThenCall(
 export function parseCatchCall(
   node: TSESTree.CallExpression,
   context: RuleContext<string, unknown[]>,
-):
-  | {
-      onRejected?: TSESTree.Expression | undefined;
-      object: TSESTree.Expression;
-    }
-  | undefined {
+): CatchCall | undefined {
   if (node.callee.type === AST_NODE_TYPES.MemberExpression) {
     const methodName = getStaticMemberAccessValue(node.callee, context);
     if (methodName === 'catch') {
@@ -94,6 +94,11 @@ export function parseCatchCall(
   return undefined;
 }
 
+export interface FinallyCall {
+  object: TSESTree.Expression;
+  onFinally?: TSESTree.Expression | undefined;
+}
+
 /**
  * Parses a syntactically possible `Promise.finally()` call. Does not check the
  * type of the callee.
@@ -101,12 +106,7 @@ export function parseCatchCall(
 export function parseFinallyCall(
   node: TSESTree.CallExpression,
   context: RuleContext<string, unknown[]>,
-):
-  | {
-      object: TSESTree.Expression;
-      onFinally?: TSESTree.Expression | undefined;
-    }
-  | undefined {
+): FinallyCall | undefined {
   if (node.callee.type === AST_NODE_TYPES.MemberExpression) {
     const methodName = getStaticMemberAccessValue(node.callee, context);
     if (methodName === 'finally') {

@@ -731,7 +731,7 @@ x
   });
 
   describe('debug options', () => {
-    const debugEnable = vi.spyOn(debug, 'enable');
+    const debugEnable = vi.spyOn(debug, 'enable').mockImplementation(() => {});
     vi.spyOn(debug, 'enabled').mockImplementation(() => false);
 
     it("shouldn't turn on debugger if no options were provided", () => {

@@ -472,6 +472,20 @@ if (theEnum) {
     },
     {
       code: `
+enum NumberEnum {
+  This = 0,
+}
+enum StringEnum {
+  That = '',
+}
+declare const theEnum: NumberEnum | StringEnum;
+if (theEnum) {
+}
+      `,
+      options: [{ allowEnum: true, allowNumber: false, allowString: false }],
+    },
+    {
+      code: `
 declare const x: string[] | null;
 // eslint-disable-next-line
 if (x) {
@@ -2380,6 +2394,66 @@ if (theEnum) {
           messageId: 'conditionErrorOther',
         },
       ],
+    },
+    {
+      code: `
+enum ExampleEnum {
+  This = 1,
+}
+declare const x: ExampleEnum | string;
+if (x) {
+}
+      `,
+      errors: [
+        {
+          column: 5,
+          endColumn: 6,
+          endLine: 6,
+          line: 6,
+          messageId: 'conditionErrorOther',
+        },
+      ],
+      options: [{ allowEnum: true, allowNumber: false, allowString: false }],
+    },
+    {
+      code: `
+enum ExampleEnum {
+  This = 'a',
+}
+declare const x: ExampleEnum | number;
+if (x) {
+}
+      `,
+      errors: [
+        {
+          column: 5,
+          endColumn: 6,
+          endLine: 6,
+          line: 6,
+          messageId: 'conditionErrorOther',
+        },
+      ],
+      options: [{ allowEnum: true, allowNumber: false, allowString: false }],
+    },
+    {
+      code: `
+enum ExampleEnum {
+  This = 1,
+}
+declare const x: ExampleEnum | string | null;
+if (x) {
+}
+      `,
+      errors: [
+        {
+          column: 5,
+          endColumn: 6,
+          endLine: 6,
+          line: 6,
+          messageId: 'conditionErrorOther',
+        },
+      ],
+      options: [{ allowNullableEnum: true }],
     },
     {
       code: '(x: bigint | string) => !x;',

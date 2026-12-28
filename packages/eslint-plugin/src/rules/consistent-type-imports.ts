@@ -18,8 +18,8 @@ import {
   defineRuleListener,
 } from '../util';
 
-type Prefer = 'no-type-imports' | 'type-imports';
-type FixStyle = 'inline-type-imports' | 'separate-type-imports';
+export type Prefer = 'no-type-imports' | 'type-imports';
+export type FixStyle = 'inline-type-imports' | 'separate-type-imports';
 
 export type Options = [
   {
@@ -859,7 +859,17 @@ export default createRule<Options, MessageIds>({
         context.sourceCode.getFirstToken(node, isImportKeyword),
         NullThrowsReasons.MissingToken('import', node.type),
       );
-      yield fixer.insertTextAfter(importToken, ' type');
+      if (node.phase === 'defer') {
+        // import defer * as Foo from 'foo'
+        //        ^^^^^ replace with `type`, as `import type defer` is invalid
+        const deferToken = nullThrows(
+          context.sourceCode.getTokenAfter(importToken),
+          NullThrowsReasons.MissingToken('defer', node.type),
+        );
+        yield fixer.replaceText(deferToken, 'type');
+      } else {
+        yield fixer.insertTextAfter(importToken, ' type');
+      }
 
       if (isDefaultImport) {
         // Has default import

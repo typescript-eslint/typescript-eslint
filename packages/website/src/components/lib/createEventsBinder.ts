@@ -1,8 +1,13 @@
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function createEventsBinder<T extends (...args: any[]) => void>(): {
+export interface EventsBinder<T extends (...args: any[]) => void> {
   register: (cb: T) => () => void;
   trigger: (...args: Parameters<T>) => void;
-} {
+}
+
+export function createEventsBinder<
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  T extends (...args: any[]) => void,
+>(): EventsBinder<T> {
   const events = new Set<T>();
 
   return {
