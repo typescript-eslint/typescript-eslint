@@ -899,23 +899,54 @@ describe('native project service lifecycle', () => {
             'shared/c.ts': 'export {};',
           },
           (service, directory) => {
+            for (const name of ['a', 'b']) {
+              fs.symlinkSync(
+                nativePath(directory, 'shared'),
+                nativePath(directory, `${name}/src/linked`),
+                'junction',
+              );
+            }
+            openAll(service, directory, ['a/src/a.ts', 'b/src/b.ts']);
+            create(directory, 'b/src/e.ts');
+            openAll(service, directory, ['b/src/e.ts']);
+            const afterCreated = openAll(service, directory, ['shared/c.ts']);
+            const missing = openAll(service, directory, ['other/d.ts']);
+            const afterMissing = openAll(service, directory, ['shared/c.ts']);
+
+            expect(missing).toEqual([undefined]);
+            expect([...afterCreated, ...afterMissing]).toEqual(
+              Array(2).fill(path.join('a', 'tsconfig.json')),
+            );
+          },
+        );
+      });
+
+      it('finds extra files by a real path behind a symlink', () => {
+        withFiles(
+          {
+            'a/src/a.ts': 'export {};',
+            'a/tsconfig.json': JSON.stringify(isolated),
+            'shared/b.ts': 'export {};',
+            'shared/c.vue': '',
+          },
+          (service, directory) => {
             fs.symlinkSync(
               nativePath(directory, 'shared'),
               nativePath(directory, 'a/src/linked'),
               'junction',
             );
-            openAll(service, directory, ['a/src/a.ts', 'b/src/b.ts']);
-            const before = openAll(service, directory, ['shared/c.ts']);
-            const missing = openAll(service, directory, ['other/d.ts']);
-            const afterMissing = openAll(service, directory, ['shared/c.ts']);
-            create(directory, 'b/src/e.ts');
-            openAll(service, directory, ['b/src/e.ts']);
-            const afterCreated = openAll(service, directory, ['shared/c.ts']);
+            openAll(service, directory, ['a/src/a.ts']);
+            const filePath = nativePath(directory, 'shared/c.vue');
 
-            expect(missing).toEqual([undefined]);
-            expect([...before, ...afterMissing, ...afterCreated]).toEqual(
-              Array(3).fill(path.join('a', 'tsconfig.json')),
-            );
+            expect(
+              service.findFile({
+                ...request,
+                code: 'export {};',
+                filePath,
+                isExtraFile: true,
+                mayBeNew: true,
+              })?.filePath,
+            ).toBe(filePath);
           },
         );
       });

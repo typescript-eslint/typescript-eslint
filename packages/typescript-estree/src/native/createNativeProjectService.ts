@@ -500,7 +500,7 @@ export function createNativeProjectService(
       }
       const { allowJs, checkJs } = config.options;
       const symlinkedPath = findSymlinkedPath(config, filePath);
-      if (symlinkedPath) {
+      if (symlinkedDirectories.get(config)?.size) {
         symlinkingProjects.add(name);
       }
       const includedPaths = [
@@ -605,7 +605,7 @@ export function createNativeProjectService(
       return undefined;
     }
     if (isExtraFile) {
-      return openExtraFile(configFileName, filePath, code);
+      return openExtraFile(configFileName, request.filePath, code);
     }
     const project = loadProject(configFileName);
     const sourceFile = project?.program.getSourceFile(compilerPath);
@@ -620,9 +620,9 @@ export function createNativeProjectService(
   function findKnownFile(
     request: NativeFileRequest,
   ): NativeProjectContext | undefined {
-    const { filePath, isDefaultProjectAllowed, isExtraFile } = request;
+    const { filePath, isDefaultProjectAllowed } = request;
     const found = openFileAt(filePath, request);
-    if (found || isDefaultProjectAllowed || isExtraFile) {
+    if (found || isDefaultProjectAllowed) {
       return found;
     }
     const realPath = getRealPath(filePath);
@@ -631,10 +631,11 @@ export function createNativeProjectService(
     if (foundByRealPath) {
       return foundByRealPath;
     }
-    for (const name of symlinkingProjects) {
-      parseConfig(name);
-    }
-    for (const config of parsedConfigs.values()) {
+    const configs = new Set([
+      ...[...symlinkingProjects].map(parseConfig),
+      ...parsedConfigs.values(),
+    ]);
+    for (const config of configs) {
       const symlinkedPath = config && findSymlinkedPath(config, filePath);
       const foundBySymlink =
         symlinkedPath && openFileAt(symlinkedPath, request);
