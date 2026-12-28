@@ -30,9 +30,11 @@ export interface NativeTypeAdapter {
   toSignature: (signature: NativeSignature) => ts.Signature;
   toSymbol: (symbol: NativeSymbol) => ts.Symbol;
   toType: (type: NativeType) => ts.Type;
+  unwrapIndexInfo: (info: ts.IndexInfo) => NativeIndexInfo;
   unwrapSignature: (signature: ts.Signature) => NativeSignature;
   unwrapSymbol: (symbol: ts.Symbol) => NativeSymbol;
   unwrapType: (type: ts.Type) => NativeType;
+  unwrapTypePredicate: (predicate: ts.TypePredicate) => NativeTypePredicate;
   wrapIndexInfo: (info: NativeIndexInfo) => ts.IndexInfo;
   wrapSignature: {
     (signature: NativeSignature): ts.Signature;
@@ -53,6 +55,8 @@ export interface NativeTypeAdapter {
 
 export interface NativeTypeAdapterContext {
   checker: NativeChecker;
+  /** The cached checker that rules use. */
+  checkerAdapter: ts.TypeChecker;
   nodeAdapter: NativeNodeAdapter;
   project: NativeProject;
 }
@@ -210,6 +214,7 @@ function createWrapper<Native extends object, Classic extends object>(
 
 export function createNativeTypeAdapter({
   checker,
+  checkerAdapter,
   nodeAdapter,
   project,
 }: NativeTypeAdapterContext): NativeTypeAdapter {
@@ -367,18 +372,19 @@ export function createNativeTypeAdapter({
     );
     for (const clause of container.heritageClauses ?? []) {
       for (const superTypeNode of clause.types) {
-        const baseType = checker.getTypeAtLocation(
-          nodeAdapter.unwrapNode(superTypeNode),
-        );
+        const baseType = checkerAdapter.getTypeAtLocation(superTypeNode);
         const baseSymbol = baseType.getSymbol();
-        const symbol = checker.getPropertyOfType(
+        const symbol = checkerAdapter.getPropertyOfType(
           isStatic && baseSymbol
-            ? checker.getTypeOfSymbol(baseSymbol)
+            ? checkerAdapter.getTypeOfSymbol(baseSymbol)
             : baseType,
           name.text,
         );
-        if (symbol?.declarations.length === 1) {
-          return wrapSymbol(symbol).getJsDocTags();
+        if (symbol) {
+          const { declarations } = unwrapSymbol(symbol);
+          if (declarations.length === 1) {
+            return symbol.getJsDocTags();
+          }
         }
       }
     }
@@ -649,6 +655,22 @@ export function createNativeTypeAdapter({
     return wrappedTable as unknown as ts.SymbolTable;
   }
 
+  function unwrapIndexInfo({
+    type,
+    declaration,
+    isReadonly,
+    keyType,
+  }: ts.IndexInfo) {
+    return {
+      declaration: declaration && {
+        resolve: () => nodeAdapter.unwrapNode(declaration),
+      },
+      isReadonly,
+      keyType: unwrapType(keyType),
+      valueType: unwrapType(type),
+    } as NativeIndexInfo;
+  }
+
   function wrapIndexInfo(info: NativeIndexInfo) {
     return {
       type: wrapType(info.valueType),
@@ -658,6 +680,13 @@ export function createNativeTypeAdapter({
       isReadonly: info.isReadonly,
       keyType: wrapType(info.keyType),
     };
+  }
+
+  function unwrapTypePredicate(predicate: ts.TypePredicate) {
+    return {
+      ...predicate,
+      type: predicate.type && unwrapType(predicate.type),
+    } as unknown as NativeTypePredicate;
   }
 
   function wrapTypePredicate(predicate: NativeTypePredicate | undefined) {
@@ -675,9 +704,11 @@ export function createNativeTypeAdapter({
     toSignature,
     toSymbol,
     toType,
+    unwrapIndexInfo,
     unwrapSignature,
     unwrapSymbol,
     unwrapType,
+    unwrapTypePredicate,
     wrapIndexInfo,
     wrapSignature,
     wrapSymbol,

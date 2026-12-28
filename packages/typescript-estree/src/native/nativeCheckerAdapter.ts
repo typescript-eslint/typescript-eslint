@@ -1,7 +1,9 @@
+import type { Node as NativeNode } from '@typescript/native/ast';
 import type {
   API,
   APIRequestGenerator,
   Checker as NativeChecker,
+  Project as NativeProject,
   Signature as NativeSignature,
   Symbol as NativeSymbol,
   SymbolFlags as NativeSymbolFlags,
@@ -13,10 +15,11 @@ import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
 import type { NativeNodeAdapter } from './nativeNodeAdapter';
-import type { NativeTypeAdapter } from './nativeTypeAdapter';
 
 import { getNativeModules } from './nativeModules';
-import { toNativeKind } from './nativeNodeAdapter';
+import { createNativeNodeAdapter, toNativeKind } from './nativeNodeAdapter';
+import { createNativeTypeAdapter } from './nativeTypeAdapter';
+import { rebuildSynthesizedNode } from './rebuildSynthesizedNode';
 import { throwOnUnsupportedMembers } from './throwOnUnsupportedMembers';
 
 const {
@@ -30,45 +33,45 @@ const log = debug(
 
 const MINIMUM_PREFETCH_MISSES = 2;
 const PREFETCH_TYPES_AFTER_MISSES = 0.1;
+/**
+ * Below this share of prefetched types used, prefetching is delayed.
+ * Ranges from 0 to 1, e.g. 0.5 is half of them.
+ */
+const MINIMUM_PREFETCH_USAGE_RATE = 0.5;
+
+/**
+ * How much the prefetch bar can be raised when prefetched types go unused.
+ * E.g. 2 raises it from 10% of a file's types to 20% at most.
+ */
+const MAXIMUM_PREFETCH_DELAY = 2;
 
 export interface NativeCheckerAdapterContext {
   api: API;
   checker: NativeChecker;
   nodeAdapter: NativeNodeAdapter;
-  typeAdapter: NativeTypeAdapter;
+  project: NativeProject;
 }
 
 const UNSUPPORTED_CHECKER_MEMBERS = new Set([
-  'getAmbientModules',
   'getAugmentedPropertiesOfType',
-  'getBigIntLiteralType',
   'getIndexInfosOfIndexSymbol',
-  'getJsxIntrinsicTagNamesAt',
-  'getMergedSymbol',
-  'getNullableType',
-  'getNumberLiteralType',
-  'getPrivateIdentifierPropertyOfType',
-  'getPropertySymbolOfDestructuringAssignment',
-  'getRootSymbols',
-  'getStringLiteralType',
   'getSymbolOfExpando',
-  'getSymbolsOfParameterPropertyDeclaration',
-  'getTypeArgumentsForResolvedSignature',
-  'getTypeOfAssignmentPattern',
-  'indexInfoToIndexSignatureDeclaration',
-  'isImplementationOfOverload',
-  'isOptionalParameter',
-  'isValidPropertyAccess',
   'runWithCancellationToken',
-  'signatureToString',
+] satisfies readonly (keyof ts.TypeChecker)[]);
+
+/** Classic synthesizes a new node for every call, which callers may then change. */
+const SYNTHESIZING_CHECKER_MEMBERS = new Set<string>([
+  'indexInfoToIndexSignatureDeclaration',
+  'signatureToSignatureDeclaration',
   'symbolToEntityName',
   'symbolToExpression',
   'symbolToParameterDeclaration',
-  'symbolToString',
   'symbolToTypeParameterDeclarations',
   'typeParameterToDeclaration',
-  'typePredicateToString',
+  'typeToTypeNode',
 ] satisfies readonly (keyof ts.TypeChecker)[]);
+
+const CONSTRUCT_SIGNATURE_PREFIX = /^(?:abstract )?new /;
 
 const CONSTRAINED_FLAGS: ts.TypeFlags =
   ts.TypeFlags.InstantiableNonPrimitive |
@@ -103,6 +106,12 @@ function isTypeOfSymbolLocation(symbol: ts.Symbol, node: ts.Node) {
   );
 }
 
+/** Native flags are unsigned, and classic reads a missing meaning as none. */
+function toNativeMeaning(meaning: ts.SymbolFlags | undefined) {
+  return ((meaning ?? ts.SymbolFlags.None) >>>
+    0) as unknown as NativeSymbolFlags;
+}
+
 export interface NativeCheckerPrefetchNodes {
   calls: readonly ts.Node[];
   contextual: readonly ts.Node[];
@@ -111,6 +120,9 @@ export interface NativeCheckerPrefetchNodes {
 
 export interface NativeCheckerAdapter {
   checker: ts.TypeChecker;
+  getTypesAtLocations: (
+    nodes: readonly (ts.Node | undefined)[],
+  ) => NativeType[];
   prefetch: (nodes: NativeCheckerPrefetchNodes) => void;
 }
 
@@ -118,21 +130,8 @@ export function createNativeChecker({
   api,
   checker,
   nodeAdapter,
-  typeAdapter,
+  project,
 }: NativeCheckerAdapterContext): NativeCheckerAdapter {
-  const {
-    toSignature,
-    toSymbol,
-    toType,
-    unwrapSignature,
-    unwrapSymbol,
-    unwrapType,
-    wrapIndexInfo,
-    wrapSignature,
-    wrapSymbol,
-    wrapType,
-    wrapTypePredicate,
-  } = typeAdapter;
   const { unwrapNode } = nodeAdapter;
   const apparentTypesByKind = new Map<number, ts.Type>();
   const arrayTargets = new Map<number, boolean>();
@@ -145,6 +144,22 @@ export function createNativeChecker({
       native.parent.kind === NativeSyntaxKind.MetaProperty
       ? native.parent
       : native;
+  }
+
+  // Classic writes the types from JSDoc comments that it keeps out of parsed nodes.
+  const synthesizedNodeAdapter = createNativeNodeAdapter({
+    getSyntacticDiagnostics: () => [],
+    includeReparsed: true,
+  });
+
+  function toClassicNode(
+    node: NativeNode | undefined,
+    flags: ts.NodeBuilderFlags | undefined,
+  ) {
+    return (
+      node &&
+      rebuildSynthesizedNode(synthesizedNodeAdapter.wrapNode(node), flags)
+    );
   }
 
   const typeOfSymbolElsewhereRoot = new MemoEntry();
@@ -175,6 +190,13 @@ export function createNativeChecker({
     object,
     { misses: number; nodes: readonly ts.Node[] }
   >();
+
+  /**
+   * How many types were prefetched, and how many of those rules used. Counted
+   * across files, as a heuristic for how to prefetch the next ones.
+   */
+  const prefetchUsage = { fetched: 0, used: 0 };
+
   const pendingCalls = new WeakMap<object, readonly ts.Node[]>();
   const pendingArguments = new WeakMap<object, readonly ts.Node[]>();
   const pendingContextual = new WeakMap<object, readonly ts.Node[]>();
@@ -199,31 +221,125 @@ export function createNativeChecker({
     }
   }
 
-  // Light rule sets ask after a few of a file's nodes and heavy ones after most,
-  // so a file's types are batched once enough of them have been asked for alone.
-  function prefetchTypes(node: ts.Node, sourceFile: object) {
+  /** The cache slot for `getTypeAtLocation(node)`. */
+  function getCachedTypeEntry(node: ts.Node): MemoEntry {
+    return getMemoEntry(memoRoots.getTypeAtLocation, [node], 1);
+  }
+
+  /**
+   * Fetches the types of the nodes that aren't cached yet in one IPC call, and
+   * caches them. Once rules have asked for enough uncached types, the rest of
+   * the file's types are fetched in the same call.
+   */
+  function fetchTypes(nodes: readonly ts.Node[]): void {
+    const uncachedNodes: ts.Node[] = [];
+
+    for (const node of new Set(nodes)) {
+      const entry = getCachedTypeEntry(node);
+
+      if (!entry.resolved) {
+        uncachedNodes.push(node);
+      } else if (entry.unusedPrefetch) {
+        entry.unusedPrefetch = false;
+        prefetchUsage.used++;
+      }
+    }
+
+    if (!uncachedNodes.length) {
+      return;
+    }
+
+    const pendingNodes = takePendingTypes(
+      unwrapNode(uncachedNodes[0]).getSourceFile(),
+      /* uncachedCount */ uncachedNodes.length,
+    );
+
+    let nodesToFetch = [...new Set([...uncachedNodes, ...pendingNodes])];
+    let types: NativeType[];
+
+    try {
+      types = checker.getTypeAtLocation(nodesToFetch.map(unwrapLocation));
+    } catch (error) {
+      // If the request contained only the nodes we requested (i.e., no prefetched
+      // nodes), don't retry, it probably won't help.
+      if (nodesToFetch.length === uncachedNodes.length) {
+        throw error;
+      }
+
+      log('Falling back from a failed type prefetch: %O', error);
+
+      // Retry with only the nodes we requested, in case a prefetched node caused
+      // the failure.
+      nodesToFetch = uncachedNodes;
+      types = checker.getTypeAtLocation(nodesToFetch.map(unwrapLocation));
+    }
+
+    nodesToFetch.forEach((node, index) => {
+      const entry = seed(
+        memoRoots.getTypeAtLocation,
+        [node],
+        wrapType(types[index]),
+      );
+
+      // `nodesToFetch` lists the requested nodes first, so any node past them
+      // was prefetched, and no rule has used it yet.
+      entry.unusedPrefetch = index >= uncachedNodes.length;
+    });
+
+    prefetchUsage.fetched += nodesToFetch.length - uncachedNodes.length;
+  }
+
+  /**
+   * Counts types that were asked for but weren't cached. Once there are enough,
+   * returns the file's remaining uncached nodes, to fetch them all in one IPC
+   * call instead of one by one.
+   *
+   * @example
+   * // The file's prefetch list has 100 nodes, so the threshold is 10 (10%).
+   *
+   * // A rule asks for 1 uncached type. Count: 1.
+   * takePendingTypes(file, 1); // [] - fetch only that 1 type
+   *
+   * // A rule asks for 8 uncached types. Count: 9.
+   * takePendingTypes(file, 8); // [] - fetch only those 8 types
+   *
+   * // A rule asks for 1 more. Count: 10, the threshold is reached.
+   * takePendingTypes(file, 1); // the list's ~90 uncached nodes - fetch them all
+   */
+  function takePendingTypes(
+    sourceFile: object,
+    uncachedCount: number,
+  ): readonly ts.Node[] {
     const pending = pendingTypes.get(sourceFile);
+
+    // Prefetching only pays off if rules end up using the types we prefetched.
+    // A file prefetches its types once rules have asked for 10% of them. If
+    // they've used less than half of the prefetched types so far, we raise
+    // that bar, up to 20%.
+    // E.g. if they used only 10% of the prefetched types, a file with 300 types
+    // prefetches once rules have asked for 60 of them, instead of 30.
+    const usageRate = (prefetchUsage.used + 1) / (prefetchUsage.fetched + 1);
+
+    const delay = Math.min(
+      MAXIMUM_PREFETCH_DELAY,
+      Math.max(1, MINIMUM_PREFETCH_USAGE_RATE / usageRate),
+    );
+
     if (
       !pending ||
-      ++pending.misses <
+      (pending.misses += uncachedCount) <
         Math.max(
           MINIMUM_PREFETCH_MISSES,
-          pending.nodes.length * PREFETCH_TYPES_AFTER_MISSES,
+          pending.nodes.length * PREFETCH_TYPES_AFTER_MISSES * delay,
         )
     ) {
-      return undefined;
+      return [];
     }
     pendingTypes.delete(sourceFile);
-    const nodes = pending.nodes.filter(
-      pendingNode =>
-        !getMemoEntry(memoRoots.getTypeAtLocation, [pendingNode], 1).resolved,
+
+    return pending.nodes.filter(
+      pendingNode => !getCachedTypeEntry(pendingNode).resolved,
     );
-    const types = checker.getTypeAtLocation(nodes.map(unwrapNode));
-    nodes.forEach((pendingNode, index) => {
-      seed(memoRoots.getTypeAtLocation, [pendingNode], wrapType(types[index]));
-    });
-    const entry = getMemoEntry(memoRoots.getTypeAtLocation, [node], 1);
-    return entry.resolved ? entry : undefined;
   }
 
   function prefetchParameterTypes(
@@ -254,6 +370,7 @@ export function createNativeChecker({
   const nativeChecker = {
     getAliasedSymbol: symbol =>
       wrapSymbol(checker.getAliasedSymbol(unwrapSymbol(symbol))),
+    getAmbientModules: () => checker.getAmbientModules().map(toSymbol),
     getAnyType: () => wrapType(checker.getAnyType()),
     // Plain object types are their own apparent types, and primitives of a kind share one.
     getApparentType: type => {
@@ -291,6 +408,12 @@ export function createNativeChecker({
           unwrapType(type) as Parameters<NativeChecker['getBaseTypes']>[0],
         )
         .map(toType),
+    getBigIntLiteralType: ({ base10Value, negative }) =>
+      wrapType(
+        checker.getBigIntLiteralType(
+          BigInt(base10Value) * (negative ? -1n : 1n),
+        ),
+      ) as ts.BigIntLiteralType,
     getBigIntType: () => wrapType(checker.getBigIntType()),
     getBooleanType: () => wrapType(checker.getBooleanType()),
     getConstantValue: node => checker.getConstantValue(unwrapNode(node)),
@@ -400,16 +523,45 @@ export function createNativeChecker({
     getIndexTypeOfType: (type, kind) =>
       // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
       wrapType(checker.getIndexTypeOfType(unwrapType(type), kind)),
+    getJsxIntrinsicTagNamesAt: location =>
+      checker.getJsxIntrinsicTagNamesAt(unwrapNode(location)).map(toSymbol),
+    getMergedSymbol: symbol =>
+      wrapSymbol(checker.getMergedSymbol(unwrapSymbol(symbol))),
     getNeverType: () => wrapType(checker.getNeverType()),
     getNonNullableType: type =>
       wrapType(checker.getNonNullableType(unwrapType(type))),
     getNonPrimitiveType: () => wrapType(checker.getNonPrimitiveType()),
+    getNullableType: (type, flags) =>
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
+      wrapType(checker.getNullableType(unwrapType(type), flags)),
     getNullType: () => wrapType(checker.getNullType()),
+    getNumberLiteralType: value =>
+      wrapType(checker.getNumberLiteralType(value)) as ts.NumberLiteralType,
     getNumberType: () => wrapType(checker.getNumberType()),
+    getPrivateIdentifierPropertyOfType: (
+      type: ts.Type,
+      name: string,
+      location: ts.Node,
+    ) =>
+      wrapSymbol(
+        checker.getPrivateIdentifierPropertyOfType(
+          unwrapType(type),
+          name,
+          unwrapNode(location),
+        ),
+      ),
     getPropertiesOfType: type =>
       checker.getPropertiesOfType(unwrapType(type)).map(toSymbol),
     getPropertyOfType: (type, name) =>
       wrapSymbol(checker.getPropertyOfType(unwrapType(type), name)),
+    getPropertySymbolOfDestructuringAssignment: location =>
+      wrapSymbol(
+        checker.getPropertySymbolOfDestructuringAssignment(
+          unwrapNode(location) as Parameters<
+            NativeChecker['getPropertySymbolOfDestructuringAssignment']
+          >[0],
+        ),
+      ),
     getResolvedSignature: node => {
       const calls = takePending(pendingCalls, node);
       if (calls) {
@@ -434,6 +586,8 @@ export function createNativeChecker({
     },
     getReturnTypeOfSignature: signature =>
       wrapType(checker.getReturnTypeOfSignature(unwrapSignature(signature))),
+    getRootSymbols: symbol =>
+      checker.getRootSymbols(unwrapSymbol(symbol)).map(toSymbol),
     getShorthandAssignmentValueSymbol: node =>
       wrapSymbol(
         node && checker.getShorthandAssignmentValueSymbol(unwrapNode(node)),
@@ -445,16 +599,25 @@ export function createNativeChecker({
     getSignaturesOfType: (type, kind) =>
       // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
       checker.getSignaturesOfType(unwrapType(type), kind).map(toSignature),
+    getStringLiteralType: value =>
+      wrapType(checker.getStringLiteralType(value)) as ts.StringLiteralType,
     getStringType: () => wrapType(checker.getStringType()),
     getSymbolAtLocation: node =>
       wrapSymbol(checker.getSymbolAtLocation(unwrapLocation(node))),
     getSymbolsInScope: (location, meaning) =>
       checker
-        .getSymbolsInScope(
-          unwrapNode(location),
-          meaning as unknown as NativeSymbolFlags,
-        )
+        .getSymbolsInScope(unwrapNode(location), toNativeMeaning(meaning))
         .map(toSymbol),
+    // Classic looks the symbols up by the parameter's name, which native reads itself.
+    getSymbolsOfParameterPropertyDeclaration: (declaration, _name) => {
+      const { parameter, property } =
+        checker.getSymbolsOfParameterPropertyDeclaration(
+          unwrapNode(declaration) as Parameters<
+            NativeChecker['getSymbolsOfParameterPropertyDeclaration']
+          >[0],
+        );
+      return [wrapSymbol(parameter), wrapSymbol(property)];
+    },
     getTrueType: () => getBooleanLiteralType(true),
     getTypeArguments: type =>
       checker
@@ -462,17 +625,22 @@ export function createNativeChecker({
           unwrapType(type) as Parameters<NativeChecker['getTypeArguments']>[0],
         )
         .map(toType),
+    getTypeArgumentsForResolvedSignature: signature => {
+      const types = checker.getTypeArgumentsForResolvedSignature(
+        unwrapSignature(signature),
+      );
+      return types.length ? types.map(toType) : undefined;
+    },
     // Classic answers its error type for a missing node. The native API has no
     // error type to return, so `any` stands in.
     getTypeAtLocation: (node: ts.Node | undefined) => {
       if (node == null) {
         return wrapType(checker.getAnyType());
       }
-      const location = unwrapLocation(node);
-      const prefetched = prefetchTypes(node, location.getSourceFile());
-      return prefetched
-        ? (prefetched.result as ts.Type)
-        : wrapType(checker.getTypeAtLocation(location));
+
+      fetchTypes([node]);
+
+      return getCachedTypeEntry(node).result as ts.Type;
     },
     getTypeFromTypeNode: node =>
       wrapType(
@@ -481,6 +649,15 @@ export function createNativeChecker({
             NativeChecker['getTypeFromTypeNode']
           >[0],
         ),
+      ),
+    getTypeOfAssignmentPattern: pattern =>
+      wrapType(
+        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- native throws for nodes that aren't assignment patterns
+        checker.getTypeOfAssignmentPattern(
+          unwrapNode(pattern) as Parameters<
+            NativeChecker['getTypeOfAssignmentPattern']
+          >[0],
+        )!,
       ),
     getTypeOfPropertyOfType: (type: ts.Type, name: string) =>
       wrapType(checker.getTypeOfPropertyOfType(unwrapType(type), name)),
@@ -504,6 +681,16 @@ export function createNativeChecker({
     getUnknownType: () => wrapType(checker.getUnknownType()),
     getVoidType: () => wrapType(checker.getVoidType()),
     getWidenedType: type => wrapType(checker.getWidenedType(unwrapType(type))),
+    indexInfoToIndexSignatureDeclaration: (info, enclosingDeclaration, flags) =>
+      toClassicNode(
+        checker.indexInfoToIndexSignatureDeclaration(
+          unwrapIndexInfo(info),
+          enclosingDeclaration && unwrapNode(enclosingDeclaration),
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
+          flags,
+        ),
+        flags,
+      ) as ts.IndexSignatureDeclaration | undefined,
     isArgumentsSymbol: symbol =>
       checker.isArgumentsSymbol(unwrapSymbol(symbol)),
     isArrayLikeType: type => checker.isArrayLikeType(unwrapType(type)),
@@ -524,17 +711,30 @@ export function createNativeChecker({
       }
       return isArray;
     },
+    isImplementationOfOverload: node =>
+      checker.isImplementationOfOverload(unwrapNode(node)),
+    isOptionalParameter: node =>
+      checker.isOptionalParameter(
+        unwrapNode(node) as Parameters<NativeChecker['isOptionalParameter']>[0],
+      ),
     isTupleType: type => unwrapType(type).isTupleType(),
     isTypeAssignableTo: (source, target) =>
       checker.isTypeAssignableTo(unwrapType(source), unwrapType(target)),
     isUndefinedSymbol: symbol =>
       checker.isUndefinedSymbol(unwrapSymbol(symbol)),
     isUnknownSymbol: symbol => checker.isUnknownSymbol(unwrapSymbol(symbol)),
+    isValidPropertyAccess: (node, propertyName) =>
+      checker.isValidPropertyAccess(
+        unwrapNode(node) as Parameters<
+          NativeChecker['isValidPropertyAccess']
+        >[0],
+        propertyName,
+      ),
     resolveName: (name, location, meaning, excludeGlobals) =>
       wrapSymbol(
         checker.resolveName(
           name,
-          meaning as unknown as NativeSymbolFlags,
+          toNativeMeaning(meaning),
           location && unwrapNode(location),
           excludeGlobals,
         ),
@@ -544,17 +744,112 @@ export function createNativeChecker({
       kind,
       enclosingDeclaration,
       flags,
-    ) => {
-      const declaration = checker.signatureToSignatureDeclaration(
+    ) =>
+      toClassicNode(
+        checker.signatureToSignatureDeclaration(
+          unwrapSignature(signature),
+          toNativeKind(kind),
+          enclosingDeclaration && unwrapNode(enclosingDeclaration),
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
+          flags,
+        ),
+        flags,
+      ) as ts.SignatureDeclaration | undefined,
+    // Classic only writes `new` when asked for a construct signature, and native
+    // whenever the signature is one.
+    signatureToString: (signature, enclosingDeclaration, flags, kind) => {
+      const text = checker.signatureToString(
         unwrapSignature(signature),
-        toNativeKind(kind),
+        enclosingDeclaration && unwrapNode(enclosingDeclaration),
+        flags as never,
+      );
+      if (kind !== ts.SignatureKind.Construct) {
+        return text.replace(CONSTRUCT_SIGNATURE_PREFIX, '');
+      }
+      return CONSTRUCT_SIGNATURE_PREFIX.test(text) ? text : `new ${text}`;
+    },
+    symbolToEntityName: (symbol, meaning, enclosingDeclaration, flags) =>
+      toClassicNode(
+        checker.symbolToEntityName(
+          unwrapSymbol(symbol),
+          toNativeMeaning(meaning),
+          enclosingDeclaration && unwrapNode(enclosingDeclaration),
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
+          flags,
+        ),
+        flags,
+      ) as ts.EntityName | undefined,
+    symbolToExpression: (symbol, meaning, enclosingDeclaration, flags) =>
+      toClassicNode(
+        checker.symbolToExpression(
+          unwrapSymbol(symbol),
+          toNativeMeaning(meaning),
+          enclosingDeclaration && unwrapNode(enclosingDeclaration),
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
+          flags,
+        ),
+        flags,
+      ) as ts.Expression | undefined,
+    symbolToParameterDeclaration: (symbol, enclosingDeclaration, flags) =>
+      toClassicNode(
+        checker.symbolToParameterDeclaration(
+          unwrapSymbol(symbol),
+          enclosingDeclaration && unwrapNode(enclosingDeclaration),
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
+          flags,
+        ),
+        flags,
+      ) as ts.ParameterDeclaration | undefined,
+    symbolToString: (symbol, enclosingDeclaration, meaning, flags) =>
+      checker.symbolToString(
+        unwrapSymbol(symbol),
+        enclosingDeclaration && unwrapNode(enclosingDeclaration),
+        toNativeMeaning(meaning),
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
+        flags,
+      ),
+    symbolToTypeParameterDeclarations: (
+      symbol,
+      enclosingDeclaration,
+      flags,
+    ) => {
+      if (
+        !tsutils.isSymbolFlagSet(
+          symbol,
+          ts.SymbolFlags.Class |
+            ts.SymbolFlags.Interface |
+            ts.SymbolFlags.TypeAlias,
+        )
+      ) {
+        return undefined;
+      }
+      const declarations = checker.symbolToTypeParameterDeclarations(
+        unwrapSymbol(symbol),
         enclosingDeclaration && unwrapNode(enclosingDeclaration),
         // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
         flags,
       );
-      return (
-        declaration &&
-        (nodeAdapter.wrapNode(declaration) as ts.SignatureDeclaration)
+      // Native answers `undefined` both for no type parameters, where classic
+      // has an empty array, and for ones that it could not build.
+      if (
+        !declarations &&
+        symbol
+          .getDeclarations()
+          ?.some(
+            declaration =>
+              !ts.isFunctionLike(declaration) &&
+              ts.getEffectiveTypeParameterDeclarations(
+                declaration as ts.DeclarationWithTypeParameters,
+              ).length,
+          )
+      ) {
+        return undefined;
+      }
+      return ts.factory.createNodeArray(
+        declarations?.map(
+          declaration =>
+            toClassicNode(declaration, flags) as ts.TypeParameterDeclaration,
+        ),
       );
     },
     tryGetMemberInModuleExports: (memberName, moduleSymbol) =>
@@ -564,37 +859,101 @@ export function createNativeChecker({
           memberName,
         ),
       ),
+    typeParameterToDeclaration: (parameter, enclosingDeclaration, flags) =>
+      toClassicNode(
+        checker.typeParameterToDeclaration(
+          unwrapType(parameter) as Parameters<
+            NativeChecker['typeParameterToDeclaration']
+          >[0],
+          enclosingDeclaration && unwrapNode(enclosingDeclaration),
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
+          flags,
+        ),
+        flags,
+      ) as ts.TypeParameterDeclaration | undefined,
+    typePredicateToString: (predicate, enclosingDeclaration, flags) =>
+      checker.typePredicateToString(
+        unwrapTypePredicate(predicate),
+        enclosingDeclaration && unwrapNode(enclosingDeclaration),
+        flags as never,
+      ),
     typeToString: (type, enclosingDeclaration, flags) =>
       checker.typeToString(
         unwrapType(type),
         enclosingDeclaration && unwrapNode(enclosingDeclaration),
         flags as never,
       ),
-
-    typeToTypeNode: (type, enclosingDeclaration, flags) => {
-      const typeNode = checker.typeToTypeNode(
-        unwrapType(type),
-        enclosingDeclaration && unwrapNode(enclosingDeclaration),
+    typeToTypeNode: (type, enclosingDeclaration, flags) =>
+      toClassicNode(
+        checker.typeToTypeNode(
+          unwrapType(type),
+          enclosingDeclaration && unwrapNode(enclosingDeclaration),
+          flags,
+        ),
         flags,
-      );
-      return typeNode && (nodeAdapter.wrapNode(typeNode) as ts.TypeNode);
-    },
+      ) as ts.TypeNode | undefined,
   } satisfies Partial<ts.TypeChecker> & Record<string, unknown>;
 
   const memoized: Record<string, unknown> = {};
   const memoRoots: Record<string, MemoEntry> = {};
   for (const [name, method] of Object.entries(nativeChecker)) {
+    if (SYNTHESIZING_CHECKER_MEMBERS.has(name)) {
+      memoized[name] = method;
+      continue;
+    }
+
     const root = new MemoEntry();
     memoRoots[name] = root;
-    memoized[name] = memoize(method as CheckerMethod, root);
+
+    // `getTypeAtLocation` caches through `fetchTypes`, which also counts the prefetched types rules use.
+    memoized[name] =
+      name === 'getTypeAtLocation'
+        ? method
+        : memoize(method as CheckerMethod, root);
   }
 
+  const checkerAdapter = throwOnUnsupportedMembers(
+    'TypeChecker',
+    UNSUPPORTED_CHECKER_MEMBERS,
+    memoized,
+  ) as unknown as ts.TypeChecker;
+
+  const {
+    toSignature,
+    toSymbol,
+    toType,
+    unwrapIndexInfo,
+    unwrapSignature,
+    unwrapSymbol,
+    unwrapType,
+    unwrapTypePredicate,
+    wrapIndexInfo,
+    wrapSignature,
+    wrapSymbol,
+    wrapType,
+    wrapTypePredicate,
+  } = createNativeTypeAdapter({
+    checker,
+    checkerAdapter,
+    nodeAdapter,
+    project,
+  });
+
   return {
-    checker: throwOnUnsupportedMembers(
-      'TypeChecker',
-      UNSUPPORTED_CHECKER_MEMBERS,
-      memoized,
-    ) as unknown as ts.TypeChecker,
+    checker: checkerAdapter,
+    // Used by native rule implementations to get many types in one IPC call.
+    // It shares the cache with `getTypeAtLocation`, so a type fetched by
+    // either one is free for the other.
+    getTypesAtLocations(nodes) {
+      fetchTypes(nodes.filter(node => node != null));
+
+      // Like `getTypeAtLocation`, `any` for a node without a TypeScript node.
+      return nodes.map(node =>
+        node == null
+          ? checker.getAnyType()
+          : unwrapType(getCachedTypeEntry(node).result as ts.Type),
+      );
+    },
     prefetch({ calls, contextual, typed }) {
       if (typed.length) {
         pendingTypes.set(unwrapNode(typed[0]).getSourceFile(), {
@@ -622,6 +981,8 @@ class MemoEntry {
   primitives: Map<unknown, MemoEntry> | undefined = undefined;
   resolved = false;
   result: unknown = undefined;
+  /** Prefetched, but no rule has used it yet. */
+  unusedPrefetch = false;
 }
 
 function getMemoEntry(
@@ -671,8 +1032,14 @@ function memoize<Args extends unknown[], Result>(
   };
 }
 
-function seed(root: MemoEntry, args: readonly unknown[], result: unknown) {
+function seed(
+  root: MemoEntry,
+  args: readonly unknown[],
+  result: unknown,
+): MemoEntry {
   const entry = getMemoEntry(root, args, args.length);
   entry.result = result;
   entry.resolved = true;
+
+  return entry;
 }
