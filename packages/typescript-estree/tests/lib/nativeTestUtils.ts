@@ -13,7 +13,10 @@ import type {
 import type { NativeModules } from '../../src/native/nativeModules.js';
 
 import { clearCaches, parseAndGenerateServices } from '../../src/index.js';
-import { toCompilerPath } from '../../src/native/createNativeProjectService.js';
+import {
+  getNativeProjectService,
+  toCompilerPath,
+} from '../../src/native/createNativeProjectService.js';
 import { nativeBackendName } from '../test-utils/nativeBackend.js';
 
 export function nativePath(...segments: string[]): string {
@@ -50,6 +53,9 @@ export function withTemporaryProject(
 export function isolateNativeBackend(): void {
   beforeEach(() => {
     vi.stubEnv('TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND', 'classic');
+    // Otherwise on CI, files that tests open directly would start a session after
+    // a single run, which closes the process that earlier answers came from.
+    vi.stubEnv('TSESTREE_SINGLE_RUN', 'false');
   });
   afterEach(clearCaches);
 }
@@ -121,4 +127,19 @@ export function onBothBackends<T>(
     classic: query(parseOnBackend(code, false, filePath)),
     native: query(parseOnBackend(code, true, filePath)),
   };
+}
+
+/** Counts the requests `ask` sends to the native process, for a file already parsed on it. */
+export function countNativeRequests(code: string, ask: () => void): number {
+  const { api } = getNativeProjectService().openFile(nativeFilePath, code);
+  const { client } = api as unknown as {
+    client: { apiRequest: (...args: unknown[]) => unknown };
+  };
+  const apiRequest = vi.spyOn(client, 'apiRequest');
+  try {
+    ask();
+    return apiRequest.mock.calls.length;
+  } finally {
+    apiRequest.mockRestore();
+  }
 }

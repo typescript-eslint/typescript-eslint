@@ -1,55 +1,27 @@
-import type { Node as NativeNode } from '@typescript/native/ast';
-import type {
-  API,
-  APIRequestGenerator,
-  Checker as NativeChecker,
-  Project as NativeProject,
-  Signature as NativeSignature,
-  Symbol as NativeSymbol,
-  SymbolFlags as NativeSymbolFlags,
-  Type as NativeType,
-} from '@typescript/native/sync';
-
-import debug from 'debug';
 import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
+import type { ast, sync } from './backends/tsgoModules';
 import type { NativeNodeAdapter } from './nativeNodeAdapter';
+import type { PrefetchNodes } from './nativePrefetch';
 
+import { Memo, memoize } from './nativeMemo';
 import { getNativeModules } from './nativeModules';
 import { createNativeNodeAdapter, toNativeKind } from './nativeNodeAdapter';
+import { createNativePrefetch } from './nativePrefetch';
 import { createNativeTypeAdapter } from './nativeTypeAdapter';
 import { rebuildSynthesizedNode } from './rebuildSynthesizedNode';
 import { throwOnUnsupportedMembers } from './throwOnUnsupportedMembers';
 
 const {
   ast: { SyntaxKind: NativeSyntaxKind },
-  sync: { SymbolFlags },
 } = getNativeModules();
 
-const log = debug(
-  'typescript-eslint:typescript-estree:native:nativeCheckerAdapter',
-);
-
-const MINIMUM_PREFETCH_MISSES = 2;
-const PREFETCH_TYPES_AFTER_MISSES = 0.1;
-/**
- * Below this share of prefetched types used, prefetching is delayed.
- * Ranges from 0 to 1, e.g. 0.5 is half of them.
- */
-const MINIMUM_PREFETCH_USAGE_RATE = 0.5;
-
-/**
- * How much the prefetch bar can be raised when prefetched types go unused.
- * E.g. 2 raises it from 10% of a file's types to 20% at most.
- */
-const MAXIMUM_PREFETCH_DELAY = 2;
-
 export interface NativeCheckerAdapterContext {
-  api: API;
-  checker: NativeChecker;
+  api: sync.API;
+  checker: sync.Checker;
   nodeAdapter: NativeNodeAdapter;
-  project: NativeProject;
+  project: sync.Project;
 }
 
 const UNSUPPORTED_CHECKER_MEMBERS = new Set([
@@ -60,7 +32,7 @@ const UNSUPPORTED_CHECKER_MEMBERS = new Set([
 ] satisfies readonly (keyof ts.TypeChecker)[]);
 
 /** These answer nodes or take objects that callers may change afterwards. */
-const UNCACHED_CHECKER_MEMBERS = new Set<string>([
+const UNCACHED_CHECKER_MEMBERS = [
   'getBigIntLiteralType',
   'indexInfoToIndexSignatureDeclaration',
   'signatureToSignatureDeclaration',
@@ -71,7 +43,7 @@ const UNCACHED_CHECKER_MEMBERS = new Set<string>([
   'typeParameterToDeclaration',
   'typePredicateToString',
   'typeToTypeNode',
-] satisfies readonly (keyof ts.TypeChecker)[]);
+] as const satisfies readonly (keyof ts.TypeChecker)[];
 
 const CONSTRUCT_SIGNATURE_PREFIX = /^(?:abstract )?new /;
 
@@ -111,21 +83,13 @@ function isTypeOfSymbolLocation(symbol: ts.Symbol, node: ts.Node) {
 /** Native flags are unsigned, and classic reads a missing meaning as none. */
 function toNativeMeaning(meaning: ts.SymbolFlags | undefined) {
   return ((meaning ?? ts.SymbolFlags.None) >>>
-    0) as unknown as NativeSymbolFlags;
-}
-
-export interface NativeCheckerPrefetchNodes {
-  calls: readonly ts.Node[];
-  contextual: readonly ts.Node[];
-  typed: readonly ts.Node[];
+    0) as unknown as sync.SymbolFlags;
 }
 
 export interface NativeCheckerAdapter {
   checker: ts.TypeChecker;
-  getTypesAtLocations: (
-    nodes: readonly (ts.Node | undefined)[],
-  ) => NativeType[];
-  prefetch: (nodes: NativeCheckerPrefetchNodes) => void;
+  getTypesAtLocations: (nodes: readonly (ts.Node | undefined)[]) => sync.Type[];
+  prefetch: (nodes: PrefetchNodes<ts.Node>) => void;
 }
 
 export function createNativeChecker({
@@ -134,6 +98,27 @@ export function createNativeChecker({
   nodeAdapter,
   project,
 }: NativeCheckerAdapterContext): NativeCheckerAdapter {
+  const typeAdapter = createNativeTypeAdapter({
+    checker,
+    getCheckerAdapter: () => checkerAdapter,
+    nodeAdapter,
+    project,
+  });
+  const {
+    toSignature,
+    toSymbol,
+    toType,
+    unwrapIndexInfo,
+    unwrapSignature,
+    unwrapSymbol,
+    unwrapType,
+    unwrapTypePredicate,
+    wrapIndexInfo,
+    wrapSignature,
+    wrapSymbol,
+    wrapType,
+    wrapTypePredicate,
+  } = typeAdapter;
   const { unwrapNode } = nodeAdapter;
   const apparentTypesByKind = new Map<number, ts.Type>();
   const arrayTargets = new Map<number, boolean>();
@@ -150,13 +135,11 @@ export function createNativeChecker({
 
   // Classic writes the types from JSDoc comments that it keeps out of parsed nodes.
   const synthesizedNodeAdapter = createNativeNodeAdapter({
-    getImpliedNodeFormat: () => undefined,
-    getSyntacticDiagnostics: () => [],
     includeReparsed: true,
   });
 
   function toClassicNode(
-    node: NativeNode | undefined,
+    node: ast.Node | undefined,
     flags: ts.NodeBuilderFlags | undefined,
   ) {
     return (
@@ -165,11 +148,11 @@ export function createNativeChecker({
     );
   }
 
-  const typeOfSymbolElsewhereRoot = new MemoEntry();
+  const typeOfSymbolElsewhereMemo = new Memo(1);
   const getTypeOfSymbolElsewhere = memoize(
-    (symbol: NativeSymbol) =>
+    (symbol: sync.Symbol) =>
       wrapType(checker.getNonMissingTypeOfSymbol(symbol)),
-    typeOfSymbolElsewhereRoot,
+    typeOfSymbolElsewhereMemo,
   );
 
   // Classic's intrinsic `true` and `false` are the regular constituents of `boolean`.
@@ -187,187 +170,6 @@ export function createNativeChecker({
       throw new Error(`The native boolean type has no ${value} constituent.`);
     }
     return wrapType(type);
-  }
-
-  const pendingTypes = new WeakMap<
-    object,
-    { misses: number; nodes: readonly ts.Node[] }
-  >();
-
-  /**
-   * How many types were prefetched, and how many of those rules used. Counted
-   * across files, as a heuristic for how to prefetch the next ones.
-   */
-  const prefetchUsage = { fetched: 0, used: 0 };
-
-  const pendingCalls = new WeakMap<object, readonly ts.Node[]>();
-  const pendingArguments = new WeakMap<object, readonly ts.Node[]>();
-  const pendingContextual = new WeakMap<object, readonly ts.Node[]>();
-
-  function takePending(
-    pending: WeakMap<object, readonly ts.Node[]>,
-    node: ts.Node,
-  ) {
-    const sourceFile = unwrapNode(node).getSourceFile();
-    const nodes = pending.get(sourceFile);
-    pending.delete(sourceFile);
-    return nodes;
-  }
-
-  // Batches also ask after nodes no rule asked about, so a failure falls back to asking alone.
-  function batch<Result>(generators: APIRequestGenerator<Result>[]) {
-    try {
-      return api.batch(...generators);
-    } catch (error) {
-      log('Falling back from a failed batch: %O', error);
-      return undefined;
-    }
-  }
-
-  /** The cache slot for `getTypeAtLocation(node)`. */
-  function getCachedTypeEntry(node: ts.Node): MemoEntry {
-    return getMemoEntry(memoRoots.getTypeAtLocation, [node], 1);
-  }
-
-  /**
-   * Fetches the types of the nodes that aren't cached yet in one IPC call, and
-   * caches them. Once rules have asked for enough uncached types, the rest of
-   * the file's types are fetched in the same call.
-   */
-  function fetchTypes(nodes: readonly ts.Node[]): void {
-    const uncachedNodes: ts.Node[] = [];
-
-    for (const node of new Set(nodes)) {
-      const entry = getCachedTypeEntry(node);
-
-      if (!entry.resolved) {
-        uncachedNodes.push(node);
-      } else if (entry.unusedPrefetch) {
-        entry.unusedPrefetch = false;
-        prefetchUsage.used++;
-      }
-    }
-
-    if (!uncachedNodes.length) {
-      return;
-    }
-
-    const pendingNodes = takePendingTypes(
-      unwrapNode(uncachedNodes[0]).getSourceFile(),
-      /* uncachedCount */ uncachedNodes.length,
-    );
-
-    let nodesToFetch = [...new Set([...uncachedNodes, ...pendingNodes])];
-    let types: NativeType[];
-
-    try {
-      types = checker.getTypeAtLocation(nodesToFetch.map(unwrapLocation));
-    } catch (error) {
-      // If the request contained only the nodes we requested (i.e., no prefetched
-      // nodes), don't retry, it probably won't help.
-      if (nodesToFetch.length === uncachedNodes.length) {
-        throw error;
-      }
-
-      log('Falling back from a failed type prefetch: %O', error);
-
-      // Retry with only the nodes we requested, in case a prefetched node caused
-      // the failure.
-      nodesToFetch = uncachedNodes;
-      types = checker.getTypeAtLocation(nodesToFetch.map(unwrapLocation));
-    }
-
-    nodesToFetch.forEach((node, index) => {
-      const entry = seed(
-        memoRoots.getTypeAtLocation,
-        [node],
-        wrapType(types[index]),
-      );
-
-      // `nodesToFetch` lists the requested nodes first, so any node past them
-      // was prefetched, and no rule has used it yet.
-      entry.unusedPrefetch = index >= uncachedNodes.length;
-    });
-
-    prefetchUsage.fetched += nodesToFetch.length - uncachedNodes.length;
-  }
-
-  /**
-   * Counts types that were asked for but weren't cached. Once there are enough,
-   * returns the file's remaining uncached nodes, to fetch them all in one IPC
-   * call instead of one by one.
-   *
-   * @example
-   * // The file's prefetch list has 100 nodes, so the threshold is 10 (10%).
-   *
-   * // A rule asks for 1 uncached type. Count: 1.
-   * takePendingTypes(file, 1); // [] - fetch only that 1 type
-   *
-   * // A rule asks for 8 uncached types. Count: 9.
-   * takePendingTypes(file, 8); // [] - fetch only those 8 types
-   *
-   * // A rule asks for 1 more. Count: 10, the threshold is reached.
-   * takePendingTypes(file, 1); // the list's ~90 uncached nodes - fetch them all
-   */
-  function takePendingTypes(
-    sourceFile: object,
-    uncachedCount: number,
-  ): readonly ts.Node[] {
-    const pending = pendingTypes.get(sourceFile);
-
-    // Prefetching only pays off if rules end up using the types we prefetched.
-    // A file prefetches its types once rules have asked for 10% of them. If
-    // they've used less than half of the prefetched types so far, we raise
-    // that bar, up to 20%.
-    // E.g. if they used only 10% of the prefetched types, a file with 300 types
-    // prefetches once rules have asked for 60 of them, instead of 30.
-    const usageRate = (prefetchUsage.used + 1) / (prefetchUsage.fetched + 1);
-
-    const delay = Math.min(
-      MAXIMUM_PREFETCH_DELAY,
-      Math.max(1, MINIMUM_PREFETCH_USAGE_RATE / usageRate),
-    );
-
-    if (
-      !pending ||
-      (pending.misses += uncachedCount) <
-        Math.max(
-          MINIMUM_PREFETCH_MISSES,
-          pending.nodes.length * PREFETCH_TYPES_AFTER_MISSES * delay,
-        )
-    ) {
-      return [];
-    }
-    pendingTypes.delete(sourceFile);
-
-    return pending.nodes.filter(
-      pendingNode => !getCachedTypeEntry(pendingNode).resolved,
-    );
-  }
-
-  function prefetchParameterTypes(
-    signatures: readonly (NativeSignature | undefined)[],
-  ) {
-    const parameterLists = batch(
-      [...new Set(signatures)]
-        .filter(signature => signature != null)
-        .map(signature => signature.getParameters.gen()),
-    );
-    const parameters = [...new Set(parameterLists?.flat())];
-    if (!parameters.length) {
-      return;
-    }
-    const types = batch([checker.getTypeOfSymbol.gen(parameters)])?.[0];
-    if (!types) {
-      return;
-    }
-    parameters.forEach((parameter, index) => {
-      const type = wrapType(types[index]);
-      seed(memoRoots.getTypeOfSymbol, [wrapSymbol(parameter)], type);
-      if (!(parameter.flags & SymbolFlags.Optional)) {
-        seed(typeOfSymbolElsewhereRoot, [parameter], type);
-      }
-    });
   }
 
   const nativeChecker = {
@@ -408,7 +210,7 @@ export function createNativeChecker({
     getBaseTypes: type =>
       checker
         .getBaseTypes(
-          unwrapType(type) as Parameters<NativeChecker['getBaseTypes']>[0],
+          unwrapType(type) as Parameters<sync.Checker['getBaseTypes']>[0],
         )
         .map(toType),
     getBigIntLiteralType: ({ base10Value, negative }) =>
@@ -421,74 +223,17 @@ export function createNativeChecker({
     getBooleanType: () => wrapType(checker.getBooleanType()),
     getConstantValue: node => checker.getConstantValue(unwrapNode(node)),
     getContextualType: node => {
-      const candidates = takePending(pendingContextual, node);
-      if (candidates) {
-        const types = batch(
-          candidates.map(candidate =>
-            checker.getContextualType.gen(
-              unwrapNode(candidate) as Parameters<
-                NativeChecker['getContextualType']
-              >[0],
-            ),
-          ),
-        )?.map(type => wrapType(type));
-        if (types) {
-          candidates.forEach((candidate, index) => {
-            seed(memoRoots.getContextualType, [candidate], types[index]);
-          });
-          const index = candidates.indexOf(node);
-          if (index !== -1) {
-            return types[index];
-          }
-        }
-      }
       return wrapType(
         checker.getContextualType(
-          unwrapNode(node) as Parameters<NativeChecker['getContextualType']>[0],
+          unwrapNode(node) as Parameters<sync.Checker['getContextualType']>[0],
         ),
       );
     },
     getContextualTypeForArgumentAtIndex: (call: ts.Node, index: number) => {
-      const calls = takePending(pendingArguments, call);
-      if (calls) {
-        const keys = calls.flatMap(pendingCall =>
-          ts.isCallExpression(pendingCall) || ts.isNewExpression(pendingCall)
-            ? (pendingCall.arguments ?? []).map(
-                (_, argumentIndex) => [pendingCall, argumentIndex] as const,
-              )
-            : [],
-        );
-        const types = batch(
-          keys.map(([pendingCall, argumentIndex]) =>
-            checker.getContextualTypeForArgumentAtIndex.gen(
-              unwrapNode(pendingCall) as Parameters<
-                NativeChecker['getContextualTypeForArgumentAtIndex']
-              >[0],
-              argumentIndex,
-            ),
-          ),
-        )?.map(type => wrapType(type));
-        if (types) {
-          keys.forEach((key, keyIndex) => {
-            seed(
-              memoRoots.getContextualTypeForArgumentAtIndex,
-              key,
-              types[keyIndex],
-            );
-          });
-          const keyIndex = keys.findIndex(
-            ([pendingCall, argumentIndex]) =>
-              pendingCall === call && argumentIndex === index,
-          );
-          if (keyIndex !== -1) {
-            return types[keyIndex];
-          }
-        }
-      }
       return wrapType(
         checker.getContextualTypeForArgumentAtIndex(
           unwrapNode(call) as Parameters<
-            NativeChecker['getContextualTypeForArgumentAtIndex']
+            sync.Checker['getContextualTypeForArgumentAtIndex']
           >[0],
           index,
         ),
@@ -500,7 +245,7 @@ export function createNativeChecker({
       wrapType(
         checker.getDefaultFromTypeParameter(
           unwrapType(type) as Parameters<
-            NativeChecker['getDefaultFromTypeParameter']
+            sync.Checker['getDefaultFromTypeParameter']
           >[0],
         ),
       ),
@@ -553,40 +298,18 @@ export function createNativeChecker({
           unwrapNode(location),
         ),
       ),
-    getPropertiesOfType: type =>
-      checker.getPropertiesOfType(unwrapType(type)).map(toSymbol),
-    getPropertyOfType: (type, name) =>
-      wrapSymbol(checker.getPropertyOfType(unwrapType(type), name)),
+    getPropertiesOfType: typeAdapter.getPropertiesOfType,
+    getPropertyOfType: typeAdapter.getPropertyOfType,
     getPropertySymbolOfDestructuringAssignment: location =>
       wrapSymbol(
         checker.getPropertySymbolOfDestructuringAssignment(
           unwrapNode(location) as Parameters<
-            NativeChecker['getPropertySymbolOfDestructuringAssignment']
+            sync.Checker['getPropertySymbolOfDestructuringAssignment']
           >[0],
         ),
       ),
-    getResolvedSignature: node => {
-      const calls = takePending(pendingCalls, node);
-      if (calls) {
-        const nativeSignatures = batch(
-          calls.map(call => checker.getResolvedSignature.gen(unwrapNode(call))),
-        );
-        if (nativeSignatures) {
-          const signatures = nativeSignatures.map(signature =>
-            wrapSignature(signature),
-          );
-          calls.forEach((call, index) => {
-            seed(memoRoots.getResolvedSignature, [call], signatures[index]);
-          });
-          prefetchParameterTypes(nativeSignatures);
-          const index = calls.indexOf(node);
-          if (index !== -1) {
-            return signatures[index];
-          }
-        }
-      }
-      return wrapSignature(checker.getResolvedSignature(unwrapNode(node)));
-    },
+    getResolvedSignature: node =>
+      wrapSignature(checker.getResolvedSignature(unwrapNode(node))),
     getReturnTypeOfSignature: signature =>
       wrapType(checker.getReturnTypeOfSignature(unwrapSignature(signature))),
     getRootSymbols: symbol =>
@@ -605,8 +328,7 @@ export function createNativeChecker({
     getStringLiteralType: value =>
       wrapType(checker.getStringLiteralType(value)) as ts.StringLiteralType,
     getStringType: () => wrapType(checker.getStringType()),
-    getSymbolAtLocation: node =>
-      wrapSymbol(checker.getSymbolAtLocation(unwrapLocation(node))),
+    getSymbolAtLocation: node => symbolsAtLocations.get(node),
     getSymbolsInScope: (location, meaning) =>
       checker
         .getSymbolsInScope(unwrapNode(location), toNativeMeaning(meaning))
@@ -616,7 +338,7 @@ export function createNativeChecker({
       const { parameter, property } =
         checker.getSymbolsOfParameterPropertyDeclaration(
           unwrapNode(declaration) as Parameters<
-            NativeChecker['getSymbolsOfParameterPropertyDeclaration']
+            sync.Checker['getSymbolsOfParameterPropertyDeclaration']
           >[0],
         );
       return [wrapSymbol(parameter), wrapSymbol(property)];
@@ -625,7 +347,7 @@ export function createNativeChecker({
     getTypeArguments: type =>
       checker
         .getTypeArguments(
-          unwrapType(type) as Parameters<NativeChecker['getTypeArguments']>[0],
+          unwrapType(type) as Parameters<sync.Checker['getTypeArguments']>[0],
         )
         .map(toType),
     getTypeArgumentsForResolvedSignature: signature => {
@@ -640,16 +362,13 @@ export function createNativeChecker({
       if (node == null) {
         return wrapType(checker.getAnyType());
       }
-
-      fetchTypes([node]);
-
-      return getCachedTypeEntry(node).result as ts.Type;
+      return typesAtLocations.get(node);
     },
     getTypeFromTypeNode: node =>
       wrapType(
         checker.getTypeFromTypeNode(
           unwrapNode(node) as Parameters<
-            NativeChecker['getTypeFromTypeNode']
+            sync.Checker['getTypeFromTypeNode']
           >[0],
         ),
       ),
@@ -658,7 +377,7 @@ export function createNativeChecker({
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- native throws for nodes that aren't assignment patterns
         checker.getTypeOfAssignmentPattern(
           unwrapNode(pattern) as Parameters<
-            NativeChecker['getTypeOfAssignmentPattern']
+            sync.Checker['getTypeOfAssignmentPattern']
           >[0],
         )!,
       ),
@@ -700,7 +419,7 @@ export function createNativeChecker({
     // Whether a reference is to an array depends only on its target.
     isArrayType: type => {
       const native = unwrapType(type);
-      const { target } = native as NativeType & { target?: number };
+      const { target } = native as sync.Type & { target?: number };
       if (!native.isTypeReference()) {
         return false;
       }
@@ -719,7 +438,7 @@ export function createNativeChecker({
     isOptionalParameter: (node: ts.Node) =>
       ts.isParameter(node) &&
       checker.isOptionalParameter(
-        unwrapNode(node) as Parameters<NativeChecker['isOptionalParameter']>[0],
+        unwrapNode(node) as Parameters<sync.Checker['isOptionalParameter']>[0],
       ),
     isTupleType: type => unwrapType(type).isTupleType(),
     isTypeAssignableTo: (source, target) =>
@@ -730,7 +449,7 @@ export function createNativeChecker({
     isValidPropertyAccess: (node, propertyName) =>
       checker.isValidPropertyAccess(
         unwrapNode(node) as Parameters<
-          NativeChecker['isValidPropertyAccess']
+          sync.Checker['isValidPropertyAccess']
         >[0],
         propertyName,
       ),
@@ -868,7 +587,7 @@ export function createNativeChecker({
       toClassicNode(
         checker.typeParameterToDeclaration(
           unwrapType(parameter) as Parameters<
-            NativeChecker['typeParameterToDeclaration']
+            sync.Checker['typeParameterToDeclaration']
           >[0],
           enclosingDeclaration && unwrapNode(enclosingDeclaration),
           // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
@@ -899,22 +618,51 @@ export function createNativeChecker({
       ) as ts.TypeNode | undefined,
   } satisfies Partial<ts.TypeChecker> & Record<string, unknown>;
 
+  const argumentCounts: Partial<Record<string, number>> = {
+    getContextualTypeForArgumentAtIndex: 2,
+    getIndexInfoOfType: 2,
+    getIndexTypeOfType: 2,
+    getNullableType: 2,
+    getPrivateIdentifierPropertyOfType: 3,
+    getPropertyOfType: 2,
+    getSignaturesOfType: 2,
+    getSymbolsInScope: 2,
+    getSymbolsOfParameterPropertyDeclaration: 2,
+    getTypeOfPropertyOfType: 2,
+    getTypeOfSymbolAtLocation: 2,
+    isTypeAssignableTo: 2,
+    isValidPropertyAccess: 2,
+    resolveName: 4,
+    signatureToString: 4,
+    symbolToString: 4,
+    tryGetMemberInModuleExports: 2,
+    typeToString: 3,
+  } satisfies ArgumentCounts<typeof nativeChecker>;
+  const memos = Object.fromEntries(
+    Object.keys(nativeChecker).map(name => [
+      name,
+      new Memo(argumentCounts[name] ?? 1),
+    ]),
+  ) as Record<keyof typeof nativeChecker, Memo>;
+  const { hooks, prefetch, symbolsAtLocations, typesAtLocations } =
+    createNativePrefetch({
+      api,
+      checker,
+      memos: { ...memos, getTypeOfSymbolElsewhere: typeOfSymbolElsewhereMemo },
+      nodeAdapter,
+      typeAdapter,
+      unwrapLocation,
+    });
+
   const memoized: Record<string, unknown> = {};
-  const memoRoots: Record<string, MemoEntry> = {};
   for (const [name, method] of Object.entries(nativeChecker)) {
-    if (UNCACHED_CHECKER_MEMBERS.has(name)) {
-      memoized[name] = method;
-      continue;
-    }
-
-    const root = new MemoEntry();
-    memoRoots[name] = root;
-
-    // `getTypeAtLocation` caches through `fetchTypes`, which also counts the prefetched types rules use.
-    memoized[name] =
-      name === 'getTypeAtLocation'
-        ? method
-        : memoize(method as CheckerMethod, root);
+    memoized[name] = NOT_MEMOIZED_HERE.has(name)
+      ? method
+      : memoize(
+          method as CheckerMethod,
+          memos[name as keyof typeof nativeChecker],
+          (hooks as Partial<Record<string, CheckerMethod>>)[name],
+        );
   }
 
   const checkerAdapter = throwOnUnsupportedMembers(
@@ -923,128 +671,49 @@ export function createNativeChecker({
     memoized,
   ) as unknown as ts.TypeChecker;
 
-  const {
-    toSignature,
-    toSymbol,
-    toType,
-    unwrapIndexInfo,
-    unwrapSignature,
-    unwrapSymbol,
-    unwrapType,
-    unwrapTypePredicate,
-    wrapIndexInfo,
-    wrapSignature,
-    wrapSymbol,
-    wrapType,
-    wrapTypePredicate,
-  } = createNativeTypeAdapter({
-    checker,
-    checkerAdapter,
-    nodeAdapter,
-    project,
-  });
-
   return {
     checker: checkerAdapter,
     // Used by native rule implementations to get many types in one IPC call.
     // It shares the cache with `getTypeAtLocation`, so a type fetched by
     // either one is free for the other.
     getTypesAtLocations(nodes) {
-      fetchTypes(nodes.filter(node => node != null));
+      typesAtLocations.fetch(nodes.filter(node => node != null));
 
       // Like `getTypeAtLocation`, `any` for a node without a TypeScript node.
       return nodes.map(node =>
         node == null
           ? checker.getAnyType()
-          : unwrapType(getCachedTypeEntry(node).result as ts.Type),
+          : unwrapType(typesAtLocations.get(node)),
       );
     },
-    prefetch({ calls, contextual, typed }) {
-      if (typed.length) {
-        pendingTypes.set(unwrapNode(typed[0]).getSourceFile(), {
-          misses: 0,
-          nodes: typed,
-        });
-      }
-      for (const [pending, nodes] of [
-        [pendingCalls, calls],
-        [pendingArguments, calls],
-        [pendingContextual, contextual],
-      ] as const) {
-        if (nodes.length) {
-          pending.set(unwrapNode(nodes[0]).getSourceFile(), nodes);
-        }
-      }
-    },
+    prefetch,
   };
 }
+
+const NOT_MEMOIZED_HERE = new Set<string>([
+  ...UNCACHED_CHECKER_MEMBERS,
+  // By the type adapter, and by the prefetch, which counts the answers rules use.
+  'getPropertiesOfType',
+  'getPropertyOfType',
+  'getSymbolAtLocation',
+  'getTypeAtLocation',
+]);
 
 type CheckerMethod = (...args: unknown[]) => unknown;
 
-class MemoEntry {
-  objects: WeakMap<object, MemoEntry> | undefined = undefined;
-  primitives: Map<unknown, MemoEntry> | undefined = undefined;
-  resolved = false;
-  result: unknown = undefined;
-  /** Prefetched, but no rule has used it yet. */
-  unusedPrefetch = false;
-}
+type ArityOf<Method> = Method extends (...args: infer Args) => unknown
+  ? Required<Args>['length']
+  : never;
 
-function getMemoEntry(
-  root: MemoEntry,
-  args: readonly unknown[],
-  arity: number,
-) {
-  let length = Math.min(args.length, arity);
-  while (length > 0 && args[length - 1] == null) {
-    length--;
-  }
-  let entry = root;
-  for (let index = 0; index < length; index++) {
-    const arg = args[index];
-    let next: MemoEntry | undefined;
-    if (typeof arg === 'object' && arg != null) {
-      entry.objects ??= new WeakMap();
-      next = entry.objects.get(arg);
-      if (!next) {
-        next = new MemoEntry();
-        entry.objects.set(arg, next);
-      }
-    } else {
-      entry.primitives ??= new Map();
-      next = entry.primitives.get(arg);
-      if (!next) {
-        next = new MemoEntry();
-        entry.primitives.set(arg, next);
-      }
-    }
-    entry = next;
-  }
-  return entry;
-}
-
-function memoize<Args extends unknown[], Result>(
-  method: (...args: Args) => Result,
-  root = new MemoEntry(),
-) {
-  return (...args: Args) => {
-    const entry = getMemoEntry(root, args, method.length);
-    if (!entry.resolved) {
-      entry.result = method(...args);
-      entry.resolved = true;
-    }
-    return entry.result as Result;
-  };
-}
-
-function seed(
-  root: MemoEntry,
-  args: readonly unknown[],
-  result: unknown,
-): MemoEntry {
-  const entry = getMemoEntry(root, args, args.length);
-  entry.result = result;
-  entry.resolved = true;
-
-  return entry;
-}
+/**
+ * Every memoized method keyed by more than its first argument. A rest parameter has no
+ * arity to key by, so a method with one is an error here.
+ */
+type ArgumentCounts<Methods> = {
+  [
+    Name in Exclude<
+      keyof Methods,
+      (typeof UNCACHED_CHECKER_MEMBERS)[number]
+    > as ArityOf<Methods[Name]> extends 0 | 1 ? never : Name
+  ]: number extends ArityOf<Methods[Name]> ? never : ArityOf<Methods[Name]>;
+};

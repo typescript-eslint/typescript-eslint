@@ -48,7 +48,7 @@ mapped.a;
 
 function isNativeView(node: ts.Node) {
   return Object.getOwnPropertySymbols(node).some(
-    symbol => symbol.description === 'nativeNode',
+    symbol => symbol.description === 'native',
   );
 }
 
@@ -912,6 +912,14 @@ export function withProperties(options) {}
     );
 
     expect(native).toEqual(classic);
+  });
+
+  it('tells native nodes apart, for the tests below', () => {
+    const { classic, native } = onBothBackends('', ({ sourceFile }) =>
+      isNativeView(sourceFile),
+    );
+
+    expect({ classic, native }).toEqual({ classic: false, native: true });
   });
 
   it('leaves no native nodes in a synthesized node', () => {
