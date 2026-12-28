@@ -1,6 +1,7 @@
 import { noFormat } from '@typescript-eslint/rule-tester';
 
 import rule from '../../src/rules/no-unnecessary-qualifier';
+import { isNativeBackend } from '../nativeBackend';
 import { createRuleTesterWithTypes } from '../RuleTester';
 
 const ruleTester = createRuleTesterWithTypes();
@@ -315,10 +316,6 @@ declare module './foo' {
     },
   ],
 });
-
-const isNativeBackend =
-  process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsgo' ||
-  process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsrs';
 
 // Only TypeScript 7 parses private names in `typeof` types.
 describe.runIf(isNativeBackend)('private names in type queries', () => {

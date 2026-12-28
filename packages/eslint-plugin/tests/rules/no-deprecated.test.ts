@@ -2,6 +2,7 @@ import { noFormat } from '@typescript-eslint/rule-tester';
 import * as path from 'node:path';
 
 import rule from '../../src/rules/no-deprecated';
+import { isNativeBackend } from '../nativeBackend';
 import { getFixturesRootDir, createRuleTesterWithTypes } from '../RuleTester';
 
 const rootDir = getFixturesRootDir();
@@ -5104,10 +5105,6 @@ override.value;
     },
   ],
 });
-
-const isNativeBackend =
-  process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsgo' ||
-  process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsrs';
 
 // Only TypeScript 7 parses these.
 describe.runIf(isNativeBackend)('TypeScript 7 syntax', () => {

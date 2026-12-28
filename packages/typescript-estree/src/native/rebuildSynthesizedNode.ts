@@ -114,7 +114,7 @@ export function rebuildSynthesizedNode(
     const parameters = ts.visitNodes(node.parameters, visitor, ts.isParameter);
     const type = factory.createTypeReferenceNode('');
 
-    return ts.isFunctionTypeNode(node)
+    const rebuilt = ts.isFunctionTypeNode(node)
       ? factory.createFunctionTypeNode(typeParameters, parameters, type)
       : factory.createConstructorTypeNode(
           ts.visitNodes(node.modifiers, visitor, ts.isModifier),
@@ -122,6 +122,8 @@ export function rebuildSynthesizedNode(
           parameters,
           type,
         );
+    clearPositions(rebuilt);
+    return rebuilt;
   }
 
   const visited = ts.visitEachChild(

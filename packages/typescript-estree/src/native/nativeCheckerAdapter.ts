@@ -71,6 +71,8 @@ const SYNTHESIZING_CHECKER_MEMBERS = new Set<string>([
   'typeToTypeNode',
 ] satisfies readonly (keyof ts.TypeChecker)[]);
 
+const CONSTRUCT_SIGNATURE_PREFIX = /^(?:abstract )?new /;
+
 const CONSTRAINED_FLAGS: ts.TypeFlags =
   ts.TypeFlags.InstantiableNonPrimitive |
   ts.TypeFlags.UnionOrIntersection |
@@ -633,11 +635,12 @@ export function createNativeChecker({
       ),
     getTypeOfAssignmentPattern: pattern =>
       wrapType(
+        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- native throws for nodes that aren't assignment patterns
         checker.getTypeOfAssignmentPattern(
           unwrapNode(pattern) as Parameters<
             NativeChecker['getTypeOfAssignmentPattern']
           >[0],
-        ) ?? checker.getAnyType(),
+        )!,
       ),
     getTypeOfPropertyOfType: (type: ts.Type, name: string) =>
       wrapType(checker.getTypeOfPropertyOfType(unwrapType(type), name)),
@@ -744,9 +747,9 @@ export function createNativeChecker({
         flags as never,
       );
       if (kind !== ts.SignatureKind.Construct) {
-        return text.replace(/^(?:abstract )?new /, '');
+        return text.replace(CONSTRUCT_SIGNATURE_PREFIX, '');
       }
-      return /^(?:abstract )?new /.test(text) ? text : `new ${text}`;
+      return CONSTRUCT_SIGNATURE_PREFIX.test(text) ? text : `new ${text}`;
     },
     symbolToEntityName: (symbol, meaning, enclosingDeclaration, flags) =>
       toClassicNode(
@@ -877,12 +880,17 @@ export function createNativeChecker({
   const memoized: Record<string, unknown> = {};
   const memoRoots: Record<string, MemoEntry> = {};
   for (const [name, method] of Object.entries(nativeChecker)) {
+    if (SYNTHESIZING_CHECKER_MEMBERS.has(name)) {
+      memoized[name] = method;
+      continue;
+    }
+
     const root = new MemoEntry();
     memoRoots[name] = root;
 
     // `getTypeAtLocation` caches through `fetchTypes`, which also counts the prefetched types rules use.
     memoized[name] =
-      name === 'getTypeAtLocation' || SYNTHESIZING_CHECKER_MEMBERS.has(name)
+      name === 'getTypeAtLocation'
         ? method
         : memoize(method as CheckerMethod, root);
   }

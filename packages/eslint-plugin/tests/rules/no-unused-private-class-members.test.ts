@@ -5,6 +5,7 @@
 import { noFormat, RuleTester } from '@typescript-eslint/rule-tester';
 
 import rule from '../../src/rules/no-unused-private-class-members';
+import { isNativeBackend } from '../nativeBackend';
 import { createRuleTesterWithTypes } from '../RuleTester';
 
 const ruleTester = new RuleTester();
@@ -1472,10 +1473,6 @@ class Foo {
     /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
   ],
 });
-
-const isNativeBackend =
-  process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsgo' ||
-  process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsrs';
 
 // Only TypeScript 7 parses private names in `typeof` types.
 describe.runIf(isNativeBackend)('private names in type queries', () => {
