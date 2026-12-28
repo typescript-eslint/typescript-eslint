@@ -35,9 +35,7 @@ const parseSettingsPosix: TestParseSettings = {
   tsconfigRootDir: '/repos/repo',
 };
 
-const parseSettings: TestParseSettings = !isWindows
-  ? parseSettingsPosix
-  : parseSettingsWindows;
+const parseSettings = !isWindows ? parseSettingsPosix : parseSettingsWindows;
 
 describe(getProjectConfigFiles, () => {
   beforeEach(() => {

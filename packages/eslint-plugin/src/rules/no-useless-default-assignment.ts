@@ -20,7 +20,7 @@ import {
   defineRuleListener,
 } from '../util';
 
-type MessageId =
+export type MessageId =
   | 'noStrictNullCheck'
   | 'preferOptionalSyntax'
   | 'removeDefaultAssignment'
@@ -28,7 +28,7 @@ type MessageId =
   | 'uselessUndefined'
   | 'useOptionalSyntax';
 
-type Options = [
+export type Options = [
   {
     allowRuleToRunWithoutStrictNullChecksIKnowWhatIAmDoing?: boolean;
   },

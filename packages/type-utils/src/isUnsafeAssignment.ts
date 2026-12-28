@@ -6,6 +6,11 @@ import * as tsutils from 'ts-api-utils';
 
 import { isTypeAnyType, isTypeUnknownType } from './predicates';
 
+export interface UnsafeAssignment {
+  receiver: ts.Type;
+  sender: ts.Type;
+}
+
 /**
  * Does a simple check to see if there is an any being assigned to a non-any type.
  *
@@ -21,7 +26,7 @@ export function isUnsafeAssignment(
   receiver: ts.Type,
   checker: ts.TypeChecker,
   senderNode: TSESTree.Node | null,
-): false | { receiver: ts.Type; sender: ts.Type } {
+): false | UnsafeAssignment {
   return isUnsafeAssignmentWorker(
     type,
     receiver,
@@ -37,7 +42,7 @@ function isUnsafeAssignmentWorker(
   checker: ts.TypeChecker,
   senderNode: TSESTree.Node | null,
   visited: Map<ts.Type, Set<ts.Type>>,
-): false | { receiver: ts.Type; sender: ts.Type } {
+): false | UnsafeAssignment {
   if (isTypeAnyType(type)) {
     // Allow assignment of any ==> unknown.
     if (isTypeUnknownType(receiver)) {

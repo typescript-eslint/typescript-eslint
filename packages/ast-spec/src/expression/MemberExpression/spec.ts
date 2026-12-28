@@ -4,7 +4,7 @@ import type { PrivateIdentifier } from '../../special/PrivateIdentifier/spec';
 import type { Expression } from '../../unions/Expression';
 import type { Identifier } from '../Identifier/spec';
 
-interface MemberExpressionBase extends BaseNode {
+export interface MemberExpressionBase extends BaseNode {
   computed: boolean;
   object: Expression;
   optional: boolean;

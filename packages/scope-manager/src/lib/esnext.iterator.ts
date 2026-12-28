@@ -5,13 +5,10 @@
 
 import type { LibDefinition } from '../variable';
 
-import { TYPE, TYPE_VALUE } from './base-config';
-import { es2015_iterable } from './es2015.iterable';
+import { TYPE } from './base-config';
+import { es2025_iterator } from './es2025.iterator';
 
 export const esnext_iterator: LibDefinition = {
-  libs: [es2015_iterable],
-  variables: [
-    ['Iterator', TYPE_VALUE],
-    ['IteratorObjectConstructor', TYPE],
-  ],
+  libs: [es2025_iterator],
+  variables: [['IteratorConstructor', TYPE]],
 };

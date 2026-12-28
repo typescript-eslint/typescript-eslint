@@ -92,11 +92,15 @@ function hasParserServicesWithTypeInformation<
   assert.isParserServices(parseForESLintResult.services);
 }
 
-export function parseCodeForEslint(code: string): ReturnType<
+export type ParseResultWithTypeInformation = ReturnType<
   typeof parseForESLint
 > & {
   services: ParserServicesWithTypeInformation;
-} {
+};
+
+export function parseCodeForEslint(
+  code: string,
+): ParseResultWithTypeInformation {
   const parseForESLintResult = parseForESLint(code, DEFAULT_PARSER_OPTIONS);
 
   hasParserServicesWithTypeInformation(parseForESLintResult);

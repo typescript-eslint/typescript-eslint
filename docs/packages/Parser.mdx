@@ -154,6 +154,9 @@ This option allows you to provide one or more additional file extensions which s
 The default extensions are `['.js', '.mjs', '.cjs', '.jsx', '.ts', '.mts', '.cts', '.tsx']`.
 Add extensions starting with `.`, followed by the file extension. E.g. for a `.vue` file use `"extraFileExtensions": [".vue"]`.
 
+With [typed linting](../getting-started/Typed_Linting.mdx), files with these extensions are treated as modules even if they don't have any imports or exports.
+If your files with these extensions are scripts that share global variables, set [`moduleDetection`](https://www.typescriptlang.org/tsconfig/#moduleDetection) to `"legacy"` in your TSConfig to keep TypeScript's own module detection.
+
 :::note
 See [Changes to `extraFileExtensions` with `projectService`](../troubleshooting/typed-linting/Performance.mdx#changes-to-extrafileextensions-with-projectservice) to avoid performance issues.
 :::
@@ -366,20 +369,20 @@ The parser includes experimental backends for TypeScript >=7.1's native implemen
 
 Both require a Node.js version that can `require()` ES modules (20.19, 22.12, or newer) and a side-by-side installation of classic TypeScript 6.
 
-For tsgo, install a TypeScript 7.1 nightly aliased as `@typescript/native`.
-The nightly must be at least `7.1.0-dev.20261009.1`:
+For tsgo, install TypeScript 7.1 aliased as `@typescript/native`.
+It must be at least `7.1.2`:
 
 ```shell
-pnpm add --save-dev typescript@^6 @typescript/native@npm:typescript@7.1.0-dev.20261009.1
+pnpm add --save-dev typescript@^6 @typescript/native@npm:typescript@7.1.2
 ```
 
-For tsrs, install a release that ports TypeScript 7.1, such as `7.1.0-rc.1`:
+For tsrs, install a release that ports TypeScript 7.1.2 or a newer 7.1, such as `7.1.0`:
 
 ```shell
-pnpm add --save-dev typescript@^6 tsrs@7.1.0-rc.1
+pnpm add --save-dev typescript@^6 tsrs@7.1.0
 ```
 
-tsrs numbers its releases separately from the TypeScript version it ports: for example, tsrs `7.1.0-rc.1` ports TypeScript `7.1.1-rc`.
+tsrs numbers its releases separately from the TypeScript version it ports: for example, tsrs `7.1.0` ports TypeScript `7.1.2`.
 The parser checks the TypeScript version a tsrs release ports.
 
 Select a native backend by specifying it as `projectService.EXPERIMENTAL_backend`:

@@ -112,6 +112,11 @@ const text = /** @type {string} */ (value);
         },
       },
     },
+    `
+type Nest<T> = Nest<Set<T>>[];
+declare const x: Nest<string>;
+export const y = x;
+    `,
   ],
   invalid: [
     {

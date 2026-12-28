@@ -5,7 +5,7 @@ import type { Identifier } from '../../expression/Identifier/spec';
 import type { Decorator } from '../../special/Decorator/spec';
 import type { AssignmentPattern } from '../AssignmentPattern/spec';
 
-type ParameterPropertyParameter =
+export type ParameterPropertyParameter =
   (AssignmentPattern & { left: Identifier }) | Identifier;
 
 export interface TSParameterProperty extends BaseNode {

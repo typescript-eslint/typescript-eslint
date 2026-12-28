@@ -5,6 +5,13 @@ import {
   NullThrowsReasons,
 } from '@typescript-eslint/utils/eslint-utils';
 
+export interface TypeConstituentTokens {
+  bracketAfterTokens: TSESTree.Token[];
+  bracketBeforeTokens: TSESTree.Token[];
+  operatorAfterToken: TSESTree.Token | undefined;
+  operatorBeforeToken: TSESTree.Token | undefined;
+}
+
 /**
  * Finds the tokens to remove along with a union or intersection constituent:
  * the `|` or `&` operator next to it, and any parentheses around it.
@@ -12,12 +19,7 @@ import {
 export function getTypeConstituentTokens(
   sourceCode: Readonly<TSESLint.SourceCode>,
   constituentNode: TSESTree.TypeNode,
-): {
-  bracketAfterTokens: TSESTree.Token[];
-  bracketBeforeTokens: TSESTree.Token[];
-  operatorAfterToken: TSESTree.Token | undefined;
-  operatorBeforeToken: TSESTree.Token | undefined;
-} {
+): TypeConstituentTokens {
   const getOperatorToken = (
     where: 'After' | 'Before',
     at: number,

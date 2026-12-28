@@ -8,7 +8,7 @@ import {
 
 import { getRangeWithJSDoc } from './getRangeWithJSDoc';
 
-interface WrappingFixerParams {
+export interface WrappingFixerParams {
   /**
    * Descendant of `node` we want to preserve.
    * Use this to replace some code with another.
@@ -87,6 +87,13 @@ export function getWrappingFixer(
     return fixer.replaceTextRange(getRangeWithJSDoc(node, sourceCode), code);
   };
 }
+
+export interface MovedNodeCodeParams {
+  destinationNode: TSESTree.Node;
+  nodeToMove: TSESTree.Node;
+  sourceCode: Readonly<TSESLint.SourceCode>;
+}
+
 /**
  * If the node to be moved and the destination node require parentheses, include parentheses in the node to be moved.
  * @param sourceCode Source code of current file
@@ -94,11 +101,7 @@ export function getWrappingFixer(
  * @param destinationNode Final destination node with nodeToMove
  * @returns If parentheses are required, code for the nodeToMove node is returned with parentheses at both ends of the code.
  */
-export function getMovedNodeCode(params: {
-  destinationNode: TSESTree.Node;
-  nodeToMove: TSESTree.Node;
-  sourceCode: Readonly<TSESLint.SourceCode>;
-}): string {
+export function getMovedNodeCode(params: MovedNodeCodeParams): string {
   const { destinationNode, nodeToMove: existingNode, sourceCode } = params;
   const code = sourceCode.getText(existingNode);
   if (isStrongPrecedenceNode(existingNode)) {

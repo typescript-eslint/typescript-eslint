@@ -164,13 +164,14 @@ const schema = {
 // `isolatedDeclarations`, we had to remove `satisfies ...`, which makes all
 // the arrays `readonly`.
 // This type makes them mutable again, to keep the original type and comply with `JSONSchema4`.
-type MutableArraysRecursive<T> = T extends readonly unknown[]
+export type MutableArraysRecursive<T> = T extends readonly unknown[]
   ? { -readonly [Key in keyof T]: MutableArraysRecursive<T[Key]> }
   : { [Key in keyof T]: MutableArraysRecursive<T[Key]> };
 
-export const typeOrValueSpecifiersSchema = schema as MutableArraysRecursive<
-  typeof schema
->;
+export type TypeOrValueSpecifiersSchema = MutableArraysRecursive<typeof schema>;
+
+export const typeOrValueSpecifiersSchema =
+  schema as TypeOrValueSpecifiersSchema;
 
 export function typeMatchesSpecifier(
   type: ts.Type,
@@ -195,6 +196,7 @@ export function typeMatchesSpecifier(
       specifier,
       type.getSymbol() ?? type.aliasSymbol,
       program,
+      type.aliasSymbol,
     );
   })();
 
@@ -264,7 +266,7 @@ export function valueMatchesSpecifier(
     );
     return typeDeclaredInPackageDeclarationFile(
       specifier.package,
-      symbol,
+      [symbol, type.aliasSymbol],
       declarations,
       declarationFiles,
       program,

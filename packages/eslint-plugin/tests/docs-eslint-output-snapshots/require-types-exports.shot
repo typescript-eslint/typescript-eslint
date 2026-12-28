@@ -1,0 +1,92 @@
+Incorrect
+
+interface Fruit {
+          ~~~~~ `Fruit` is used in exports, so it should also be exported.
+  name: string;
+  color: string;
+}
+
+export function getFruitName(fruit: Fruit) {
+  return fruit.name;
+}
+
+Incorrect
+
+enum Color {
+     ~~~~~ `Color` is used in exports, so it should also be exported.
+  Red = 'red',
+  Green = 'green',
+}
+
+export const favorites: Color[] = [Color.Red];
+
+Incorrect
+
+const fruits = {
+      ~~~~~~ `typeof fruits` is used in exports, so either export `fruits` or use an exported type alias of `typeof fruits` instead.
+  apple: '🍏',
+  banana: '🍌',
+};
+
+export function getFruit(key: keyof typeof fruits) {
+  return fruits[key];
+}
+
+Incorrect
+
+export declare function getFruit(name: string): { name: string; color: string };
+                                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ This inline object type is used in the signature of an export, so it should be an exported interface or type alias.
+
+Correct
+
+export interface Fruit {
+  name: string;
+  color: string;
+}
+
+export function getFruitName(fruit: Fruit) {
+  return fruit.name;
+}
+
+Correct
+
+export enum Color {
+  Red = 'red',
+  Green = 'green',
+}
+
+export const favorites: Color[] = [Color.Red];
+
+Correct
+
+const fruits = {
+  apple: '🍏',
+  banana: '🍌',
+};
+
+export type Fruits = typeof fruits;
+
+export function getFruit(key: keyof Fruits) {
+  return fruits[key];
+}
+
+Correct
+
+export interface Fruit {
+  name: string;
+  color: string;
+}
+
+export declare function getFruit(name: string): Fruit;
+
+
+
+interface Fruit {
+  name: string;
+}
+
+// Not reported, even though this returns a `Fruit`
+export function createFruit(name: string) {
+  const fruit: Fruit = { name };
+  return fruit;
+}

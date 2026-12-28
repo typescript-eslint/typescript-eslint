@@ -26,6 +26,7 @@ export * from './isAssignee';
 export * from './isConditionalTest';
 export * from './isNodeEqual';
 export * from './isNullLiteral';
+export * from './isSameTokens';
 export * from './isStartOfArrowFunctionBodyNeedingParentheses';
 export * from './isStartOfExpressionStatement';
 export * from './isStartOfExpressionStatementNeedingParentheses';

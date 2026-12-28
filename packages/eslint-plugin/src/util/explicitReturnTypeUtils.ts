@@ -175,7 +175,7 @@ export function doesImmediatelyReturnFunctionExpression({
  * ({ action: 'xxx' } as const)
  * ```
  */
-function isConstAssertion(node: TSESTree.Node): boolean {
+export function isConstAssertion(node: TSESTree.Node): boolean {
   if (isTypeAssertion(node)) {
     const { typeAnnotation } = node;
     if (typeAnnotation.type === AST_NODE_TYPES.TSTypeReference) {
@@ -192,7 +192,7 @@ function isConstAssertion(node: TSESTree.Node): boolean {
   return false;
 }
 
-interface Options {
+export interface Options {
   allowDirectConstAssertionInArrowFunctions?: boolean;
   allowExpressions?: boolean;
   allowHigherOrderFunctions?: boolean;

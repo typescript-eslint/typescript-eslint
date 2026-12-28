@@ -51,8 +51,10 @@ export interface NativeTypeAdapter {
   ) => ts.TypePredicate | undefined;
 }
 
-interface NativeTypeAdapterContext {
+export interface NativeTypeAdapterContext {
   checker: NativeChecker;
+  /** The cached checker that rules use. */
+  checkerAdapter: ts.TypeChecker;
   nodeAdapter: NativeNodeAdapter;
   project: NativeProject;
 }
@@ -210,6 +212,7 @@ function createWrapper<Native extends object, Classic extends object>(
 
 export function createNativeTypeAdapter({
   checker,
+  checkerAdapter,
   nodeAdapter,
   project,
 }: NativeTypeAdapterContext): NativeTypeAdapter {
@@ -367,18 +370,19 @@ export function createNativeTypeAdapter({
     );
     for (const clause of container.heritageClauses ?? []) {
       for (const superTypeNode of clause.types) {
-        const baseType = checker.getTypeAtLocation(
-          nodeAdapter.unwrapNode(superTypeNode),
-        );
+        const baseType = checkerAdapter.getTypeAtLocation(superTypeNode);
         const baseSymbol = baseType.getSymbol();
-        const symbol = checker.getPropertyOfType(
+        const symbol = checkerAdapter.getPropertyOfType(
           isStatic && baseSymbol
-            ? checker.getTypeOfSymbol(baseSymbol)
+            ? checkerAdapter.getTypeOfSymbol(baseSymbol)
             : baseType,
           name.text,
         );
-        if (symbol?.declarations.length === 1) {
-          return wrapSymbol(symbol).getJsDocTags();
+        if (symbol) {
+          const { declarations } = unwrapSymbol(symbol);
+          if (declarations.length === 1) {
+            return symbol.getJsDocTags();
+          }
         }
       }
     }

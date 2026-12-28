@@ -23,9 +23,9 @@ type IdentifierLike =
   | TSESTree.PrivateIdentifier
   | TSESTree.Super;
 
-type MessageIds = 'deprecated' | 'deprecatedWithReason';
+export type MessageIds = 'deprecated' | 'deprecatedWithReason';
 
-type Options = [
+export type Options = [
   {
     allow?: TypeOrValueSpecifier[];
   },
