@@ -39,8 +39,8 @@ See [this issue comment](https://github.com/typescript-eslint/typescript-eslint/
 
 ## Can I use TypeScript 7?
 
-Yes, as long as you have TypeScript 6 installed too.
-If TypeScript 7 is the only version installed, you'll see a _"typescript-eslint does not support TS 7.0"_ error.
+Yes, as long as you also have a [supported version of TypeScript](../../users/Dependency_Versions.mdx#typescript) installed as `typescript`.
+If TypeScript 7 is the only version installed, you'll see a peer dependency error when installing and/or a _"typescript-eslint does not support TS 7.0"_ error when linting.
 See [Dependency Versions > TypeScript 7](../../users/Dependency_Versions.mdx#typescript-7) for how to install both.
 
 ## Why aren't `// @ts-expect-error` or `// @ts-ignore` comments affecting lint results?
