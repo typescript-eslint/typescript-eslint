@@ -26,6 +26,8 @@ export interface NativeNodeAdapter {
 }
 
 export interface NativeNodeAdapterOptions {
+  getImpliedNodeFormat: (sourceFile: NativeSourceFile) => ts.ResolutionMode;
+
   getSyntacticDiagnostics: (fileName: string) => readonly NativeDiagnostic[];
 
   /** Whether to include the types that native hoists from JSDoc comments. */
@@ -173,6 +175,7 @@ const EAGER_KEYS = new Set(['end', 'flags', 'kind', 'pos']);
 const CLASSIC_ONLY_KEYS = [
   'default',
   'escapedText',
+  'impliedNodeFormat',
   'modifierFlagsCache',
   'parent',
   'parseDiagnostics',
@@ -313,6 +316,7 @@ function isNativeNodeArray(
 }
 
 export function createNativeNodeAdapter({
+  getImpliedNodeFormat,
   getSyntacticDiagnostics,
   includeReparsed = false,
 }: NativeNodeAdapterOptions): NativeNodeAdapter {
@@ -579,6 +583,10 @@ export function createNativeNodeAdapter({
         return isHeritageQualifiedName(target)
           ? readNative(target, 'left')
           : readNative(target, property);
+      case 'impliedNodeFormat':
+        return target.kind === NativeSyntaxKind.SourceFile
+          ? getImpliedNodeFormat(target as NativeSourceFile)
+          : undefined;
       // Classic only counts modifiers where they are allowed to appear.
       case 'modifierFlagsCache':
         return (
@@ -646,7 +654,10 @@ export function createNativeNodeAdapter({
             return values.get(name);
           }
           const value = readClassic(this[NATIVE_NODE], name, this);
-          (this[VALUES] ??= new Map()).set(name, value);
+          // Programs share views, but can disagree on a file's format.
+          if (name !== 'impliedNodeFormat') {
+            (this[VALUES] ??= new Map()).set(name, value);
+          }
           return value;
         },
         set(this: NodeView, value: unknown) {

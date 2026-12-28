@@ -59,8 +59,9 @@ const UNSUPPORTED_CHECKER_MEMBERS = new Set([
   'runWithCancellationToken',
 ] satisfies readonly (keyof ts.TypeChecker)[]);
 
-/** Classic synthesizes a new node for every call, which callers may then change. */
-const SYNTHESIZING_CHECKER_MEMBERS = new Set<string>([
+/** These answer nodes or take objects that callers may change afterwards. */
+const UNCACHED_CHECKER_MEMBERS = new Set<string>([
+  'getBigIntLiteralType',
   'indexInfoToIndexSignatureDeclaration',
   'signatureToSignatureDeclaration',
   'symbolToEntityName',
@@ -68,6 +69,7 @@ const SYNTHESIZING_CHECKER_MEMBERS = new Set<string>([
   'symbolToParameterDeclaration',
   'symbolToTypeParameterDeclarations',
   'typeParameterToDeclaration',
+  'typePredicateToString',
   'typeToTypeNode',
 ] satisfies readonly (keyof ts.TypeChecker)[]);
 
@@ -148,6 +150,7 @@ export function createNativeChecker({
 
   // Classic writes the types from JSDoc comments that it keeps out of parsed nodes.
   const synthesizedNodeAdapter = createNativeNodeAdapter({
+    getImpliedNodeFormat: () => undefined,
     getSyntacticDiagnostics: () => [],
     includeReparsed: true,
   });
@@ -713,7 +716,8 @@ export function createNativeChecker({
     },
     isImplementationOfOverload: node =>
       checker.isImplementationOfOverload(unwrapNode(node)),
-    isOptionalParameter: node =>
+    isOptionalParameter: (node: ts.Node) =>
+      ts.isParameter(node) &&
       checker.isOptionalParameter(
         unwrapNode(node) as Parameters<NativeChecker['isOptionalParameter']>[0],
       ),
@@ -755,13 +759,14 @@ export function createNativeChecker({
         ),
         flags,
       ) as ts.SignatureDeclaration | undefined,
-    // Classic only writes `new` when asked for a construct signature, and native
-    // whenever the signature is one.
+    // Classic always writes one line, and `new` only when asked for a construct
+    // signature, where native writes it whenever the signature is one.
     signatureToString: (signature, enclosingDeclaration, flags, kind) => {
       const text = checker.signatureToString(
         unwrapSignature(signature),
         enclosingDeclaration && unwrapNode(enclosingDeclaration),
-        flags as never,
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
+        (flags ?? 0) & ~ts.TypeFormatFlags.MultilineObjectLiterals,
       );
       if (kind !== ts.SignatureKind.Construct) {
         return text.replace(CONSTRUCT_SIGNATURE_PREFIX, '');
@@ -897,7 +902,7 @@ export function createNativeChecker({
   const memoized: Record<string, unknown> = {};
   const memoRoots: Record<string, MemoEntry> = {};
   for (const [name, method] of Object.entries(nativeChecker)) {
-    if (SYNTHESIZING_CHECKER_MEMBERS.has(name)) {
+    if (UNCACHED_CHECKER_MEMBERS.has(name)) {
       memoized[name] = method;
       continue;
     }

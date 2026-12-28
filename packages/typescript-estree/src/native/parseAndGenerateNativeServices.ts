@@ -4,6 +4,7 @@ import type {
   SyntaxKind as NativeSyntaxKindEnum,
 } from '@typescript/native/ast';
 import type {
+  CompilerOptions as NativeCompilerOptions,
   Diagnostic as NativeDiagnostic,
   Program as NativeProgram,
 } from '@typescript/native/sync';
@@ -24,7 +25,10 @@ import { getNativeBackendName, getNativeModules } from './nativeModules';
 import { createNativeNodeAdapter } from './nativeNodeAdapter';
 import { createNativeProgram } from './nativeProgramAdapter';
 
-const { SyntaxKind: NativeSyntaxKind } = getNativeModules().ast;
+const {
+  ast: { SyntaxKind: NativeSyntaxKind },
+  sync: { ModuleKind, ModuleResolutionKind },
+} = getNativeModules();
 type NativeSyntaxKind = NativeSyntaxKindEnum;
 
 const PREFETCH_KINDS = new Set(
@@ -117,6 +121,15 @@ const JS_ONLY_SYNTACTIC_CODES = new Set([
   8016, 8017, 8037, 8038,
 ]);
 
+function resolvesLikeNode({ module, moduleResolution }: NativeCompilerOptions) {
+  return moduleResolution
+    ? moduleResolution >= ModuleResolutionKind.Node16 &&
+        moduleResolution <= ModuleResolutionKind.NodeNext
+    : module != null &&
+        module >= ModuleKind.Node16 &&
+        module <= ModuleKind.NodeNext;
+}
+
 function createAdapters({ api, project }: NativeProjectContext) {
   let diagnosticsByFile: Map<string, NativeDiagnostic[]> | undefined;
   const { checker, getTypesAtLocations, prefetch } = createNativeChecker({
@@ -125,7 +138,28 @@ function createAdapters({ api, project }: NativeProjectContext) {
     nodeAdapter,
     project,
   });
+
+  function getImpliedNodeFormat({ fileName, path }: NativeSourceFile) {
+    const format =
+      project.program.getSourceFileMetadataByPath(path)?.impliedNodeFormat;
+
+    // Native falls back to CommonJS where classic has no format: for files whose
+    // `package.json` the module resolution doesn't read.
+    const isNativeFallback =
+      format === ModuleKind.CommonJS &&
+      !/\.c[jt]s$|\/node_modules\//.test(fileName) &&
+      !resolvesLikeNode(project.program.getCompilerOptions());
+
+    if (!format || isNativeFallback) {
+      return undefined;
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
+    return format as ts.ResolutionMode;
+  }
+
   return {
+    getImpliedNodeFormat,
     getSyntacticDiagnostics(fileName: string) {
       if (!diagnosticsByFile) {
         diagnosticsByFile = new Map();
@@ -156,6 +190,8 @@ let currentAdapters: ReturnType<typeof createAdapters> | undefined;
 // Views depend only on their native node, so one adapter lets every program
 // share them; native nodes of unchanged files outlive snapshots.
 const nodeAdapter = createNativeNodeAdapter({
+  getImpliedNodeFormat: sourceFile =>
+    currentAdapters?.getImpliedNodeFormat(sourceFile),
   getSyntacticDiagnostics: fileName =>
     currentAdapters?.getSyntacticDiagnostics(fileName) ?? [],
 });
