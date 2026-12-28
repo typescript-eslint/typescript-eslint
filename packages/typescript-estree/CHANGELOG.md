@@ -1,3 +1,21 @@
+## 8.79.0 (2026-12-28)
+
+### 🚀 Features
+
+- **typescript-estree:** simplify and harden the experimental native backends ([#13466](https://github.com/typescript-eslint/typescript-eslint/pull/13466))
+
+### 🩹 Fixes
+
+- **typescript-estree:** match `declaredIndexInfos` and `getImpliedNodeFormat` on native backends ([#13498](https://github.com/typescript-eslint/typescript-eslint/pull/13498))
+
+### ❤️ Thank You
+
+- Josh Goldberg
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.79.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning/) and [releases](https://typescript-eslint.io/users/releases/) on our website.
+
 ## 8.78.0 (2026-12-28)
 
 ### 🚀 Features
