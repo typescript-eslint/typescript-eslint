@@ -1,3 +1,4 @@
+import type { Node as NativeNode } from '@typescript/native/ast';
 import type {
   API,
   APIRequestGenerator,
@@ -16,8 +17,9 @@ import * as ts from 'typescript';
 import type { NativeNodeAdapter } from './nativeNodeAdapter';
 
 import { getNativeModules } from './nativeModules';
-import { toNativeKind } from './nativeNodeAdapter';
+import { createNativeNodeAdapter, toNativeKind } from './nativeNodeAdapter';
 import { createNativeTypeAdapter } from './nativeTypeAdapter';
+import { rebuildSynthesizedNode } from './rebuildSynthesizedNode';
 import { throwOnUnsupportedMembers } from './throwOnUnsupportedMembers';
 
 const {
@@ -51,36 +53,25 @@ export interface NativeCheckerAdapterContext {
 }
 
 const UNSUPPORTED_CHECKER_MEMBERS = new Set([
-  'getAmbientModules',
   'getAugmentedPropertiesOfType',
-  'getBigIntLiteralType',
   'getIndexInfosOfIndexSymbol',
-  'getJsxIntrinsicTagNamesAt',
-  'getMergedSymbol',
-  'getNullableType',
-  'getNumberLiteralType',
-  'getPrivateIdentifierPropertyOfType',
-  'getPropertySymbolOfDestructuringAssignment',
-  'getRootSymbols',
-  'getStringLiteralType',
   'getSymbolOfExpando',
-  'getSymbolsOfParameterPropertyDeclaration',
-  'getTypeArgumentsForResolvedSignature',
-  'getTypeOfAssignmentPattern',
-  'indexInfoToIndexSignatureDeclaration',
-  'isImplementationOfOverload',
-  'isOptionalParameter',
-  'isValidPropertyAccess',
   'runWithCancellationToken',
-  'signatureToString',
+] satisfies readonly (keyof ts.TypeChecker)[]);
+
+/** Classic synthesizes a new node for every call, which callers may then change. */
+const SYNTHESIZING_CHECKER_MEMBERS = new Set<string>([
+  'indexInfoToIndexSignatureDeclaration',
+  'signatureToSignatureDeclaration',
   'symbolToEntityName',
   'symbolToExpression',
   'symbolToParameterDeclaration',
-  'symbolToString',
   'symbolToTypeParameterDeclarations',
   'typeParameterToDeclaration',
-  'typePredicateToString',
+  'typeToTypeNode',
 ] satisfies readonly (keyof ts.TypeChecker)[]);
+
+const CONSTRUCT_SIGNATURE_PREFIX = /^(?:abstract )?new /;
 
 const CONSTRAINED_FLAGS: ts.TypeFlags =
   ts.TypeFlags.InstantiableNonPrimitive |
@@ -115,6 +106,12 @@ function isTypeOfSymbolLocation(symbol: ts.Symbol, node: ts.Node) {
   );
 }
 
+/** Native flags are unsigned, and classic reads a missing meaning as none. */
+function toNativeMeaning(meaning: ts.SymbolFlags | undefined) {
+  return ((meaning ?? ts.SymbolFlags.None) >>>
+    0) as unknown as NativeSymbolFlags;
+}
+
 export interface NativeCheckerPrefetchNodes {
   calls: readonly ts.Node[];
   contextual: readonly ts.Node[];
@@ -147,6 +144,22 @@ export function createNativeChecker({
       native.parent.kind === NativeSyntaxKind.MetaProperty
       ? native.parent
       : native;
+  }
+
+  // Classic writes the types from JSDoc comments that it keeps out of parsed nodes.
+  const synthesizedNodeAdapter = createNativeNodeAdapter({
+    getSyntacticDiagnostics: () => [],
+    includeReparsed: true,
+  });
+
+  function toClassicNode(
+    node: NativeNode | undefined,
+    flags: ts.NodeBuilderFlags | undefined,
+  ) {
+    return (
+      node &&
+      rebuildSynthesizedNode(synthesizedNodeAdapter.wrapNode(node), flags)
+    );
   }
 
   const typeOfSymbolElsewhereRoot = new MemoEntry();
@@ -357,6 +370,7 @@ export function createNativeChecker({
   const nativeChecker = {
     getAliasedSymbol: symbol =>
       wrapSymbol(checker.getAliasedSymbol(unwrapSymbol(symbol))),
+    getAmbientModules: () => checker.getAmbientModules().map(toSymbol),
     getAnyType: () => wrapType(checker.getAnyType()),
     // Plain object types are their own apparent types, and primitives of a kind share one.
     getApparentType: type => {
@@ -394,6 +408,12 @@ export function createNativeChecker({
           unwrapType(type) as Parameters<NativeChecker['getBaseTypes']>[0],
         )
         .map(toType),
+    getBigIntLiteralType: ({ base10Value, negative }) =>
+      wrapType(
+        checker.getBigIntLiteralType(
+          BigInt(base10Value) * (negative ? -1n : 1n),
+        ),
+      ) as ts.BigIntLiteralType,
     getBigIntType: () => wrapType(checker.getBigIntType()),
     getBooleanType: () => wrapType(checker.getBooleanType()),
     getConstantValue: node => checker.getConstantValue(unwrapNode(node)),
@@ -503,16 +523,45 @@ export function createNativeChecker({
     getIndexTypeOfType: (type, kind) =>
       // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
       wrapType(checker.getIndexTypeOfType(unwrapType(type), kind)),
+    getJsxIntrinsicTagNamesAt: location =>
+      checker.getJsxIntrinsicTagNamesAt(unwrapNode(location)).map(toSymbol),
+    getMergedSymbol: symbol =>
+      wrapSymbol(checker.getMergedSymbol(unwrapSymbol(symbol))),
     getNeverType: () => wrapType(checker.getNeverType()),
     getNonNullableType: type =>
       wrapType(checker.getNonNullableType(unwrapType(type))),
     getNonPrimitiveType: () => wrapType(checker.getNonPrimitiveType()),
+    getNullableType: (type, flags) =>
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
+      wrapType(checker.getNullableType(unwrapType(type), flags)),
     getNullType: () => wrapType(checker.getNullType()),
+    getNumberLiteralType: value =>
+      wrapType(checker.getNumberLiteralType(value)) as ts.NumberLiteralType,
     getNumberType: () => wrapType(checker.getNumberType()),
+    getPrivateIdentifierPropertyOfType: (
+      type: ts.Type,
+      name: string,
+      location: ts.Node,
+    ) =>
+      wrapSymbol(
+        checker.getPrivateIdentifierPropertyOfType(
+          unwrapType(type),
+          name,
+          unwrapNode(location),
+        ),
+      ),
     getPropertiesOfType: type =>
       checker.getPropertiesOfType(unwrapType(type)).map(toSymbol),
     getPropertyOfType: (type, name) =>
       wrapSymbol(checker.getPropertyOfType(unwrapType(type), name)),
+    getPropertySymbolOfDestructuringAssignment: location =>
+      wrapSymbol(
+        checker.getPropertySymbolOfDestructuringAssignment(
+          unwrapNode(location) as Parameters<
+            NativeChecker['getPropertySymbolOfDestructuringAssignment']
+          >[0],
+        ),
+      ),
     getResolvedSignature: node => {
       const calls = takePending(pendingCalls, node);
       if (calls) {
@@ -537,6 +586,8 @@ export function createNativeChecker({
     },
     getReturnTypeOfSignature: signature =>
       wrapType(checker.getReturnTypeOfSignature(unwrapSignature(signature))),
+    getRootSymbols: symbol =>
+      checker.getRootSymbols(unwrapSymbol(symbol)).map(toSymbol),
     getShorthandAssignmentValueSymbol: node =>
       wrapSymbol(
         node && checker.getShorthandAssignmentValueSymbol(unwrapNode(node)),
@@ -548,16 +599,25 @@ export function createNativeChecker({
     getSignaturesOfType: (type, kind) =>
       // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
       checker.getSignaturesOfType(unwrapType(type), kind).map(toSignature),
+    getStringLiteralType: value =>
+      wrapType(checker.getStringLiteralType(value)) as ts.StringLiteralType,
     getStringType: () => wrapType(checker.getStringType()),
     getSymbolAtLocation: node =>
       wrapSymbol(checker.getSymbolAtLocation(unwrapLocation(node))),
     getSymbolsInScope: (location, meaning) =>
       checker
-        .getSymbolsInScope(
-          unwrapNode(location),
-          meaning as unknown as NativeSymbolFlags,
-        )
+        .getSymbolsInScope(unwrapNode(location), toNativeMeaning(meaning))
         .map(toSymbol),
+    // Classic looks the symbols up by the parameter's name, which native reads itself.
+    getSymbolsOfParameterPropertyDeclaration: (declaration, _name) => {
+      const { parameter, property } =
+        checker.getSymbolsOfParameterPropertyDeclaration(
+          unwrapNode(declaration) as Parameters<
+            NativeChecker['getSymbolsOfParameterPropertyDeclaration']
+          >[0],
+        );
+      return [wrapSymbol(parameter), wrapSymbol(property)];
+    },
     getTrueType: () => getBooleanLiteralType(true),
     getTypeArguments: type =>
       checker
@@ -565,6 +625,12 @@ export function createNativeChecker({
           unwrapType(type) as Parameters<NativeChecker['getTypeArguments']>[0],
         )
         .map(toType),
+    getTypeArgumentsForResolvedSignature: signature => {
+      const types = checker.getTypeArgumentsForResolvedSignature(
+        unwrapSignature(signature),
+      );
+      return types.length ? types.map(toType) : undefined;
+    },
     // Classic answers its error type for a missing node. The native API has no
     // error type to return, so `any` stands in.
     getTypeAtLocation: (node: ts.Node | undefined) => {
@@ -583,6 +649,15 @@ export function createNativeChecker({
             NativeChecker['getTypeFromTypeNode']
           >[0],
         ),
+      ),
+    getTypeOfAssignmentPattern: pattern =>
+      wrapType(
+        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- native throws for nodes that aren't assignment patterns
+        checker.getTypeOfAssignmentPattern(
+          unwrapNode(pattern) as Parameters<
+            NativeChecker['getTypeOfAssignmentPattern']
+          >[0],
+        )!,
       ),
     getTypeOfPropertyOfType: (type: ts.Type, name: string) =>
       wrapType(checker.getTypeOfPropertyOfType(unwrapType(type), name)),
@@ -606,6 +681,16 @@ export function createNativeChecker({
     getUnknownType: () => wrapType(checker.getUnknownType()),
     getVoidType: () => wrapType(checker.getVoidType()),
     getWidenedType: type => wrapType(checker.getWidenedType(unwrapType(type))),
+    indexInfoToIndexSignatureDeclaration: (info, enclosingDeclaration, flags) =>
+      toClassicNode(
+        checker.indexInfoToIndexSignatureDeclaration(
+          unwrapIndexInfo(info),
+          enclosingDeclaration && unwrapNode(enclosingDeclaration),
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
+          flags,
+        ),
+        flags,
+      ) as ts.IndexSignatureDeclaration | undefined,
     isArgumentsSymbol: symbol =>
       checker.isArgumentsSymbol(unwrapSymbol(symbol)),
     isArrayLikeType: type => checker.isArrayLikeType(unwrapType(type)),
@@ -626,17 +711,30 @@ export function createNativeChecker({
       }
       return isArray;
     },
+    isImplementationOfOverload: node =>
+      checker.isImplementationOfOverload(unwrapNode(node)),
+    isOptionalParameter: node =>
+      checker.isOptionalParameter(
+        unwrapNode(node) as Parameters<NativeChecker['isOptionalParameter']>[0],
+      ),
     isTupleType: type => unwrapType(type).isTupleType(),
     isTypeAssignableTo: (source, target) =>
       checker.isTypeAssignableTo(unwrapType(source), unwrapType(target)),
     isUndefinedSymbol: symbol =>
       checker.isUndefinedSymbol(unwrapSymbol(symbol)),
     isUnknownSymbol: symbol => checker.isUnknownSymbol(unwrapSymbol(symbol)),
+    isValidPropertyAccess: (node, propertyName) =>
+      checker.isValidPropertyAccess(
+        unwrapNode(node) as Parameters<
+          NativeChecker['isValidPropertyAccess']
+        >[0],
+        propertyName,
+      ),
     resolveName: (name, location, meaning, excludeGlobals) =>
       wrapSymbol(
         checker.resolveName(
           name,
-          meaning as unknown as NativeSymbolFlags,
+          toNativeMeaning(meaning),
           location && unwrapNode(location),
           excludeGlobals,
         ),
@@ -646,17 +744,112 @@ export function createNativeChecker({
       kind,
       enclosingDeclaration,
       flags,
-    ) => {
-      const declaration = checker.signatureToSignatureDeclaration(
+    ) =>
+      toClassicNode(
+        checker.signatureToSignatureDeclaration(
+          unwrapSignature(signature),
+          toNativeKind(kind),
+          enclosingDeclaration && unwrapNode(enclosingDeclaration),
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
+          flags,
+        ),
+        flags,
+      ) as ts.SignatureDeclaration | undefined,
+    // Classic only writes `new` when asked for a construct signature, and native
+    // whenever the signature is one.
+    signatureToString: (signature, enclosingDeclaration, flags, kind) => {
+      const text = checker.signatureToString(
         unwrapSignature(signature),
-        toNativeKind(kind),
+        enclosingDeclaration && unwrapNode(enclosingDeclaration),
+        flags as never,
+      );
+      if (kind !== ts.SignatureKind.Construct) {
+        return text.replace(CONSTRUCT_SIGNATURE_PREFIX, '');
+      }
+      return CONSTRUCT_SIGNATURE_PREFIX.test(text) ? text : `new ${text}`;
+    },
+    symbolToEntityName: (symbol, meaning, enclosingDeclaration, flags) =>
+      toClassicNode(
+        checker.symbolToEntityName(
+          unwrapSymbol(symbol),
+          toNativeMeaning(meaning),
+          enclosingDeclaration && unwrapNode(enclosingDeclaration),
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
+          flags,
+        ),
+        flags,
+      ) as ts.EntityName | undefined,
+    symbolToExpression: (symbol, meaning, enclosingDeclaration, flags) =>
+      toClassicNode(
+        checker.symbolToExpression(
+          unwrapSymbol(symbol),
+          toNativeMeaning(meaning),
+          enclosingDeclaration && unwrapNode(enclosingDeclaration),
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
+          flags,
+        ),
+        flags,
+      ) as ts.Expression | undefined,
+    symbolToParameterDeclaration: (symbol, enclosingDeclaration, flags) =>
+      toClassicNode(
+        checker.symbolToParameterDeclaration(
+          unwrapSymbol(symbol),
+          enclosingDeclaration && unwrapNode(enclosingDeclaration),
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
+          flags,
+        ),
+        flags,
+      ) as ts.ParameterDeclaration | undefined,
+    symbolToString: (symbol, enclosingDeclaration, meaning, flags) =>
+      checker.symbolToString(
+        unwrapSymbol(symbol),
+        enclosingDeclaration && unwrapNode(enclosingDeclaration),
+        toNativeMeaning(meaning),
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
+        flags,
+      ),
+    symbolToTypeParameterDeclarations: (
+      symbol,
+      enclosingDeclaration,
+      flags,
+    ) => {
+      if (
+        !tsutils.isSymbolFlagSet(
+          symbol,
+          ts.SymbolFlags.Class |
+            ts.SymbolFlags.Interface |
+            ts.SymbolFlags.TypeAlias,
+        )
+      ) {
+        return undefined;
+      }
+      const declarations = checker.symbolToTypeParameterDeclarations(
+        unwrapSymbol(symbol),
         enclosingDeclaration && unwrapNode(enclosingDeclaration),
         // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
         flags,
       );
-      return (
-        declaration &&
-        (nodeAdapter.wrapNode(declaration) as ts.SignatureDeclaration)
+      // Native answers `undefined` both for no type parameters, where classic
+      // has an empty array, and for ones that it could not build.
+      if (
+        !declarations &&
+        symbol
+          .getDeclarations()
+          ?.some(
+            declaration =>
+              !ts.isFunctionLike(declaration) &&
+              ts.getEffectiveTypeParameterDeclarations(
+                declaration as ts.DeclarationWithTypeParameters,
+              ).length,
+          )
+      ) {
+        return undefined;
+      }
+      return ts.factory.createNodeArray(
+        declarations?.map(
+          declaration =>
+            toClassicNode(declaration, flags) as ts.TypeParameterDeclaration,
+        ),
       );
     },
     tryGetMemberInModuleExports: (memberName, moduleSymbol) =>
@@ -666,26 +859,49 @@ export function createNativeChecker({
           memberName,
         ),
       ),
+    typeParameterToDeclaration: (parameter, enclosingDeclaration, flags) =>
+      toClassicNode(
+        checker.typeParameterToDeclaration(
+          unwrapType(parameter) as Parameters<
+            NativeChecker['typeParameterToDeclaration']
+          >[0],
+          enclosingDeclaration && unwrapNode(enclosingDeclaration),
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
+          flags,
+        ),
+        flags,
+      ) as ts.TypeParameterDeclaration | undefined,
+    typePredicateToString: (predicate, enclosingDeclaration, flags) =>
+      checker.typePredicateToString(
+        unwrapTypePredicate(predicate),
+        enclosingDeclaration && unwrapNode(enclosingDeclaration),
+        flags as never,
+      ),
     typeToString: (type, enclosingDeclaration, flags) =>
       checker.typeToString(
         unwrapType(type),
         enclosingDeclaration && unwrapNode(enclosingDeclaration),
         flags as never,
       ),
-
-    typeToTypeNode: (type, enclosingDeclaration, flags) => {
-      const typeNode = checker.typeToTypeNode(
-        unwrapType(type),
-        enclosingDeclaration && unwrapNode(enclosingDeclaration),
+    typeToTypeNode: (type, enclosingDeclaration, flags) =>
+      toClassicNode(
+        checker.typeToTypeNode(
+          unwrapType(type),
+          enclosingDeclaration && unwrapNode(enclosingDeclaration),
+          flags,
+        ),
         flags,
-      );
-      return typeNode && (nodeAdapter.wrapNode(typeNode) as ts.TypeNode);
-    },
+      ) as ts.TypeNode | undefined,
   } satisfies Partial<ts.TypeChecker> & Record<string, unknown>;
 
   const memoized: Record<string, unknown> = {};
   const memoRoots: Record<string, MemoEntry> = {};
   for (const [name, method] of Object.entries(nativeChecker)) {
+    if (SYNTHESIZING_CHECKER_MEMBERS.has(name)) {
+      memoized[name] = method;
+      continue;
+    }
+
     const root = new MemoEntry();
     memoRoots[name] = root;
 
@@ -706,9 +922,11 @@ export function createNativeChecker({
     toSignature,
     toSymbol,
     toType,
+    unwrapIndexInfo,
     unwrapSignature,
     unwrapSymbol,
     unwrapType,
+    unwrapTypePredicate,
     wrapIndexInfo,
     wrapSignature,
     wrapSymbol,
