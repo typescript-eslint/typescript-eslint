@@ -8,10 +8,10 @@ import { isTypeAnyType, isTypeUnknownType } from './predicates';
 
 /**
  * How many nested type arguments to look through. Types such as
- * `type Nest<T> = Nest<Set<T>>[]` have a new type at every level, so checking
- * for already visited types isn't enough to stop.
+ * `type Nest<T> = Nest<Set<T>>[]` have a new type at every level, so without a
+ * limit the check would never stop.
  */
-const maximumTypeArgumentDepth = 5;
+const MAX_TYPE_ARGUMENT_DEPTH = 5;
 
 export interface UnsafeAssignment {
   receiver: ts.Type;
@@ -34,13 +34,7 @@ export function isUnsafeAssignment(
   checker: ts.TypeChecker,
   senderNode: TSESTree.Node | null,
 ): false | UnsafeAssignment {
-  return isUnsafeAssignmentWorker(
-    type,
-    receiver,
-    checker,
-    senderNode,
-    new Map(),
-  );
+  return isUnsafeAssignmentWorker(type, receiver, checker, senderNode, 0);
 }
 
 function isUnsafeAssignmentWorker(
@@ -48,8 +42,7 @@ function isUnsafeAssignmentWorker(
   receiver: ts.Type,
   checker: ts.TypeChecker,
   senderNode: TSESTree.Node | null,
-  visited: Map<ts.Type, Set<ts.Type>>,
-  depth = 0,
+  depth: number,
 ): false | UnsafeAssignment {
   if (isTypeAnyType(type)) {
     // Allow assignment of any ==> unknown.
@@ -62,19 +55,8 @@ function isUnsafeAssignmentWorker(
     }
   }
 
-  if (depth >= maximumTypeArgumentDepth) {
+  if (depth >= MAX_TYPE_ARGUMENT_DEPTH) {
     return false;
-  }
-
-  const typeAlreadyVisited = visited.get(type);
-
-  if (typeAlreadyVisited) {
-    if (typeAlreadyVisited.has(receiver)) {
-      return false;
-    }
-    typeAlreadyVisited.add(receiver);
-  } else {
-    visited.set(type, new Set([receiver]));
   }
 
   if (tsutils.isTypeReference(type) && tsutils.isTypeReference(receiver)) {
@@ -122,7 +104,6 @@ function isUnsafeAssignmentWorker(
         receiverArg,
         checker,
         senderNode,
-        visited,
         depth + 1,
       );
       if (unsafe) {

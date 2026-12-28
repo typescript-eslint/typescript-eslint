@@ -60,6 +60,16 @@ describe(isUnsafeAssignment, () => {
       );
     });
 
+    it('any in a type that was already seen at the depth limit', () => {
+      expect(`const test: [
+          Set<Set<Set<Set<Set<string>>>>>,
+          Set<Set<string>>,
+        ] = {} as [Set<Set<Set<Set<Set<any>>>>>, Set<Set<any>>];`).toHaveTypes({
+        receiverStr: '[Set<Set<Set<Set<Set<string>>>>>, Set<Set<string>>]',
+        senderStr: '[Set<Set<Set<Set<Set<any>>>>>, Set<Set<any>>]',
+      });
+    });
+
     it('any next to a type that keeps expanding', () => {
       expect(`type Nest<T> = [Nest<Set<T>>, T];
         const test: Nest<string> = {} as Nest<any>;`).toHaveTypes({
