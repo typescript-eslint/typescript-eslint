@@ -69,8 +69,8 @@ export const isSameAstNode = (
       actualNodeKeys.some(
         actualNodeKey =>
           !isSameAstNode(
-            actualNode[actualNodeKey as keyof typeof actualNode],
-            expectedNode[actualNodeKey as keyof typeof expectedNode],
+            (actualNode as Record<string, unknown>)[actualNodeKey],
+            (expectedNode as Record<string, unknown>)[actualNodeKey],
           ),
       )
     ) {

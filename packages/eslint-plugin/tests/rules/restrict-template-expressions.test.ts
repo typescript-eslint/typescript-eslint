@@ -188,7 +188,7 @@ const msg = \`arg = \${arg}\`;
 declare const arg: never[];
 const msg = \`arg = \${arg}\`;
       `,
-      options: [{ allowArray: true, allowNever: true }],
+      options: [{ allowArray: true }],
     },
     {
       code: `
@@ -295,23 +295,15 @@ function test<T extends string | RegExp>(arg: T) {
       `,
       options: [{ allowRegExp: true }],
     },
-    // allowNever
-    {
-      code: `
+    `
 declare const value: never;
 const stringy = \`\${value}\`;
-      `,
-      options: [{ allowNever: true }],
-    },
-    {
-      code: `
+    `,
+    `
 const arg = 'hello';
 const msg = typeof arg === 'string' ? arg : \`arg = \${arg}\`;
-      `,
-      options: [{ allowNever: true }],
-    },
-    {
-      code: `
+    `,
+    `
 function test(arg: 'one' | 'two') {
   switch (arg) {
     case 'one':
@@ -322,11 +314,8 @@ function test(arg: 'one' | 'two') {
       throw new Error(\`Unrecognised arg: \${arg}\`);
   }
 }
-      `,
-      options: [{ allowNever: true }],
-    },
-    {
-      code: `
+    `,
+    `
 // more variants may be added to Foo in the future
 type Foo = { type: 'a'; value: number };
 
@@ -336,9 +325,7 @@ function checkFoosAreMatching(foo1: Foo, foo2: Foo) {
     throw new Error(\`expected \${foo1.type}, found \${foo2.type}\`);
   }
 }
-      `,
-      options: [{ allowNever: true }],
-    },
+    `,
     // allow ALL
     {
       code: `
@@ -350,7 +337,6 @@ function test<T extends All>(arg: T) {
       options: [
         {
           allowBoolean: true,
-          allowNever: true,
           allowNullish: true,
           allowNumber: true,
           allowRegExp: true,
@@ -828,23 +814,6 @@ const msg = \`arg = \${arg}\`;
         },
       ],
       options: [{ allowRegExp: false }],
-    },
-    {
-      code: `
-declare const value: never;
-const stringy = \`\${value}\`;
-      `,
-      errors: [
-        {
-          column: 20,
-          data: { type: 'never' },
-          endColumn: 25,
-          endLine: 3,
-          line: 3,
-          messageId: 'invalidType',
-        },
-      ],
-      options: [{ allowNever: false }],
     },
     // TS 3.9 change
     {

@@ -7,6 +7,7 @@ import {
   createRule,
   getParserServices,
   isTypeAnyType,
+  isTypeNeverType,
   isTypeUnknownType,
   isUnsafeAssignment,
   defineRuleListener,
@@ -57,7 +58,7 @@ export default createRule({
       const expressionType = services.getTypeAtLocation(node.expression);
       const assertedType = services.getTypeAtLocation(node.typeAnnotation);
 
-      if (expressionType === assertedType) {
+      if (expressionType === assertedType || isTypeNeverType(assertedType)) {
         return;
       }
 

@@ -38,6 +38,19 @@ impossible['key'];
 ~~~~~~~~~~ Unsafe member access ['key'] on a `never`-typed value.
 impossible * 2;
 ~~~~~~~~~~ Unsafe `never`-typed operand of the `*` operator.
+impossible + 2;
+~~~~~~~~~~ Unsafe `never`-typed operand of the `+` operator.
+`value: ${impossible}`;
+          ~~~~~~~~~~ Unsafe interpolation of a `never`-typed value.
+if (impossible) {
+    ~~~~~~~~~~ Unsafe use of a `never`-typed value in a condition.
+  throw impossible;
+        ~~~~~~~~~~ Unsafe throw of a `never`-typed value.
+}
+const value = 'text' as never;
+              ~~~~~~~~~~~~~~~ Unsafe assertion to type `never`.
+const other = undefined!;
+              ~~~~~~~~~~ Unsafe assertion to type `never`.
 
 Correct
 

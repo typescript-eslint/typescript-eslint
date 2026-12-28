@@ -1,8 +1,18 @@
+import type { ESLintPluginRuleModule } from '../../rules';
+
 import { lazyRules } from '../../src/util/lazyRules.js';
 
 describe(lazyRules, () => {
-  const ruleA = { create: () => ({}) } as never;
-  const ruleB = { create: () => ({}) } as never;
+  const ruleA: ESLintPluginRuleModule = {
+    create: () => ({}),
+    meta: {
+      docs: { description: 'test rule' },
+      messages: {},
+      schema: [],
+      type: 'problem',
+    },
+  };
+  const ruleB = { ...ruleA };
 
   it('does not load any rule when created or enumerated', () => {
     const loadA = vi.fn(() => ({ default: ruleA }));

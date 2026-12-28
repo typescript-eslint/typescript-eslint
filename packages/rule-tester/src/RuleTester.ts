@@ -1229,13 +1229,13 @@ export class RuleTester extends TestFramework {
                 expectsSuggestions,
                 `Error should have no suggestions on error with message: "${message.message}"`,
               );
-              if (typeof error.suggestions === 'number') {
+              // Older test cases can supply a suggestion count at runtime
+              const expectedSuggestions: unknown = error.suggestions;
+              if (typeof expectedSuggestions === 'number') {
                 assert.strictEqual(
                   messageSuggestions.length,
-                  error.suggestions,
-                  // It is possible that error.suggestions is a number
-                  // eslint-disable-next-line @typescript-eslint/restrict-template-expressions
-                  `Error should have ${error.suggestions} suggestions. Instead found ${messageSuggestions.length} suggestions`,
+                  expectedSuggestions,
+                  `Error should have ${expectedSuggestions} suggestions. Instead found ${messageSuggestions.length} suggestions`,
                 );
               } else if (Array.isArray(error.suggestions)) {
                 assert.strictEqual(

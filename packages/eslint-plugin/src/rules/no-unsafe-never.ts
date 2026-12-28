@@ -26,13 +26,22 @@ type CallLike =
   | TSESTree.TaggedTemplateExpression;
 
 export type MessageIds =
+  | 'unsafeAssertion'
   | 'unsafeComputedKey'
+  | 'unsafeCondition'
   | 'unsafeDestructuring'
   | 'unsafeMemberAccess'
   | 'unsafeOperand'
   | 'unsafeSpread'
+  | 'unsafeTemplateExpression'
+  | 'unsafeThrow'
   | 'unsafeValue';
 
+const CHECKED_OPERATORS = new Set([
+  ...CHECKED_BINARY_AND_ASSIGNMENT_OPERATORS,
+  '+',
+  '+=',
+]);
 const VALUE_ASSIGNMENT_OPERATORS = new Set(['=', '&&=', '??=', '||=']);
 
 function getNestedObjectPattern(
@@ -59,13 +68,18 @@ export default createRule<[], MessageIds>({
       requiresTypeChecking: true,
     },
     messages: {
+      unsafeAssertion: 'Unsafe assertion to type `never`.',
       unsafeComputedKey: 'Unsafe `never`-typed computed key.',
+      unsafeCondition: 'Unsafe use of a `never`-typed value in a condition.',
       unsafeDestructuring: 'Unsafe destructuring of a `never`-typed value.',
       unsafeMemberAccess:
         'Unsafe member access {{property}} on a `never`-typed value.',
       unsafeOperand:
         'Unsafe `never`-typed operand of the `{{operator}}` operator.',
       unsafeSpread: 'Unsafe spread of a `never`-typed value in an array.',
+      unsafeTemplateExpression:
+        'Unsafe interpolation of a `never`-typed value.',
+      unsafeThrow: 'Unsafe throw of a `never`-typed value.',
       unsafeValue:
         'Unsafe use of a `never`-typed value where type `{{receiver}}` is expected.',
     },
@@ -135,8 +149,7 @@ export default createRule<[], MessageIds>({
         case AST_NODE_TYPES.SequenceExpression:
           return undefined;
 
-        // Skip needless type lookups: only template literals can be `never`, and
-        // `restrict-template-expressions` reports the `never` value inside them
+        // Template literal interpolations are checked separately
         case AST_NODE_TYPES.ArrayExpression:
         case AST_NODE_TYPES.ArrowFunctionExpression:
         case AST_NODE_TYPES.FunctionExpression:
@@ -151,8 +164,7 @@ export default createRule<[], MessageIds>({
       }
 
       switch (node.type) {
-        // An assertion that produces `never` from a non-`never` value is
-        // reported by `no-unsafe-type-assertion` or `no-non-null-assertion`
+        // Assertions that produce `never` are checked separately
         case AST_NODE_TYPES.TSAsExpression:
         case AST_NODE_TYPES.TSNonNullExpression:
         case AST_NODE_TYPES.TSTypeAssertion:
@@ -335,10 +347,30 @@ export default createRule<[], MessageIds>({
       }
     }
 
-    function checkComputedKey(node: TSESTree.Node): void {
+    function checkCondition(node: TSESTree.Node): void {
+      if (
+        node.type === AST_NODE_TYPES.UnaryExpression &&
+        node.operator === '!'
+      ) {
+        checkCondition(node.argument);
+      } else if (node.type === AST_NODE_TYPES.LogicalExpression) {
+        checkCondition(node.right);
+      } else {
+        checkUse(node, 'unsafeCondition');
+      }
+    }
+
+    function checkUse(
+      node: TSESTree.Node,
+      messageId:
+        | 'unsafeComputedKey'
+        | 'unsafeCondition'
+        | 'unsafeTemplateExpression'
+        | 'unsafeThrow',
+    ): void {
       const valueNode = getNeverValueNode(node);
       if (valueNode) {
-        context.report({ node: valueNode, messageId: 'unsafeComputedKey' });
+        context.report({ node: valueNode, messageId });
       }
     }
 
@@ -346,7 +378,7 @@ export default createRule<[], MessageIds>({
       switch (node.type) {
         case AST_NODE_TYPES.AssignmentExpression:
         case AST_NODE_TYPES.BinaryExpression:
-          return CHECKED_BINARY_AND_ASSIGNMENT_OPERATORS.has(node.operator)
+          return CHECKED_OPERATORS.has(node.operator)
             ? node.operator
             : undefined;
 
@@ -497,7 +529,7 @@ export default createRule<[], MessageIds>({
           | TSESTree.Property
           | TSESTree.PropertyDefinition,
       ) {
-        checkComputedKey(node.key);
+        checkUse(node.key, 'unsafeComputedKey');
       },
       ArrayExpression(node) {
         for (const element of node.elements) {
@@ -517,13 +549,16 @@ export default createRule<[], MessageIds>({
         }
       },
       'AssignmentExpression, BinaryExpression'(node) {
-        if (CHECKED_BINARY_AND_ASSIGNMENT_OPERATORS.has(node.operator)) {
+        if (CHECKED_OPERATORS.has(node.operator)) {
           checkOperand(node.left, node.operator);
           checkOperand(node.right, node.operator);
         } else if (
           node.type === AST_NODE_TYPES.AssignmentExpression &&
           VALUE_ASSIGNMENT_OPERATORS.has(node.operator)
         ) {
+          if (node.operator !== '=') {
+            checkCondition(node.left);
+          }
           checkAssignmentTarget(node.left, node.right);
         }
       },
@@ -534,8 +569,14 @@ export default createRule<[], MessageIds>({
         checkArguments(node, node.arguments);
       },
       ConditionalExpression(node) {
+        checkCondition(node.test);
         checkTransparentOperand(node.consequent);
         checkTransparentOperand(node.alternate);
+      },
+      'DoWhileStatement, ForStatement, IfStatement, WhileStatement'(node) {
+        if (node.test) {
+          checkCondition(node.test);
+        }
       },
       JSXExpressionContainer(node) {
         if (node.expression.type !== AST_NODE_TYPES.JSXEmptyExpression) {
@@ -543,6 +584,7 @@ export default createRule<[], MessageIds>({
         }
       },
       LogicalExpression(node) {
+        checkCondition(node.left);
         checkTransparentOperand(node.right);
       },
       'MemberExpression[computed = true]'(node) {
@@ -557,7 +599,7 @@ export default createRule<[], MessageIds>({
           });
         }
 
-        checkComputedKey(node.property);
+        checkUse(node.property, 'unsafeComputedKey');
       },
       'ObjectExpression > Property'(node: TSESTree.ObjectExpressionProperty) {
         checkValue(node.value);
@@ -580,7 +622,24 @@ export default createRule<[], MessageIds>({
       TaggedTemplateExpression(node) {
         checkArguments(node, node.quasi.expressions);
       },
-      'TSAsExpression, TSTypeAssertion'(node) {
+      TemplateLiteral(node) {
+        if (node.parent.type !== AST_NODE_TYPES.TaggedTemplateExpression) {
+          for (const expression of node.expressions) {
+            checkUse(expression, 'unsafeTemplateExpression');
+          }
+        }
+      },
+      ThrowStatement(node) {
+        checkUse(node.argument, 'unsafeThrow');
+      },
+      'TSAsExpression, TSNonNullExpression, TSTypeAssertion'(node) {
+        if (isNeverTyped(node) && !isNeverTyped(node.expression)) {
+          context.report({ node, messageId: 'unsafeAssertion' });
+          return;
+        }
+        if (node.type === AST_NODE_TYPES.TSNonNullExpression) {
+          return;
+        }
         const valueNode = getNeverValueNode(node.expression);
         if (valueNode) {
           reportValue(valueNode, services.getTypeAtLocation(node));

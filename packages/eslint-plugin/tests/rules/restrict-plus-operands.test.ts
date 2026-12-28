@@ -8,6 +8,70 @@ ruleTester.run('restrict-plus-operands', rule, {
     requireData: true,
   },
   valid: [
+    {
+      code: `
+declare const a: never;
+declare const b: bigint;
+const x = a + b;
+      `,
+      options: [
+        {
+          allowAny: false,
+          allowBoolean: false,
+          allowNullish: false,
+          allowNumberAndString: false,
+          allowRegExp: false,
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: boolean & string;
+declare const b: string;
+const x = a + b;
+      `,
+      options: [
+        {
+          allowAny: false,
+          allowBoolean: false,
+          allowNullish: false,
+          allowNumberAndString: false,
+          allowRegExp: false,
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: never & string;
+declare const b: string;
+const x = a + b;
+      `,
+      options: [
+        {
+          allowAny: false,
+          allowBoolean: false,
+          allowNullish: false,
+          allowNumberAndString: false,
+          allowRegExp: false,
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: never;
+declare const b: string;
+const x = a + b;
+      `,
+      options: [
+        {
+          allowAny: false,
+          allowBoolean: false,
+          allowNullish: false,
+          allowNumberAndString: false,
+          allowRegExp: false,
+        },
+      ],
+    },
     'let x = 5;',
     "let y = '10';",
     'let z = 8.2;',
@@ -884,84 +948,6 @@ const x = a + b;
     },
     {
       code: `
-declare const a: never;
-declare const b: string;
-const x = a + b;
-      `,
-      errors: [
-        {
-          column: 11,
-          data: { stringLike: 'string', type: 'never' },
-          endColumn: 12,
-          endLine: 4,
-          line: 4,
-          messageId: 'invalid',
-        },
-      ],
-      options: [
-        {
-          allowAny: false,
-          allowBoolean: false,
-          allowNullish: false,
-          allowNumberAndString: false,
-          allowRegExp: false,
-        },
-      ],
-    },
-    {
-      code: `
-declare const a: never & string;
-declare const b: string;
-const x = a + b;
-      `,
-      errors: [
-        {
-          column: 11,
-          data: { stringLike: 'string', type: 'never' },
-          endColumn: 12,
-          endLine: 4,
-          line: 4,
-          messageId: 'invalid',
-        },
-      ],
-      options: [
-        {
-          allowAny: false,
-          allowBoolean: false,
-          allowNullish: false,
-          allowNumberAndString: false,
-          allowRegExp: false,
-        },
-      ],
-    },
-    {
-      code: `
-declare const a: boolean & string;
-declare const b: string;
-const x = a + b;
-      `,
-      errors: [
-        {
-          column: 11,
-          data: { stringLike: 'string', type: 'never' },
-          endColumn: 12,
-          endLine: 4,
-          line: 4,
-          messageId: 'invalid',
-        },
-      ],
-      options: [
-        {
-          allowAny: false,
-          allowBoolean: false,
-          allowNullish: false,
-          allowNumberAndString: false,
-          allowRegExp: false,
-        },
-      ],
-    },
-    {
-      code: `
 declare const a: any & string;
 declare const b: string;
 const x = a + b;
@@ -1110,32 +1096,6 @@ const x = a + b;
         {
           column: 11,
           data: { stringLike: 'string', type: '{ a: 1; } & { b: 2; }' },
-          endColumn: 12,
-          endLine: 4,
-          line: 4,
-          messageId: 'invalid',
-        },
-      ],
-      options: [
-        {
-          allowAny: false,
-          allowBoolean: false,
-          allowNullish: false,
-          allowNumberAndString: false,
-          allowRegExp: false,
-        },
-      ],
-    },
-    {
-      code: `
-declare const a: never;
-declare const b: bigint;
-const x = a + b;
-      `,
-      errors: [
-        {
-          column: 11,
-          data: { stringLike: 'string', type: 'never' },
           endColumn: 12,
           endLine: 4,
           line: 4,

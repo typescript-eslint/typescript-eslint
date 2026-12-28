@@ -405,7 +405,6 @@ export type MessageId =
   | 'alwaysTruthy'
   | 'alwaysTruthyFunc'
   | 'comparisonBetweenLiteralTypes'
-  | 'never'
   | 'neverNullish'
   | 'neverOptionalChain'
   | 'noOverlapBooleanExpression'
@@ -438,7 +437,6 @@ export default createRule<Options, MessageId>({
         'This callback should return a conditional, but return is always truthy.',
       comparisonBetweenLiteralTypes:
         'Unnecessary conditional, comparison is always {{trueOrFalse}}, since `{{left}} {{operator}} {{right}}` is {{trueOrFalse}}.',
-      never: 'Unnecessary conditional, value is `never`.',
       neverNullish:
         'Unnecessary conditional, expected left-hand side of `??` operator to be possibly null or undefined.',
       neverOptionalChain: 'Unnecessary optional chain on a non-nullish value.',
@@ -723,14 +721,15 @@ export default createRule<Options, MessageId>({
 
       const type = getConstrainedTypeAtLocation(services, expression);
 
-      if (isConditionalAlwaysNecessary(type)) {
+      if (
+        isTypeFlagSet(type, ts.TypeFlags.Never) ||
+        isConditionalAlwaysNecessary(type)
+      ) {
         return;
       }
       let messageId: MessageId | null = null;
 
-      if (isTypeFlagSet(type, ts.TypeFlags.Never)) {
-        messageId = 'never';
-      } else if (!isPossiblyTruthy(type)) {
+      if (!isPossiblyTruthy(type)) {
         messageId = !isUnaryNotArgument ? 'alwaysFalsy' : 'alwaysTruthy';
       } else if (!isPossiblyFalsy(type)) {
         messageId = !isUnaryNotArgument ? 'alwaysTruthy' : 'alwaysFalsy';
@@ -749,6 +748,7 @@ export default createRule<Options, MessageId>({
         isTypeFlagSet(
           type,
           ts.TypeFlags.Any |
+            ts.TypeFlags.Never |
             ts.TypeFlags.Unknown |
             ts.TypeFlags.TypeParameter |
             ts.TypeFlags.TypeVariable |
@@ -759,9 +759,7 @@ export default createRule<Options, MessageId>({
       }
 
       let messageId: MessageId | null = null;
-      if (isTypeFlagSet(type, ts.TypeFlags.Never)) {
-        messageId = 'never';
-      } else if (
+      if (
         !isPossiblyNullish(type) &&
         !(
           node.type === AST_NODE_TYPES.MemberExpression &&

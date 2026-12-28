@@ -50,11 +50,6 @@ Options: { "allowRegExp": true }
 const arg = /foo/;
 const msg1 = `arg = ${arg}`;
 
-Options: { "allowNever": true }
-
-const arg = 'something';
-const msg1 = typeof arg === 'string' ? arg : `arg = ${arg}`;
-
 Options: { "allowArray": true }
 
 const arg = ['foo', 'bar'];

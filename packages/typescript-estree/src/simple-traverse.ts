@@ -18,7 +18,7 @@ function getVisitorKeysForNode(
   node: TSESTree.Node,
 ): readonly (keyof TSESTree.Node)[] {
   const keys = allVisitorKeys[node.type];
-  return (keys ?? []) as never;
+  return (keys ?? []) as readonly (keyof TSESTree.Node)[];
 }
 
 export type SimpleTraverseOptions = Readonly<

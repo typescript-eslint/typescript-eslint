@@ -21,6 +21,30 @@ ruleTester.run('no-unnecessary-condition', rule, {
   },
   valid: [
     `
+function sayHi(): void {
+  console.log('Hi!');
+}
+
+let speech: never = sayHi();
+if (!speech) {
+}
+    `,
+    `
+function test(a: never) {
+  return a ?? 'default';
+}
+    `,
+    `
+declare const b1: string & number;
+declare const b2: boolean;
+const t1 = b1 && b2;
+    `,
+    `
+declare const b1: never;
+declare const b2: boolean;
+const t1 = b1 && b2;
+    `,
+    `
 declare const b1: boolean;
 declare const b2: boolean;
 const t1 = b1 && b2;
@@ -2222,40 +2246,6 @@ const t1 = b1 && b2;
       ],
       output: null,
     },
-    {
-      code: `
-declare const b1: never;
-declare const b2: boolean;
-const t1 = b1 && b2;
-      `,
-      errors: [
-        {
-          column: 12,
-          endColumn: 14,
-          endLine: 4,
-          line: 4,
-          messageId: 'never',
-        },
-      ],
-      output: null,
-    },
-    {
-      code: `
-declare const b1: string & number;
-declare const b2: boolean;
-const t1 = b1 && b2;
-      `,
-      errors: [
-        {
-          column: 12,
-          endColumn: 14,
-          endLine: 4,
-          line: 4,
-          messageId: 'never',
-        },
-      ],
-      output: null,
-    },
     // More complex logical expressions
     {
       code: `
@@ -3661,22 +3651,6 @@ function test<T extends null>(a: T) {
     },
     {
       code: `
-function test(a: never) {
-  return a ?? 'default';
-}
-      `,
-      errors: [
-        {
-          column: 10,
-          endColumn: 11,
-          endLine: 3,
-          line: 3,
-          messageId: 'never',
-        },
-      ],
-    },
-    {
-      code: `
 function test<T extends { foo: number }, K extends 'foo'>(num: T[K]) {
   num ?? 'default';
 }
@@ -5070,26 +5044,6 @@ if (!a) {
           endLine: 3,
           line: 3,
           messageId: 'alwaysFalsy',
-        },
-      ],
-    },
-    {
-      code: `
-function sayHi(): void {
-  console.log('Hi!');
-}
-
-let speech: never = sayHi();
-if (!speech) {
-}
-      `,
-      errors: [
-        {
-          column: 5,
-          endColumn: 12,
-          endLine: 7,
-          line: 7,
-          messageId: 'never',
         },
       ],
     },

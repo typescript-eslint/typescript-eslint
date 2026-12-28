@@ -14,7 +14,8 @@ describe(getCanonicalRealPath, () => {
 
   it('returns the input path when the system cannot resolve its real path', () => {
     const filePath = '/unresolvable/file.ts';
-    vi.spyOn(ts.sys, 'realpath').mockReturnValue(undefined as never);
+    // @ts-expect-error -- realpath can return undefined when resolution fails
+    vi.spyOn(ts.sys, 'realpath').mockReturnValue(undefined);
 
     expect(getCanonicalRealPath(filePath)).toBe(getCanonicalFileName(filePath));
   });

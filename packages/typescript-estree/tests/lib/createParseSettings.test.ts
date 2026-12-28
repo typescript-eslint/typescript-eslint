@@ -340,7 +340,8 @@ describe(createParseSettings, () => {
     it('treats a null projectService as not requesting a backend', () => {
       const parseSettings = createParseSettings('', {
         filePath: '/project/file.ts',
-        projectService: null as never,
+        // @ts-expect-error -- testing invalid input
+        projectService: null,
       });
 
       expect(parseSettings.backend).toBe('classic');
@@ -354,7 +355,8 @@ describe(createParseSettings, () => {
         const parseSettings = createParseSettings('', {
           filePath: '/project/file.ts',
           project: './tsconfig.json',
-          projectService: null as never,
+          // @ts-expect-error -- testing invalid input
+          projectService: null,
         });
 
         expect(parseSettings.backend).toBe('tsgo');

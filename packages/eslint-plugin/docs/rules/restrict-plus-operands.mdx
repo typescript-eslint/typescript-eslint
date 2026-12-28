@@ -21,7 +21,6 @@ This rule reports when a `+` operation combines two values of different types, o
 
 ```ts
 let foo = 1n + 1;
-let fn = (a: string, b: never) => a + b;
 ```
 
 </TabItem>
@@ -133,9 +132,7 @@ Examples of code for this rule with `{ allowNullish: true }`:
 
 ```ts option='{ "allowNullish": true }'
 let fn = (a: number, b: unknown) => a + b;
-let fn = (a: number, b: never) => a + b;
 let fn = (a: string, b: unknown) => a + b;
-let fn = (a: string, b: never) => a + b;
 ```
 
 </TabItem>
@@ -162,7 +159,6 @@ Examples of code for this rule with `{ allowNumberAndString: true }`:
 
 ```ts option='{ "allowNumberAndString": true }'
 let fn = (a: number, b: unknown) => a + b;
-let fn = (a: number, b: never) => a + b;
 ```
 
 </TabItem>
