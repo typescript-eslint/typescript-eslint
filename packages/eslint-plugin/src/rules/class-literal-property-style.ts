@@ -6,10 +6,12 @@ import {
   createRule,
   getFixOrSuggest,
   getStaticMemberAccessValue,
+  getTextWithJSDoc,
   isAssignee,
   isFunction,
   isStaticMemberAccessOfValue,
   nullThrows,
+  startsAfterLineBreak,
   defineRuleListener,
 } from '../util';
 
@@ -116,12 +118,13 @@ export default createRule<Options, MessageIds>({
             {
               messageId: 'preferGetterStyleSuggestion',
               fix(fixer): TSESLint.RuleFix {
-                const name = context.sourceCode.getText(node.key);
+                const name = getTextWithJSDoc(node.key, context.sourceCode);
 
                 let text = '';
                 text += printNodeModifiers(node, 'get');
                 text += node.computed ? `[${name}]` : name;
-                text += `() { return ${context.sourceCode.getText(value)}; }`;
+                const valueText = getTextWithJSDoc(value, context.sourceCode);
+                text += `() { return ${startsAfterLineBreak(valueText) ? `(${valueText})` : valueText}; }`;
 
                 return fixer.replaceText(node, text);
               },
@@ -193,7 +196,7 @@ export default createRule<Options, MessageIds>({
               suggestion: {
                 messageId: 'preferFieldStyleSuggestion',
                 fix(fixer): TSESLint.RuleFix {
-                  const name = context.sourceCode.getText(node.key);
+                  const name = getTextWithJSDoc(node.key, context.sourceCode);
 
                   const closingParen = nullThrows(
                     context.sourceCode.getTokenBefore(
@@ -210,7 +213,7 @@ export default createRule<Options, MessageIds>({
                   text += printNodeModifiers(node, 'readonly');
                   text += node.computed ? `[${name}]` : name;
                   text += betweenParensAndBody;
-                  text += `= ${context.sourceCode.getText(argument)};`;
+                  text += `= ${getTextWithJSDoc(argument, context.sourceCode)};`;
 
                   return fixer.replaceText(node, text);
                 },

@@ -9,6 +9,8 @@ import {
   getConstrainedTypeAtLocation,
   getParserServices,
   getRangeWithJSDoc,
+  getTextWithJSDoc,
+  needsParensAfterKeyword,
   getStaticValue,
   isStaticMemberAccessOfValue,
   defineRuleListener,
@@ -201,7 +203,10 @@ export default createRule({
         ...(allowFixing && {
           *fix(fixer): Generator<TSESLint.RuleFix> {
             if (negative) {
-              yield fixer.insertTextBefore(callNode, '!');
+              yield fixer.insertTextBeforeRange(
+                getRangeWithJSDoc(callNode, context.sourceCode),
+                '!',
+              );
             }
             yield fixer.replaceText(node.property, 'includes');
             yield fixer.removeRange([callNode.range[1], compareNode.range[1]]);
@@ -259,7 +264,10 @@ export default createRule({
               argNode.type !== AST_NODE_TYPES.CallExpression;
 
             const argRange = getRangeWithJSDoc(argNode, context.sourceCode);
-            yield fixer.removeRange([callNode.range[0], argRange[0]]);
+            yield fixer.removeRange([
+              getRangeWithJSDoc(callNode, context.sourceCode)[0],
+              argRange[0],
+            ]);
             yield fixer.removeRange([argNode.range[1], callNode.range[1]]);
             if (needsParen) {
               yield fixer.insertTextBeforeRange(argRange, '(');
@@ -269,6 +277,16 @@ export default createRule({
               argNode,
               `${node.optional ? '?.' : '.'}includes('${escapeString(text)}')`,
             );
+            if (
+              needsParensAfterKeyword(
+                getTextWithJSDoc(argNode, context.sourceCode),
+                callNode,
+                context.sourceCode,
+              )
+            ) {
+              yield fixer.insertTextBeforeRange(argRange, '(');
+              yield fixer.insertTextAfter(callNode, ')');
+            }
           },
         });
       },

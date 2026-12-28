@@ -60,6 +60,44 @@ b != null && a !== null && a !== undefined;
   invalid: [
     {
       code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  return (/**
+   * @type {{ b?: { c?: () => void } }}
+   */ (value) || {}).b;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 23,
+          endLine: 6,
+          line: 4,
+          messageId: 'preferOptionalChain',
+          suggestions: [
+            {
+              messageId: 'optionalChainSuggest',
+              output: `
+/** @param {unknown} value */
+function test(value) {
+  return (/**
+   * @type {{ b?: { c?: () => void } }}
+   */ (value)?.b);
+}
+      `,
+            },
+          ],
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
+      code: noFormat`
 /** @param {{ a: string } | undefined} value @param {string} key */
 const test = (value, key) => (value || {})[/** @type {'a'} */ (key)];
       `,

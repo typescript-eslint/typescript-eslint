@@ -1,12 +1,13 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
-import {
-  AST_NODE_TYPES,
-  ASTUtils,
-  ESLintUtils,
-} from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, ASTUtils } from '@typescript-eslint/utils';
 
-import { getRangeWithJSDoc } from './getRangeWithJSDoc';
+import {
+  getRangeWithJSDoc,
+  getTextWithJSDoc,
+  needsParensAfterKeyword,
+  needsSemicolonBefore,
+} from './getRangeWithJSDoc';
 
 export interface WrappingFixerParams {
   /**
@@ -40,9 +41,7 @@ export function getWrappingFixer(
 
   return (fixer): TSESLint.RuleFix => {
     const innerCodes = innerNodes.map(innerNode => {
-      let code = sourceCode.text.slice(
-        ...getRangeWithJSDoc(innerNode, sourceCode),
-      );
+      let code = getTextWithJSDoc(innerNode, sourceCode);
 
       /**
        * Wrap our node in parens to prevent the following cases:
@@ -59,18 +58,11 @@ export function getWrappingFixer(
       return code;
     });
 
-    if (!wrap) {
-      return fixer.replaceTextRange(
-        getRangeWithJSDoc(node, sourceCode),
-        innerCodes.join(''),
-      );
-    }
-
-    // do the wrapping
-    let code = wrap(...innerCodes);
+    let code = wrap ? wrap(...innerCodes) : innerCodes.join('');
 
     // check the outer expression's precedence
     if (
+      wrap &&
       isWeakPrecedenceParent(node) &&
       // we wrapped the node in some expression which very likely has a different precedence than original wrapped node
       // let's wrap the whole expression in parens just in case
@@ -79,8 +71,12 @@ export function getWrappingFixer(
       code = `(${code})`;
     }
 
+    if (needsParensAfterKeyword(code, node, sourceCode)) {
+      code = `(${code})`;
+    }
+
     // check if we need to insert semicolon
-    if (/^[`([]/.test(code) && isMissingSemicolonBefore(node, sourceCode)) {
+    if (needsSemicolonBefore(code, node, sourceCode)) {
       code = `;${code}`;
     }
 
@@ -176,95 +172,6 @@ export function isWeakPrecedenceParent(node: TSESTree.Node): boolean {
   if (
     parent.type === AST_NODE_TYPES.TaggedTemplateExpression &&
     parent.tag === node
-  ) {
-    return true;
-  }
-
-  return false;
-}
-
-/**
- * Returns true if a node is at the beginning of expression statement and the statement above doesn't end with semicolon.
- * Doesn't check if the node begins with `(`, `[` or `` ` ``.
- */
-function isMissingSemicolonBefore(
-  node: TSESTree.Node,
-  sourceCode: TSESLint.SourceCode,
-): boolean {
-  for (;;) {
-    // https://github.com/typescript-eslint/typescript-eslint/issues/6225
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-    const parent = node.parent!;
-
-    if (parent.type === AST_NODE_TYPES.ExpressionStatement) {
-      const block = parent.parent;
-      if (
-        block.type === AST_NODE_TYPES.Program ||
-        block.type === AST_NODE_TYPES.BlockStatement
-      ) {
-        // parent is an expression statement in a block
-        const statementIndex = block.body.indexOf(parent);
-        const previousStatement = block.body[statementIndex - 1];
-        if (
-          statementIndex > 0 &&
-          ESLintUtils.nullThrows(
-            sourceCode.getLastToken(previousStatement),
-            'Mismatched semicolon and block',
-          ).value !== ';'
-        ) {
-          return true;
-        }
-      }
-    }
-
-    if (!isLeftHandSide(node)) {
-      return false;
-    }
-
-    node = parent;
-  }
-}
-
-/**
- * Checks if a node is LHS of an operator.
- */
-function isLeftHandSide(node: TSESTree.Node): boolean {
-  // https://github.com/typescript-eslint/typescript-eslint/issues/6225
-  // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-  const parent = node.parent!;
-
-  // a++
-  if (parent.type === AST_NODE_TYPES.UpdateExpression) {
-    return true;
-  }
-
-  // a + b
-  if (
-    (parent.type === AST_NODE_TYPES.BinaryExpression ||
-      parent.type === AST_NODE_TYPES.LogicalExpression ||
-      parent.type === AST_NODE_TYPES.AssignmentExpression) &&
-    node === parent.left
-  ) {
-    return true;
-  }
-
-  // a ? b : c
-  if (
-    parent.type === AST_NODE_TYPES.ConditionalExpression &&
-    node === parent.test
-  ) {
-    return true;
-  }
-
-  // a(b)
-  if (parent.type === AST_NODE_TYPES.CallExpression && node === parent.callee) {
-    return true;
-  }
-
-  // a`b`
-  if (
-    parent.type === AST_NODE_TYPES.TaggedTemplateExpression &&
-    node === parent.tag
   ) {
     return true;
   }

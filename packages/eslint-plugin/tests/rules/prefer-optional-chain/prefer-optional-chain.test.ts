@@ -314,6 +314,199 @@ declare const foo: { bar: number | undefined } | null;
   invalid: [
     {
       code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  test()
+  null != /** @type {{ b?: { c?: () => void } }} */ (value).b && /** @type {{ b?: { c?: () => void } }} */ (value).b.c;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 119,
+          endLine: 5,
+          line: 5,
+          messageId: 'preferOptionalChain',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      output: `
+/** @param {unknown} value */
+function test(value) {
+  test()
+  ;/** @type {{ b?: { c?: () => void } }} */ (value).b?.c;
+}
+      `,
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  !/** @type {{ b?: { c?: () => void } }} */ (value).b || !/** @type {{ b?: { c?: () => void } }} */ (value).b.c;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 113,
+          endLine: 4,
+          line: 4,
+          messageId: 'preferOptionalChain',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      output: `
+/** @param {unknown} value */
+function test(value) {
+  !/** @type {{ b?: { c?: () => void } }} */ (value).b?.c;
+}
+      `,
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  /** @type {{ b?: { c?: () => void } }} */ (value).b == null || !/** @type {{ b?: { c?: () => void } }} */ (value).b.c;
+}
+      `,
+      errors: [
+        {
+          column: 45,
+          endColumn: 120,
+          endLine: 4,
+          line: 4,
+          messageId: 'preferOptionalChain',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      output: `
+/** @param {unknown} value */
+function test(value) {
+  !/** @type {{ b?: { c?: () => void } }} */ (value).b?.c;
+}
+      `,
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  return /** @type {{ b?: { c?: () => void } }} */ (value).b != null && (/** @type {{ b?: { c?: () => void } }} */ (value).b.c != /** @type {null} */ (null));
+}
+      `,
+      errors: [
+        {
+          column: 52,
+          endColumn: 158,
+          endLine: 4,
+          line: 4,
+          messageId: 'preferOptionalChain',
+          suggestions: [
+            {
+              messageId: 'optionalChainSuggest',
+              output: `
+/** @param {unknown} value */
+function test(value) {
+  return /** @type {{ b?: { c?: () => void } }} */ (value).b?.c != /** @type {null} */ (null);
+}
+      `,
+            },
+          ],
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  return null != /**
+   * @type {{ b?: { c?: () => void } }}
+   */ (value).b && /**
+   * @type {{ b?: { c?: () => void } }}
+   */ (value).b.c;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 18,
+          endLine: 8,
+          line: 4,
+          messageId: 'preferOptionalChain',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      output: `
+/** @param {unknown} value */
+function test(value) {
+  return (/**
+   * @type {{ b?: { c?: () => void } }}
+   */ (value).b?.c);
+}
+      `,
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  test()
+  if (/** @type {{ b?: { c?: () => void } }} */ (value).b) {
+    /** @type {{ b?: { c?: () => void } }} */ (value).b.c();
+  }
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 4,
+          endLine: 7,
+          line: 5,
+          messageId: 'preferOptionalChain',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      options: [{ checkIfStatements: true }],
+      output: `
+/** @param {unknown} value */
+function test(value) {
+  test()
+  /** @type {{ b?: { c?: () => void } }} */
+;/** @type {{ b?: { c?: () => void } }} */ (value).b?.c();
+}
+      `,
+    },
+    {
+      code: noFormat`
 /** @param {Record<string, { b: string } | undefined>} value @param {string} key */
 const test = (value, key) => value[/** @type {'a'} */ (key)] && value[/** @type {'a'} */ (key)].b;
       `,

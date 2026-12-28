@@ -831,6 +831,8 @@ function isTransparentWrapper(
   child: TSESTree.Node,
 ): boolean {
   switch (parent.type) {
+    case AST_NODE_TYPES.JSDocSatisfiesExpression:
+    case AST_NODE_TYPES.JSDocTypeAssertion:
     case AST_NODE_TYPES.LogicalExpression:
     case AST_NODE_TYPES.TSAsExpression:
     case AST_NODE_TYPES.TSNonNullExpression:

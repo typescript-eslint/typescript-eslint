@@ -1,6 +1,8 @@
 import { noFormat, RuleTester } from '@typescript-eslint/rule-tester';
+import * as path from 'node:path';
 
 import rule from '../../src/rules/no-unused-expressions';
+import { getFixturesRootDir } from '../RuleTester';
 
 const ruleTester = new RuleTester({
   languageOptions: {
@@ -15,6 +17,19 @@ ruleTester.run('no-unused-expressions', rule, {
     requireData: true,
   },
   valid: [
+    {
+      code: noFormat`
+a && /** @type {any} */ (b());
+a ? /** @type {any} */ (b()) : /** @satisfies {any} */ (c());
+`,
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      options: [{ allowShortCircuit: true, allowTernary: true }],
+    },
     `
 test.age?.toLocaleString();
     `,
@@ -84,6 +99,69 @@ new Foo<string>();
     },
   ],
   invalid: [
+    {
+      code: noFormat`
+a && /** @type {any} */ (b.c);
+`,
+      errors: [
+        {
+          column: 1,
+          endColumn: 31,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedExpression',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      options: [{ allowShortCircuit: true }],
+    },
+    {
+      code: noFormat`
+a ? /** @type {any} */ (b.c) : c();
+`,
+      errors: [
+        {
+          column: 1,
+          endColumn: 36,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedExpression',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      options: [{ allowTernary: true }],
+    },
+    {
+      code: noFormat`
+a ? c() : /** @satisfies {any} */ (/** @type {any} */ (b.c));
+`,
+      errors: [
+        {
+          column: 1,
+          endColumn: 62,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedExpression',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      options: [{ allowTernary: true }],
+    },
     {
       code: 'if (0) 0;',
       errors: [

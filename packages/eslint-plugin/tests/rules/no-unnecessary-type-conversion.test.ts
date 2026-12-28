@@ -143,6 +143,258 @@ const compareWithToString = customId === CustomIds.Id1.toString();
       code: noFormat`
 /** @param {unknown} value */
 function test(value) {
+  test()
+  String(/** @type {string} */ (value)).length;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { type: 'string', violation: 'Passing a string to String()' },
+          endColumn: 9,
+          endLine: 5,
+          line: 5,
+          messageId: 'unnecessaryTypeConversion',
+          suggestions: [
+            {
+              messageId: 'suggestRemove',
+              output: `
+/** @param {unknown} value */
+function test(value) {
+  test()
+  ;/** @type {string} */ (value).length;
+}
+      `,
+            },
+            {
+              data: { type: 'string' },
+              messageId: 'suggestSatisfies',
+              output: `
+/** @param {unknown} value */
+function test(value) {
+  test()
+  ;(/** @type {string} */ (value) satisfies string).length;
+}
+      `,
+            },
+          ],
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
+      code: noFormat`
+/**
+ * @param {string} a
+ * @param {string} b
+ */
+function test(a, b) {
+  if (a) {}
+  (String(a + b) || b) && test();
+}
+      `,
+      errors: [
+        {
+          column: 4,
+          data: { type: 'string', violation: 'Passing a string to String()' },
+          endColumn: 10,
+          endLine: 8,
+          line: 8,
+          messageId: 'unnecessaryTypeConversion',
+          suggestions: [
+            {
+              messageId: 'suggestRemove',
+              output: `
+/**
+ * @param {string} a
+ * @param {string} b
+ */
+function test(a, b) {
+  if (a) {}
+  ((a + b) || b) && test();
+}
+      `,
+            },
+            {
+              data: { type: 'string' },
+              messageId: 'suggestSatisfies',
+              output: `
+/**
+ * @param {string} a
+ * @param {string} b
+ */
+function test(a, b) {
+  if (a) {}
+  (((a + b) satisfies string) || b) && test();
+}
+      `,
+            },
+          ],
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  return String(/**
+   * @type {string}
+   */ (value));
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { type: 'string', violation: 'Passing a string to String()' },
+          endColumn: 16,
+          endLine: 4,
+          line: 4,
+          messageId: 'unnecessaryTypeConversion',
+          suggestions: [
+            {
+              messageId: 'suggestRemove',
+              output: `
+/** @param {unknown} value */
+function test(value) {
+  return (/**
+   * @type {string}
+   */ (value));
+}
+      `,
+            },
+            {
+              data: { type: 'string' },
+              messageId: 'suggestSatisfies',
+              output: `
+/** @param {unknown} value */
+function test(value) {
+  return (/**
+   * @type {string}
+   */ (value) satisfies string);
+}
+      `,
+            },
+          ],
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  test()
+  String(/** @type {string} */ (value));
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { type: 'string', violation: 'Passing a string to String()' },
+          endColumn: 9,
+          endLine: 5,
+          line: 5,
+          messageId: 'unnecessaryTypeConversion',
+          suggestions: [
+            {
+              messageId: 'suggestRemove',
+              output: `
+/** @param {unknown} value */
+function test(value) {
+  test()
+  ;/** @type {string} */ (value);
+}
+      `,
+            },
+            {
+              data: { type: 'string' },
+              messageId: 'suggestSatisfies',
+              output: `
+/** @param {unknown} value */
+function test(value) {
+  test()
+  ;/** @type {string} */ (value) satisfies string;
+}
+      `,
+            },
+          ],
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  /** @type {string} */ (value) += '';
+  (test)();
+}
+      `,
+      errors: [
+        {
+          column: 25,
+          data: { type: 'string', violation: "Concatenating a string with ''" },
+          endColumn: 38,
+          endLine: 4,
+          line: 4,
+          messageId: 'unnecessaryTypeConversion',
+          suggestions: [
+            {
+              messageId: 'suggestRemove',
+              output: `
+/** @param {unknown} value */
+function test(value) {
+  
+  (test)();
+}
+      `,
+            },
+            {
+              data: { type: 'string' },
+              messageId: 'suggestSatisfies',
+              output: `
+/** @param {unknown} value */
+function test(value) {
+  /** @type {string} */ (value) satisfies string;
+  (test)();
+}
+      `,
+            },
+          ],
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+function test(value) {
   return /** @type {string} */ (value).toString();
 }
       `,

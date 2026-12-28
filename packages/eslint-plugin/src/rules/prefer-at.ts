@@ -10,6 +10,7 @@ import {
   getConstrainedTypeAtLocation,
   getParserServices,
   getPropertyName,
+  getRangeWithJSDoc,
   hasSideEffect,
   isAssignee,
   isBuiltinSymbolLike,
@@ -237,7 +238,11 @@ export default createRule<Options, MessageIds>({
                   sourceCode.getTokenAfter(object, isOpeningBracketToken),
                   NullThrowsReasons.MissingToken('[', 'member access'),
                 );
-                const offset = sourceCode.getText(property.right);
+                const offsetRange = getRangeWithJSDoc(
+                  property.right,
+                  sourceCode,
+                );
+                const offset = sourceCode.text.slice(...offsetRange);
                 const argument = isStrongPrecedenceNode(property.right)
                   ? `-${offset}`
                   : `-(${offset})`;
@@ -246,8 +251,8 @@ export default createRule<Options, MessageIds>({
                   .filter(
                     ({ range }) =>
                       range[0] > openingBracket.range[0] &&
-                      (range[1] <= property.right.range[0] ||
-                        range[0] >= property.right.range[1]),
+                      (range[1] <= offsetRange[0] ||
+                        range[0] >= offsetRange[1]),
                   )
                   .map(
                     comment =>
@@ -257,7 +262,10 @@ export default createRule<Options, MessageIds>({
                   .join('');
 
                 if (isInNewCallee(node)) {
-                  yield fixer.insertTextBefore(node, '(');
+                  yield fixer.insertTextBeforeRange(
+                    getRangeWithJSDoc(node, sourceCode),
+                    '(',
+                  );
                   yield fixer.insertTextAfter(node, ')');
                 }
                 yield fixer.replaceTextRange(

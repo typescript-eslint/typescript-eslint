@@ -323,6 +323,213 @@ s[s.length - 1] === 'a';
       code: noFormat`
 /** @param {string} value */
 function test(value) {
+  return /** @type {RegExp} */ (/^foo/).test(value + value);
+}
+      `,
+      errors: [
+        {
+          column: 32,
+          endColumn: 60,
+          endLine: 4,
+          line: 4,
+          messageId: 'preferStartsWith',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      output: `
+/** @param {string} value */
+function test(value) {
+  return (value + value).startsWith("foo");
+}
+      `,
+    },
+    {
+      code: noFormat`
+/** @param {string} value */
+function test(value) {
+  return value[0] === /** @type {string} */ ('a');
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 50,
+          endLine: 4,
+          line: 4,
+          messageId: 'preferStartsWith',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      output: `
+/** @param {string} value */
+function test(value) {
+  return value.startsWith(/** @type {string} */ ('a'));
+}
+      `,
+    },
+    {
+      code: noFormat`
+/** @param {string} value */
+function test(value) {
+  return value[/** @type {number} */ (0)] === 'a';
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 50,
+          endLine: 4,
+          line: 4,
+          messageId: 'preferStartsWith',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      output: `
+/** @param {string} value */
+function test(value) {
+  return value.startsWith('a');
+}
+      `,
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  return /^foo/.test(/**
+   * @type {string}
+   */ (value));
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 15,
+          endLine: 6,
+          line: 4,
+          messageId: 'preferStartsWith',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      output: `
+/** @param {unknown} value */
+function test(value) {
+  return (/**
+   * @type {string}
+   */ (value).startsWith("foo"));
+}
+      `,
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  /** @type {string} */ (value).indexOf('foo') !== 0;
+}
+      `,
+      errors: [
+        {
+          column: 25,
+          endColumn: 53,
+          endLine: 4,
+          line: 4,
+          messageId: 'preferStartsWith',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      output: `
+/** @param {unknown} value */
+function test(value) {
+  !/** @type {string} */ (value).startsWith('foo');
+}
+      `,
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  /** @type {string} */ (value)[0] !== 'a';
+}
+      `,
+      errors: [
+        {
+          column: 25,
+          endColumn: 43,
+          endLine: 4,
+          line: 4,
+          messageId: 'preferStartsWith',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      output: `
+/** @param {unknown} value */
+function test(value) {
+  !/** @type {string} */ (value).startsWith('a');
+}
+      `,
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  /** @type {string} */ (value).match(/^foo/) === null;
+}
+      `,
+      errors: [
+        {
+          column: 25,
+          endColumn: 46,
+          endLine: 4,
+          line: 4,
+          messageId: 'preferStartsWith',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      output: `
+/** @param {unknown} value */
+function test(value) {
+  !/** @type {string} */ (value).startsWith("foo");
+}
+      `,
+    },
+    {
+      code: noFormat`
+/** @param {string} value */
+function test(value) {
   return /^foo/.test(/** @satisfies {string} */ (value));
 }
       `,

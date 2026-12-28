@@ -129,6 +129,136 @@ void (/** @satisfies {string} */ (foo()));
     {
       code: noFormat`
 /** @param {unknown} value */
+function test(value) {
+  test()
+  void /** @type {() => void} */ (value)();
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { type: 'void' },
+          endColumn: 43,
+          endLine: 5,
+          line: 5,
+          messageId: 'meaninglessVoidOperator',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      output: `
+/** @param {unknown} value */
+function test(value) {
+  test()
+  ;/** @type {() => void} */ (value)();
+}
+      `,
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  return void /** @type {() => void} */ (value)();
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { type: 'void' },
+          endColumn: 50,
+          endLine: 4,
+          line: 4,
+          messageId: 'meaninglessVoidOperator',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      output: `
+/** @param {unknown} value */
+function test(value) {
+  return /** @type {() => void} */ (value)();
+}
+      `,
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  return void (/**
+   * @type {() => void}
+   */ (value)());
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { type: 'void' },
+          endColumn: 17,
+          endLine: 6,
+          line: 4,
+          messageId: 'meaninglessVoidOperator',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      output: `
+/** @param {unknown} value */
+function test(value) {
+  return (/**
+   * @type {() => void}
+   */ (value)());
+}
+      `,
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+function* test(value) {
+  return void /**
+   * @type {() => void}
+   */ (value)();
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { type: 'void' },
+          endColumn: 16,
+          endLine: 6,
+          line: 4,
+          messageId: 'meaninglessVoidOperator',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      output: `
+/** @param {unknown} value */
+function* test(value) {
+  return (/**
+   * @type {() => void}
+   */ (value)());
+}
+      `,
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
 function foo(value) {
   void /** @type {() => void} */ (value)();
 }

@@ -1849,6 +1849,36 @@ const foo = new Foo();
   ],
   invalid: [
     {
+      code: noFormat`
+/** @typedef {{ method: () => void }} Example */
+/** @type {Example} */
+const example = {
+  method: /** @type {any} */ (
+    function () {
+      return this;
+    }
+  ),
+};
+`,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'method', typeName: 'Example' },
+          endColumn: 9,
+          endLine: 5,
+          line: 5,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      options: [{ checkImplementations: true }],
+    },
+    {
       code: `
 class Console {
   log(str) {

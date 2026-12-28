@@ -9,6 +9,8 @@ import {
   nullThrows,
   defineRuleListener,
   getRangeWithJSDoc,
+  needsParensAfterKeyword,
+  needsSemicolonBefore,
 } from '../util';
 
 export type Options = [
@@ -62,15 +64,31 @@ export default createRule<
 
     return defineRuleListener({
       'UnaryExpression[operator="void"]'(node): void {
-        const fix = (fixer: TSESLint.RuleFixer): TSESLint.RuleFix => {
+        const fix = (fixer: TSESLint.RuleFixer): TSESLint.RuleFix[] => {
           const [voidToken, argumentToken] = context.sourceCode.getTokens(node);
-          return fixer.removeRange([
-            voidToken.range[0],
-            Math.min(
-              argumentToken.range[0],
-              getRangeWithJSDoc(node.argument, context.sourceCode)[0],
-            ),
-          ]);
+          const argumentStart = Math.min(
+            argumentToken.range[0],
+            getRangeWithJSDoc(node.argument, context.sourceCode)[0],
+          );
+          const voidRange: TSESTree.Range = [voidToken.range[0], argumentStart];
+          const argumentText = context.sourceCode.text.slice(
+            argumentStart,
+            node.range[1],
+          );
+
+          return needsParensAfterKeyword(argumentText, node, context.sourceCode)
+            ? [
+                fixer.replaceTextRange(voidRange, '('),
+                fixer.insertTextAfter(node, ')'),
+              ]
+            : [
+                fixer.replaceTextRange(
+                  voidRange,
+                  needsSemicolonBefore(argumentText, node, context.sourceCode)
+                    ? ';'
+                    : '',
+                ),
+              ];
         };
 
         const inner = unwrapVoidArgument(node.argument);

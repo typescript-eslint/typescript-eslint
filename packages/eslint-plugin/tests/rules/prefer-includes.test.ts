@@ -96,6 +96,159 @@ function f(a) {
   invalid: [
     {
       code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  return /foo/.test(/** @type {string} */ // comment
+  (value));
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 11,
+          endLine: 5,
+          line: 4,
+          messageId: 'preferStringIncludes',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      output: `
+/** @param {unknown} value */
+function test(value) {
+  return (/** @type {string} */ // comment
+  (value).includes('foo'));
+}
+      `,
+    },
+    {
+      code: noFormat`
+/** @param {string} value */
+function test(value) {
+  return /** @type {RegExp} */ (/foo/).test(value + value);
+}
+      `,
+      errors: [
+        {
+          column: 32,
+          endColumn: 59,
+          endLine: 4,
+          line: 4,
+          messageId: 'preferStringIncludes',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      output: `
+/** @param {string} value */
+function test(value) {
+  return (value + value).includes('foo');
+}
+      `,
+    },
+    {
+      code: noFormat`
+/** @param {string} value */
+function test(value) {
+  const missing = /** @type {const} */ (-1);
+  return value.indexOf('a') !== missing;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 40,
+          endLine: 5,
+          line: 5,
+          messageId: 'preferIncludes',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      output: `
+/** @param {string} value */
+function test(value) {
+  const missing = /** @type {const} */ (-1);
+  return value.includes('a');
+}
+      `,
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  return /foo/.test(/**
+   * @type {string}
+   */ (value));
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 15,
+          endLine: 6,
+          line: 4,
+          messageId: 'preferStringIncludes',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      output: `
+/** @param {unknown} value */
+function test(value) {
+  return (/**
+   * @type {string}
+   */ (value).includes('foo'));
+}
+      `,
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  /** @type {string} */ (value).indexOf('a') === -1;
+}
+      `,
+      errors: [
+        {
+          column: 25,
+          endColumn: 52,
+          endLine: 4,
+          line: 4,
+          messageId: 'preferIncludes',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      output: `
+/** @param {unknown} value */
+function test(value) {
+  !/** @type {string} */ (value).includes('a');
+}
+      `,
+    },
+    {
+      code: noFormat`
 /** @param {string} value */
 function test(value) {
   return /foo/.test(/** @satisfies {string} */ (value));

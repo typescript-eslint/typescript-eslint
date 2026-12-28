@@ -11,6 +11,8 @@ import {
   createRule,
   getParserServices,
   getRangeWithJSDoc,
+  getTextWithJSDoc,
+  needsParensAfterKeyword,
   getPropertyName,
   getStaticValue,
   getTypeName,
@@ -325,10 +327,16 @@ export default createRule<Options, MessageIds>({
       const propertyRange = getPropertyRange(leftNode);
 
       if (isNegative) {
-        yield fixer.insertTextBefore(node, '!');
+        yield fixer.insertTextBeforeRange(
+          getRangeWithJSDoc(node, context.sourceCode),
+          '!',
+        );
       }
       yield fixer.replaceTextRange(
-        [propertyRange[0], node.right.range[0]],
+        [
+          propertyRange[0],
+          getRangeWithJSDoc(node.right, context.sourceCode)[0],
+        ],
         `${isOptional ? '?.' : '.'}${kind}sWith(`,
       );
       yield fixer.replaceTextRange([node.right.range[1], node.range[1]], ')');
@@ -352,7 +360,10 @@ export default createRule<Options, MessageIds>({
       isOptional: boolean,
     ): IterableIterator<TSESLint.RuleFix> {
       if (negative) {
-        yield fixer.insertTextBefore(node, '!');
+        yield fixer.insertTextBeforeRange(
+          getRangeWithJSDoc(node, context.sourceCode),
+          '!',
+        );
       }
       yield fixer.replaceTextRange(
         getPropertyRange(calleeNode),
@@ -530,7 +541,10 @@ export default createRule<Options, MessageIds>({
           messageId: isStartsWith ? 'preferStartsWith' : 'preferEndsWith',
           *fix(fixer) {
             if (!parentNode.operator.startsWith('!')) {
-              yield fixer.insertTextBefore(parentNode, '!');
+              yield fixer.insertTextBeforeRange(
+                getRangeWithJSDoc(parentNode, context.sourceCode),
+                '!',
+              );
             }
             yield fixer.replaceTextRange(
               getPropertyRange(node),
@@ -688,7 +702,10 @@ export default createRule<Options, MessageIds>({
               argNode.type !== AST_NODE_TYPES.CallExpression;
 
             const argRange = getRangeWithJSDoc(argNode, context.sourceCode);
-            yield fixer.removeRange([callNode.range[0], argRange[0]]);
+            yield fixer.removeRange([
+              getRangeWithJSDoc(callNode, context.sourceCode)[0],
+              argRange[0],
+            ]);
             if (needsParen) {
               yield fixer.insertTextBeforeRange(argRange, '(');
               yield fixer.insertTextAfter(argNode, ')');
@@ -699,6 +716,16 @@ export default createRule<Options, MessageIds>({
                 text,
               )}`,
             );
+            if (
+              needsParensAfterKeyword(
+                getTextWithJSDoc(argNode, context.sourceCode),
+                callNode,
+                context.sourceCode,
+              )
+            ) {
+              yield fixer.insertTextBeforeRange(argRange, '(');
+              yield fixer.insertTextAfter(callNode, ')');
+            }
           },
         });
       },

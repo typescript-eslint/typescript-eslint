@@ -622,8 +622,16 @@ export default createRule<Options, MessageIds>({
     const reportedAssignedValues = new Set<TSESTree.Node>();
 
     function isConstAssertion(
-      node: TSESTree.TSAsExpression | TSESTree.TSTypeAssertion,
-    ) {
+      node:
+        | TSESTree.JSDocTypeAssertion
+        | TSESTree.TSAsExpression
+        | TSESTree.TSTypeAssertion,
+    ): boolean {
+      if (node.type === AST_NODE_TYPES.JSDocTypeAssertion) {
+        const type = ts.getJSDocType(services.esTreeNodeToTSNodeMap.get(node));
+        return !!type && ts.isConstTypeReference(type);
+      }
+
       return (
         node.typeAnnotation.type === AST_NODE_TYPES.TSTypeReference &&
         node.typeAnnotation.typeName.type === AST_NODE_TYPES.Identifier &&
@@ -634,6 +642,7 @@ export default createRule<Options, MessageIds>({
     function isPartOfTypeAssertion(node: TSESTree.Node): boolean {
       const { parent } = node;
       switch (parent?.type) {
+        case AST_NODE_TYPES.JSDocTypeAssertion:
         case AST_NODE_TYPES.TSAsExpression:
         case AST_NODE_TYPES.TSTypeAssertion:
           return !isConstAssertion(parent) || isPartOfTypeAssertion(parent);
@@ -660,6 +669,7 @@ export default createRule<Options, MessageIds>({
           return parent.right === node && isYieldedFromAsyncGenerator(parent);
         case AST_NODE_TYPES.ConditionalExpression:
           return parent.test !== node && isYieldedFromAsyncGenerator(parent);
+        case AST_NODE_TYPES.JSDocTypeAssertion:
         case AST_NODE_TYPES.LogicalExpression:
         case AST_NODE_TYPES.TSAsExpression:
         case AST_NODE_TYPES.TSNonNullExpression:
@@ -759,6 +769,7 @@ export default createRule<Options, MessageIds>({
             checkContextualType,
           );
           return;
+        case AST_NODE_TYPES.JSDocTypeAssertion:
         case AST_NODE_TYPES.TSAsExpression:
         case AST_NODE_TYPES.TSTypeAssertion:
           if (isConstAssertion(node)) {
@@ -1146,6 +1157,9 @@ export default createRule<Options, MessageIds>({
         checkAssignmentSite(node.consequent);
         checkAssignmentSite(node.alternate);
       },
+      'JSDocSatisfiesExpression, TSSatisfiesExpression'(node): void {
+        checkAssignmentSite(node.expression);
+      },
       'JSXExpressionContainer > :not(JSXEmptyExpression)'(
         node: TSESTree.Expression,
       ): void {
@@ -1181,9 +1195,6 @@ export default createRule<Options, MessageIds>({
         for (const expression of node.expressions) {
           checkExpression(expression);
         }
-      },
-      TSSatisfiesExpression(node): void {
-        checkAssignmentSite(node.expression);
       },
       VariableDeclarator(node): void {
         if (node.init && node.id.typeAnnotation) {

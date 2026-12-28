@@ -12,6 +12,18 @@ ruleTester.run('no-floating-promises', rule, {
     requireData: true,
   },
   valid: [
+    {
+      code: noFormat`
+const method = /** @type {const} */ ('catch');
+Promise.reject()[method](() => {});
+`,
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
     `
 async function test() {
   await Promise.resolve('value');
