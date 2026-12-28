@@ -11,6 +11,11 @@ export const CONFIG_NAMES = ['tsconfig.json', 'jsconfig.json'] as const;
 interface TrackedConfig {
   /** Everything looked for to find what it extends, and every config it references. */
   dependencies: readonly string[];
+  /**
+   * Where the packages it extends really are. Package managers may point a link
+   * elsewhere without changing its old target, nor the text found through it.
+   */
+  links: ReadonlyMap<string, string>;
   /** Undefined for a config that doesn't exist, which may be created later. */
   stamp: string | undefined;
   text: string | undefined;
@@ -26,6 +31,10 @@ export interface NativeConfigs {
   haveChanged: (fileNames: readonly string[], checked?: Set<string>) => boolean;
 }
 
+function getRealPath(fileName: string) {
+  return ts.sys.realpath?.(fileName) ?? fileName;
+}
+
 function getStamp(fileName: string) {
   try {
     const stats = fs.statSync(fileName, { throwIfNoEntry: false });
@@ -38,11 +47,66 @@ function getStamp(fileName: string) {
   }
 }
 
+/** The parts of a `package.json` that decide what extending its package finds. */
+const PACKAGE_KEYS = [
+  'exports',
+  'imports',
+  'main',
+  'name',
+  'tsconfig',
+  'types',
+  'typesVersions',
+  'typings',
+];
+
+function isPackageJson(fileName: string) {
+  return path.posix.basename(fileName) === 'package.json';
+}
+
+/** Leaves out what can change without any config changing, such as a package's scripts. */
+function readText(fileName: string) {
+  const text = ts.sys.readFile(fileName);
+  if (!text || !isPackageJson(fileName)) {
+    return text;
+  }
+  try {
+    const packageJson = JSON.parse(text) as Record<string, unknown>;
+    return JSON.stringify(PACKAGE_KEYS.map(key => packageJson[key]));
+  } catch {
+    return text;
+  }
+}
+
+function readReferences(fileName: string, text: string) {
+  const { config } = ts.parseConfigFileTextToJson(fileName, text) as {
+    config?: { references?: unknown } | null;
+  };
+  const references: unknown[] = Array.isArray(config?.references)
+    ? config.references
+    : [];
+  return references
+    .map(reference => (reference as { path?: unknown } | null)?.path)
+    .filter(reference => typeof reference === 'string')
+    .map(reference =>
+      ts.resolveProjectReferencePath({
+        path: path
+          .resolve(path.dirname(fileName), reference)
+          .replaceAll('\\', '/'),
+      }),
+    );
+}
+
 function readDependencies(fileName: string, text: string) {
   const dependencies = new Set<string>();
+  const links = new Map<string, string>();
   // What is missing may be created later, such as by installing packages.
-  const addMissing = (exists: (name: string) => boolean) => (name: string) =>
-    exists(name) || !dependencies.add(name);
+  const addMissing = (exists: (name: string) => boolean) => (name: string) => {
+    const doesExist = exists(name);
+    if (!doesExist) {
+      dependencies.add(name);
+    }
+    return doesExist;
+  };
   const host = {
     ...ts.sys,
     directoryExists: addMissing(ts.sys.directoryExists),
@@ -53,27 +117,28 @@ function readDependencies(fileName: string, text: string) {
       dependencies.add(extended);
       return ts.sys.readFile(extended);
     },
-    // Package managers may point a link elsewhere without changing its old target.
     realpath: (link: string) => {
-      dependencies.add(link);
-      return ts.sys.realpath?.(link) ?? link;
+      const target = getRealPath(link);
+      links.set(link, target);
+      return target;
     },
   };
   try {
-    const { projectReferences } = ts.parseJsonSourceFileConfigFileContent(
+    ts.parseJsonSourceFileConfigFileContent(
       ts.parseJsonText(fileName, text),
       host,
       path.posix.dirname(fileName),
       undefined,
       fileName,
     );
-    for (const reference of projectReferences ?? []) {
-      dependencies.add(ts.resolveProjectReferencePath(reference));
-    }
   } catch {
     // TypeScript throws on some malformed configs, such as with a null reference.
   }
-  return [...dependencies];
+  // Read separately because the above throws before it gets to these.
+  for (const reference of readReferences(fileName, text)) {
+    dependencies.add(reference);
+  }
+  return { dependencies: [...dependencies], links };
 }
 
 /** The configs that could decide which project a file belongs to, whether or not they exist. */
@@ -99,9 +164,11 @@ export function createNativeConfigs(): NativeConfigs {
     let config = tracked.get(key);
     if (!config) {
       const stamp = getStamp(fileName);
-      const text = stamp && ts.sys.readFile(fileName);
+      const text = stamp && readText(fileName);
       config = {
-        dependencies: text ? readDependencies(fileName, text) : [],
+        ...(text && !isPackageJson(fileName)
+          ? readDependencies(fileName, text)
+          : { dependencies: [], links: new Map() }),
         stamp,
         text,
       };
@@ -112,6 +179,11 @@ export function createNativeConfigs(): NativeConfigs {
   }
 
   function hasChanged(fileName: string, config: TrackedConfig) {
+    for (const [link, target] of config.links) {
+      if (getRealPath(link) !== target) {
+        return true;
+      }
+    }
     const stamp = getStamp(fileName);
     if (stamp === config.stamp) {
       return false;
@@ -120,7 +192,7 @@ export function createNativeConfigs(): NativeConfigs {
     if (
       stamp == null ||
       config.stamp == null ||
-      ts.sys.readFile(fileName) !== config.text
+      readText(fileName) !== config.text
     ) {
       return true;
     }

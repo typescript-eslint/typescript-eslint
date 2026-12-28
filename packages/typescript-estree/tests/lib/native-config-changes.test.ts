@@ -255,33 +255,86 @@ describe('native TSConfig changes during a session', () => {
     );
   });
 
-  it('uses an extended package whose link is pointed elsewhere', () => {
-    const base = (strict: boolean) =>
-      JSON.stringify({ compilerOptions: { strict } });
+  it('uses an extended package whose link is pointed at the same text elsewhere', () => {
+    const store = (version: string, strict: boolean) => ({
+      [`node_modules/.store/${version}/node_modules/base/tsconfig.json`]:
+        JSON.stringify({ compilerOptions: { strict } }),
+      [`node_modules/.store/${version}/node_modules/middle/tsconfig.json`]:
+        JSON.stringify({ extends: 'base/tsconfig.json' }),
+    });
     withSession(
       {
         'a.ts': code,
-        'node_modules/.store/base-1/tsconfig.json': base(true),
-        'node_modules/.store/base-2/tsconfig.json': base(false),
+        ...store('1', true),
+        ...store('2', false),
         'tsconfig.json': config(undefined, ['*.ts'], {
-          extends: 'base/tsconfig.json',
+          extends: 'middle/tsconfig.json',
         }),
       },
       ({ directory, lint, remove }) => {
-        const link = (target: string) => {
+        const link = (version: string) => {
           fs.symlinkSync(
-            path.join(directory, 'node_modules/.store', target),
-            path.join(directory, 'node_modules/base'),
+            path.join(
+              directory,
+              `node_modules/.store/${version}/node_modules/middle`,
+            ),
+            path.join(directory, 'node_modules/middle'),
             'junction',
           );
         };
-        link('base-1');
+        link('1');
         expect(lint('a.ts')).toBe('tsconfig.json true');
 
-        remove('node_modules/base');
-        link('base-2');
+        remove('node_modules/middle');
+        link('2');
 
         expect(lint('a.ts')).toBe('tsconfig.json false');
+      },
+    );
+  });
+
+  it('uses the config that an edited package.json exports', () => {
+    const packageJson = (exported: string) =>
+      JSON.stringify({ exports: { './config': { default: exported } } });
+    withSession(
+      {
+        'a.ts': code,
+        'node_modules/base/loose.json':
+          '{ "compilerOptions": { "strict": false } }',
+        'node_modules/base/package.json': packageJson('./strict.json'),
+        'node_modules/base/strict.json':
+          '{ "compilerOptions": { "strict": true } }',
+        'tsconfig.json': config(undefined, ['*.ts'], {
+          extends: 'base/config',
+        }),
+      },
+      ({ lint, write }) => {
+        expect(lint('a.ts')).toBe('tsconfig.json true');
+
+        write('node_modules/base/package.json', packageJson('./loose.json'));
+
+        expect(lint('a.ts')).toBe('tsconfig.json false');
+      },
+    );
+  });
+
+  it('finds a file that a config referenced beside a null one was edited to include', () => {
+    withSession(
+      {
+        'a.ts': code,
+        'b.ts': code,
+        'c.ts': code,
+        'tsconfig.json': config(true, ['a.ts'], {
+          references: [null, { path: './tsconfig.node.json' }],
+        }),
+        'tsconfig.node.json': config(false, ['c.ts']),
+      },
+      ({ lint, write }) => {
+        expect(lint('b.ts')).toBe('not found');
+
+        write('tsconfig.node.json', config(false, ['b.ts', 'c.ts']));
+
+        expect(lint('b.ts')).toBe('tsconfig.node.json false');
       },
     );
   });
@@ -415,6 +468,27 @@ describe('native TSConfig changes during a session', () => {
           hasRestarted(session, () => {
             expect(session.lint('nested/b.ts')).toBe('not found');
             expect(session.lint('nested/b.ts')).toBe('not found');
+          }),
+        ).toBe(false);
+      });
+    });
+
+    it('do not happen when a package.json changes without affecting configs', () => {
+      const packageFiles = {
+        ...files,
+        'node_modules/base/tsconfig.json': '{}',
+        'package.json': '{ "name": "project" }',
+        'tsconfig.json': config(true, ['*.ts'], {
+          extends: 'base/tsconfig.json',
+        }),
+      };
+      withSession(packageFiles, session => {
+        expect(
+          hasRestarted(session, () => {
+            session.write(
+              'package.json',
+              '{ "name": "project", "scripts": { "a": "b" } }',
+            );
           }),
         ).toBe(false);
       });
