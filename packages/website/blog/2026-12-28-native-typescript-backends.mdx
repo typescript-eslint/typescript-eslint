@@ -206,7 +206,6 @@ See [#13359: feat(typescript-estree): add tsrs as an experimental native backend
 - **Vue, Svelte, and other extra file extensions**: `extraFileExtensions` isn't supported yet.
 - **Files outside your `tsconfig.json`**: `allowDefaultProject` isn't supported yet. You can add those files to a `tsconfig.json`, or [turn off typed linting for them](/troubleshooting/typed-linting#how-do-i-disable-type-checked-linting-for-a-file).
 - **`parserOptions.project`**: only `projectService` is supported.
-- **Some third-party lint rules**: a few of TypeScript 6's APIs aren't available with TypeScript 7. Rules that use them might crash or report differently. See [#13407: Bug: \[typescript-estree\] native backends: some checker methods added with TypeScript 7.1 still throw "is not available"](https://github.com/typescript-eslint/typescript-eslint/issues/13407).
 
 If your config sets any of those unsupported options, you'll get a parsing error until you remove them.
 You also can't use both tsgo and tsrs in the same lint run.
