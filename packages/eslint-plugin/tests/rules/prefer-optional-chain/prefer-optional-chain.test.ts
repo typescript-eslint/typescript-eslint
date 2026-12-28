@@ -2092,6 +2092,101 @@ const baz = foo?.bar;
       output: 'foo?.bar && (a && b) && c',
     },
     {
+      code: noFormat`
+declare const foo: any;
+foo && (foo.bar && a) && b;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 16,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferOptionalChain',
+        },
+      ],
+      output: `
+declare const foo: any;
+foo?.bar && a && b;
+      `,
+    },
+    {
+      code: noFormat`
+declare const foo: any;
+a && (foo && (foo.bar) && b);
+      `,
+      errors: [
+        {
+          column: 6,
+          endColumn: 23,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferOptionalChain',
+        },
+      ],
+      output: `
+declare const foo: any;
+a && foo?.bar && b;
+      `,
+    },
+    {
+      code: noFormat`
+declare const foo: any;
+(a && (foo && foo.bar)) && b;
+      `,
+      errors: [
+        {
+          column: 7,
+          endColumn: 24,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferOptionalChain',
+        },
+      ],
+      output: `
+declare const foo: any;
+(a && foo?.bar) && b;
+      `,
+    },
+    {
+      code: noFormat`
+declare const foo: any;
+((a && foo) && (foo.bar && b)) || c;
+      `,
+      errors: [
+        {
+          column: 8,
+          endColumn: 24,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferOptionalChain',
+        },
+      ],
+      output: `
+declare const foo: any;
+((a && foo?.bar) && b) || c;
+      `,
+    },
+    {
+      code: noFormat`
+declare const foo: any;
+(!foo) || (!foo.bar || (!b));
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 20,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferOptionalChain',
+        },
+      ],
+      output: `
+declare const foo: any;
+!foo?.bar || (!b);
+      `,
+    },
+    {
       code: `
 interface Foo {
   outermostFoo(): Foo | null;

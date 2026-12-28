@@ -40,7 +40,7 @@ export function getNativeBackendName(): NativeBackendName {
 
 /**
  * The clients cache every node's children on its source file in an undeclared
- * property, checked against 7.1.0-dev.20261009.1 and tsrs 7.1.0-rc.1.
+ * property, checked against 7.1.2 and tsrs 7.1.0.
  */
 export function releaseNativeChildren(sourceFile: ast.SourceFile): void {
   (sourceFile as ast.SourceFile & { childrenCache?: unknown }).childrenCache =

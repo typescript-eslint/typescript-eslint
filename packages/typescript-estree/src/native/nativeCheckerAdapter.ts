@@ -4,12 +4,12 @@ import * as ts from 'typescript';
 import type { sync } from './backends/tsgoModules';
 import type { NativeNodeAdapter } from './nativeNodeAdapter';
 import type { PrefetchNodes } from './nativePrefetch';
-import type { NativeTypeAdapter } from './nativeTypeAdapter';
 
 import { Memo, memoize } from './nativeMemo';
 import { getNativeModules } from './nativeModules';
 import { toNativeKind } from './nativeNodeAdapter';
 import { createNativePrefetch } from './nativePrefetch';
+import { createNativeTypeAdapter } from './nativeTypeAdapter';
 import { throwOnUnsupportedMembers } from './throwOnUnsupportedMembers';
 
 const {
@@ -20,7 +20,7 @@ export interface NativeCheckerAdapterContext {
   api: sync.API;
   checker: sync.Checker;
   nodeAdapter: NativeNodeAdapter;
-  typeAdapter: NativeTypeAdapter;
+  project: sync.Project;
 }
 
 const UNSUPPORTED_CHECKER_MEMBERS = new Set([
@@ -90,6 +90,7 @@ function isTypeOfSymbolLocation(symbol: ts.Symbol, node: ts.Node) {
 
 export interface NativeCheckerAdapter {
   checker: ts.TypeChecker;
+  getTypesAtLocations: (nodes: readonly (ts.Node | undefined)[]) => sync.Type[];
   prefetch: (nodes: PrefetchNodes<ts.Node>) => void;
 }
 
@@ -97,8 +98,14 @@ export function createNativeChecker({
   api,
   checker,
   nodeAdapter,
-  typeAdapter,
+  project,
 }: NativeCheckerAdapterContext): NativeCheckerAdapter {
+  const typeAdapter = createNativeTypeAdapter({
+    checker,
+    getCheckerAdapter: () => checkerAdapter,
+    nodeAdapter,
+    project,
+  });
   const {
     toSignature,
     toSymbol,
@@ -266,8 +273,7 @@ export function createNativeChecker({
       // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
       checker.getSignaturesOfType(unwrapType(type), kind).map(toSignature),
     getStringType: () => wrapType(checker.getStringType()),
-    getSymbolAtLocation: node =>
-      wrapSymbol(checker.getSymbolAtLocation(unwrapLocation(node))),
+    getSymbolAtLocation: node => symbolsAtLocations.get(node),
     getSymbolsInScope: (location, meaning) =>
       checker
         .getSymbolsInScope(
@@ -288,7 +294,7 @@ export function createNativeChecker({
       if (node == null) {
         return wrapType(checker.getAnyType());
       }
-      return wrapType(checker.getTypeAtLocation(unwrapLocation(node)));
+      return typesAtLocations.get(node);
     },
     getTypeFromTypeNode: node =>
       wrapType(
@@ -419,17 +425,19 @@ export function createNativeChecker({
       new Memo(argumentCounts[name] ?? 1),
     ]),
   ) as Record<keyof typeof nativeChecker, Memo>;
-  const { hooks, prefetch } = createNativePrefetch({
-    api,
-    checker,
-    memos: { ...memos, getTypeOfSymbolElsewhere: typeOfSymbolElsewhereMemo },
-    nodeAdapter,
-    typeAdapter,
-  });
+  const { hooks, prefetch, symbolsAtLocations, typesAtLocations } =
+    createNativePrefetch({
+      api,
+      checker,
+      memos: { ...memos, getTypeOfSymbolElsewhere: typeOfSymbolElsewhereMemo },
+      nodeAdapter,
+      typeAdapter,
+      unwrapLocation,
+    });
 
   const memoized: Record<string, unknown> = {};
   for (const [name, method] of Object.entries(nativeChecker)) {
-    memoized[name] = MEMOIZED_BY_TYPE_ADAPTER.has(name)
+    memoized[name] = MEMOIZED_ELSEWHERE.has(name)
       ? method
       : memoize(
           method as CheckerMethod,
@@ -438,19 +446,37 @@ export function createNativeChecker({
         );
   }
 
+  const checkerAdapter = throwOnUnsupportedMembers(
+    'TypeChecker',
+    UNSUPPORTED_CHECKER_MEMBERS,
+    memoized,
+  ) as unknown as ts.TypeChecker;
+
   return {
-    checker: throwOnUnsupportedMembers(
-      'TypeChecker',
-      UNSUPPORTED_CHECKER_MEMBERS,
-      memoized,
-    ) as unknown as ts.TypeChecker,
+    checker: checkerAdapter,
+    // Used by native rule implementations to get many types in one IPC call.
+    // It shares the cache with `getTypeAtLocation`, so a type fetched by
+    // either one is free for the other.
+    getTypesAtLocations(nodes) {
+      typesAtLocations.fetch(nodes.filter(node => node != null));
+
+      // Like `getTypeAtLocation`, `any` for a node without a TypeScript node.
+      return nodes.map(node =>
+        node == null
+          ? checker.getAnyType()
+          : unwrapType(typesAtLocations.get(node)),
+      );
+    },
     prefetch,
   };
 }
 
-const MEMOIZED_BY_TYPE_ADAPTER = new Set([
+/** By the type adapter, and by the prefetch, which counts the answers rules use. */
+const MEMOIZED_ELSEWHERE = new Set([
   'getPropertiesOfType',
   'getPropertyOfType',
+  'getSymbolAtLocation',
+  'getTypeAtLocation',
 ]);
 
 type CheckerMethod = (...args: unknown[]) => unknown;

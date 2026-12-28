@@ -3,6 +3,8 @@ export class MemoEntry {
   primitives: Map<unknown, MemoEntry> | undefined = undefined;
   resolved = false;
   result: unknown = undefined;
+  /** Prefetched, but no rule has used it yet. */
+  unusedPrefetch = false;
 }
 
 /** Results keyed by up to `arity` arguments; objects among them are held weakly. */
@@ -43,10 +45,11 @@ export class Memo {
     return entry;
   }
 
-  seed(args: readonly unknown[], result: unknown): void {
+  seed(args: readonly unknown[], result: unknown): MemoEntry {
     const entry = this.getEntry(args);
     entry.result = result;
     entry.resolved = true;
+    return entry;
   }
 }
 

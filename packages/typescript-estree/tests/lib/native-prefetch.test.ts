@@ -1,16 +1,11 @@
 import * as ts from 'typescript';
 
-import type { sync } from '../../src/native/backends/tsgoModules';
+import type { ast } from '../../src/native/backends/tsgoModules';
 import type { NativeQueryContext } from './nativeTestUtils';
 
-import { createNativeProjectService } from '../../src/native/createNativeProjectService';
-import { createNativeChecker } from '../../src/native/nativeCheckerAdapter';
-import { createNativeNodeAdapter } from '../../src/native/nativeNodeAdapter';
-import { createNativeTypeAdapter } from '../../src/native/nativeTypeAdapter';
 import {
   countNativeRequests,
   isolateNativeBackend,
-  nativeFilePath,
   onBothBackends,
   parseOnBackend,
 } from './nativeTestUtils';
@@ -203,61 +198,37 @@ describe('native prefetching', () => {
     ).toBe(10);
   });
 
-  it('asks for each type alone after a failed batch', () => {
-    const service = createNativeProjectService();
-    try {
-      const { api, project, sourceFile } = service.openFile(
-        nativeFilePath,
-        repeat(10, index => `const v${index} = ${index};`),
-      );
-      const getTypesAtLocations = vi.fn(() => {
-        throw new Error('A node in the batch failed.');
-      });
-      const nativeChecker = new Proxy(project.checker, {
-        get(target, property) {
-          const value: unknown = Reflect.get(target, property, target);
-          return property === 'getTypeAtLocation'
-            ? (node: Parameters<sync.Checker['getTypeAtLocation']>[0]) =>
-                Array.isArray(node)
-                  ? getTypesAtLocations()
-                  : target.getTypeAtLocation(node)
-            : value;
-        },
-      });
-      const nodeAdapter = createNativeNodeAdapter();
-      const { checker, prefetch } = createNativeChecker({
-        api,
-        checker: nativeChecker,
-        nodeAdapter,
-        typeAdapter: createNativeTypeAdapter({
-          checker: nativeChecker,
-          nodeAdapter,
-          project,
-        }),
-      });
-      const names = (
-        nodeAdapter.wrapNode(sourceFile) as ts.SourceFile
-      ).statements.map(
-        statement =>
-          (statement as ts.VariableStatement).declarationList.declarations[0]
-            .name,
-      );
-      prefetch({
-        calls: [],
-        contextual: [],
-        referencing: [],
-        typed: names,
+  it('falls back to the requested symbols when prefetching the rest fails', () => {
+    const context = parseOnBackend(
+      `
+        declare const a: string, b: string, c: string;
+        a;
+        b;
+        c;
+      `,
+      true,
+    );
+    const nativeChecker = context.services.native.checker;
+    // Methods are lazy getters, so they have to be read before they can be spied on.
+    const { getSymbolAtLocation } = nativeChecker;
+    const requests: string[][] = [];
+    const spy = vi
+      .spyOn(nativeChecker, 'getSymbolAtLocation')
+      .mockImplementation((nodes: readonly ast.Node[]) => {
+        requests.push(nodes.map(node => node.getText()));
+        if (nodes.length > 1) {
+          throw new Error('Prefetch failed');
+        }
+        return getSymbolAtLocation(nodes);
       });
 
-      expect(
-        names.map(name =>
-          checker.typeToString(checker.getTypeAtLocation(name)),
-        ),
-      ).toEqual(names.map((_, index) => `${index}`));
-      expect(getTypesAtLocations).toHaveBeenCalledOnce();
-    } finally {
-      service.close();
-    }
+    const names = getExpressions(context, ts.isIdentifier).map(
+      node => context.checker.getSymbolAtLocation(node)?.name,
+    );
+    spy.mockRestore();
+
+    expect(names).toEqual(['a', 'b', 'c']);
+    expect(requests).toEqual([['a'], ['b', 'c'], ['b'], ['c']]);
   });
 
   it('answers the same as classic for the type of a missing node', () => {

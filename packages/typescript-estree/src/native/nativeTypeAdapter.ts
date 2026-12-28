@@ -44,6 +44,8 @@ export interface NativeTypeAdapter {
 
 export interface NativeTypeAdapterContext {
   checker: sync.Checker;
+  /** The cached checker that rules use, which is itself made from this adapter. */
+  getCheckerAdapter: () => ts.TypeChecker;
   nodeAdapter: NativeNodeAdapter;
   project: sync.Project;
 }
@@ -187,6 +189,7 @@ function when<Native, Narrowed extends Native>(
 
 export function createNativeTypeAdapter({
   checker,
+  getCheckerAdapter,
   nodeAdapter,
   project,
 }: NativeTypeAdapterContext): NativeTypeAdapter {
@@ -376,20 +379,22 @@ export function createNativeTypeAdapter({
     const isStatic = getModifiers(declaration)?.some(
       modifier => modifier.kind === ts.SyntaxKind.StaticKeyword,
     );
+    const checkerAdapter = getCheckerAdapter();
     for (const clause of container.heritageClauses ?? []) {
       for (const superTypeNode of clause.types) {
-        const baseType = checker.getTypeAtLocation(
-          nodeAdapter.unwrapNode(superTypeNode),
-        );
+        const baseType = checkerAdapter.getTypeAtLocation(superTypeNode);
         const baseSymbol = baseType.getSymbol();
-        const symbol = checker.getPropertyOfType(
+        const symbol = checkerAdapter.getPropertyOfType(
           isStatic && baseSymbol
-            ? checker.getTypeOfSymbol(baseSymbol)
+            ? checkerAdapter.getTypeOfSymbol(baseSymbol)
             : baseType,
           name.text,
         );
-        if (symbol?.declarations.length === 1) {
-          return wrapSymbol(symbol).getJsDocTags();
+        if (symbol) {
+          const { declarations } = unwrapSymbol(symbol);
+          if (declarations.length === 1) {
+            return symbol.getJsDocTags();
+          }
         }
       }
     }

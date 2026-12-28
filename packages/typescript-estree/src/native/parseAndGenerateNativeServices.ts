@@ -10,10 +10,10 @@ import { createParserServices } from '../createParserServices';
 import { getFirstSemanticOrSyntacticError } from '../semantic-or-syntactic-errors';
 import { getNativeProjectService } from './createNativeProjectService';
 import { createNativeChecker } from './nativeCheckerAdapter';
+import { getNativeBackendName, getNativeModules } from './nativeModules';
 import { createNativeNodeAdapter } from './nativeNodeAdapter';
 import { collectPrefetchNodes } from './nativePrefetch';
 import { createNativeProgram } from './nativeProgramAdapter';
-import { createNativeTypeAdapter } from './nativeTypeAdapter';
 
 // The native adapters' caches have these lifetimes:
 // - Node views, and the properties they cache, live as long as their native
@@ -27,17 +27,14 @@ import { createNativeTypeAdapter } from './nativeTypeAdapter';
 const nodeAdapter = createNativeNodeAdapter();
 
 function createAdapters({ api, project }: NativeProjectContext) {
-  const { checker, prefetch } = createNativeChecker({
+  const { checker, getTypesAtLocations, prefetch } = createNativeChecker({
     api,
     checker: project.checker,
     nodeAdapter,
-    typeAdapter: createNativeTypeAdapter({
-      checker: project.checker,
-      nodeAdapter,
-      project,
-    }),
+    project,
   });
   return {
+    getTypesAtLocations,
     prefetch,
     prefetchedSourceFiles: new WeakSet<ast.SourceFile>(),
     program: createNativeProgram({ checker, nodeAdapter, project }),
@@ -69,7 +66,8 @@ export function parseAndGenerateNativeServices<
     parseSettings.codeFullText,
     parseSettings.singleRun,
   );
-  const { prefetch, prefetchedSourceFiles, program } = getAdapters(context);
+  const { getTypesAtLocations, prefetch, prefetchedSourceFiles, program } =
+    getAdapters(context);
   // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- the context's program contains its file
   const sourceFile = program.getSourceFile(context.sourceFile.fileName)!;
   const { astMaps, estree } = astConverter(
@@ -102,6 +100,23 @@ export function parseAndGenerateNativeServices<
 
   return {
     ast: estree as ParseAndGenerateServicesResult<T>['ast'],
-    services: createParserServices(astMaps, program),
+    services: createParserServices(
+      astMaps,
+      program,
+
+      /* native */
+      {
+        backend: getNativeBackendName(),
+        services: {
+          api: context.api,
+          checker: context.project.checker,
+          getTypesAtLocations: nodes =>
+            getTypesAtLocations(
+              nodes.map(node => astMaps.esTreeNodeToTSNodeMap.get(node)),
+            ),
+          modules: getNativeModules(),
+        },
+      },
+    ),
   };
 }
