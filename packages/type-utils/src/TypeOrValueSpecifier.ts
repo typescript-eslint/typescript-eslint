@@ -1,10 +1,9 @@
 import type { TSESTree } from '@typescript-eslint/types';
-import type * as ts from 'typescript';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 import * as tsutils from 'ts-api-utils';
+import * as ts from 'typescript';
 
-import { isBuiltinSymbolLikeRecurser } from './builtinSymbolLikes';
 import { patternMatches } from './typeOrValueSpecifiers/patternMatches';
 import { specifierNameMatches } from './typeOrValueSpecifiers/specifierNameMatches';
 import { specifierSourceMatches } from './typeOrValueSpecifiers/specifierSourceMatches';
@@ -18,9 +17,9 @@ export interface FileSpecifier {
   from: 'file';
 
   /**
-   * Whether to also match types that extend a matched class or interface.
+   * Whether to also match types that extend a matched type.
    */
-  includeSubclasses?: boolean;
+  includeDerivedTypes?: boolean;
 
   /**
    * Type or value name(s) to match on, as exact strings or regex literal strings such as `"/^Foo/u"`.
@@ -41,9 +40,9 @@ export interface LibSpecifier {
   from: 'lib';
 
   /**
-   * Whether to also match types that extend a matched class or interface.
+   * Whether to also match types that extend a matched type.
    */
-  includeSubclasses?: boolean;
+  includeDerivedTypes?: boolean;
 
   /**
    * Type or value name(s) to match on, as exact strings or regex literal strings such as `"/^Foo/u"`.
@@ -59,9 +58,9 @@ export interface PackageSpecifier {
   from: 'package';
 
   /**
-   * Whether to also match types that extend a matched class or interface.
+   * Whether to also match types that extend a matched type.
    */
-  includeSubclasses?: boolean;
+  includeDerivedTypes?: boolean;
 
   /**
    * Type or value name(s) to match on, as exact strings or regex literal strings such as `"/^Foo/u"`.
@@ -94,7 +93,7 @@ const schema = {
             enum: ['file'],
             type: 'string',
           },
-          includeSubclasses: {
+          includeDerivedTypes: {
             type: 'boolean',
           },
           name: {
@@ -126,7 +125,7 @@ const schema = {
             enum: ['lib'],
             type: 'string',
           },
-          includeSubclasses: {
+          includeDerivedTypes: {
             type: 'boolean',
           },
           name: {
@@ -155,7 +154,7 @@ const schema = {
             enum: ['package'],
             type: 'string',
           },
-          includeSubclasses: {
+          includeDerivedTypes: {
             type: 'boolean',
           },
           name: {
@@ -197,6 +196,29 @@ export const typeOrValueSpecifiersSchema = schema as MutableArraysRecursive<
   typeof schema
 >;
 
+function getBaseTypes(type: ts.Type, program: ts.Program): ts.Type[] {
+  if (tsutils.isTypeParameter(type)) {
+    const constraint = type.getConstraint();
+    return constraint ? [constraint] : [];
+  }
+
+  const symbol = type.getSymbol();
+  if (
+    symbol &&
+    tsutils.isSymbolFlagSet(
+      symbol,
+      ts.SymbolFlags.Class | ts.SymbolFlags.Interface,
+    )
+  ) {
+    const checker = program.getTypeChecker();
+    return checker.getBaseTypes(
+      checker.getDeclaredTypeOfSymbol(symbol) as ts.InterfaceType,
+    );
+  }
+
+  return [];
+}
+
 export function typeMatchesSpecifier(
   type: ts.Type,
   specifier: TypeOrValueSpecifier,
@@ -236,13 +258,9 @@ export function typeMatchesSpecifier(
     return true;
   }
 
-  if (typeof specifier !== 'string' && specifier.includeSubclasses) {
-    const exactSpecifier = { ...specifier, includeSubclasses: false };
-
-    return isBuiltinSymbolLikeRecurser(
-      program,
-      type,
-      subType => typeMatchesSpecifier(subType, exactSpecifier, program) || null,
+  if (typeof specifier !== 'string' && specifier.includeDerivedTypes) {
+    return getBaseTypes(type, program).some(baseType =>
+      typeMatchesSpecifier(baseType, specifier, program),
     );
   }
 

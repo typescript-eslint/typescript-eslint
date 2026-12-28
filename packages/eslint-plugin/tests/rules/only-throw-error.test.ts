@@ -166,7 +166,9 @@ throw new CustomError();
       `,
       options: [
         {
-          allow: [{ from: 'file', includeSubclasses: true, name: 'BaseError' }],
+          allow: [
+            { from: 'file', includeDerivedTypes: true, name: 'BaseError' },
+          ],
         },
       ],
     },
@@ -179,8 +181,27 @@ function fun<T extends BaseError>(t: T): void {
       `,
       options: [
         {
-          allow: [{ from: 'file', includeSubclasses: true, name: 'BaseError' }],
+          allow: [
+            { from: 'file', includeDerivedTypes: true, name: 'BaseError' },
+          ],
         },
+      ],
+    },
+    {
+      code: `
+interface A {
+  a: string;
+}
+interface B {
+  b: string;
+}
+type Foo = A & B;
+function fun<T extends Foo>(t: T): void {
+  throw t;
+}
+      `,
+      options: [
+        { allow: [{ from: 'file', includeDerivedTypes: true, name: 'Foo' }] },
       ],
     },
     {
