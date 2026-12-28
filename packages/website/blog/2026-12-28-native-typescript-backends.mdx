@@ -51,9 +51,10 @@ You'll need:
 
 - The latest version of typescript-eslint
 - Node.js 20.19, 22.12, or newer
+- TypeScript 7.1 (at least 7.1.2) or tsrs 7.1
 - Typed linting set up with [`parserOptions.projectService`](/blog/project-service)
 
-First, install either TypeScript 7 or tsrs alongside TypeScript 6:
+First, install either TypeScript 7.1 or tsrs alongside TypeScript 6:
 
 <Tabs groupId="native-backend">
 <TabItem value="tsgo">
@@ -71,6 +72,12 @@ npm i typescript@6 tsrs@7.1 --save-dev
 
 </TabItem>
 </Tabs>
+
+:::note
+TypeScript 6 and 7 both come with a `tsc` command, so installing both can make it unclear which one `npx tsc` runs.
+The TypeScript team's [side-by-side guide](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/#running-side-by-side-with-typescript-60) avoids that by installing TypeScript 6 as `typescript@npm:@typescript/typescript6`, which has a `tsc6` command instead.
+That works with typescript-eslint too.
+:::
 
 Then, set `EXPERIMENTAL_backend` in your ESLint config's `projectService` options.
 A _"backend"_ here is the TypeScript implementation that typescript-eslint gets types from.
@@ -132,16 +139,6 @@ As the `EXPERIMENTAL_` prefix suggests, this option's name and behavior might ch
 
 Our examples repository has full projects set up with [tsgo](https://github.com/typescript-eslint/examples/tree/main/packages/flat-config-typed-tsgo) and [tsrs](https://github.com/typescript-eslint/examples/tree/main/packages/flat-config-typed-tsrs).
 
-:::note
-TypeScript 6 and 7 both come with a `tsc` command, so installing both can make it unclear which one `npx tsc` runs.
-The TypeScript team's guide linked above avoids that by installing TypeScript 6 as `typescript@npm:@typescript/typescript6`, which has a `tsc6` command instead.
-That works with typescript-eslint too, as long as `@typescript/native` is on TypeScript 7.1.2 or newer.
-:::
-
-:::tip
-See [Packages > Parser > Experimental native backends](/packages/parser#experimental-native-backends) for more details on versions and options.
-:::
-
 ## Wait, It's Not Faster?
 
 TypeScript 7 is much faster at type checking a project.
@@ -170,19 +167,22 @@ Your project might see different results.
 In a test with many more Promises per file, `no-floating-promises` was up to 26% slower with TypeScript 7.
 
 We also did a quick, separate comparison with a beta version of tsrs.
-It was 8-10% faster than tsgo, but still 4-24% slower than TypeScript 6.
+It was 8-10% faster than tsgo.
+Compared to TypeScript 6, it was still 4-9% slower on `recommendedTypeChecked` and 19-24% slower on the test with many more Promises.
+
 See [#13292](https://github.com/typescript-eslint/typescript-eslint/pull/13292) for the full set of measurements.
 
 ### What We've Done So Far
 
-Our first version already cached results and requested many types at once where it could, but it still took up to 1.7x as long as TypeScript 6 on `recommendedTypeChecked`.
+The first version of our TypeScript 7 support took up to 1.7x as long as TypeScript 6 on `recommendedTypeChecked`, even though it cached results and requested many types at once where it could.
+It also [used more memory](https://github.com/typescript-eslint/typescript-eslint/pull/12803) than TypeScript 6 on larger projects.
 
 Since then, we've written separate versions of 21 of our typed lint rules just for TypeScript 7.
 Most of them wait until the end of a file, then request all the types they need at once.
 
 ## What Doesn't Work Yet
 
-- **TypeScript 6 is still required**: our packages still use its APIs, even when TypeScript 7 is the one providing types.
+- **Only having TypeScript 7 installed**: our packages still use TypeScript 6's APIs, even when TypeScript 7 is the one providing types.
 - **Vue, Svelte, and other extra file extensions**: `extraFileExtensions` isn't supported yet.
 - **Files outside your `tsconfig.json`**: `allowDefaultProject` isn't supported yet. You can add those files to a `tsconfig.json`, or [turn off typed linting for them](/troubleshooting/typed-linting#how-do-i-disable-type-checked-linting-for-a-file).
 - **`parserOptions.project`**: only `projectService` is supported.
@@ -191,7 +191,7 @@ Most of them wait until the end of a file, then request all the types they need 
 If your config sets any of those unsupported options, you'll get a parsing error until you remove them.
 You also can't use both tsgo and tsrs in the same lint run.
 
-See [Packages > Parser > Experimental native backends](/packages/parser#experimental-native-backends) for the full list.
+See [Packages > Parser > Experimental native backends](/packages/parser#experimental-native-backends) for the full list and more details on versions and options.
 
 ## Custom Rules
 
@@ -212,7 +212,7 @@ You can follow along in [#13496](https://github.com/typescript-eslint/typescript
 We think typed linting with TypeScript 7 can get much faster than it is today.
 There are two main things limiting it right now:
 
-- **TypeScript's API**: only some of TypeScript 7.1's APIs have a bulk version that takes in many pieces of code at once. For example, there [isn't one yet for contextual types](https://github.com/microsoft/TypeScript/issues/64265): the types TypeScript expects values to have based on where they're used. The TypeScript team has been great about adding APIs we've asked for, and we hope to see more in future versions.
+- **Sending data between processes**: even when we group many requests into one message, all of the results still have to be sent back to us. Some of TypeScript 7.1's APIs can take in many pieces of code at once, which helps, but [others can't yet](https://github.com/microsoft/TypeScript/issues/64265). The TypeScript team has been great about adding APIs we've asked for, and we hope to see more in future versions.
 - **ESLint's architecture**: ESLint lints one file at a time and doesn't give us a way to know ahead of time which types rules will need. See [#11677](https://github.com/typescript-eslint/typescript-eslint/issues/11677) for more on how that limits typed linting.
 
 ## Giving Feedback
