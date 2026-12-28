@@ -296,6 +296,31 @@ describe('semanticInfo - singleRun', () => {
 
         expect(result.services.program).toStrictEqual(mockProgram);
       });
+
+      it('should not use an isolated program when a file is parsed with an unmatched project glob and then with a real project', () => {
+        vi.stubEnv('TSESTREE_SINGLE_RUN', 'true');
+
+        parseAndGenerateServices(code, {
+          ...options,
+          project: 'nonexistent-*.json',
+        });
+        const result = parseAndGenerateServices(code, options);
+
+        expect(result.services.program).toStrictEqual(mockProgram);
+      });
+
+      it('should not create a program when a file is parsed twice with a real project and then with an unmatched project glob', () => {
+        vi.stubEnv('TSESTREE_SINGLE_RUN', 'true');
+
+        parseAndGenerateServices(code, options);
+        parseAndGenerateServices(code, options);
+        const result = parseAndGenerateServices(code, {
+          ...options,
+          project: 'nonexistent-*.json',
+        });
+
+        expect(result.services.program).toBeNull();
+      });
     },
   );
 
