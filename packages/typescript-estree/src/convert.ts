@@ -1612,6 +1612,7 @@ export class Converter {
         });
 
       case SyntaxKind.ImportDeclaration: {
+        const phase = getImportClausePhaseModifier(node.importClause);
         const result = this.createNode<TSESTree.ImportDeclaration>(
           node,
           this.#withDeprecatedAliasGetter(
@@ -1619,10 +1620,7 @@ export class Converter {
               type: AST_NODE_TYPES.ImportDeclaration,
               attributes: this.convertImportAttributes(node),
               importKind: 'value',
-              phase:
-                getImportClausePhaseModifier(node.importClause) === 'defer'
-                  ? 'defer'
-                  : null,
+              phase: phase === 'type' ? null : phase,
               source: this.convertChild(node.moduleSpecifier),
               specifiers: [],
             },
@@ -1633,7 +1631,7 @@ export class Converter {
         );
 
         if (node.importClause) {
-          if (getImportClausePhaseModifier(node.importClause) === 'type') {
+          if (phase === 'type') {
             result.importKind = 'type';
           }
 
@@ -1917,7 +1915,7 @@ export class Converter {
               phase: null,
             };
           }
-          // import.defer(...);
+          // import.defer(...); import.source(...);
           if (node.expression.kind === SyntaxKind.MetaProperty) {
             const metaPropertyNode = node.expression as ts.MetaProperty;
             const metaObject = getTextForTokenKind(
@@ -1925,9 +1923,12 @@ export class Converter {
             );
             if (metaObject === 'import') {
               const metaPropertyName = metaPropertyNode.name.text;
-              if (metaPropertyName === 'defer') {
+              if (
+                metaPropertyName === 'defer' ||
+                metaPropertyName === 'source'
+              ) {
                 return {
-                  phase: 'defer',
+                  phase: metaPropertyName,
                 };
               }
             }
