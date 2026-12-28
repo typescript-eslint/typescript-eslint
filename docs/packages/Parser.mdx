@@ -409,7 +409,7 @@ Only one native backend can run in a process: requesting the other one throws an
 
 The native backends operate as a facade over TypeScript 7's program, types, symbols, and other entities.
 See [Typed Linting with TypeScript 7](/blog/native-typescript-backends) for a walkthrough, including how performance compares to TypeScript 6.
-See [#12803](https://github.com/typescript-eslint/typescript-eslint/pull/12803) for more information on how the backends work.
+See [#12803: feat(typescript-estree): add projectService.EXPERIMENTAL_backend for TypeScript 7.1 native parser support over IPC](https://github.com/typescript-eslint/typescript-eslint/pull/12803) for more information on how the backends work.
 
 The native backends do not support the legacy `parserOptions.project` and `parserOptions.programs` configuration options.
 Use `projectService` instead.
