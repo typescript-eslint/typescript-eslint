@@ -11,9 +11,9 @@ import {
   getStringIfConstant,
 } from '../../src/ast-utils';
 
-function parseLastExpression(code: string) {
+function parseLastExpression(code: string, setParentPointers = true) {
   const ast = parse(code, { filePath: 'file.js', range: true });
-  simpleTraverse(ast, { visitors: {} }, true);
+  simpleTraverse(ast, { visitors: {} }, setParentPointers);
   const scope = analyze(ast, { sourceType: 'module' })
     .globalScope as TSESLint.Scope.Scope;
   const statement = ast.body.at(-1) as TSESTree.ExpressionStatement;
@@ -93,6 +93,15 @@ describe('static evaluation of JSDoc expressions', () => {
     expect(getStaticValue(expression, scope)).toBeNull();
     expect(getStringIfConstant(expression, scope)).toBeNull();
   });
+
+  it.for(['const a = /a/; a;', 'const a = /** @type {RegExp} */ (/a/); a;'])(
+    'evaluates %s without parent pointers',
+    code => {
+      const { expression, scope } = parseLastExpression(code, false);
+
+      expect(getStaticValue(expression, scope)).toEqual({ value: /a/ });
+    },
+  );
 
   it.for([null, undefined])('evaluates %s as null', node => {
     const { scope } = parseLastExpression('a;');

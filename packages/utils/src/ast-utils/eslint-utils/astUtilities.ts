@@ -44,25 +44,35 @@ function getConstantVariable(
 }
 
 /**
+ * @returns The node's parent, if a tool such as ESLint has set parents.
+ */
+function getParent(node: TSESTree.Node): TSESTree.Node | undefined {
+  return node.parent;
+}
+
+/**
  * @returns Whether any property of a variable is written to, such as `variable.property = value`.
  */
 function hasPropertyWrite(variable: TSESLint.Scope.Variable): boolean {
   return variable.references.some(({ identifier }) => {
-    let node: TSESTree.Expression | TSESTree.JSXIdentifier = identifier;
+    let node: TSESTree.Node = identifier;
+    let parent = getParent(node);
     while (
-      (node.parent.type === AST_NODE_TYPES.MemberExpression &&
-        node.parent.object === node) ||
-      node.parent.type === AST_NODE_TYPES.TSAsExpression ||
-      node.parent.type === AST_NODE_TYPES.TSNonNullExpression ||
-      isJSDocExpression(node.parent)
+      parent &&
+      ((parent.type === AST_NODE_TYPES.MemberExpression &&
+        parent.object === node) ||
+        parent.type === AST_NODE_TYPES.TSAsExpression ||
+        parent.type === AST_NODE_TYPES.TSNonNullExpression ||
+        isJSDocExpression(parent))
     ) {
-      node = node.parent;
+      node = parent;
+      parent = getParent(node);
     }
 
     return (
-      (node.parent.type === AST_NODE_TYPES.AssignmentExpression &&
-        node.parent.left === node) ||
-      node.parent.type === AST_NODE_TYPES.UpdateExpression
+      (parent?.type === AST_NODE_TYPES.AssignmentExpression &&
+        parent.left === node) ||
+      parent?.type === AST_NODE_TYPES.UpdateExpression
     );
   });
 }
@@ -96,7 +106,11 @@ function skipJSDocExpressions<Node extends TSESTree.Node | null | undefined>(
     }
   }
 
-  if (skipped && variables.length > 0) {
+  if (!skipped || skipped === node) {
+    return node;
+  }
+
+  if (variables.length > 0) {
     const value = evaluate(skipped, initialScope)?.value;
     if (
       typeof value === 'object' &&
