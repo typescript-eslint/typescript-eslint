@@ -20,7 +20,7 @@ class Test {
   }
   set key(value) {}
 }
-`,
+      `,
       filename: 'file.js',
       languageOptions: {
         parserOptions: {

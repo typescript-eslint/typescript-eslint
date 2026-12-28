@@ -14,7 +14,7 @@ ruleTester.run('no-var-requires', rule, {
     {
       code: noFormat`
 /** @type {any} */ (require('foo'));
-`,
+      `,
       filename: 'file.js',
       languageOptions: {
         parserOptions: {
@@ -59,7 +59,7 @@ const json = require('./some.json');
     {
       code: noFormat`
 /** @type {any} */ (require('foo')).bar;
-`,
+      `,
       errors: [
         {
           column: 21,

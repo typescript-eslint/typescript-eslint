@@ -18,7 +18,7 @@ ruleTester.run('no-unsafe-never', rule, {
 function test() {
   return [/** @type {never} */ (1)];
 }
-`,
+      `,
       filename: 'file.js',
       languageOptions: {
         parserOptions: {
@@ -307,7 +307,7 @@ wrap(value);
 function test(value) {
   return [/** @type {string} */ (value)];
 }
-`,
+      `,
       errors: [
         {
           column: 34,
@@ -336,7 +336,7 @@ function test(value) {
   const text = /** @satisfies {string} */ (value);
   return text;
 }
-`,
+      `,
       errors: [
         {
           column: 44,

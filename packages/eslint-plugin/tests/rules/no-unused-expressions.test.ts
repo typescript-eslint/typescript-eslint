@@ -21,7 +21,7 @@ ruleTester.run('no-unused-expressions', rule, {
       code: noFormat`
 a && /** @type {any} */ (b());
 a ? /** @type {any} */ (b()) : /** @satisfies {any} */ (c());
-`,
+      `,
       filename: 'file.js',
       languageOptions: {
         parserOptions: {
@@ -102,7 +102,7 @@ new Foo<string>();
     {
       code: noFormat`
 a && /** @type {any} */ (b.c);
-`,
+      `,
       errors: [
         {
           column: 1,
@@ -123,7 +123,7 @@ a && /** @type {any} */ (b.c);
     {
       code: noFormat`
 a ? /** @type {any} */ (b.c) : c();
-`,
+      `,
       errors: [
         {
           column: 1,
@@ -144,7 +144,7 @@ a ? /** @type {any} */ (b.c) : c();
     {
       code: noFormat`
 a ? c() : /** @satisfies {any} */ (/** @type {any} */ (b.c));
-`,
+      `,
       errors: [
         {
           column: 1,

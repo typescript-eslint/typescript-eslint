@@ -26,7 +26,7 @@ ruleTester.run('no-unnecessary-condition', rule, {
 function test(value) {
   return /** @type {string | undefined} */ (value) ?? undefined;
 }
-`,
+      `,
       filename: 'file.js',
       languageOptions: {
         parserOptions: {
@@ -40,7 +40,7 @@ function test(value) {
 function test(value) {
   /** @type {boolean} */ (value.key) ||= false;
 }
-`,
+      `,
       filename: 'file.js',
       languageOptions: {
         parserOptions: {
@@ -54,7 +54,7 @@ function test(value) {
 function test(value) {
   /** @satisfies {unknown} */ (value.key) ||= false;
 }
-`,
+      `,
       filename: 'file.js',
       languageOptions: {
         parserOptions: {
@@ -68,7 +68,7 @@ function test(value) {
 function test(value) {
   return /** @type {{ a: { b?: string } }} */ (value).a.b ?? undefined;
 }
-`,
+      `,
       filename: 'file.js',
       languageOptions: {
         parserOptions: {
@@ -85,7 +85,7 @@ function test(value) {
 function test(value, key) {
   /** @satisfies {unknown} */ (value[key]) ??= 1;
 }
-`,
+      `,
       filename: 'file.js',
       languageOptions: {
         parserOptions: {

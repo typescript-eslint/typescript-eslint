@@ -19,7 +19,7 @@ function test(value) {
     test(/** @type {string[]} */ (value)[i]);
   }
 }
-`,
+      `,
       filename: 'file.js',
       languageOptions: {
         parserOptions: {
@@ -315,7 +315,7 @@ function test(value) {
     test(value.a[i]);
   }
 }
-`,
+      `,
       errors: [
         {
           column: 3,
@@ -340,7 +340,7 @@ function test(value) {
     /** @type {Function} */ (value[i])();
   }
 }
-`,
+      `,
       errors: [
         {
           column: 3,

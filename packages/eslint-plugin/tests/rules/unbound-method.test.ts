@@ -1859,7 +1859,7 @@ const example = {
     }
   ),
 };
-`,
+      `,
       errors: [
         {
           column: 3,

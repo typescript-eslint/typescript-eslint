@@ -16,7 +16,7 @@ ruleTester.run('no-floating-promises', rule, {
       code: noFormat`
 const method = /** @type {const} */ ('catch');
 Promise.reject()[method](() => {});
-`,
+      `,
       filename: 'file.js',
       languageOptions: {
         parserOptions: {

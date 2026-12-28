@@ -147,6 +147,8 @@ function test(value) {
   String(/** @type {string} */ (value)).length;
 }
       `,
+      // Suggestion output uses `satisfies`, which requires TS 4.9
+      dependencyConstraints: { typescript: '4.9' },
       errors: [
         {
           column: 3,
@@ -198,6 +200,8 @@ function test(a, b) {
   (String(a + b) || b) && test();
 }
       `,
+      // Suggestion output uses `satisfies`, which requires TS 4.9
+      dependencyConstraints: { typescript: '4.9' },
       errors: [
         {
           column: 4,
@@ -253,6 +257,8 @@ function test(value) {
    */ (value));
 }
       `,
+      // Suggestion output uses `satisfies`, which requires TS 4.9
+      dependencyConstraints: { typescript: '4.9' },
       errors: [
         {
           column: 10,
@@ -303,6 +309,8 @@ function test(value) {
   String(/** @type {string} */ (value));
 }
       `,
+      // Suggestion output uses `satisfies`, which requires TS 4.9
+      dependencyConstraints: { typescript: '4.9' },
       errors: [
         {
           column: 3,
@@ -351,6 +359,8 @@ function test(value) {
   (test)();
 }
       `,
+      // Suggestion output uses `satisfies`, which requires TS 4.9
+      dependencyConstraints: { typescript: '4.9' },
       errors: [
         {
           column: 25,

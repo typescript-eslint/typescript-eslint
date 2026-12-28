@@ -46,7 +46,7 @@ ruleTester.run('no-base-to-string', rule, {
 function test(value) {
   return /** @type {Stringable[]} */ ([value, value ?? value]);
 }
-`,
+      `,
       filename: 'file.js',
       languageOptions: {
         parserOptions: {
@@ -1275,6 +1275,8 @@ function test(value) {
   return /** @satisfies {Stringable} */ (value);
 }
       `,
+      // `@satisfies` requires TS 5.0
+      dependencyConstraints: { typescript: '5.0' },
       errors: [
         {
           column: 42,
