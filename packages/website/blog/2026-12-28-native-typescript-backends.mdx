@@ -236,6 +236,8 @@ There are three main things limiting it right now:
 - **ESLint's architecture**: ESLint lints one file at a time and doesn't tell us which files are coming next. See [#11677: Typed linting optimizations blocked by ESLint core](https://github.com/typescript-eslint/typescript-eslint/issues/11677) for more on how that limits typed linting. The ESLint team is actively working on this as part of their [modernization plan](https://github.com/eslint/eslint/issues/21654).
 - **Missing bulk and preloading APIs**: we'd love to load types for many files before linting them, or ask for a type and everything we need to know about it in one request. Past requests for APIs like those include [parser lifecycle hooks](https://github.com/eslint/eslint/issues/13525) and [plugin initialization](https://github.com/eslint/eslint/issues/14139) in ESLint, and [batched contextual types](https://github.com/microsoft/TypeScript/issues/64265) and [getting all of a type's members at once](https://github.com/microsoft/TypeScript/issues/65051) in TypeScript.
 
+We look forward to working with our partner teams to resolve these limitations over time.
+
 ## Giving Feedback
 
 We'd love to hear how this works for you!
