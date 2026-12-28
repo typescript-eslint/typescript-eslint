@@ -698,6 +698,11 @@ const f = (gotcha: ObjectWithCallback = { callback: () => {} }): void => {};
       `,
       options: [{ allowTypedFunctionExpressions: true }],
     },
+    `
+type Fn = () => number;
+declare let a: unknown;
+[(a as Fn) = () => 1] = [];
+    `,
   ],
 
   invalid: [

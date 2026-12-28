@@ -90,18 +90,12 @@ function isTypedParent(
   );
 }
 
-const isBindingName = ASTUtils.isNodeOfTypes([
-  AST_NODE_TYPES.ArrayPattern,
-  AST_NODE_TYPES.Identifier,
-  AST_NODE_TYPES.ObjectPattern,
-]);
-
 function isDefaultFunctionParameterWithTypeAnnotation(
   node: TSESTree.Node,
 ): boolean {
   return (
     node.type === AST_NODE_TYPES.AssignmentPattern &&
-    isBindingName(node.left) &&
+    'typeAnnotation' in node.left &&
     node.left.typeAnnotation != null
   );
 }
