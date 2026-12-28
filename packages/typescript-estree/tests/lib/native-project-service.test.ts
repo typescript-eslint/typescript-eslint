@@ -888,6 +888,58 @@ describe('native project service lifecycle', () => {
         );
       });
 
+      it('finds files by a real path behind a symlink after other files change', () => {
+        withFiles(
+          {
+            'a/src/a.ts': 'export {};',
+            'a/tsconfig.json': JSON.stringify(isolated),
+            'b/src/b.ts': 'export {};',
+            'b/tsconfig.json': JSON.stringify(isolated),
+            'other/d.ts': 'export {};',
+            'shared/c.ts': 'export {};',
+          },
+          (service, directory) => {
+            fs.symlinkSync(
+              nativePath(directory, 'shared'),
+              nativePath(directory, 'a/src/linked'),
+              'junction',
+            );
+            openAll(service, directory, ['a/src/a.ts', 'b/src/b.ts']);
+            const before = openAll(service, directory, ['shared/c.ts']);
+            const missing = openAll(service, directory, ['other/d.ts']);
+            const afterMissing = openAll(service, directory, ['shared/c.ts']);
+            create(directory, 'b/src/e.ts');
+            openAll(service, directory, ['b/src/e.ts']);
+            const afterCreated = openAll(service, directory, ['shared/c.ts']);
+
+            expect(missing).toEqual([undefined]);
+            expect([...before, ...afterMissing, ...afterCreated]).toEqual(
+              Array(3).fill(path.join('a', 'tsconfig.json')),
+            );
+          },
+        );
+      });
+
+      it('finds them when they are also allowed in the default project', () => {
+        withFiles(
+          { 'a.ts': 'export {};', 'tsconfig.json': '{}' },
+          (service, directory) => {
+            openAll(service, directory, ['a.ts']);
+            create(directory, 'b.ts');
+
+            expect(
+              service.findFile({
+                ...request,
+                code: 'export {};',
+                filePath: nativePath(directory, 'b.ts'),
+                isDefaultProjectAllowed: true,
+                mayBeNew: true,
+              }),
+            ).toBeDefined();
+          },
+        );
+      });
+
       it('finds a renamed file whose previous name took precedence', () => {
         withFiles(
           {

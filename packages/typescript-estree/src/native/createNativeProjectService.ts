@@ -136,6 +136,8 @@ export function createNativeProjectService(
   const fileContexts = new Map<string, NativeConfiguredProjectContext>();
   const openProjects = new Map<string, ParsedCommandLine | undefined>();
   const parsedConfigs = new Map<string, ParsedCommandLine | undefined>();
+  /** Projects that know files through symlinks, which looking for their real paths wouldn't find. */
+  const symlinkingProjects = new Set<string>();
   /** Projects and their files that starting a new compiler makes no difference for. */
   const unresolvedFiles = new Set<string>();
   let closed = false;
@@ -498,6 +500,9 @@ export function createNativeProjectService(
       }
       const { allowJs, checkJs } = config.options;
       const symlinkedPath = findSymlinkedPath(config, filePath);
+      if (symlinkedPath) {
+        symlinkingProjects.add(name);
+      }
       const includedPaths = [
         ...directPaths,
         ...(symlinkedPath ? [toCompilerPath(symlinkedPath)] : []),
@@ -545,7 +550,12 @@ export function createNativeProjectService(
   }
 
   function findUpToDate<Found>(
-    { filePath, isExtraFile, mayBeNew }: NativeFileRequest,
+    {
+      filePath,
+      isDefaultProjectAllowed,
+      isExtraFile,
+      mayBeNew,
+    }: NativeFileRequest,
     find: () => Found | undefined,
     configFileNames: readonly string[] = [],
   ) {
@@ -559,6 +569,9 @@ export function createNativeProjectService(
       return findInNewCompiler(filePath, outdated.values(), find);
     }
     let found = find();
+    if (isDefaultProjectAllowed) {
+      return found;
+    }
     if (!found) {
       refresh();
       found = find();
@@ -618,6 +631,9 @@ export function createNativeProjectService(
     if (foundByRealPath) {
       return foundByRealPath;
     }
+    for (const name of symlinkingProjects) {
+      parseConfig(name);
+    }
     for (const config of parsedConfigs.values()) {
       const symlinkedPath = config && findSymlinkedPath(config, filePath);
       const foundBySymlink =
@@ -630,10 +646,7 @@ export function createNativeProjectService(
   }
 
   function findFile(request: NativeFileRequest) {
-    const find = () => findKnownFile(request);
-    return request.isDefaultProjectAllowed
-      ? find()
-      : findUpToDate(request, find);
+    return findUpToDate(request, () => findKnownFile(request));
   }
 
   function openFileInDefaultProject(
