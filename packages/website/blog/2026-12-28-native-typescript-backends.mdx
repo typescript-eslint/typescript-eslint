@@ -34,7 +34,7 @@ This blog post will walk through how to try out TypeScript 7 in typescript-eslin
 ## Do I Need to Do Anything?
 
 Probably not, as long as you have TypeScript 6 or older installed.
-typescript-eslint still uses TypeScript 6 by default, and that's what we recommend for most projects.
+That's what typescript-eslint still uses by default, and it's what we recommend for most projects.
 
 If you've already moved to TypeScript 7, you can use it to type check your project and use TypeScript 6 to lint it.
 The TypeScript team's [Running Side-by-Side with TypeScript 6.0](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/#running-side-by-side-with-typescript-60) guide explains how to install both.
@@ -51,6 +51,7 @@ You'll need:
 
 - The latest version of typescript-eslint
 - Node.js 20.19, 22.12, or newer
+- TypeScript 6.0, installed as `typescript`
 - TypeScript 7.1 (at least 7.1.2) or tsrs 7.1
 - Typed linting set up with [`parserOptions.projectService`](/blog/project-service)
 
@@ -179,6 +180,7 @@ It also [used more memory](https://github.com/typescript-eslint/typescript-eslin
 
 Since then, we've written separate versions of 21 of our typed lint rules just for TypeScript 7.
 Most of them wait until the end of a file, then request all the types they need at once.
+That's the main reason the numbers in the table above are better than that first version's.
 
 ## What Doesn't Work Yet
 

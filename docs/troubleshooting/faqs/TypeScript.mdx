@@ -41,6 +41,7 @@ See [this issue comment](https://github.com/typescript-eslint/typescript-eslint/
 
 Yes, as long as you also have a [supported version of TypeScript](../../users/Dependency_Versions.mdx#typescript) installed as `typescript`.
 typescript-eslint will use that version for linting by default, even if you use TypeScript 7 for type checking.
+We normally recommend using the same version for both, but TypeScript 7 is an exception for now.
 You can also try [typed linting with TypeScript 7](/blog/native-typescript-backends), which is experimental.
 
 If TypeScript 7 is the only version installed, you'll see a peer dependency error when installing and/or a _"typescript-eslint does not support TS 7.0"_ error when linting.
