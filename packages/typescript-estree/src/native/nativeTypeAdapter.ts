@@ -12,6 +12,7 @@ import type {
   TypePredicate as NativeTypePredicate,
 } from '@typescript/native/sync';
 
+import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
 import type { NativeNodeAdapter } from './nativeNodeAdapter';
@@ -473,6 +474,76 @@ export function createNativeTypeAdapter({
     },
   };
 
+  function getComputedIndexKeyFlags({
+    name,
+  }: ts.ClassElement | ts.TypeElement) {
+    if (
+      !name ||
+      !ts.isComputedPropertyName(name) ||
+      !tsutils.isEntityNameExpression(name.expression)
+    ) {
+      return undefined;
+    }
+    const keyType = checkerAdapter.getTypeAtLocation(name.expression);
+    if (
+      tsutils.isTypeFlagSet(
+        keyType,
+        ts.TypeFlags.StringOrNumberLiteral | ts.TypeFlags.UniqueESSymbol,
+      )
+    ) {
+      return undefined;
+    }
+    const numberType = checkerAdapter.getNumberType();
+    const symbolType = checkerAdapter.getESSymbolType();
+    const stringType = checkerAdapter.getStringType();
+    if (checkerAdapter.isTypeAssignableTo(keyType, numberType)) {
+      return ts.TypeFlags.Number;
+    }
+    if (checkerAdapter.isTypeAssignableTo(keyType, symbolType)) {
+      return ts.TypeFlags.ESSymbol;
+    }
+    return tsutils
+      .unionConstituents(
+        checkerAdapter.getBaseConstraintOfType(keyType) ?? keyType,
+      )
+      .every(constituent =>
+        [stringType, numberType, symbolType].some(target =>
+          checkerAdapter.isTypeAssignableTo(constituent, target),
+        ),
+      )
+      ? ts.TypeFlags.String
+      : undefined;
+  }
+
+  /** Native lists inherited index infos along with the declared ones. */
+  function getDeclaredIndexInfos(type: NativeType) {
+    const declarations = (
+      wrapSymbol(type.getSymbol())?.declarations ?? []
+    ).filter(
+      declaration =>
+        ts.isClassLike(declaration) || ts.isInterfaceDeclaration(declaration),
+    );
+    return checker
+      .getIndexInfosOfType(type)
+      .map(wrapIndexInfo)
+      .filter(({ declaration, keyType }: ts.IndexInfo) =>
+        declaration
+          ? declarations.some(({ members }) =>
+              (members as readonly ts.Node[]).includes(declaration),
+            )
+          : // Members with computed names add index infos without a declaration.
+            declarations.some(({ members }) =>
+              [...members].some(
+                member =>
+                  !tsutils.includesModifier(
+                    getModifiers(member),
+                    ts.SyntaxKind.StaticKeyword,
+                  ) && getComputedIndexKeyFlags(member) === keyType.flags,
+              ),
+            ),
+      );
+  }
+
   const classicTypeProperties: Record<string, (type: NativeType) => unknown> = {
     type: type =>
       type.isIndexType() || type.isStringMappingType()
@@ -494,6 +565,8 @@ export function createNativeTypeAdapter({
         : undefined,
     constraintType: type =>
       type.isMappedType() ? wrapType(type.getConstraintType()) : undefined,
+    declaredIndexInfos: type =>
+      type.isClassOrInterface() ? getDeclaredIndexInfos(type) : undefined,
     default: type =>
       type.isTypeParameter() ? wrapType(type.getDefault()) : undefined,
     // `UniqueESSymbolType` spells its name the way the checker does for the

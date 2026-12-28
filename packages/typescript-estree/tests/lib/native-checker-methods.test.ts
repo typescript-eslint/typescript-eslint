@@ -46,6 +46,12 @@ text.length;
 mapped.a;
 `;
 
+function isNativeView(node: ts.Node) {
+  return Object.getOwnPropertySymbols(node).some(
+    symbol => symbol.description === 'nativeNode',
+  );
+}
+
 function createQueries({ checker, sourceFile }: NativeQueryContext) {
   const nodes: ts.Node[] = [];
   const visit = (node: ts.Node) => {
@@ -914,9 +920,9 @@ export function withProperties(options) {}
       context => {
         const { checker, typeOf } = createQueries(context);
         return ['chain', 'mapped', 'optional'].map(name => {
-          const hasParent: boolean[] = [];
+          const isNative: boolean[] = [];
           (function visit(node: ts.Node) {
-            hasParent.push((node.parent as unknown) != null);
+            isNative.push(isNativeView(node));
             ts.forEachChild(node, visit);
           })(
             checker.typeToTypeNode(
@@ -925,7 +931,7 @@ export function withProperties(options) {}
               ts.NodeBuilderFlags.IgnoreErrors,
             )!,
           );
-          return hasParent;
+          return isNative;
         });
       },
     );
@@ -948,9 +954,9 @@ export function withProperties(options) {}
         const { checker, find, sourceFile } = createQueries(context);
         return ['declare function empty', 'declare function patterns'].map(
           text => {
-            const hasParent: boolean[] = [];
+            const isNative: boolean[] = [];
             (function visit(node: ts.Node) {
-              hasParent.push((node.parent as unknown) != null);
+              isNative.push(isNativeView(node));
               ts.forEachChild(node, visit);
             })(
               checker.signatureToSignatureDeclaration(
@@ -962,7 +968,7 @@ export function withProperties(options) {}
                 suppressAny,
               )!,
             );
-            return hasParent;
+            return isNative;
           },
         );
       },
@@ -1092,5 +1098,83 @@ export function withProperties(options) {}
 
     expect(native).toEqual(classic);
     expect(native[0]).toBeUndefined();
+  });
+
+  it('reads a value that the caller changes between calls', () => {
+    const { classic, native } = onBothBackends(code, context => {
+      const { checker, find } = createQueries(context);
+      const value = { base10Value: '5', negative: false };
+      const printBigInt = () =>
+        checker.typeToString(checker.getBigIntLiteralType(value));
+      const bigints = [printBigInt()];
+      value.negative = true;
+      bigints.push(printBigInt());
+
+      const predicate = {
+        ...checker.getTypePredicateOfSignature(
+          checker.getSignatureFromDeclaration(
+            find(ts.isFunctionDeclaration, 'declare function isString'),
+          )!,
+        )!,
+      };
+      const predicates = [checker.typePredicateToString(predicate)];
+      Object.assign(predicate, { type: checker.getNumberType() });
+      predicates.push(checker.typePredicateToString(predicate));
+
+      return [...bigints, ...predicates];
+    });
+
+    expect(native).toEqual(classic);
+    expect(native).toEqual(['5n', '-5n', 'value is string', 'value is number']);
+  });
+
+  it('writes a signature on one line the same as classic', () => {
+    const { classic, native } = onBothBackends(
+      'declare function take(a: { b: 1; c: 2 }): a is { b: 1; c: 2; d: 3 };',
+      context => {
+        const { checker, find } = createQueries(context);
+        return checker.signatureToString(
+          checker.getSignatureFromDeclaration(find(ts.isFunctionDeclaration))!,
+          undefined,
+          ts.TypeFormatFlags.MultilineObjectLiterals,
+        );
+      },
+    );
+
+    expect(native).toBe(classic);
+    expect(native).not.toContain('\n');
+  });
+
+  it('quotes import types and string literals the same as classic', () => {
+    const { classic, native } = onBothBackends(
+      "declare const value: { a: typeof import('./dependency'); b: 'c' };",
+      context => {
+        const { checker, print, sourceFile, typeOf } = createQueries(context);
+        return [undefined, sourceFile].map(enclosing =>
+          print(
+            checker.typeToTypeNode(
+              typeOf('value'),
+              enclosing,
+              ts.NodeBuilderFlags.UseSingleQuotesForStringLiteralType,
+            ),
+          ),
+        );
+      },
+    );
+
+    expect(native).toEqual(classic);
+    expect(native[0]?.[1]).toContain("'c'");
+  });
+
+  it('answers that a function is not an optional parameter the same as classic', () => {
+    const { classic, native } = onBothBackends(code, context => {
+      const { checker, find } = createQueries(context);
+      return checker.isOptionalParameter(
+        find(ts.isFunctionDeclaration) as ts.Node as ts.ParameterDeclaration,
+      );
+    });
+
+    expect(native).toBe(classic);
+    expect(native).toBe(false);
   });
 });
