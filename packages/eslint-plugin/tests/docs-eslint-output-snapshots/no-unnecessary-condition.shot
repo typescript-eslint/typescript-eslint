@@ -28,6 +28,15 @@ function bar<T>(arg: string) {
 ].filter(t => t); // number[] is always truthy
               ~ Unnecessary conditional, value is always truthy.
 
+function baz(arg: string | undefined, flag: boolean) {
+  // arg is only nullish when it is undefined, so `?? undefined` changes nothing
+  const value = arg ?? undefined;
+                ~~~~~~~~~~~~~~~~ Unnecessary `?? undefined`, the left-hand side is already `undefined` whenever the right-hand side would be used.
+  // flag is only falsy when it is false, so `|| false` changes nothing
+  const enabled = flag || false;
+                  ~~~~~~~~~~~~~ Unnecessary `|| false`, the left-hand side is already `false` whenever the right-hand side would be used.
+}
+
 Correct
 
 function head<T>(items: T[]) {
@@ -49,6 +58,13 @@ function bar(arg?: string | null) {
 }
 
 [0, 1, 2, 3].filter(t => t); // number can be truthy or falsy
+
+function baz(arg: string | null | undefined, count: number) {
+  // Necessary, since arg might be null
+  const value = arg ?? undefined;
+  // Necessary, since count might be NaN or -0
+  const total = count || 0;
+}
 
 Options: { "allowConstantLoopConditions": "never" }
 

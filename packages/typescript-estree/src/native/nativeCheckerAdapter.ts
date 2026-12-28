@@ -254,8 +254,25 @@ export function createNativeChecker({
       /* uncachedCount */ uncachedNodes.length,
     );
 
-    const nodesToFetch = [...new Set([...uncachedNodes, ...pendingNodes])];
-    const types = checker.getTypeAtLocation(nodesToFetch.map(unwrapLocation));
+    let nodesToFetch = [...new Set([...uncachedNodes, ...pendingNodes])];
+    let types: NativeType[];
+
+    try {
+      types = checker.getTypeAtLocation(nodesToFetch.map(unwrapLocation));
+    } catch (error) {
+      // If the request contained only the nodes we requested (i.e., no prefetched
+      // nodes), don't retry, it probably won't help.
+      if (nodesToFetch.length === uncachedNodes.length) {
+        throw error;
+      }
+
+      log('Falling back from a failed type prefetch: %O', error);
+
+      // Retry with only the nodes we requested, in case a prefetched node caused
+      // the failure.
+      nodesToFetch = uncachedNodes;
+      types = checker.getTypeAtLocation(nodesToFetch.map(unwrapLocation));
+    }
 
     nodesToFetch.forEach((node, index) => {
       const entry = seed(
