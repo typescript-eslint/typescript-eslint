@@ -951,6 +951,10 @@ describe('TypeOrValueSpecifier', () => {
         { from: 'file', includeDerivedTypes: true, name: 'Foo' },
       ],
       [
+        'class Foo {}; type Test<T extends Foo> = T;',
+        { from: 'file', includeDerivedTypes: true, name: 'Foo' },
+      ],
+      [
         'class Foo extends Map<string, string> {}; type Test = Foo;',
         { from: 'lib', includeDerivedTypes: true, name: 'Map' },
       ],
@@ -986,6 +990,14 @@ describe('TypeOrValueSpecifier', () => {
       [
         'class Foo {}; class Bar extends Foo {}; type Test = Bar;',
         { from: 'lib', includeDerivedTypes: true, name: 'Foo' },
+      ],
+      [
+        'class Foo {}; type Test<T> = T;',
+        { from: 'file', includeDerivedTypes: true, name: 'Foo' },
+      ],
+      [
+        'class Foo {}; type Test = string;',
+        { from: 'file', includeDerivedTypes: true, name: 'Foo' },
       ],
     ] as const satisfies [string, TypeOrValueSpecifier][])(
       "doesn't match a mismatched specifier that includes derived types: %s\n\t%s",
