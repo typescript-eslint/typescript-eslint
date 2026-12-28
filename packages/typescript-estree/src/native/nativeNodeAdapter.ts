@@ -19,6 +19,13 @@ export interface NativeNodeAdapter {
   wrapNode(node: ast.Node): ts.Node;
 }
 
+export interface NativeNodeAdapterOptions {
+  getImpliedNodeFormat?: (sourceFile: ast.SourceFile) => ts.ResolutionMode;
+
+  /** Whether to include the types that native hoists from JSDoc comments. */
+  includeReparsed?: boolean;
+}
+
 const classicToNativeKind = new Map<ts.SyntaxKind, ast.SyntaxKind>();
 const nativeToClassicKind = new Map<ast.SyntaxKind, ts.SyntaxKind>();
 for (const [name, value] of Object.entries(NativeSyntaxKind)) {
@@ -33,6 +40,11 @@ for (const [name, value] of Object.entries(NativeSyntaxKind)) {
 nativeToClassicKind.set(
   NativeSyntaxKind.EndOfFile,
   ts.SyntaxKind.EndOfFileToken,
+);
+// Classic has no `source` keyword, so it reads as the identifier it would be.
+nativeToClassicKind.set(
+  NativeSyntaxKind.SourceKeyword,
+  ts.SyntaxKind.Identifier,
 );
 
 export function toNativeKind(kind: ts.SyntaxKind): ast.SyntaxKind {
@@ -151,10 +163,15 @@ function skipReparsedCastParents(node: ast.Node) {
   return node;
 }
 
+/** Nodes the checker synthesizes, such as `typeToTypeNode`'s result, have no parent. */
+function getParent(node: ast.Node) {
+  return node.parent as ast.Node | undefined;
+}
+
 function isHeritageTypeReference(node: ast.Node) {
   return (
     node.kind === NativeSyntaxKind.TypeReference &&
-    node.parent.kind === NativeSyntaxKind.HeritageClause
+    getParent(node)?.kind === NativeSyntaxKind.HeritageClause
   );
 }
 
@@ -163,11 +180,11 @@ function isHeritageQualifiedName(node: ast.Node) {
   if (node.kind !== NativeSyntaxKind.QualifiedName) {
     return false;
   }
-  let typeName = node;
-  while (typeName.parent.kind === NativeSyntaxKind.QualifiedName) {
-    typeName = typeName.parent;
+  let parent = getParent(node);
+  while (parent?.kind === NativeSyntaxKind.QualifiedName) {
+    parent = getParent(parent);
   }
-  return isHeritageTypeReference(typeName.parent);
+  return parent != null && isHeritageTypeReference(parent);
 }
 
 function translateNodeKind(node: ast.Node) {
@@ -199,6 +216,7 @@ function isNativeNodeArray(value: unknown): value is ast.NodeArray<ast.Node> {
 }
 
 interface NodeReader {
+  impliedNodeFormat: (sourceFile: ast.SourceFile) => ts.ResolutionMode;
   own: (property: string) => unknown;
   postfixToken: (property: string, kind: ast.SyntaxKind) => unknown;
   target: ast.Node;
@@ -211,6 +229,8 @@ interface NodeProperty {
   /** What native calls the property, where classic has no such name. */
   native?: string;
   read?: (reader: NodeReader) => unknown;
+  /** Whether programs that share a view can disagree on the answer, so that it can't be kept. */
+  uncached?: true;
 }
 
 /** Everything classic nodes name differently, by classic name. */
@@ -253,6 +273,14 @@ const NODE_PROPERTIES: Record<string, NodeProperty> = {
             ? 'left'
             : 'expression',
       ),
+  },
+  impliedNodeFormat: {
+    added: true,
+    read: ({ impliedNodeFormat, target }) =>
+      target.kind === NativeSyntaxKind.SourceFile
+        ? impliedNodeFormat(target as ast.SourceFile)
+        : undefined,
+    uncached: true,
   },
   // Classic only counts modifiers where they are allowed to appear.
   modifierFlagsCache: {
@@ -314,7 +342,14 @@ function getGetterNames(prototype: object) {
   return getters;
 }
 
-export function createNativeNodeAdapter(): NativeNodeAdapter {
+export function createNativeNodeAdapter({
+  getImpliedNodeFormat = () => undefined,
+  includeReparsed = false,
+}: NativeNodeAdapterOptions = {}): NativeNodeAdapter {
+  function isHidden(node: ast.Node) {
+    return !includeReparsed && isReparsed(node);
+  }
+
   const nativeArrayToAdapter = new WeakMap<
     ast.NodeArray<ast.Node>,
     ts.NodeArray<ts.Node>
@@ -333,7 +368,7 @@ export function createNativeNodeAdapter(): NativeNodeAdapter {
 
   /** Undefined for nodes classic doesn't have there. */
   function wrapChild(node: ast.Node) {
-    return isReparsed(node) ? undefined : wrapNode(skipReparsedCasts(node));
+    return isHidden(node) ? undefined : wrapNode(skipReparsedCasts(node));
   }
 
   function adaptArray(nodes: ast.NodeArray<ast.Node>) {
@@ -346,7 +381,8 @@ export function createNativeNodeAdapter(): NativeNodeAdapter {
     const adaptedNodeArray = adapted as unknown as ts.NodeArray<ts.Node>;
     Object.assign(adaptedNodeArray, {
       end: nodes.end,
-      hasTrailingComma: nodes.hasTrailingComma,
+      // Synthesized arrays have no text for a comma to be in.
+      hasTrailingComma: nodes.pos >= 0 && nodes.hasTrailingComma,
       pos: nodes.pos,
       transformFlags: nodes.transformFlags,
     });
@@ -459,7 +495,7 @@ export function createNativeNodeAdapter(): NativeNodeAdapter {
   /** Classic has no array at all where native only synthesized nodes, such as a nested namespace's `export`. */
   function hasReparsedNode(nodes: ast.NodeArray<ast.Node>) {
     for (const node of nodes) {
-      if (isReparsed(node)) {
+      if (isHidden(node)) {
         return true;
       }
     }
@@ -582,17 +618,19 @@ export function createNativeNodeAdapter(): NativeNodeAdapter {
         continue;
       }
       const property = Object.hasOwn(NODE_PROPERTIES, name)
-        ? NODE_PROPERTIES[name].read
+        ? NODE_PROPERTIES[name]
         : undefined;
+      const read = property?.read;
       // Read values live in a map so that reading them doesn't reshape the view.
       Object.defineProperty(prototype, name, {
         configurable: true,
         enumerable: false,
         get: views.cachedGetter(
           name,
-          property
+          read
             ? (target, view) =>
-                property({
+                read({
+                  impliedNodeFormat: getImpliedNodeFormat,
                   own: key => readNative(target, key),
                   postfixToken: (key, kind) =>
                     readPostfixToken(target, key, kind),
@@ -600,6 +638,7 @@ export function createNativeNodeAdapter(): NativeNodeAdapter {
                   view,
                 })
             : target => readNative(target, name),
+          property?.uncached,
         ),
         set(this: object, value: unknown) {
           views.setCached(this, name, value);

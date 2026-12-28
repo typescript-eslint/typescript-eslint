@@ -161,6 +161,11 @@ export default createRule<Options, MessageIds>({
       ...selectors,
 
       ImportDeclaration(node): void {
+        // `import type` would import the module's default export instead of its source
+        if (node.phase === 'source') {
+          return;
+        }
+
         const source = node.source.value;
         // sourceImports is the object containing all the specifics for a particular import source, type or value
         sourceImportsMap[source] ??= {

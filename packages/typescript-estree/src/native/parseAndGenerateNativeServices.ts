@@ -1,3 +1,5 @@
+import type * as ts from 'typescript';
+
 import type { ParseAndGenerateServicesResult } from '../parser';
 import type { TSESTreeOptions } from '../parser-options';
 import type { ParseSettings } from '../parseSettings';
@@ -15,16 +17,18 @@ import { createNativeNodeAdapter } from './nativeNodeAdapter';
 import { collectPrefetchNodes } from './nativePrefetch';
 import { createNativeProgram } from './nativeProgramAdapter';
 
-// The native adapters' caches have these lifetimes:
-// - Node views, and the properties they cache, live as long as their native
-//   nodes. They depend on nothing else, so one adapter lets every program share
-//   them; native nodes of unchanged files outlive snapshots.
-// - Nodes' children are dropped once their file is converted.
-// - Type, symbol and signature views, checker answers and pending prefetches
-//   live as long as their program: see `adaptersByProgram`.
-// - Files' projects, nearest configs and what configs looked like live as long as
-//   the native process, which restarts when a config changes.
-const nodeAdapter = createNativeNodeAdapter();
+const {
+  sync: { ModuleKind, ModuleResolutionKind },
+} = getNativeModules();
+
+function resolvesLikeNode({ module, moduleResolution }: sync.CompilerOptions) {
+  return moduleResolution
+    ? moduleResolution >= ModuleResolutionKind.Node16 &&
+        moduleResolution <= ModuleResolutionKind.NodeNext
+    : module != null &&
+        module >= ModuleKind.Node16 &&
+        module <= ModuleKind.NodeNext;
+}
 
 function createAdapters({ api, project }: NativeProjectContext) {
   const { checker, getTypesAtLocations, prefetch } = createNativeChecker({
@@ -33,13 +37,51 @@ function createAdapters({ api, project }: NativeProjectContext) {
     nodeAdapter,
     project,
   });
+
+  function getImpliedNodeFormat({ fileName, path }: ast.SourceFile) {
+    const format =
+      project.program.getSourceFileMetadataByPath(path)?.impliedNodeFormat;
+
+    // Native falls back to CommonJS where classic has no format: for files whose
+    // `package.json` the module resolution doesn't read.
+    const isNativeFallback =
+      format === ModuleKind.CommonJS &&
+      !/\.c[jt]s$|\/node_modules\//.test(fileName) &&
+      !resolvesLikeNode(project.program.getCompilerOptions());
+
+    if (!format || isNativeFallback) {
+      return undefined;
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
+    return format as ts.ResolutionMode;
+  }
+
   return {
+    getImpliedNodeFormat,
     getTypesAtLocations,
     prefetch,
     prefetchedSourceFiles: new WeakSet<ast.SourceFile>(),
     program: createNativeProgram({ checker, nodeAdapter, project }),
   };
 }
+
+// The program that was parsed for last, as node views don't know their program.
+let currentAdapters: ReturnType<typeof createAdapters> | undefined;
+
+// The native adapters' caches have these lifetimes:
+// - Node views, and the properties they cache, live as long as their native
+//   nodes. Those depend on nothing else, so one adapter lets every program share
+//   them; native nodes of unchanged files outlive snapshots.
+// - Nodes' children are dropped once their file is converted.
+// - Type, symbol and signature views, checker answers and pending prefetches
+//   live as long as their program: see `adaptersByProgram`.
+// - Files' projects, nearest configs and what configs looked like live as long as
+//   the native process, which restarts when a config changes.
+const nodeAdapter = createNativeNodeAdapter({
+  getImpliedNodeFormat: sourceFile =>
+    currentAdapters?.getImpliedNodeFormat(sourceFile),
+});
 
 const adaptersByProgram = new WeakMap<
   sync.Program,
@@ -66,8 +108,9 @@ export function parseAndGenerateNativeServices<
     parseSettings.codeFullText,
     parseSettings.singleRun,
   );
+  currentAdapters = getAdapters(context);
   const { getTypesAtLocations, prefetch, prefetchedSourceFiles, program } =
-    getAdapters(context);
+    currentAdapters;
   // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- the context's program contains its file
   const sourceFile = program.getSourceFile(context.sourceFile.fileName)!;
   const { astMaps, estree } = astConverter(

@@ -39,6 +39,8 @@ export interface NativeViews<Native extends object, Classic extends object> {
   cachedGetter: (
     name: string,
     read: (native: Native, view: Classic) => unknown,
+    /** Reads anew each time, unless a value was set. */
+    uncached?: boolean,
   ) => (this: object) => unknown;
   setCached: (view: object, name: string, value: unknown) => void;
   unwrap: (classic: Classic) => Native;
@@ -101,7 +103,7 @@ export function createNativeViews<
     adopt: (view, native) => {
       (view as View)[NATIVE] = native;
     },
-    cachedGetter: (name, read) =>
+    cachedGetter: (name, read, uncached = false) =>
       function (this) {
         const view = this as View;
         const cache = view[CACHE];
@@ -110,7 +112,9 @@ export function createNativeViews<
           return cached;
         }
         const value = read(view[NATIVE], this as Classic);
-        (view[CACHE] ??= new Map()).set(name, value);
+        if (!uncached) {
+          (view[CACHE] ??= new Map()).set(name, value);
+        }
         return value;
       },
     setCached: (view, name, value) => {

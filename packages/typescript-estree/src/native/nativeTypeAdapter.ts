@@ -21,9 +21,11 @@ export interface NativeTypeAdapter {
   toSignature: (signature: sync.Signature) => ts.Signature;
   toSymbol: (symbol: sync.Symbol) => ts.Symbol;
   toType: (type: sync.Type) => ts.Type;
+  unwrapIndexInfo: (info: ts.IndexInfo) => sync.IndexInfo;
   unwrapSignature: (signature: ts.Signature) => sync.Signature;
   unwrapSymbol: (symbol: ts.Symbol) => sync.Symbol;
   unwrapType: (type: ts.Type) => sync.Type;
+  unwrapTypePredicate: (predicate: ts.TypePredicate) => sync.TypePredicate;
   wrapIndexInfo: (info: sync.IndexInfo) => ts.IndexInfo;
   wrapSignature: {
     (signature: sync.Signature): ts.Signature;
@@ -483,6 +485,77 @@ export function createNativeTypeAdapter({
     },
   };
 
+  function getComputedIndexKeyFlags({
+    name,
+  }: ts.ClassElement | ts.TypeElement) {
+    if (
+      !name ||
+      !ts.isComputedPropertyName(name) ||
+      !tsutils.isEntityNameExpression(name.expression)
+    ) {
+      return undefined;
+    }
+    const checkerAdapter = getCheckerAdapter();
+    const keyType = checkerAdapter.getTypeAtLocation(name.expression);
+    if (
+      tsutils.isTypeFlagSet(
+        keyType,
+        ts.TypeFlags.StringOrNumberLiteral | ts.TypeFlags.UniqueESSymbol,
+      )
+    ) {
+      return undefined;
+    }
+    const numberType = checkerAdapter.getNumberType();
+    const symbolType = checkerAdapter.getESSymbolType();
+    const stringType = checkerAdapter.getStringType();
+    if (checkerAdapter.isTypeAssignableTo(keyType, numberType)) {
+      return ts.TypeFlags.Number;
+    }
+    if (checkerAdapter.isTypeAssignableTo(keyType, symbolType)) {
+      return ts.TypeFlags.ESSymbol;
+    }
+    return tsutils
+      .unionConstituents(
+        checkerAdapter.getBaseConstraintOfType(keyType) ?? keyType,
+      )
+      .every(constituent =>
+        [stringType, numberType, symbolType].some(target =>
+          checkerAdapter.isTypeAssignableTo(constituent, target),
+        ),
+      )
+      ? ts.TypeFlags.String
+      : undefined;
+  }
+
+  /** Native lists inherited index infos along with the declared ones. */
+  function getDeclaredIndexInfos(type: sync.Type) {
+    const declarations = (
+      wrapSymbol(type.getSymbol())?.declarations ?? []
+    ).filter(
+      declaration =>
+        ts.isClassLike(declaration) || ts.isInterfaceDeclaration(declaration),
+    );
+    return checker
+      .getIndexInfosOfType(type)
+      .map(wrapIndexInfo)
+      .filter(({ declaration, keyType }: ts.IndexInfo) =>
+        declaration
+          ? declarations.some(({ members }) =>
+              (members as readonly ts.Node[]).includes(declaration),
+            )
+          : // Members with computed names add index infos without a declaration.
+            declarations.some(({ members }) =>
+              [...members].some(
+                member =>
+                  !tsutils.includesModifier(
+                    getModifiers(member),
+                    ts.SyntaxKind.StaticKeyword,
+                  ) && getComputedIndexKeyFlags(member) === keyType.flags,
+              ),
+            ),
+      );
+  }
+
   const classicTypeProperties: ClassicProperties<sync.Type> = {
     type: when(
       type => type.isIndexType() || type.isStringMappingType(),
@@ -504,6 +577,8 @@ export function createNativeTypeAdapter({
         : undefined,
     constraintType: type =>
       type.isMappedType() ? wrapType(type.getConstraintType()) : undefined,
+    declaredIndexInfos: type =>
+      type.isClassOrInterface() ? getDeclaredIndexInfos(type) : undefined,
     default: type =>
       type.isTypeParameter() ? wrapType(type.getDefault()) : undefined,
     // `UniqueESSymbolType` spells its name the way the checker does for the
@@ -657,6 +732,22 @@ export function createNativeTypeAdapter({
     return wrappedTable as unknown as ts.SymbolTable;
   }
 
+  function unwrapIndexInfo({
+    type,
+    declaration,
+    isReadonly,
+    keyType,
+  }: ts.IndexInfo) {
+    return {
+      declaration: declaration && {
+        resolve: () => nodeAdapter.unwrapNode(declaration),
+      },
+      isReadonly,
+      keyType: unwrapType(keyType),
+      valueType: unwrapType(type),
+    } as sync.IndexInfo;
+  }
+
   function wrapIndexInfo(info: sync.IndexInfo) {
     return {
       type: wrapType(info.valueType),
@@ -666,6 +757,13 @@ export function createNativeTypeAdapter({
       isReadonly: info.isReadonly,
       keyType: wrapType(info.keyType),
     };
+  }
+
+  function unwrapTypePredicate(predicate: ts.TypePredicate) {
+    return {
+      ...predicate,
+      type: predicate.type && unwrapType(predicate.type),
+    } as unknown as sync.TypePredicate;
   }
 
   function wrapTypePredicate(predicate: sync.TypePredicate | undefined) {
@@ -685,9 +783,11 @@ export function createNativeTypeAdapter({
     toSignature,
     toSymbol,
     toType,
+    unwrapIndexInfo,
     unwrapSignature,
     unwrapSymbol,
     unwrapType,
+    unwrapTypePredicate,
     wrapIndexInfo,
     wrapSignature,
     wrapSymbol,
