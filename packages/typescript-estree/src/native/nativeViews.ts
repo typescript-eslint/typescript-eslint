@@ -1,4 +1,5 @@
 export interface ViewStore<Native extends object, Classic extends object> {
+  delete: (native: Native) => void;
   get: (native: Native) => Classic | undefined;
   set: (native: Native, classic: Classic) => void;
 }
@@ -10,9 +11,12 @@ export function createStampingStore<
 >(): ViewStore<Native, Classic> {
   const VIEW = Symbol('view');
   interface Stamped {
-    [VIEW]?: Classic;
+    [VIEW]?: Classic | undefined;
   }
   return {
+    delete: native => {
+      (native as Stamped)[VIEW] = undefined;
+    },
     get: native => (native as Stamped)[VIEW],
     set: (native, classic) => {
       (native as Stamped)[VIEW] = classic;
@@ -82,8 +86,14 @@ export function createNativeViews<
     view[NATIVE] = native;
     view[CACHE] = undefined;
     const classic = view as unknown as Classic;
-    initialize?.(classic, native);
+    // Stored first so that initializing it can come back around to the same native.
     store.set(native, classic);
+    try {
+      initialize?.(classic, native);
+    } catch (error) {
+      store.delete(native);
+      throw error;
+    }
     return classic;
   }
 
