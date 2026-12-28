@@ -82,7 +82,7 @@
     "@vitest/coverage-v8": "catalog:",
     "@vitest/eslint-plugin": "1.6.16",
     "console-fail-test": "^0.10.0",
-    "cspell": "^10.6.0",
+    "cspell": "^10.7.0",
     "eslint": "catalog:",
     "eslint-plugin-eslint-plugin": "^7.6.2",
     "eslint-plugin-import": "^2.32.0",
@@ -98,7 +98,7 @@
     "get-github-auth-token": "^0.2.0",
     "globals": "catalog:",
     "husky": "^9.1.7",
-    "knip": "6.49.0",
+    "knip": "6.56.2",
     "lint-staged": "^15.5.2",
     "markdownlint-cli": "^0.50.0",
     "nx": "23.3.0",
@@ -112,7 +112,7 @@
     "vite": "catalog:",
     "vitest": "catalog:"
   },
-  "packageManager": "pnpm@12.25.1+sha512.a6c677d7034d3d79af136f33db33cd6d4133d73fa565a06bd64a8f096d2537dd87a08d68e18ff377771ff51c18e2ec31be03b44670eb19e241890eae3aed016a",
+  "packageManager": "pnpm@12.30.1+sha512.d097715d3b7b03933428fe0674dbcebd8feba73d08a05d9e0280138846b4aefecf56d8bf809fca0cd7e7362f28e16cb5fdd5fcd9effd5b44269da9895d4ac7a9",
   "nx": {
     "name": "repo",
     "includedScripts": [
@@ -124,6 +124,24 @@
       "generate-configs": {
         "dependsOn": [
           "eslint-plugin:build"
+        ]
+      },
+      "post-build-checks": {
+        "executor": "nx:noop",
+        "dependsOn": [
+          "generate-configs",
+          {
+            "projects": [
+              "tag:npm:public"
+            ],
+            "target": "attw-check"
+          },
+          {
+            "projects": [
+              "integration-tests"
+            ],
+            "target": "test"
+          }
         ]
       },
       "generate-lib": {

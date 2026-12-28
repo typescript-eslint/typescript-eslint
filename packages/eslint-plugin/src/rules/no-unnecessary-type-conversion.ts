@@ -14,8 +14,8 @@ import {
   defineRuleListener,
 } from '../util';
 
-type Options = [];
-type MessageIds =
+export type Options = [];
+export type MessageIds =
   'suggestRemove' | 'suggestSatisfies' | 'unnecessaryTypeConversion';
 
 function isEnumType(type: ts.Type): boolean {

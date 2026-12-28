@@ -115,14 +115,10 @@ export function typescriptIntegrationTest(
 ): void {
   integrationTest(testName, testFilename, async testFolder => {
     const [result] = await Promise.allSettled([
-      execFile(
-        'pnpm',
-        ['exec', 'tsc6', '--noEmit', '--skipLibCheck', ...tscArgs],
-        {
-          cwd: testFolder,
-          shell: true,
-        },
-      ),
+      execFile('pnpm', ['exec', 'tsc6', '--noEmit', ...tscArgs], {
+        cwd: testFolder,
+        shell: true,
+      }),
     ]);
 
     if (result.status === 'rejected') {

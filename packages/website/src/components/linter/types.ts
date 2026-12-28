@@ -10,10 +10,13 @@ import type {
 import type esquery from 'esquery';
 import type * as ts from 'typescript';
 
+import type { CodePathGraph } from './createCodePathCollector';
+
 export type { ParseSettings } from '@typescript-eslint/typescript-estree/use-at-your-own-risk';
 
 export interface UpdateModel {
   storedAST?: TSESTree.Program;
+  storedCodePaths?: CodePathGraph[];
   storedScope?: ScopeManager;
   storedTsAST?: ts.Node;
   typeChecker?: ts.TypeChecker;

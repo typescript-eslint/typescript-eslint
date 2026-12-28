@@ -6,11 +6,13 @@ import * as ts from 'typescript';
 
 import type { TypeOrValueSpecifier } from './TypeOrValueSpecifier';
 
+import { isSymbolFromDefaultLibrary } from './isSymbolFromDefaultLibrary';
 import { getTypeOfPropertyOfType } from './propertyTypes';
 import {
   typeMatchesSomeSpecifier,
   typeOrValueSpecifiersSchema,
 } from './TypeOrValueSpecifier';
+import { patternMatches } from './typeOrValueSpecifiers/patternMatches';
 import { specifierSourceMatches } from './typeOrValueSpecifiers/specifierSourceMatches';
 
 const enum Readonlyness {
@@ -27,7 +29,23 @@ export interface ReadonlynessOptions {
   readonly treatMethodsAsReadonly?: boolean;
 }
 
-export const readonlynessOptionsSchema = {
+export interface ReadonlynessOptionsSchema {
+  additionalProperties: false;
+  properties: {
+    allow: typeof typeOrValueSpecifiersSchema;
+    treatMethodsAsReadonly: { type: 'boolean' };
+  };
+  type: 'object';
+}
+
+export type ReadonlynessOptionsDefaults = {
+  readonly [Key in keyof ReadonlynessOptions]-?: Exclude<
+    ReadonlynessOptions[Key],
+    undefined
+  >;
+};
+
+export const readonlynessOptionsSchema: ReadonlynessOptionsSchema = {
   additionalProperties: false,
   properties: {
     allow: typeOrValueSpecifiersSchema,
@@ -38,12 +56,7 @@ export const readonlynessOptionsSchema = {
   type: 'object',
 } satisfies JSONSchema4;
 
-export const readonlynessOptionsDefaults: {
-  readonly [Key in keyof ReadonlynessOptions]-?: Exclude<
-    ReadonlynessOptions[Key],
-    undefined
-  >;
-} = {
+export const readonlynessOptionsDefaults: ReadonlynessOptionsDefaults = {
   allow: [],
   treatMethodsAsReadonly: false,
 };
@@ -166,6 +179,20 @@ export function isPropertyReadonlyInType(
   );
 }
 
+function isPrivateIdentifierProperty(property: ts.Symbol) {
+  const name = ts.getNameOfDeclaration(property.valueDeclaration);
+  return !!name && ts.isPrivateIdentifier(name);
+}
+
+// `Readonly<T>` is shallow, so the lib's mutable `Symbol.unscopables` object
+// would otherwise make every `Readonly` type that extends an array mutable.
+function isLibUnscopablesProperty(program: ts.Program, property: ts.Symbol) {
+  return (
+    property.getName().startsWith('__@unscopables@') &&
+    isSymbolFromDefaultLibrary(program, property)
+  );
+}
+
 function isTypeReadonlyArrayOrTuple(
   program: ts.Program,
   type: ts.Type,
@@ -276,8 +303,7 @@ function isTypeReadonlyObject(
         continue;
       }
 
-      const name = ts.getNameOfDeclaration(property.valueDeclaration);
-      if (name && ts.isPrivateIdentifier(name)) {
+      if (isPrivateIdentifierProperty(property)) {
         continue;
       }
 
@@ -291,6 +317,13 @@ function isTypeReadonlyObject(
     // as we might be able to bail out early due to a mutable property before
     // doing this deep, potentially expensive check.
     for (const property of properties) {
+      if (
+        isPrivateIdentifierProperty(property) ||
+        isLibUnscopablesProperty(program, property)
+      ) {
+        continue;
+      }
+
       const propertyType = ESLintUtils.nullThrows(
         getTypeOfPropertyOfType(checker, type, property),
         ESLintUtils.NullThrowsReasons.MissingToken(
@@ -342,13 +375,10 @@ function isTypeReadonlyRecurser(
     const aliasSymbol = type.aliasSymbol;
     const aliasMatches = options.allow.some(specifier => {
       if (typeof specifier === 'string') {
-        return specifier === aliasSymbol.getName();
+        return patternMatches(specifier, aliasSymbol.getName());
       }
-      const names = Array.isArray(specifier.name)
-        ? specifier.name
-        : [specifier.name];
       return (
-        names.includes(aliasSymbol.getName()) &&
+        patternMatches(specifier.name, aliasSymbol.getName()) &&
         specifierSourceMatches(specifier, aliasSymbol, program)
       );
     });

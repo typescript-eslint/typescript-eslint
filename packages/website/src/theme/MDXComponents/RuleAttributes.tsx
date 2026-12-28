@@ -29,10 +29,10 @@ const recommendations: Record<
   stylistic: [STYLISTIC_CONFIG_EMOJI, 'stylistic'],
 };
 
-type MakeRequired<Base, Key extends keyof Base> = Omit<Base, Key> &
+export type MakeRequired<Base, Key extends keyof Base> = Omit<Base, Key> &
   Required<Record<Key, NonNullable<Base[Key]>>>;
 
-type RecommendedRuleMetaDataDocs = MakeRequired<
+export type RecommendedRuleMetaDataDocs = MakeRequired<
   ESLintPluginDocs,
   'recommended'
 >;
@@ -65,7 +65,11 @@ export function getRecommendationWithEmoji(
   return recommendations[recommendationKey];
 }
 
-export function RuleAttributes({ name }: { name: string }): React.ReactNode {
+export interface RuleAttributesProps {
+  name: string;
+}
+
+export function RuleAttributes({ name }: RuleAttributesProps): React.ReactNode {
   const rules = useRulesMeta();
   const rule = rules.find(rule => rule.name === name);
   if (!rule?.docs) {

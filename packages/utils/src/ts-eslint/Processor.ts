@@ -14,10 +14,15 @@ export namespace Processor {
     version?: string;
   }
 
+  export interface ProcessedFile {
+    filename: string;
+    text: string;
+  }
+
   export type PreProcess = (
     text: string,
     filename: string,
-  ) => (string | { filename: string; text: string })[];
+  ) => (string | ProcessedFile)[];
 
   export type PostProcess = (
     messagesList: Linter.LintMessage[][],

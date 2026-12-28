@@ -933,5 +933,21 @@ declare const obj: Derived;
       ],
       options: [{ allow: [] }],
     },
+    {
+      code: `
+declare const a: string | object;
+\`\${a}\`;
+      `,
+      errors: [
+        {
+          column: 4,
+          data: { type: 'string | object' },
+          endColumn: 5,
+          endLine: 3,
+          line: 3,
+          messageId: 'invalidType',
+        },
+      ],
+    },
   ],
 });

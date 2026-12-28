@@ -1,0 +1,65 @@
+.codePathGraph {
+  /* Background */
+  :global(.graph) > polygon {
+    fill: transparent;
+    stroke: none;
+  }
+
+  /* Start dot */
+  :global(.initial) ellipse {
+    fill: var(--ifm-color-emphasis-500);
+  }
+
+  /* Boxes and start/end circles, `:where` lets the other rules override them */
+  :global(.node) {
+    /* Shape */
+    :where(path, ellipse) {
+      fill: var(--code-editor-bg);
+      stroke: var(--ifm-color-emphasis-500);
+    }
+
+    /* Content */
+    :where(text) {
+      fill: var(--ifm-font-color-base);
+    }
+  }
+
+  /* Arrows */
+  :global(.edge) {
+    /* Line */
+    path {
+      stroke: var(--ifm-color-emphasis-500);
+    }
+
+    /* Arrowhead */
+    polygon {
+      fill: var(--ifm-color-emphasis-500);
+      stroke: var(--ifm-color-emphasis-500);
+    }
+  }
+
+  /* Boxes of unreachable code, the same as ESLint: https://github.com/eslint/eslint/blob/v10.16.0/lib/linter/code-path-analysis/debug-helpers.js#L155 */
+  :global(.unreachable) {
+    path {
+      fill: #ff9800;
+      stroke: #000;
+      stroke-dasharray: 5 2;
+    }
+
+    text {
+      fill: #000;
+    }
+  }
+
+  /* End dot, inside a ring */
+  :global(.final) {
+    ellipse:first-of-type {
+      fill: var(--ifm-color-emphasis-500);
+    }
+
+    /* keep the outer circle empty, so it doesn't cover the inner dot */
+    ellipse:last-of-type {
+      fill: none;
+    }
+  }
+}

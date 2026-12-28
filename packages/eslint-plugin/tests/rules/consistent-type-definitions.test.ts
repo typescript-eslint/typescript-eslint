@@ -89,7 +89,7 @@ export type W<T> = {
         },
       ],
       options: ['interface'],
-      output: `interface T { x: number; }`,
+      output: `interface T{ x: number; }`,
     },
     {
       code: noFormat`type T=                         { x: number; };`,
@@ -103,7 +103,7 @@ export type W<T> = {
         },
       ],
       options: ['interface'],
-      output: `interface T { x: number; }`,
+      output: `interface T{ x: number; }`,
     },
     {
       code: noFormat`type T /* comment */={ x: number; };`,
@@ -117,7 +117,76 @@ export type W<T> = {
         },
       ],
       options: ['interface'],
-      output: `interface T /* comment */ { x: number; }`,
+      output: `interface T /* comment */{ x: number; }`,
+    },
+    {
+      code: noFormat`
+type Foo // a comment
+  = { a: string };
+      `,
+      errors: [
+        {
+          column: 6,
+          endColumn: 9,
+          endLine: 2,
+          line: 2,
+          messageId: 'interfaceOverType',
+        },
+      ],
+      options: ['interface'],
+      output: `
+interface Foo // a comment
+  { a: string }
+      `,
+    },
+    {
+      // Preserve Windows line endings around line comments.
+      // eslint-disable-next-line @typescript-eslint/internal/plugin-test-formatting -- intentionally testing CRLF (`\r\n`)
+      code: 'type Foo // a comment\r\n  = { a: string };\r\n',
+      errors: [
+        {
+          column: 6,
+          endColumn: 9,
+          endLine: 1,
+          line: 1,
+          messageId: 'interfaceOverType',
+        },
+      ],
+      options: ['interface'],
+      output: 'interface Foo // a comment\r\n  { a: string }\r\n',
+    },
+    {
+      code: 'type Foo = /* a comment */ { a: string };',
+      errors: [
+        {
+          column: 6,
+          endColumn: 9,
+          endLine: 1,
+          line: 1,
+          messageId: 'interfaceOverType',
+        },
+      ],
+      options: ['interface'],
+      output: 'interface Foo /* a comment */ { a: string }',
+    },
+    {
+      // Preserve comments while removing parenthesized type wrappers.
+      code: noFormat`
+type Foo /* type comment */ = (/* body comment */ { a: string });
+      `,
+      errors: [
+        {
+          column: 6,
+          endColumn: 9,
+          endLine: 2,
+          line: 2,
+          messageId: 'interfaceOverType',
+        },
+      ],
+      options: ['interface'],
+      output: `
+interface Foo /* type comment */ /* body comment */ { a: string }
+      `,
     },
     {
       code: `

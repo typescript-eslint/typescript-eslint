@@ -10,7 +10,7 @@ import type {
 import type { Accessibility } from './Accessibility';
 import type { BaseNode } from './BaseNode';
 
-interface PropertyDefinitionBase extends BaseNode {
+export interface PropertyDefinitionBase extends BaseNode {
   accessibility: Accessibility | undefined;
   computed: boolean;
   declare: boolean;

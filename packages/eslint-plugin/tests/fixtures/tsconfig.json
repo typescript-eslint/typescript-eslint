@@ -12,6 +12,7 @@
   },
   "include": [
     "file.ts",
+    "definition.d.ts",
     "consistent-type-exports.ts",
     "deprecated.ts",
     "mixed-enums-decl.ts",

@@ -5,12 +5,13 @@ import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
+import type * as NativeNoDuplicateTypeConstituents from './native/no-duplicate-type-constituents';
+
 import {
   createRule,
   getParserServices,
+  getTypeConstituentTokens,
   isFunctionOrFunctionType,
-  nullThrows,
-  NullThrowsReasons,
   defineRuleListener,
 } from '../util';
 
@@ -27,7 +28,10 @@ type UnionOrIntersection = 'Intersection' | 'Union';
 
 const astIgnoreKeys = new Set(['loc', 'parent', 'range']);
 
-const isSameAstNode = (actualNode: unknown, expectedNode: unknown): boolean => {
+export const isSameAstNode = (
+  actualNode: unknown,
+  expectedNode: unknown,
+): boolean => {
   if (actualNode === expectedNode) {
     return true;
   }
@@ -117,6 +121,7 @@ export default createRule<Options, MessageIds>({
       ignoreUnions: false,
     },
   ],
+
   create(context, [{ ignoreIntersections, ignoreUnions }]) {
     const parserServices = getParserServices(context);
     const { sourceCode } = context;
@@ -126,48 +131,12 @@ export default createRule<Options, MessageIds>({
       constituentNode: TSESTree.TypeNode,
       data?: Record<string, unknown>,
     ): void {
-      const getUnionOrIntersectionToken = (
-        where: 'After' | 'Before',
-        at: number,
-      ): TSESTree.Token | undefined =>
-        sourceCode[`getTokens${where}`](constituentNode, {
-          filter: token =>
-            ['&', '|'].includes(token.value) &&
-            constituentNode.parent.range[0] <= token.range[0] &&
-            token.range[1] <= constituentNode.parent.range[1],
-        }).at(at);
-
-      const beforeUnionOrIntersectionToken = getUnionOrIntersectionToken(
-        'Before',
-        -1,
-      );
-      let afterUnionOrIntersectionToken: TSESTree.Token | undefined;
-      let bracketBeforeTokens;
-      let bracketAfterTokens;
-      if (beforeUnionOrIntersectionToken) {
-        bracketBeforeTokens = sourceCode.getTokensBetween(
-          beforeUnionOrIntersectionToken,
-          constituentNode,
-        );
-        bracketAfterTokens = sourceCode.getTokensAfter(constituentNode, {
-          count: bracketBeforeTokens.length,
-        });
-      } else {
-        afterUnionOrIntersectionToken = nullThrows(
-          getUnionOrIntersectionToken('After', 0),
-          NullThrowsReasons.MissingToken(
-            'union or intersection token',
-            'duplicate type constituent',
-          ),
-        );
-        bracketAfterTokens = sourceCode.getTokensBetween(
-          constituentNode,
-          afterUnionOrIntersectionToken,
-        );
-        bracketBeforeTokens = sourceCode.getTokensBefore(constituentNode, {
-          count: bracketAfterTokens.length,
-        });
-      }
+      const {
+        bracketAfterTokens,
+        bracketBeforeTokens,
+        operatorAfterToken,
+        operatorBeforeToken,
+      } = getTypeConstituentTokens(sourceCode, constituentNode);
       context.report({
         loc: {
           start: constituentNode.loc.start,
@@ -178,11 +147,11 @@ export default createRule<Options, MessageIds>({
         data,
         fix: fixer =>
           [
-            beforeUnionOrIntersectionToken,
+            operatorBeforeToken,
             ...bracketBeforeTokens,
             constituentNode,
             ...bracketAfterTokens,
-            afterUnionOrIntersectionToken,
+            operatorAfterToken,
           ].flatMap(token => (token ? fixer.remove(token) : [])),
       });
     }
@@ -310,5 +279,13 @@ export default createRule<Options, MessageIds>({
         },
       }),
     });
+  },
+
+  EXPERIMENTAL_createNative: createDefault => {
+    const native =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when a native backend is in use
+      require('./native/no-duplicate-type-constituents') as typeof NativeNoDuplicateTypeConstituents;
+
+    return native.createNative(createDefault);
   },
 });

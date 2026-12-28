@@ -4,12 +4,7 @@ import * as eslintUtils from '@eslint-community/eslint-utils';
 import type * as TSESLint from '../../ts-eslint';
 import type { TSESTree } from '../../ts-estree';
 
-const ReferenceTrackerREAD = eslintUtils.ReferenceTracker.READ;
-const ReferenceTrackerCALL = eslintUtils.ReferenceTracker.CALL;
-const ReferenceTrackerCONSTRUCT = eslintUtils.ReferenceTracker.CONSTRUCT;
-const ReferenceTrackerESM = eslintUtils.ReferenceTracker.ESM;
-
-interface ReferenceTracker {
+export interface ReferenceTracker {
   /**
    * Iterate the references that the given `traceMap` determined.
    * This method starts to search from `require()` expression.
@@ -40,31 +35,32 @@ interface ReferenceTracker {
     traceMap: ReferenceTracker.TraceMap<T>,
   ): IterableIterator<ReferenceTracker.FoundReference<T>>;
 }
-interface ReferenceTrackerStatic {
-  readonly CALL: typeof ReferenceTrackerCALL;
-  readonly CONSTRUCT: typeof ReferenceTrackerCONSTRUCT;
-  readonly ESM: typeof ReferenceTrackerESM;
+export interface ReferenceTrackerOptions {
+  /**
+   * The name list of Global Object. Optional. Default is `["global", "globalThis", "self", "window"]`.
+   */
+  globalObjectNames?: readonly string[];
+  /**
+   * The mode which determines how the `tracker.iterateEsmReferences()` method scans CommonJS modules.
+   * If this is `"strict"`, the method binds CommonJS modules to the default export. Otherwise, the method binds
+   * CommonJS modules to both the default export and named exports. Optional. Default is `"strict"`.
+   */
+  mode?: 'legacy' | 'strict';
+}
+export interface ReferenceTrackerStatic {
+  readonly CALL: typeof eslintUtils.ReferenceTracker.CALL;
+  readonly CONSTRUCT: typeof eslintUtils.ReferenceTracker.CONSTRUCT;
+  readonly ESM: typeof eslintUtils.ReferenceTracker.ESM;
 
   new (
     globalScope: TSESLint.Scope.Scope,
-    options?: {
-      /**
-       * The name list of Global Object. Optional. Default is `["global", "globalThis", "self", "window"]`.
-       */
-      globalObjectNames?: readonly string[];
-      /**
-       * The mode which determines how the `tracker.iterateEsmReferences()` method scans CommonJS modules.
-       * If this is `"strict"`, the method binds CommonJS modules to the default export. Otherwise, the method binds
-       * CommonJS modules to both the default export and named exports. Optional. Default is `"strict"`.
-       */
-      mode?: 'legacy' | 'strict';
-    },
+    options?: ReferenceTrackerOptions,
   ): ReferenceTracker;
 
-  readonly READ: typeof ReferenceTrackerREAD;
+  readonly READ: typeof eslintUtils.ReferenceTracker.READ;
 }
 
-namespace ReferenceTracker {
+export namespace ReferenceTracker {
   export type READ = ReferenceTrackerStatic['READ'];
   export type CALL = ReferenceTrackerStatic['CALL'];
   export type CONSTRUCT = ReferenceTrackerStatic['CONSTRUCT'];
@@ -74,10 +70,10 @@ namespace ReferenceTracker {
   export type TraceMap<T = any> = Record<string, TraceMapElement<T>>;
   export interface TraceMapElement<T> {
     [key: string]: TraceMapElement<T>;
-    [ReferenceTrackerCALL]?: T;
-    [ReferenceTrackerCONSTRUCT]?: T;
-    [ReferenceTrackerESM]?: true;
-    [ReferenceTrackerREAD]?: T;
+    [eslintUtils.ReferenceTracker.CALL]?: T;
+    [eslintUtils.ReferenceTracker.CONSTRUCT]?: T;
+    [eslintUtils.ReferenceTracker.ESM]?: true;
+    [eslintUtils.ReferenceTracker.READ]?: T;
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   export interface FoundReference<T = any> {

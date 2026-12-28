@@ -5,18 +5,21 @@ type ObjectEntry<BaseType> = BaseType extends unknown
   : never;
 type ObjectEntries<BaseType> = ObjectEntry<BaseType>[];
 
+export type NodeByType<NodeType extends AST_NODE_TYPES> = Extract<
+  TSESTree.Node,
+  { type: NodeType }
+>;
+
 export const isNodeOfType =
   <NodeType extends AST_NODE_TYPES>(nodeType: NodeType) =>
-  (
-    node: TSESTree.Node | null | undefined,
-  ): node is Extract<TSESTree.Node, { type: NodeType }> =>
+  (node: TSESTree.Node | null | undefined): node is NodeByType<NodeType> =>
     node?.type === nodeType;
 
 export const isNodeOfTypes =
   <NodeTypes extends readonly AST_NODE_TYPES[]>(nodeTypes: NodeTypes) =>
   (
     node: TSESTree.Node | null | undefined,
-  ): node is Extract<TSESTree.Node, { type: NodeTypes[number] }> =>
+  ): node is NodeByType<NodeTypes[number]> =>
     !!node && nodeTypes.includes(node.type);
 
 export function isNodeOfTypeWithConditions<

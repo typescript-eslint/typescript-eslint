@@ -1,4 +1,4 @@
-type FlagTranslations = readonly (readonly [number, number])[];
+export type FlagTranslations = readonly (readonly [number, number])[];
 
 export function createFlagTranslations(
   nativeFlags: Readonly<Record<string, number | string>>,

@@ -292,6 +292,15 @@ const key = Math.random() > 0.5 ? 'a' : 'b';
 const { a = 'baz' } = cond ? { [key]: 'foo' } : { [key]: 'bar' };
     `,
     `
+function getValue(
+  obj: { key: string; other?: string },
+  key: 'key' | 'other',
+): string {
+  const { [key]: value = 'default' } = obj;
+  return value;
+}
+    `,
+    `
 const { a = 'baz' } = cond ? foo && { a: 'bar' } : { a: 'baz' };
     `,
     `
@@ -407,6 +416,108 @@ function foo({ c = 'default' } = Math.random() > 0.5 && { c: 'Hello' }) {
     `,
   ],
   invalid: [
+    {
+      code: `
+function getValue(
+  obj: { key: string; other: string },
+  key: 'key' | 'other',
+): string {
+  const { [key]: value = 'default' } = obj;
+  return value;
+}
+      `,
+      errors: [
+        {
+          column: 26,
+          data: { type: 'property' },
+          endColumn: 35,
+          endLine: 6,
+          line: 6,
+          messageId: 'uselessDefaultAssignment',
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
+function getValue(
+  obj: { key: string; other: string },
+  key: 'key' | 'other',
+): string {
+  const { [key]: value } = obj;
+  return value;
+}
+      `,
+            },
+          ],
+        },
+      ],
+      output: null,
+    },
+    {
+      code: `
+function getValue<K extends 'key' | 'other'>(
+  obj: { key: string; other: string },
+  key: K,
+): string {
+  const { [key]: value = 'default' } = obj;
+  return value;
+}
+      `,
+      errors: [
+        {
+          column: 26,
+          data: { type: 'property' },
+          endColumn: 35,
+          endLine: 6,
+          line: 6,
+          messageId: 'uselessDefaultAssignment',
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
+function getValue<K extends 'key' | 'other'>(
+  obj: { key: string; other: string },
+  key: K,
+): string {
+  const { [key]: value } = obj;
+  return value;
+}
+      `,
+            },
+          ],
+        },
+      ],
+      output: null,
+    },
+    {
+      code: `
+function getValue(obj: { 0: string; 1: string }, key: 0 | 1): string {
+  const { [key]: value = 'default' } = obj;
+  return value;
+}
+      `,
+      errors: [
+        {
+          column: 26,
+          data: { type: 'property' },
+          endColumn: 35,
+          endLine: 3,
+          line: 3,
+          messageId: 'uselessDefaultAssignment',
+          suggestions: [
+            {
+              messageId: 'removeDefaultAssignment',
+              output: `
+function getValue(obj: { 0: string; 1: string }, key: 0 | 1): string {
+  const { [key]: value } = obj;
+  return value;
+}
+      `,
+            },
+          ],
+        },
+      ],
+      output: null,
+    },
     {
       code: `
 declare const mixed: [boolean, ...number[], string];

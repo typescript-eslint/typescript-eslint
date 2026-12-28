@@ -46,7 +46,7 @@ export function toCompilerPath(filePath: string): string {
 }
 
 export function createNativeProjectService(
-  cwd = process.cwd(),
+  cwd: string = process.cwd(),
   runExternalCode = false,
 ): NativeProjectService {
   const fileContexts = new Map<string, NativeProjectContext>();

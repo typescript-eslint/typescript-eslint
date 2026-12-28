@@ -19,6 +19,7 @@ function readQueryParam(value: string | null, fallback: string): string {
 
 function readShowAST(value: string | null): ConfigShowAst {
   switch (value) {
+    case 'codePath':
     case 'es':
     case 'scope':
     case 'ts':

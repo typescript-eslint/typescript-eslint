@@ -225,4 +225,10 @@ declare class RuleTesterBase {
 /**
  * @deprecated Use `@typescript-eslint/rule-tester` instead.
  */
-export class RuleTester extends (ESLintRuleTester as typeof RuleTesterBase) {}
+export type RuleTesterConstructor = typeof RuleTesterBase;
+
+const RuleTesterClass = ESLintRuleTester as RuleTesterConstructor;
+/**
+ * @deprecated Use `@typescript-eslint/rule-tester` instead.
+ */
+export class RuleTester extends RuleTesterClass {}

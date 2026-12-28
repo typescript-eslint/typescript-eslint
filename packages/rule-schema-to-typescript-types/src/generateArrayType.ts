@@ -59,7 +59,7 @@ export function generateArrayType(
     };
   }
   // treat as a tuple
-  const items: JSONSchema4[] = schema.items;
+  const items = schema.items;
   let spreadItemSchema: JSONSchema4 | null = null;
 
   if (hasMaxItems && items.length < maxItems) {

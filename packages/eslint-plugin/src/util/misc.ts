@@ -60,8 +60,8 @@ export function arrayGroupByToMap<T, Key extends number | string>(
 export type Equal<T> = (a: T, b: T) => boolean;
 
 export function arraysAreEqual<T>(
-  a: T[] | undefined,
-  b: T[] | undefined,
+  a: readonly T[] | undefined,
+  b: readonly T[] | undefined,
   eq: (a: T, b: T) => boolean,
 ): boolean {
   return (
@@ -92,7 +92,7 @@ export function getNameFromIndexSignature(
   node: TSESTree.TSIndexSignature,
 ): string {
   const propName: TSESTree.PropertyName | undefined = node.parameters.find(
-    (parameter: TSESTree.Parameter): parameter is TSESTree.Identifier =>
+    (parameter): parameter is TSESTree.Identifier =>
       parameter.type === AST_NODE_TYPES.Identifier,
   );
   return propName ? propName.name : '(index signature)';
@@ -103,6 +103,11 @@ export enum MemberNameType {
   Quoted = 2,
   Normal = 3,
   Expression = 4,
+}
+
+export interface MemberName {
+  name: string;
+  type: MemberNameType;
 }
 
 /**
@@ -121,7 +126,7 @@ export function getNameFromMember(
     | TSESTree.TSMethodSignature
     | TSESTree.TSPropertySignature,
   sourceCode: TSESLint.SourceCode,
-): { name: string; type: MemberNameType } {
+): MemberName {
   if (member.key.type === AST_NODE_TYPES.Identifier) {
     return {
       name: member.key.name,

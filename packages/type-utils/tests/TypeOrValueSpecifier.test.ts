@@ -178,6 +178,8 @@ describe('TypeOrValueSpecifier', () => {
     it.for([
       ['interface Foo {prop: string}; type Test = Foo;', 'Foo'],
       ['type Test = RegExp;', 'RegExp'],
+      // Rule options are JSON, so they pass regexes as regex literal strings.
+      ['type Test = RegExp;', '/^reg/i'],
     ] as const satisfies [string, TypeOrValueSpecifier][])(
       'matches a matching universal string specifier: %s\n\t%s',
       ([code, typeOrValueSpecifier], { expect }) => {
@@ -195,6 +197,17 @@ describe('TypeOrValueSpecifier', () => {
       "doesn't match a mismatched universal string specifier: %s\n\t%s",
       ([code, typeOrValueSpecifier], { expect }) => {
         expect(code).not.toMatchSpecifier(typeOrValueSpecifier);
+      },
+    );
+
+    it.for(['/(/', '/a/uv'] as const)(
+      'throws an error naming an invalid regex specifier: %s',
+      (typeOrValueSpecifier, { expect }) => {
+        expect(() => {
+          expect('type Test = RegExp;').toMatchSpecifier(typeOrValueSpecifier);
+        }).toThrow(
+          `Invalid regular expression in a type or value specifier: ${typeOrValueSpecifier}`,
+        );
       },
     );
 
@@ -266,6 +279,11 @@ describe('TypeOrValueSpecifier', () => {
           name: ['Foo', 'Bar'],
           path: `${ROOT_DIR}/tests/fixtures/file.ts`,
         },
+      ],
+      // A `g` regex remembers where its last match ended, so both `FooA` and `FooB` must still match.
+      [
+        'interface FooA {}; interface FooB {}; type Test = FooA | FooB;',
+        { from: 'file', name: '/^Foo/g' },
       ],
     ] as const satisfies [string, TypeOrValueSpecifier][])(
       'matches a matching file specifier: %s\n\t%s',
@@ -348,6 +366,8 @@ describe('TypeOrValueSpecifier', () => {
     it.for([
       ['type Test = RegExp;', { from: 'lib', name: 'RegExp' }],
       ['type Test = RegExp;', { from: 'lib', name: ['RegExp', 'BigInt'] }],
+      ['type Test = RegExp;', { from: 'lib', name: '/^Reg/' }],
+      ['type Test = RegExp;', { from: 'lib', name: ['Foo', '/Exp$/u'] }],
     ] as const satisfies [string, TypeOrValueSpecifier][])(
       'matches a matching lib specifier: %s\n\t%s',
       ([code, typeOrValueSpecifier], { expect }) => {
@@ -359,6 +379,9 @@ describe('TypeOrValueSpecifier', () => {
       ['type Test = RegExp;', { from: 'lib', name: 'BigInt' }],
       ['type Test = RegExp | BigInt;', { from: 'lib', name: 'BigInt' }],
       ['type Test = RegExp;', { from: 'lib', name: ['BigInt', 'Date'] }],
+      ['type Test = RegExp;', { from: 'lib', name: '/^Exp/' }],
+      // Only whole regex literal strings are regexes
+      ['type Test = RegExp;', { from: 'lib', name: '/RegExp' }],
     ] as const satisfies [string, TypeOrValueSpecifier][])(
       "doesn't match a mismatched lib specifier: %s\n\t%s",
       ([code, typeOrValueSpecifier], { expect }) => {
@@ -559,6 +582,109 @@ describe('TypeOrValueSpecifier', () => {
           type Test = GlobalType;
         `,
         { from: 'package', name: 'GlobalType', package: 'global-declarer' },
+      ],
+      [
+        'import type { ReexportedError } from "reexported-error/public"; type Test = ReexportedError;',
+        {
+          from: 'package',
+          name: 'ReexportedError',
+          package: 'reexported-error/public',
+        },
+      ],
+      [
+        'import type { ReexportedOptions } from "reexported-error/public"; type Test = ReexportedOptions;',
+        {
+          from: 'package',
+          name: 'ReexportedOptions',
+          package: 'reexported-error/public',
+        },
+      ],
+      [
+        'import type { ReexportedCallback } from "reexported-error/public"; type Test = ReexportedCallback;',
+        {
+          from: 'package',
+          name: 'ReexportedCallback',
+          package: 'reexported-error/public',
+        },
+      ],
+      [
+        'import type { ReexportedList } from "reexported-error/public"; type Test = ReexportedList;',
+        {
+          from: 'package',
+          name: 'ReexportedList',
+          package: 'reexported-error/public',
+        },
+      ],
+      [
+        'import type { ReexportedMapped } from "reexported-error/public"; type Test = ReexportedMapped;',
+        {
+          from: 'package',
+          name: 'ReexportedMapped',
+          package: 'reexported-error/public',
+        },
+      ],
+      [
+        'import type { EsmError } from "dual-mode-error"; type Test = EsmError;',
+        { from: 'package', name: 'EsmError', package: 'dual-mode-error' },
+      ],
+      [
+        'import dual = require("dual-mode-error"); type Test = dual.CjsError;',
+        { from: 'package', name: 'CjsError', package: 'dual-mode-error' },
+      ],
+      [
+        'import type { ReexportedError } from "reexported-error/typed"; type Test = ReexportedError;',
+        {
+          from: 'package',
+          name: 'ReexportedError',
+          package: 'reexported-error/typed',
+        },
+      ],
+      [
+        'import type { ReexportedError } from "reexported-error/star"; type Test = ReexportedError;',
+        {
+          from: 'package',
+          name: 'ReexportedError',
+          package: 'reexported-error/star',
+        },
+      ],
+      [
+        'import type { ExportsMappedError } from "exports-mapped-error/http"; type Test = ExportsMappedError;',
+        {
+          from: 'package',
+          name: 'ExportsMappedError',
+          package: 'exports-mapped-error/http',
+        },
+      ],
+      [
+        'import type {Node} from "typescript"; type Test = Node;',
+        { from: 'package', name: '/^No/', package: '/^type/' },
+      ],
+      [
+        'import {SemVer} from "semver"; type Test = SemVer;',
+        { from: 'package', name: 'SemVer', package: '/^semver$/' },
+      ],
+      [
+        'import {SemVer} from "semver"; type Test = SemVer;',
+        { from: 'package', name: 'SemVer', package: '/^@types\\/semver$/' },
+      ],
+      [
+        'import {BabelCodeFrameOptions} from "@babel/code-frame"; type Test = BabelCodeFrameOptions;',
+        {
+          from: 'package',
+          name: 'BabelCodeFrameOptions',
+          package: '/^@babel\\//',
+        },
+      ],
+      [
+        `
+          declare module "global-declarer" {
+            global {
+              interface GlobalType {}
+            }
+          }
+          type Test = GlobalType;
+        `,
+        { from: 'package', name: 'GlobalType', package: '/declarer$/' },
       ],
     ] as const satisfies [string, TypeOrValueSpecifier][])(
       'matches a matching package specifier: %s\n\t%s',
@@ -774,6 +900,40 @@ describe('TypeOrValueSpecifier', () => {
         `,
         { from: 'package', name: 'GlobalType', package: 'other-module' },
       ],
+      [
+        'import type {} from "reexported-error/public"; import type { ReexportedError } from "other-error"; type Test = ReexportedError;',
+        {
+          from: 'package',
+          name: 'ReexportedError',
+          package: 'reexported-error/public',
+        },
+      ],
+      [
+        'import type {} from "reexported-error/public"; type ReexportedOptions = { value: string }; type Test = ReexportedOptions;',
+        {
+          from: 'package',
+          name: 'ReexportedOptions',
+          package: 'reexported-error/public',
+        },
+      ],
+      // Local modules aren't packages, even if the specifier resolves to them.
+      [
+        'export interface Local {} type Test = Local;',
+        { from: 'package', name: 'Local', package: './file' },
+      ],
+      [
+        'import type {} from "internal-reexport-error/internal"; import type { ReexportedError } from "other-error"; type Test = ReexportedError;',
+        {
+          from: 'package',
+          name: 'ReexportedError',
+          package: 'internal-reexport-error',
+        },
+      ],
+      // Only the package name is matched, not the path inside the package.
+      [
+        'import type {Node} from "typescript"; type Test = Node;',
+        { from: 'package', name: 'Node', package: '/lib/' },
+      ],
     ] as const satisfies [string, TypeOrValueSpecifier][])(
       "doesn't match a mismatched package specifier: %s\n\t%s",
       ([code, typeOrValueSpecifier], { expect }) => {
@@ -855,6 +1015,136 @@ describe('TypeOrValueSpecifier', () => {
         expect(code).not.toMatchSpecifier(typeOrValueSpecifier);
       },
     );
+
+    it('checks each package against its own exports in the same program', () => {
+      const { ast, services } = parseForESLint(
+        `
+          import type { ExportsMappedError } from "exports-mapped-error/http";
+          import type { ReexportedError } from "reexported-error/public";
+          type Test = [ExportsMappedError, ReexportedError];
+        `,
+        {
+          disallowAutomaticSingleRunInference: true,
+          filePath: path.join(__dirname, 'fixtures', 'file.ts'),
+          project: './tsconfig.json',
+          tsconfigRootDir: path.join(__dirname, 'fixtures'),
+        },
+      );
+      assert.isNotNull(services.program);
+      const { program } = services;
+
+      const { typeAnnotation } = ast.body.at(
+        -1,
+      ) as TSESTree.TSTypeAliasDeclaration;
+      const [mappedType, reexportedType] = (
+        typeAnnotation as TSESTree.TSTupleType
+      ).elementTypes.map(node => services.getTypeAtLocation(node));
+
+      const matches = (type: ts.Type, name: string, packageName: string) =>
+        typeMatchesSpecifier(
+          type,
+          { from: 'package', name, package: packageName },
+          program,
+        );
+
+      const mapped = 'exports-mapped-error/http';
+      const reexported = 'reexported-error/public';
+
+      expect(matches(mappedType, 'ExportsMappedError', mapped)).toBe(true);
+      expect(matches(reexportedType, 'ReexportedError', mapped)).toBe(false);
+      expect(matches(reexportedType, 'ReexportedError', reexported)).toBe(true);
+      expect(matches(mappedType, 'ExportsMappedError', reexported)).toBe(false);
+    });
+
+    describe('package entry resolution', () => {
+      const fixtureFile = path.join(__dirname, 'fixtures', 'file.ts');
+      const specifier = {
+        from: 'package',
+        name: 'ReexportedError',
+        package: 'reexported-error/public',
+      } as const satisfies TypeOrValueSpecifier;
+
+      // Uses in-memory root files, so that they can be in several directories.
+      function createProgram(files: Record<string, string>): ts.Program {
+        const options: ts.CompilerOptions = {
+          module: ts.ModuleKind.Node16,
+          moduleResolution: ts.ModuleResolutionKind.Node16,
+          types: [],
+        };
+        const contents = new Map(
+          Object.entries(files).map(([fileName, code]) => [
+            fileName.replaceAll('\\', '/'),
+            code,
+          ]),
+        );
+        const host = ts.createCompilerHost(options, true);
+        const { fileExists, getSourceFile } = host;
+        host.fileExists = fileName =>
+          contents.has(fileName) || fileExists(fileName);
+        host.getSourceFile = (fileName, languageVersion, ...rest) => {
+          const code = contents.get(fileName);
+          return code == null
+            ? getSourceFile(fileName, languageVersion, ...rest)
+            : ts.createSourceFile(fileName, code, languageVersion, true);
+        };
+        return ts.createProgram([...contents.keys()], options, host);
+      }
+
+      function getTestType(program: ts.Program): ts.Type {
+        const sourceFile = program.getSourceFile(
+          fixtureFile.replaceAll('\\', '/'),
+        )!;
+        const alias = sourceFile.statements.at(-1) as ts.TypeAliasDeclaration;
+        return program.getTypeChecker().getTypeAtLocation(alias.name);
+      }
+
+      const code =
+        'import type { ReexportedError } from "reexported-error/public"; type Test = ReexportedError;';
+
+      it("matches a package that the first root file can't resolve", () => {
+        const program = createProgram({
+          [path.join(__dirname, 'outside.ts')]: 'export {};',
+          // eslint-disable-next-line perfectionist/sort-objects -- the order of root files matters
+          [fixtureFile]: code,
+        });
+
+        expect(
+          typeMatchesSpecifier(getTestType(program), specifier, program),
+        ).toBe(true);
+      });
+
+      it('resolves a package only once per program', () => {
+        const program = createProgram({ [fixtureFile]: code });
+        const type = getTestType(program);
+        const getRootFileNames = vi.spyOn(program, 'getRootFileNames');
+
+        expect(typeMatchesSpecifier(type, specifier, program)).toBe(true);
+        expect(typeMatchesSpecifier(type, specifier, program)).toBe(true);
+        expect(getRootFileNames).toHaveBeenCalledOnce();
+      });
+
+      it("doesn't resolve packages when `ts.sys` is missing, as in browsers", async () => {
+        const program = createProgram({ [fixtureFile]: code });
+        const type = getTestType(program);
+
+        vi.resetModules();
+        vi.doMock('typescript', async importOriginal => ({
+          ...(await importOriginal<typeof ts>()),
+          sys: undefined,
+        }));
+
+        try {
+          const browser = await import('../src/index.js');
+
+          expect(browser.typeMatchesSpecifier(type, specifier, program)).toBe(
+            false,
+          );
+        } finally {
+          vi.doUnmock('typescript');
+          vi.resetModules();
+        }
+      });
+    });
   });
 
   describe(valueMatchesSpecifier, () => {
@@ -913,6 +1203,7 @@ describe('TypeOrValueSpecifier', () => {
         ['const value = 45; const hoge = value;', 'value'],
         ['let value = 45; const hoge = value;', 'value'],
         ['var value = 45; const hoge = value;', 'value'],
+        ['const value = 45; const hoge = value;', '/^val/'],
       ])('matches a matching universal string specifier: %s', runTestPositive);
 
       it.each<[string, TypeOrValueSpecifier]>([
@@ -930,6 +1221,10 @@ describe('TypeOrValueSpecifier', () => {
         [
           'const value = 45; const hoge = value;',
           { from: 'file', name: ['value', 'hoge'] },
+        ],
+        [
+          'const value = 45; const hoge = value;',
+          { from: 'file', name: '/^val/' },
         ],
         [
           'let value = 45; const hoge = value;',
@@ -979,6 +1274,14 @@ describe('TypeOrValueSpecifier', () => {
         [
           `const fs: typeof import("fs"); const module = fs;`,
           { from: 'package', name: 'fs', package: 'fs' },
+        ],
+        [
+          'import type { ReexportedOptions } from "reexported-error/public"; declare const options: ReexportedOptions; const hoge = options;',
+          {
+            from: 'package',
+            name: 'options',
+            package: 'reexported-error/public',
+          },
         ],
       ])('matches a matching package specifier: %s', runTestPositive);
 

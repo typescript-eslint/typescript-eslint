@@ -11,7 +11,7 @@ import type {
   PropertyNameNonComputed,
 } from '../../unions/PropertyName';
 
-interface PropertyBase extends BaseNode {
+export interface PropertyBase extends BaseNode {
   type: AST_NODE_TYPES.Property;
   optional: false;
 }

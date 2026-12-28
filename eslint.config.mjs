@@ -121,6 +121,8 @@ export default defineConfig(
       ],
       '@typescript-eslint/explicit-module-boundary-types': 'error',
       '@typescript-eslint/no-explicit-any': 'error',
+      // conflicts with isolatedDeclarations, which requires these annotations on exports
+      '@typescript-eslint/no-inferrable-types': 'off',
       '@typescript-eslint/no-require-imports': [
         'error',
         {
@@ -163,6 +165,7 @@ export default defineConfig(
           allowSingleElementEquality: 'always',
         },
       ],
+      '@typescript-eslint/require-types-exports': 'error',
       '@typescript-eslint/restrict-template-expressions': [
         'error',
         {
@@ -757,7 +760,11 @@ export default defineConfig(
   },
   {
     name: 'typescript-estree/native-backend-imports',
-    files: ['packages/typescript-estree/src/**/*.ts'],
+    files: [
+      'packages/eslint-plugin/src/**/*.ts',
+      'packages/typescript-estree/src/**/*.ts',
+      'packages/utils/src/**/*.ts',
+    ],
     ignores: ['packages/typescript-estree/src/native/backends/**/*.ts'],
     rules: {
       '@typescript-eslint/no-restricted-imports': [

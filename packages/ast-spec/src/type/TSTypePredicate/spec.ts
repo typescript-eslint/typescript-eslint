@@ -4,7 +4,7 @@ import type { Identifier } from '../../expression/Identifier/spec';
 import type { TSTypeAnnotation } from '../../special/TSTypeAnnotation/spec';
 import type { TSThisType } from '../TSThisType/spec';
 
-interface TSTypePredicateBase extends BaseNode {
+export interface TSTypePredicateBase extends BaseNode {
   type: AST_NODE_TYPES.TSTypePredicate;
   asserts: boolean;
   parameterName: Identifier | TSThisType;

@@ -286,7 +286,7 @@ export default createRule({
       // check body-less async arrow function.
       // ignore `async () => await foo` because it's obviously correct
       'ArrowFunctionExpression[async = true] > :not(BlockStatement, AwaitExpression)'(
-        node,
+        node: TSESTree.Node,
       ): void {
         const expression = services.esTreeNodeToTSNodeMap.get(node);
         if (isThenableType(expression)) {

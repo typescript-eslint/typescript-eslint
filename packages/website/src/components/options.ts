@@ -8,6 +8,7 @@ export const detailTabs: { label: string; value: ConfigShowAst }[] = [
   { label: 'TypeScript', value: 'ts' },
   { label: 'Scope', value: 'scope' },
   { label: 'Types', value: 'types' },
+  { label: 'Code Path', value: 'codePath' },
 ];
 
 /**
