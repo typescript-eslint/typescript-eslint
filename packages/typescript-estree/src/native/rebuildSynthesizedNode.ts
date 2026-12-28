@@ -95,7 +95,12 @@ export function rebuildSynthesizedNode(
   const visitor = (child: ts.Node) =>
     rebuildSynthesizedNode(
       child,
-      flags,
+      // Classic always writes an import type's specifier in double quotes.
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- only removes a flag
+      ts.isImportTypeNode(node) && child === node.argument
+        ? (flags ?? 0) &
+            ~ts.NodeBuilderFlags.UseSingleQuotesForStringLiteralType
+        : flags,
       inBindingName ||
         (node.pos < 0 && ts.isBindingName(child) && !ts.isIdentifier(child)),
       node.pos < 0,

@@ -55,6 +55,7 @@ function withNativeSourceFile<T>(
 
 function createAdapter(program: NativeContext['project']['program']) {
   return createNativeNodeAdapter({
+    getImpliedNodeFormat: () => undefined,
     getSyntacticDiagnostics: fileName =>
       program.getSyntacticDiagnostics(fileName),
   });
