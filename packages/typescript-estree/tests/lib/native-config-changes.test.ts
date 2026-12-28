@@ -318,6 +318,28 @@ describe('native TSConfig changes during a session', () => {
     );
   });
 
+  it('uses the config that a package.json leads to once its exports are not null', () => {
+    withSession(
+      {
+        'a.ts': code,
+        'node_modules/base/package.json': '{ "exports": null }',
+        'node_modules/base/sub/loose.json':
+          '{ "compilerOptions": { "strict": false } }',
+        'node_modules/base/sub/package.json': '{ "tsconfig": "./loose.json" }',
+        'node_modules/base/sub/tsconfig.json':
+          '{ "compilerOptions": { "strict": true } }',
+        'tsconfig.json': config(undefined, ['*.ts'], { extends: 'base/sub' }),
+      },
+      ({ lint, write }) => {
+        expect(lint('a.ts')).toBe('tsconfig.json true');
+
+        write('node_modules/base/package.json', '{}');
+
+        expect(lint('a.ts')).toBe('tsconfig.json false');
+      },
+    );
+  });
+
   it('finds a file that a config referenced beside a null one was edited to include', () => {
     withSession(
       {

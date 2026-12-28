@@ -55,6 +55,7 @@ const PACKAGE_KEYS = [
   'name',
   'tsconfig',
   'types',
+  'typescript',
   'typesVersions',
   'typings',
 ];
@@ -71,7 +72,10 @@ function readText(fileName: string) {
   }
   try {
     const packageJson = JSON.parse(text) as Record<string, unknown>;
-    return JSON.stringify(PACKAGE_KEYS.map(key => packageJson[key]));
+    // With their names, as a missing `exports` is not the same as a null one.
+    return JSON.stringify(
+      PACKAGE_KEYS.map(key => ({ [key]: packageJson[key] })),
+    );
   } catch {
     return text;
   }
@@ -178,9 +182,18 @@ export function createNativeConfigs(): NativeConfigs {
     return config;
   }
 
-  function hasChanged(fileName: string, config: TrackedConfig) {
+  function hasChanged(
+    fileName: string,
+    config: TrackedConfig,
+    realPaths: Map<string, string>,
+  ) {
     for (const [link, target] of config.links) {
-      if (getRealPath(link) !== target) {
+      let realPath = realPaths.get(link);
+      if (realPath == null) {
+        realPath = getRealPath(link);
+        realPaths.set(link, realPath);
+      }
+      if (realPath !== target) {
         return true;
       }
     }
@@ -208,13 +221,15 @@ export function createNativeConfigs(): NativeConfigs {
     haveChanged: (fileNames, checked = new Set()) => {
       // A set's iteration includes what is added to it meanwhile.
       const pending = new Set(fileNames);
+      // Many configs may extend the same package.
+      const realPaths = new Map<string, string>();
       for (const fileName of pending) {
         if (checked.has(fileName)) {
           continue;
         }
         checked.add(fileName);
         const config = track(fileName);
-        if (hasChanged(fileName, config)) {
+        if (hasChanged(fileName, config, realPaths)) {
           return true;
         }
         for (const dependency of config.dependencies) {
