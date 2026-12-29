@@ -529,6 +529,7 @@ jobs:
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           run_command: send-notifications
+          verbose: true
 
   # Some test jobs are created dynamically and conditionally skipped (see the affected projects step in the build job),
   # so they can't be marked in the branch ruleset as required.
