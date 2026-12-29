@@ -38,6 +38,11 @@ export default createRule<[], MessageId>({
     const services = getParserServices(context);
     const checker = services.program.getTypeChecker();
 
+    // TODO: remove before merging, only here so that Codecov has something to report
+    if (context.filename.endsWith('codecov-test.ts')) {
+      return {};
+    }
+
     function isUnderlyingTypeArray(type: ts.Type): boolean {
       const predicate = (t: ts.Type): boolean =>
         checker.isArrayType(t) || checker.isTupleType(t);
