@@ -257,10 +257,17 @@ function typeMatchesSpecifierHelper(
   specifier: TypeOrValueSpecifier,
   program: ts.Program,
   propertyName: string | undefined,
+  seenTypes?: Set<ts.Type>,
 ): boolean {
   if (tsutils.isUnionType(type)) {
     return type.types.every(t =>
-      typeMatchesSpecifierHelper(t, specifier, program, propertyName),
+      typeMatchesSpecifierHelper(
+        t,
+        specifier,
+        program,
+        propertyName,
+        seenTypes,
+      ),
     );
   }
 
@@ -295,7 +302,13 @@ function typeMatchesSpecifierHelper(
     tsutils
       .intersectionConstituents(type)
       .some(part =>
-        typeMatchesSpecifierHelper(part, specifier, program, propertyName),
+        typeMatchesSpecifierHelper(
+          part,
+          specifier,
+          program,
+          propertyName,
+          seenTypes,
+        ),
       )
   ) {
     return true;
@@ -304,14 +317,24 @@ function typeMatchesSpecifierHelper(
   const includeDerived =
     typeof specifier !== 'string' && Boolean(specifier.includeDerived);
   if (propertyName != null || includeDerived) {
-    return getBaseTypes(type, program).some(baseType =>
-      typeMatchesSpecifierHelper(
-        baseType,
-        specifier,
-        program,
-        includeDerived ? undefined : propertyName,
-      ),
-    );
+    const baseTypes = getBaseTypes(type, program);
+    if (baseTypes.length > 0 && !seenTypes?.has(type)) {
+      const nextSeen = seenTypes ?? new Set<ts.Type>();
+      nextSeen.add(type);
+      const matched = baseTypes.some(baseType =>
+        typeMatchesSpecifierHelper(
+          baseType,
+          specifier,
+          program,
+          includeDerived ? undefined : propertyName,
+          nextSeen,
+        ),
+      );
+      if (matched) {
+        nextSeen.delete(type);
+      }
+      return matched;
+    }
   }
 
   return false;

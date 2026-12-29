@@ -1277,6 +1277,11 @@ describe('TypeOrValueSpecifier', () => {
         { from: 'file', name: 'Base', properties: ['prop'] },
         'prop',
       ],
+      [
+        'type Constructor<T = object> = new (...args: unknown[]) => T; function Mixin<T extends I>(Base: Constructor<T>) { class Mixed extends Base {} return Mixed; } class Impl { foo = 1; } interface I extends InstanceType<ReturnType<typeof Mixin<Impl>>> { foo: number; } type Test = I;',
+        { from: 'file', name: 'Other', properties: ['foo'] },
+        'foo',
+      ],
     ] as const satisfies [string, TypeOrValueSpecifier, string | undefined][])(
       "doesn't match a mismatched property specifier: %s\n\t%s (%s)",
       ([code, typeOrValueSpecifier, propertyName], { expect }) => {
