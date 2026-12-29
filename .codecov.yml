@@ -1,6 +1,5 @@
 codecov:
   notify:
-    # Wait for the `codecov_notify` CI job, which runs after all coverage uploads
     manual_trigger: true
   require_ci_to_pass: no
 
