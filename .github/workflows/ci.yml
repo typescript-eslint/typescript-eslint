@@ -311,14 +311,14 @@ jobs:
         env:
           CI: true
 
-      - name: Upload coverage to Codecov
+      - name: Save coverage for the `codecov` job
         if: env.PRIMARY_NODE_VERSION == matrix.node-version && matrix.os == 'ubuntu-latest'
-        uses: codecov/codecov-action@671740ac38dd9b0130fbe1cec585b89eea48d3de # v5.5.2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: packages/${{ matrix.package.name }}/coverage/lcov.info
-          flags: ${{ matrix.package.name }}
-          name: ${{ matrix.package.name }}-${{ strategy.job-index }}
+          name: coverage__${{ matrix.package.name }}__${{ strategy.job-index }}
+          path: packages/*/coverage/lcov.info
+          overwrite: true
+          retention-days: 1
 
   plugin_unit_tests_old_typescript:
     name: Run Unit Tests (eslint-plugin, oldest TypeScript, ${{ matrix.shard }})
@@ -416,14 +416,14 @@ jobs:
           CI: true
           PROJECTS: ${{ join(matrix.projects, ',') }}
 
-      - name: Upload coverage to Codecov
+      - name: Save coverage for the `codecov` job
         if: matrix.os == 'ubuntu-latest'
-        uses: codecov/codecov-action@671740ac38dd9b0130fbe1cec585b89eea48d3de # v5.5.2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: packages/*/coverage/lcov.info
-          flags: ${{ join(matrix.projects, ',') }}
-          name: ${{ matrix.codecovName }}
+          name: coverage__${{ join(matrix.projects, ',') }}__${{ strategy.job-index }}
+          path: packages/*/coverage/lcov.info
+          overwrite: true
+          retention-days: 1
 
   unit_tests_project_service:
     name: Run Unit Tests with Project Service (${{ matrix.backend }}, ${{ matrix.os }})
@@ -457,14 +457,14 @@ jobs:
           TYPESCRIPT_ESLINT_PROJECT_SERVICE: true
           PROJECTS: ${{ join(matrix.projects, ',') }}
 
-      - name: Upload tsrs backend coverage to Codecov
+      - name: Save coverage for the `codecov` job
         if: matrix.backend == 'tsrs'
-        uses: codecov/codecov-action@671740ac38dd9b0130fbe1cec585b89eea48d3de # v5.5.2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: packages/*/coverage/lcov.info
-          flags: tsrs-backend
-          name: tsrs-backend
+          name: coverage__tsrs-backend__${{ strategy.job-index }}
+          path: packages/*/coverage/lcov.info
+          overwrite: true
+          retention-days: 1
 
   plugin_unit_tests_tsgo:
     name: Run Unit Tests with Project Service (eslint-plugin, tsgo, ${{ matrix.shard }})
@@ -499,13 +499,55 @@ jobs:
       - name: Make tsgo backend coverage paths repository-relative
         run: sed -i -e 's#^SF:\.\./#SF:packages/#' -e 's#^SF:src/#SF:packages/eslint-plugin/src/#' packages/eslint-plugin/coverage/lcov.info
 
-      - name: Upload tsgo backend coverage to Codecov
-        uses: codecov/codecov-action@671740ac38dd9b0130fbe1cec585b89eea48d3de # v5.5.2
+      - name: Save coverage for the `codecov` job
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: packages/eslint-plugin/coverage/lcov.info
-          flags: tsgo-backend
-          name: tsgo-backend-${{ strategy.job-index }}
+          name: coverage__tsgo-backend__${{ strategy.job-index }}
+          path: packages/*/coverage/lcov.info
+          overwrite: true
+          retention-days: 1
+
+  # Uploading from each test job makes Codecov report partial coverage, so everything is uploaded at once instead
+  codecov:
+    name: Upload Coverage to Codecov
+    environment: ${{ (github.repository == 'typescript-eslint/typescript-eslint' && github.ref == 'refs/heads/main') && 'main' || '' }} # Have to specify per job
+    needs:
+      - plugin_unit_tests
+      - plugin_unit_tests_tsgo
+      - unit_tests
+      - unit_tests_project_service
+    # Run even if some tests failed, but not if all were skipped
+    if: ${{ !cancelled() && (contains(needs.*.result, 'success') || contains(needs.*.result, 'failure')) }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 2 # the CLI needs the parents of the merge commit to find the PR head
+          persist-credentials: false
+
+      - name: Download coverage
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: coverage__*
+          path: coverage-artifacts
+
+      # codecov-action only supports one set of flags per run, so we need to handle it manually
+      - name: Upload coverage
+        run: |
+          pipx install codecov-cli==11.4.0
+
+          for dir in coverage-artifacts/*; do
+            # coverage__a,b__1 -> --flag a --flag b
+            flags=$(basename "$dir" | sed -E 's/^coverage__(.*)__[0-9]+$/,\1/; s/,/ --flag /g')
+            codecovcli upload-coverage --git-service github --dir "$dir" ${FORK_BRANCH:+--branch "$FORK_BRANCH"} $flags &
+          done
+
+          wait
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+          # Forks have no token, so Codecov requires their branch to be `owner:branch`
+          FORK_BRANCH: ${{ github.event.pull_request.head.repo.full_name != github.repository && github.event.pull_request.head.label || '' }}
 
   # Some test jobs are created dynamically and conditionally skipped (see the affected projects step in the build job),
   # so they can't be marked in the branch ruleset as required.
