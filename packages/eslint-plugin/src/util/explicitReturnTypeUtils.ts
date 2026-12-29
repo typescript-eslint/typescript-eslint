@@ -95,6 +95,7 @@ function isDefaultFunctionParameterWithTypeAnnotation(
 ): boolean {
   return (
     node.type === AST_NODE_TYPES.AssignmentPattern &&
+    'typeAnnotation' in node.left &&
     node.left.typeAnnotation != null
   );
 }

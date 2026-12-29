@@ -1,0 +1,105 @@
+---
+description: 'Disallow using `<`, `<=`, `>`, and `>=` on objects that do not define how to convert to a primitive.'
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+> 🛑 This file is source code, not the primary documentation location! 🛑
+>
+> See **https://typescript-eslint.io/rules/restrict-comparison-operands/** for documentation.
+
+TypeScript allows comparing two objects with `<`, `<=`, `>`, or `>=`.
+However, JavaScript converts each object to a primitive value before comparing them, and most objects don't convert to anything useful.
+Plain objects become the string `"[object Object]"`, and arrays become their items joined by commas, so the comparison result is rarely what was intended.
+
+This rule reports when `<`, `<=`, `>`, or `>=` is used on an object that doesn't define a `valueOf()` or `[Symbol.toPrimitive]()` method returning a number, string, bigint, or boolean.
+Objects that do, such as `Date` and classes with their own `valueOf()` or `[Symbol.toPrimitive]()` method, are allowed.
+
+## Examples
+
+<Tabs>
+<TabItem value="❌ Incorrect">
+
+```ts
+interface Box {
+  value: number;
+}
+
+declare const first: Box;
+declare const second: Box;
+
+// Compares "[object Object]" < "[object Object]", which is always false
+first < second;
+
+// Compares "10" < "9", which is true
+[10] < [9];
+```
+
+</TabItem>
+<TabItem value="✅ Correct">
+
+```ts
+interface Box {
+  value: number;
+}
+
+declare const first: Box;
+declare const second: Box;
+
+// Compare the values inside the objects instead
+first.value < second.value;
+
+// Dates convert to their timestamps, so they compare as expected
+declare const start: Date;
+declare const end: Date;
+start < end;
+
+// Classes can define valueOf() to choose what they compare as
+class Score {
+  constructor(private readonly points: number) {}
+
+  valueOf() {
+    return this.points;
+  }
+}
+
+new Score(10) > new Score(5);
+```
+
+</TabItem>
+</Tabs>
+
+## Limitations
+
+Types such as `{}` and `Object` can hold numbers as well as objects.
+So this rule doesn't report values whose type a `number` could be assigned to, such as `{}`, `Object`, or `{ toString(): string }`:
+
+```ts
+function isLessThan(a: {}, b: {}) {
+  return a < b;
+}
+
+// Both variables have type {}, so this isn't reported either
+const emptyFirst = {};
+const emptySecond = {};
+emptyFirst < emptySecond;
+```
+
+To catch unintended `{}` types, use [`@typescript-eslint/no-empty-object-type`](./no-empty-object-type.mdx).
+
+## When Not To Use It
+
+If you don't mind objects being compared by their `"[object Object]"` or other default string forms, then you will not need this rule.
+
+## Related To
+
+- [`no-base-to-string`](./no-base-to-string.mdx)
+- [`no-empty-object-type`](./no-empty-object-type.mdx)
+- [`restrict-plus-operands`](./restrict-plus-operands.mdx)
+
+## Further Reading
+
+- [Less than (`<`) MDN documentation](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Less_than)
+- [`Object.prototype.valueOf()` MDN documentation](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Object/valueOf)
+- [`Symbol.toPrimitive` MDN documentation](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Symbol/toPrimitive)

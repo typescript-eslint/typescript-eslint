@@ -66,6 +66,7 @@ const rules = lazyRules({
   'no-magic-numbers': () => require('./no-magic-numbers'),
   'no-meaningless-void-operator': () =>
     require('./no-meaningless-void-operator'),
+  'no-misleading-return-type': () => require('./no-misleading-return-type'),
   'no-misused-new': () => require('./no-misused-new'),
   'no-misused-promises': () => require('./no-misused-promises'),
   'no-misused-spread': () => require('./no-misused-spread'),
@@ -167,6 +168,8 @@ const rules = lazyRules({
   'require-array-sort-compare': () => require('./require-array-sort-compare'),
   'require-await': () => require('./require-await'),
   'require-types-exports': () => require('./require-types-exports'),
+  'restrict-comparison-operands': () =>
+    require('./restrict-comparison-operands'),
   'restrict-plus-operands': () => require('./restrict-plus-operands'),
   'restrict-template-expressions': () =>
     require('./restrict-template-expressions'),

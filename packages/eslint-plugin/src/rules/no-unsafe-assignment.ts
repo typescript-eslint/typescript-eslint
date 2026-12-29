@@ -191,10 +191,7 @@ export default createRule<[], MessageIds>({
       const properties = new Map(
         senderType
           .getProperties()
-          .map(property => [
-            property.getName(),
-            checker.getTypeOfSymbolAtLocation(property, senderNode),
-          ]),
+          .map(property => [property.getName(), property]),
       );
 
       let didReport = false;
@@ -226,10 +223,17 @@ export default createRule<[], MessageIds>({
           continue;
         }
 
-        const senderType = properties.get(key);
-        if (!senderType) {
+        const property = properties.get(key);
+        if (!property) {
           continue;
         }
+
+        // only look up the types of destructured properties, as resolving every
+        // property's type is slow for large types such as DOM elements
+        const senderType = checker.getTypeOfSymbolAtLocation(
+          property,
+          senderNode,
+        );
 
         // check for the any type first so we can handle {x: {y: z}} = {x: any}
         if (isTypeAnyType(senderType)) {
