@@ -1,6 +1,4 @@
 codecov:
-  notify:
-    manual_trigger: true
   require_ci_to_pass: no
 
 coverage:
