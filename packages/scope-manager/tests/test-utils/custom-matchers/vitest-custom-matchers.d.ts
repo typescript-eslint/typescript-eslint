@@ -69,12 +69,16 @@ declare global {
   }
 }
 
+interface DeclaredVariablesOptions {
+  astNodeType: AST_NODE_TYPES;
+  expectedNamesList: string[][];
+  parserOptions?: TSESTreeOptions;
+}
+
 interface CustomMatchers<ActualType = unknown> {
-  toHaveDeclaredVariables(additionalOptions: {
-    astNodeType: AST_NODE_TYPES;
-    expectedNamesList: string[][];
-    parserOptions?: TSESTreeOptions;
-  }): ActualType;
+  toHaveDeclaredVariables(
+    additionalOptions: DeclaredVariablesOptions,
+  ): ActualType;
 }
 
 declare module 'vitest' {

@@ -1,15 +1,18 @@
 import type { TSESLint } from '@typescript-eslint/utils';
 
+export interface FixOrSuggestParams<MessageId extends string> {
+  fixOrSuggest: 'fix' | 'none' | 'suggest';
+  suggestion: TSESLint.SuggestionReportDescriptor<MessageId>;
+}
+
+export type FixOrSuggest<MessageId extends string> =
+  | { fix: TSESLint.ReportFixFunction }
+  | { suggest: TSESLint.SuggestionReportDescriptor<MessageId>[] };
+
 export function getFixOrSuggest<MessageId extends string>({
   fixOrSuggest,
   suggestion,
-}: {
-  fixOrSuggest: 'fix' | 'none' | 'suggest';
-  suggestion: TSESLint.SuggestionReportDescriptor<MessageId>;
-}):
-  | { fix: TSESLint.ReportFixFunction }
-  | { suggest: TSESLint.SuggestionReportDescriptor<MessageId>[] }
-  | undefined {
+}: FixOrSuggestParams<MessageId>): FixOrSuggest<MessageId> | undefined {
   switch (fixOrSuggest) {
     case 'fix':
       return { fix: suggestion.fix };

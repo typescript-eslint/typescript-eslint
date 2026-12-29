@@ -2,6 +2,7 @@ import { noFormat } from '@typescript-eslint/rule-tester';
 import * as path from 'node:path';
 
 import rule from '../../src/rules/no-deprecated';
+import { isNativeBackend } from '../nativeBackend';
 import { getFixturesRootDir, createRuleTesterWithTypes } from '../RuleTester';
 
 const rootDir = getFixturesRootDir();
@@ -5103,4 +5104,41 @@ override.value;
       ],
     },
   ],
+});
+
+// Only TypeScript 7 parses these.
+describe.runIf(isNativeBackend)('TypeScript 7 syntax', () => {
+  ruleTester.run('no-deprecated', rule, {
+    valid: [
+      noFormat`
+declare module '*.css' with {
+  /** @deprecated Use other. */
+  type: 'css';
+} {}
+      `,
+    ],
+    invalid: [
+      {
+        code: noFormat`
+class Box {
+  /** @deprecated Use other. */
+  #value = 1;
+  get(box: Box): typeof box.#value {
+    return 1;
+  }
+}
+        `,
+        errors: [
+          {
+            column: 29,
+            data: { name: '#value', reason: 'Use other.' },
+            endColumn: 35,
+            endLine: 5,
+            line: 5,
+            messageId: 'deprecatedWithReason',
+          },
+        ],
+      },
+    ],
+  });
 });

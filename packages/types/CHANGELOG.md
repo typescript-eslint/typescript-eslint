@@ -1,3 +1,39 @@
+## 8.79.0 (2026-12-28)
+
+This was a version bump only for types to align it with other projects, there were no code changes.
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.79.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning/) and [releases](https://typescript-eslint.io/users/releases/) on our website.
+
+## 8.78.0 (2026-12-28)
+
+### 🚀 Features
+
+- expose import attributes on ambient module declarations ([#13236](https://github.com/typescript-eslint/typescript-eslint/pull/13236))
+
+### 🩹 Fixes
+
+- **scope-manager:** support TypeScript 7.1's es2026 libs ([#13393](https://github.com/typescript-eslint/typescript-eslint/pull/13393))
+
+### ❤️ Thank You
+
+- Cameron
+- Evyatar Daud @StyleShit
+- Josh Goldberg
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.78.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning/) and [releases](https://typescript-eslint.io/users/releases/) on our website.
+
+## 8.77.0 (2026-12-21)
+
+This was a version bump only for types to align it with other projects, there were no code changes.
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.77.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning/) and [releases](https://typescript-eslint.io/users/releases/) on our website.
+
 ## 8.76.0 (2026-12-14)
 
 ### 🚀 Features

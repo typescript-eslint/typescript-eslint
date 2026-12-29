@@ -8,12 +8,12 @@ declare module 'esquery' {
 
   export = query;
 
-  type Node = TSESTree.Node;
-
   /** Query the code AST using the selector string. */
-  declare function query(ast: Node, selector: string): Node[];
+  declare function query(ast: query.Node, selector: string): query.Node[];
 
   declare namespace query {
+    type Node = TSESTree.Node;
+
     interface ESQueryOptions {
       fallback?: (node: Node) => string[];
       matchClass?: (className: string, node: Node, ancestry: Node[]) => boolean;

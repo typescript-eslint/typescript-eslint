@@ -1,6 +1,7 @@
 import { noFormat, RuleTester } from '@typescript-eslint/rule-tester';
 
 import rule from '../../src/rules/consistent-type-imports';
+import { isNativeBackend } from '../nativeBackend';
 import { createRuleTesterWithTypes } from '../RuleTester';
 
 const PARSER_OPTION_COMBOS = [
@@ -34,6 +35,14 @@ describe.for(PARSER_OPTION_COMBOS)(
 import Foo from 'foo';
 const foo: Foo = new Foo();
         `,
+        {
+          code: `
+import defer * as foo from './foo';
+foo.bar();
+          `,
+          // `import defer` requires TS 5.9
+          dependencyConstraints: { typescript: '5.9' },
+        },
         `
 import foo from 'foo';
 const bar: foo.Foo = foo.fn();
@@ -1177,6 +1186,97 @@ import type * as Type from 'foo';
 
 type T = typeof Type;
 type T = typeof Type.foo;
+          `,
+        },
+        {
+          code: `
+import defer * as foo from './foo';
+
+export type Bar = foo.Bar;
+          `,
+          // `import defer` requires TS 5.9
+          dependencyConstraints: { typescript: '5.9' },
+          errors: [
+            {
+              column: 1,
+              endColumn: 36,
+              endLine: 2,
+              line: 2,
+              messageId: 'typeOverValue',
+            },
+          ],
+          output: `
+import type * as foo from './foo';
+
+export type Bar = foo.Bar;
+          `,
+        },
+        {
+          code: `
+import defer * as foo from './foo';
+
+export type Bar = foo.Bar;
+          `,
+          // `import defer` requires TS 5.9
+          dependencyConstraints: { typescript: '5.9' },
+          errors: [
+            {
+              column: 1,
+              endColumn: 36,
+              endLine: 2,
+              line: 2,
+              messageId: 'typeOverValue',
+            },
+          ],
+          options: [{ fixStyle: 'inline-type-imports' }],
+          output: `
+import type * as foo from './foo';
+
+export type Bar = foo.Bar;
+          `,
+        },
+        {
+          code: `
+import defer * as Type from 'foo';
+
+type T = typeof Type;
+          `,
+          // `import defer` requires TS 5.9
+          dependencyConstraints: { typescript: '5.9' },
+          errors: [
+            {
+              column: 1,
+              endColumn: 35,
+              endLine: 2,
+              line: 2,
+              messageId: 'typeOverValue',
+            },
+          ],
+          output: `
+import type * as Type from 'foo';
+
+type T = typeof Type;
+          `,
+        },
+        {
+          code: `
+import defer from 'foo';
+
+type T = defer;
+          `,
+          errors: [
+            {
+              column: 1,
+              endColumn: 25,
+              endLine: 2,
+              line: 2,
+              messageId: 'typeOverValue',
+            },
+          ],
+          output: `
+import type defer from 'foo';
+
+type T = defer;
           `,
         },
         {
@@ -2707,5 +2807,65 @@ export const el = <div />;
       ],
       invalid: [],
     });
+  });
+});
+
+// Only TypeScript 7 parses `import source`.
+describe.runIf(isNativeBackend)('source phase imports', () => {
+  createRuleTesterWithTypes().run('consistent-type-imports', rule, {
+    valid: [
+      noFormat`
+import source mod from './foo.wasm';
+
+type Module = typeof mod;
+      `,
+      {
+        code: noFormat`
+import source mod from './foo.wasm';
+
+type Module = typeof mod;
+        `,
+        options: [{ fixStyle: 'inline-type-imports' }],
+      },
+      {
+        code: noFormat`
+import source mod from './foo.wasm';
+
+type Module = typeof mod;
+        `,
+        options: [{ prefer: 'no-type-imports' }],
+      },
+    ],
+    invalid: [
+      {
+        code: noFormat`
+import source mod from './foo';
+import { Foo, bar } from './foo';
+
+type Module = typeof mod;
+type T = Foo;
+bar();
+        `,
+        errors: [
+          {
+            column: 10,
+            data: { typeImports: '"Foo"' },
+            endColumn: 13,
+            endLine: 3,
+            line: 3,
+            messageId: 'someImportsAreOnlyTypes',
+          },
+        ],
+        options: [{ fixStyle: 'inline-type-imports' }],
+        output: noFormat`
+import source mod from './foo';
+import { type Foo, bar } from './foo';
+
+type Module = typeof mod;
+type T = Foo;
+bar();
+        `,
+      },
+    ],
   });
 });

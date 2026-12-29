@@ -166,6 +166,8 @@ describe('parser', () => {
 
   it.for([
     ['esnext.full', ScriptTarget.ESNext],
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- TS 7.1's `ScriptTarget.ES2026`, which TS 6's enum doesn't have
+    ['es2026.full', 13 as ScriptTarget],
     ['es2025.full', ScriptTarget.ES2025],
     ['es2024.full', ScriptTarget.ES2024],
     ['es2023.full', ScriptTarget.ES2023],
@@ -194,7 +196,7 @@ describe('parser', () => {
         typescriptESTree,
         'parseAndGenerateServices',
       ).mockReturnValueOnce({
-        ast: {},
+        ast: typescriptESTree.parse(code, { comment: true, tokens: true }),
         services: {
           program: {
             getCompilerOptions: () => ({ target }),
@@ -231,7 +233,7 @@ describe('parser', () => {
         typescriptESTree,
         'parseAndGenerateServices',
       ).mockReturnValueOnce({
-        ast: {},
+        ast: typescriptESTree.parse(code, { comment: true, tokens: true }),
         services: {
           program: {
             // Explicitly not setting a target so that the default is used
@@ -262,14 +264,37 @@ describe('parser', () => {
   );
 
   it.for([
-    [null, 'jsx: react-jsx', { jsx: JsxEmit.ReactJSX }, undefined],
-    [null, 'jsx: react-jsxdev', { jsx: JsxEmit.ReactJSXDev }, undefined],
-    [undefined, 'jsx: react', { jsx: JsxEmit.React }, undefined],
-    [undefined, 'jsx: preserve', { jsx: JsxEmit.Preserve }, undefined],
+    [
+      null,
+      'jsx: react-jsx',
+      { jsx: JsxEmit.ReactJSX },
+      undefined,
+      '',
+      undefined,
+    ],
+    [
+      null,
+      'jsx: react-jsxdev',
+      { jsx: JsxEmit.ReactJSXDev },
+      undefined,
+      '',
+      undefined,
+    ],
+    [undefined, 'jsx: react', { jsx: JsxEmit.React }, undefined, '', undefined],
+    [
+      undefined,
+      'jsx: preserve',
+      { jsx: JsxEmit.Preserve },
+      undefined,
+      '',
+      undefined,
+    ],
     [
       'h',
       'jsxFactory: h.createElement',
       { jsxFactory: 'h.createElement' },
+      undefined,
+      '',
       undefined,
     ],
     [
@@ -277,11 +302,159 @@ describe('parser', () => {
       'jsx: react-jsx` and a provided `jsxPragma: Foo',
       { jsx: JsxEmit.ReactJSX },
       'Foo',
+      '',
+      undefined,
+    ],
+    [
+      'jsx',
+      'jsx: react` and the comment `/* @jsx jsx */',
+      { jsx: JsxEmit.React },
+      undefined,
+      '/* @jsx jsx */',
+      undefined,
+    ],
+    [
+      'h',
+      'jsx: react` and the comment `/* @JSX h */',
+      { jsx: JsxEmit.React },
+      undefined,
+      '/* @JSX h */',
+      undefined,
+    ],
+    [
+      'h',
+      'jsx: react` and a JSDoc block with `@jsx h` and `@jsxFrag Fragment',
+      { jsx: JsxEmit.React },
+      undefined,
+      '/**\n * Toolbar.\n * @jsx h\n * @jsxFrag Fragment\n */',
+      'Fragment',
+    ],
+    [
+      'h',
+      'jsx: react` and `/* @jsx h */` after a shebang and `/* eslint-disable */',
+      { jsx: JsxEmit.React },
+      undefined,
+      '#!/usr/bin/env node\n/* eslint-disable */\n/* @jsx h */',
+      undefined,
+    ],
+    [
+      'h',
+      'jsx: react` and the comments `/* @jsx h */` then `/* @jsx jsx */',
+      { jsx: JsxEmit.React },
+      undefined,
+      '/* @jsx h */\n/* @jsx jsx */',
+      undefined,
+    ],
+    [
+      undefined,
+      'jsx: react` and a JSDoc block with an empty `@jsx',
+      { jsx: JsxEmit.React },
+      undefined,
+      '/**\n * @jsx\n */',
+      undefined,
+    ],
+    [
+      undefined,
+      'jsx: react` and the comment `/** @jsx h*/',
+      { jsx: JsxEmit.React },
+      undefined,
+      '/** @jsx h*/',
+      undefined,
+    ],
+    [
+      undefined,
+      'jsx: react` and the line comment `// @jsx jsx',
+      { jsx: JsxEmit.React },
+      undefined,
+      '// @jsx jsx',
+      undefined,
+    ],
+    [
+      undefined,
+      'jsx: react` and, after the first token, `/* @jsx h */',
+      { jsx: JsxEmit.React },
+      undefined,
+      'let x;\n/* @jsx h */',
+      undefined,
+    ],
+    [
+      'h',
+      'jsx: react`, a provided `jsxPragma: Foo` and the comment `/* @jsx h */',
+      { jsx: JsxEmit.React },
+      'Foo',
+      '/* @jsx h */',
+      undefined,
+    ],
+    [
+      null,
+      'jsx: react-jsx` and the comment `/* @jsx h */',
+      { jsx: JsxEmit.ReactJSX },
+      undefined,
+      '/* @jsx h */',
+      undefined,
+    ],
+    [
+      'h',
+      'jsx: react-jsx` and the comments `@jsxRuntime classic` and `@jsx h',
+      { jsx: JsxEmit.ReactJSX },
+      undefined,
+      '/** @jsxRuntime classic */\n/** @jsx h */',
+      undefined,
+    ],
+    [
+      'Preact',
+      'jsxFactory: h.createElement` and the comments `@jsx Preact.h` and `@jsxFrag Preact.Fragment',
+      { jsxFactory: 'h.createElement', jsxFragmentFactory: 'h.Fragment' },
+      undefined,
+      '/* @jsx Preact.h */\n/* @jsxFrag Preact.Fragment */',
+      'Preact',
+    ],
+    [
+      null,
+      'jsx: react` and the comments `@jsxRuntime automatic` and `@jsx h',
+      { jsx: JsxEmit.React },
+      undefined,
+      '/* @jsxRuntime automatic */\n/* @jsx h */',
+      null,
+    ],
+    [
+      null,
+      'jsxFactory: h` and the comment `/* @jsxImportSource preact */',
+      { jsxFactory: 'h', jsxFragmentFactory: 'Fragment' },
+      undefined,
+      '/* @jsxImportSource preact */',
+      null,
+    ],
+    [
+      undefined,
+      'jsx: react-jsx` and the comment `@jsxRuntime classic',
+      { jsx: JsxEmit.ReactJSX },
+      undefined,
+      '/** @jsxRuntime classic */',
+      undefined,
+    ],
+    [
+      undefined,
+      'jsx: react` and the comments `@jsxImportSource preact` and `@jsxRuntime classic',
+      { jsx: JsxEmit.React },
+      undefined,
+      '/** @jsxImportSource preact */\n/** @jsxRuntime classic */',
+      undefined,
     ],
   ] as const)(
     'calls analyze() with `jsxPragma: %s` when the compiler options have `%s`',
-    ([jsxPragma, , compilerOptions, providedJsxPragma], { expect }) => {
-      const code = 'const valid = true;';
+    (
+      [
+        jsxPragma,
+        ,
+        compilerOptions,
+        providedJsxPragma,
+        comments,
+        jsxFragmentName,
+      ],
+      { expect },
+    ) => {
+      const code = `${comments}\nconst valid = true;`;
       const spy = vi.spyOn(scopeManager, 'analyze');
       const config: ParserOptions = {
         filePath: 'isolated-file.src.ts',
@@ -294,7 +467,7 @@ describe('parser', () => {
         typescriptESTree,
         'parseAndGenerateServices',
       ).mockReturnValueOnce({
-        ast: {},
+        ast: typescriptESTree.parse(code, { comment: true, tokens: true }),
         services: {
           program: {
             getCompilerOptions: () => compilerOptions,
@@ -306,7 +479,7 @@ describe('parser', () => {
 
       expect(spy).toHaveBeenCalledExactlyOnceWith(
         expect.anything(),
-        expect.objectContaining({ jsxPragma }),
+        expect.objectContaining({ jsxFragmentName, jsxPragma }),
       );
     },
   );

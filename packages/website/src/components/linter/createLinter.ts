@@ -217,7 +217,7 @@ export function createLinter(
           items: e.message
             .trim()
             .split('\n')
-            .map((message: string) => {
+            .map(message => {
               return {
                 message,
                 severity: 8, // MarkerSeverity.Error

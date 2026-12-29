@@ -88,14 +88,18 @@ export default createRule({
 
         methodPairsStack.pop();
       },
-      ':matches(MethodDefinition, TSMethodSignature)[kind=get]'(node): void {
+      ':matches(MethodDefinition, TSMethodSignature)[kind=get]'(
+        node: GetMethodRaw,
+      ): void {
         const getter = getMethodFromNode(node);
 
         if (getter.returnType) {
           addPropertyNode(node, getter, 'get');
         }
       },
-      ':matches(MethodDefinition, TSMethodSignature)[kind=set]'(node): void {
+      ':matches(MethodDefinition, TSMethodSignature)[kind=set]'(
+        node: SetMethod,
+      ): void {
         const setter = getMethodFromNode(node);
 
         if (setter.params.length === 1) {
