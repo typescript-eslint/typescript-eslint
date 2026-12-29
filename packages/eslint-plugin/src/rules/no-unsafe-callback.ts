@@ -242,10 +242,16 @@ export default createRule<[], MessageIds>({
           continue;
         }
         const valueProperty = value.getProperty(bindingProperty.name);
-        if (valueProperty) {
+        // Symbol keys (`__@key@12`) aren't covered by string index signatures.
+        const valueType = valueProperty
+          ? checker.getTypeOfSymbol(valueProperty)
+          : bindingProperty.name.startsWith('__@')
+            ? undefined
+            : value.getStringIndexType();
+        if (valueType) {
           yield {
             binding: checker.getTypeOfSymbol(bindingProperty),
-            value: checker.getTypeOfSymbol(valueProperty),
+            value: valueType,
           };
         }
       }
@@ -633,25 +639,24 @@ export default createRule<[], MessageIds>({
         const annotation = declaration.typeAnnotation?.typeAnnotation;
         const position = index + firstPosition;
         const canAnnotate = position > 0 && isTypeScriptFile;
-        const isChecked =
-          annotation != null || (implicit && canAnnotate && lists.length === 1);
+        const isChecked = annotation != null || (implicit && canAnnotate);
         if (reported.has(param) || !isChecked) {
           return;
         }
         const isRest = declaration.type === AST_NODE_TYPES.RestElement;
         const declared = annotation && services.getTypeFromTypeNode(annotation);
-        const depth = lists
-          .map(list =>
-            findParameterLeak(
-              list,
-              position,
-              declared,
-              isRest,
-              ownTypeParameters,
-            ),
-          )
-          .find(leak => leak != null);
-        if (depth == null) {
+        const leaks = lists.map(list =>
+          findParameterLeak(
+            list,
+            position,
+            declared,
+            isRest,
+            ownTypeParameters,
+          ),
+        );
+        const depth = leaks.find(leak => leak != null);
+        // An unannotated parameter is only reported if every signature gives it `any`.
+        if (depth == null || (!declared && leaks.includes(undefined))) {
           return;
         }
         reported.add(param);
@@ -661,7 +666,8 @@ export default createRule<[], MessageIds>({
           data: declared && { declared: checker.typeToString(declared) },
           // Only a parameter that itself receives `any` is fixed by `unknown`;
           // an `any` nested in a type needs a different type.
-          suggest: canAnnotate && depth === 0 ? getSuggestions(param) : [],
+          suggest:
+            canAnnotate && depth === 0 ? getSuggestions(declaration) : [],
         });
       });
     }
@@ -805,7 +811,9 @@ export default createRule<[], MessageIds>({
           node,
           [...getBaseTypesOfClassMember(services, node.parent)].flatMap(
             ({ baseMemberType }) =>
-              getTargetLists([baseMemberType], () => baseMemberType),
+              getTargetLists([baseMemberType], () =>
+                services.getTypeAtLocation(node),
+              ),
           ),
           false,
         );

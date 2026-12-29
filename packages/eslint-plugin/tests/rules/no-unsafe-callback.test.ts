@@ -10,6 +10,46 @@ ruleTester.run('no-unsafe-callback', rule, {
     requireData: true,
   },
   valid: [
+    // Overrides are only compared with the base union members they're assignable to
+    `
+class Base {
+  cb: ((x: any) => string) | ((x: string) => number);
+}
+class Derived extends Base {
+  cb = (x: string) => 1;
+}
+    `,
+    `
+interface Base {
+  cb: ((x: any) => string) | ((x: string) => number);
+}
+class Derived implements Base {
+  cb(x: string) {
+    return 1;
+  }
+}
+    `,
+    // Unannotated parameters that not every signature passes `any` to
+    `
+declare function run(
+  cb: ((x: any) => void) | ((x: string, y: number) => void),
+): void;
+run(x => {});
+    `,
+    // String index signatures don't apply to symbol keys
+    `
+declare const key: unique symbol;
+declare function takes(cb: (o: Record<string, any>) => void): void;
+takes((o: { [key]?: string }) => {});
+    `,
+    `
+declare function takes(cb: (o: Record<string, any>) => void): void;
+takes((o: { payload?: unknown }) => {});
+    `,
+    `
+declare function takes(cb: (o: Record<string, string>) => void): void;
+takes((o: { payload?: string }) => {});
+    `,
     // Unions with `void` accept anything, like `void`
     `
 declare function onFinish(cb: (...args: any[]) => void): void;
@@ -157,14 +197,6 @@ class B {
 }
 class C extends B {
   static m = (x: string) => {};
-}
-    `,
-    `
-class Base {
-  m: ((x: any) => void) | ((x: string, y: number) => void) = () => {};
-}
-class D extends Base {
-  m = (x: string) => {};
 }
     `,
     `
@@ -849,6 +881,15 @@ Promise.resolve().catch((e = 1) => {});
           endLine: 2,
           line: 2,
           messageId: 'implicitAny',
+          suggestions: [
+            {
+              data: { type: 'unknown' },
+              messageId: 'suggestAddUnknown',
+              output: `
+Promise.resolve().catch((e: unknown = 1) => {});
+      `,
+            },
+          ],
         },
       ],
     },
@@ -1298,6 +1339,248 @@ const { p } = class {
 const { p } = class {
   cb: (x: any) => void = (x: unknown) => {};
 };
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    // Unannotated parameters that every signature passes `any` to
+    {
+      code: `
+declare function run(
+  cb: ((x: any) => void) | ((x: any, y: number) => void),
+): void;
+run(x => {});
+      `,
+      errors: [
+        {
+          column: 5,
+          endColumn: 6,
+          endLine: 5,
+          line: 5,
+          messageId: 'implicitAny',
+          suggestions: [
+            {
+              data: { type: 'unknown' },
+              messageId: 'suggestAddUnknown',
+              output: `
+declare function run(
+  cb: ((x: any) => void) | ((x: any, y: number) => void),
+): void;
+run((x: unknown) => {});
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    // Overloads work like unions
+    {
+      code: `
+declare function run(cb: { (x: any): void; (x: any, y: number): void }): void;
+run(x => {});
+      `,
+      errors: [
+        {
+          column: 5,
+          endColumn: 6,
+          endLine: 3,
+          line: 3,
+          messageId: 'implicitAny',
+          suggestions: [
+            {
+              data: { type: 'unknown' },
+              messageId: 'suggestAddUnknown',
+              output: `
+declare function run(cb: { (x: any): void; (x: any, y: number): void }): void;
+run((x: unknown) => {});
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    // Parameters with default values
+    {
+      code: `
+declare function takes(cb: (x: any) => void): void;
+takes((x: string = 'a') => {});
+      `,
+      errors: [
+        {
+          column: 8,
+          data: { declared: 'string' },
+          endColumn: 23,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeParameter',
+          suggestions: [
+            {
+              data: { type: 'unknown' },
+              messageId: 'suggestUnknown',
+              output: `
+declare function takes(cb: (x: any) => void): void;
+takes((x: unknown = 'a') => {});
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    // An unannotated parameter with a default value
+    {
+      code: `
+declare function takes(cb: (x: any) => void): void;
+takes((x = 'a') => {});
+      `,
+      errors: [
+        {
+          column: 8,
+          endColumn: 15,
+          endLine: 3,
+          line: 3,
+          messageId: 'implicitAny',
+          suggestions: [
+            {
+              data: { type: 'unknown' },
+              messageId: 'suggestAddUnknown',
+              output: `
+declare function takes(cb: (x: any) => void): void;
+takes((x: unknown = 'a') => {});
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    // Destructured parameters can't be typed as `unknown`, so there's no suggestion
+    {
+      code: `
+declare function takes(cb: (x: any) => void): void;
+takes(({ a }: { a: string }) => {});
+      `,
+      errors: [
+        {
+          column: 8,
+          data: { declared: '{ a: string; }' },
+          endColumn: 28,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeParameter',
+        },
+      ],
+    },
+    // Index signatures provide named properties
+    {
+      code: `
+declare function takes(cb: (o: Record<string, any>) => void): void;
+takes((o: { payload?: string }) => {});
+      `,
+      errors: [
+        {
+          column: 8,
+          data: { declared: '{ payload?: string | undefined; }' },
+          endColumn: 31,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeParameter',
+        },
+      ],
+    },
+    // An override that is only assignable to a base union member that passes `any`
+    {
+      code: `
+class Base {
+  cb: ((x: any) => string) | ((x: string) => number);
+}
+class Derived extends Base {
+  cb = (x: string) => 'a';
+}
+      `,
+      errors: [
+        {
+          column: 9,
+          data: { declared: 'string' },
+          endColumn: 18,
+          endLine: 6,
+          line: 6,
+          messageId: 'unsafeParameter',
+          suggestions: [
+            {
+              data: { type: 'unknown' },
+              messageId: 'suggestUnknown',
+              output: `
+class Base {
+  cb: ((x: any) => string) | ((x: string) => number);
+}
+class Derived extends Base {
+  cb = (x: unknown) => 'a';
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    // Functions assignable to several union members are compared with each of them
+    {
+      code: `
+const m: ((x: any) => void) | ((x: string, y: number) => void) = (
+  x: string,
+) => {};
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { declared: 'string' },
+          endColumn: 12,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeParameter',
+          suggestions: [
+            {
+              data: { type: 'unknown' },
+              messageId: 'suggestUnknown',
+              output: `
+const m: ((x: any) => void) | ((x: string, y: number) => void) = (
+  x: unknown,
+) => {};
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    // Overrides are too
+    {
+      code: `
+class Base {
+  m: ((x: any) => void) | ((x: string, y: number) => void) = () => {};
+}
+class D extends Base {
+  m = (x: string) => {};
+}
+      `,
+      errors: [
+        {
+          column: 8,
+          data: { declared: 'string' },
+          endColumn: 17,
+          endLine: 6,
+          line: 6,
+          messageId: 'unsafeParameter',
+          suggestions: [
+            {
+              data: { type: 'unknown' },
+              messageId: 'suggestUnknown',
+              output: `
+class Base {
+  m: ((x: any) => void) | ((x: string, y: number) => void) = () => {};
+}
+class D extends Base {
+  m = (x: unknown) => {};
+}
       `,
             },
           ],
