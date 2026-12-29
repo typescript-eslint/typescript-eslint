@@ -467,7 +467,7 @@ function getRecursionIdentity(type: ts.Type): object {
     symbol?: ts.Symbol;
     /** Tuples don't have a symbol, but share this per shape. */
     target?: ts.Type;
-  } & ts.Type;
+  };
   return node ?? symbol ?? target ?? type;
 }
 
