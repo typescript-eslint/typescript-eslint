@@ -3,14 +3,16 @@ import * as path from 'node:path';
 
 const repositoryRoot = path.join(import.meta.dirname, '..', '..');
 
-it('documents the pinned @typescript/native preview as the minimum', () => {
-  const workspace = fs.readFileSync(
-    path.join(repositoryRoot, 'pnpm-workspace.yaml'),
+it('documents the minimum supported @typescript/native version', () => {
+  const backend = fs.readFileSync(
+    path.join(
+      repositoryRoot,
+      'packages/typescript-estree/src/native/checkNativeVersion.ts',
+    ),
     'utf8',
   );
-  const version = /'@typescript\/native': 'npm:typescript@([^']+)'/.exec(
-    workspace,
-  )?.[1];
+  const range = /SUPPORTED_VERSIONS = '([^']+)'/.exec(backend)?.[1];
+  const version = range && /^>=(\S+)/.exec(range)?.[1];
   expect(version).toBeDefined();
 
   const docs = fs.readFileSync(
@@ -20,15 +22,6 @@ it('documents the pinned @typescript/native preview as the minimum', () => {
   expect(docs).toContain(`at least \`${version}\``);
   expect(docs).toContain(`@typescript/native@npm:typescript@${version}`);
 
-  const backend = fs.readFileSync(
-    path.join(
-      repositoryRoot,
-      'packages/typescript-estree/src/native/checkNativeVersion.ts',
-    ),
-    'utf8',
-  );
-  expect(backend).toContain(`'>=${version} || >=7.1.0-beta <7.1.0-dev'`);
-
   const { peerDependencies } = JSON.parse(
     fs.readFileSync(
       path.join(repositoryRoot, 'packages/typescript-estree/package.json'),
@@ -36,6 +29,6 @@ it('documents the pinned @typescript/native preview as the minimum', () => {
     ),
   ) as { peerDependencies: Record<string, string> };
   expect(peerDependencies['@typescript/native']).toBe(
-    `npm:typescript@>=${version} || >=7.1.0-beta <7.1.0-dev`,
+    `npm:typescript@${range}`,
   );
 });

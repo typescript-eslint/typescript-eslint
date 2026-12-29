@@ -66,15 +66,18 @@ interface Options {
   allow?: (
     | {
         from: 'file';
+        includeDerived?: boolean;
         name: string[] | string;
         path?: string;
       }
     | {
         from: 'lib';
+        includeDerived?: boolean;
         name: string[] | string;
       }
     | {
         from: 'package';
+        includeDerived?: boolean;
         name: string[] | string;
         package: string;
       }
