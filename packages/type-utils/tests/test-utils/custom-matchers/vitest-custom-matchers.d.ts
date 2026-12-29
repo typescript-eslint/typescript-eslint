@@ -38,7 +38,7 @@ interface TypesOptions {
   receiverStr: string;
   declarationIndex?: number;
   passSenderNode?: boolean;
-  pathStr?: string;
+  pathStr?: string | undefined;
   checkNestedProperties?: boolean;
 }
 

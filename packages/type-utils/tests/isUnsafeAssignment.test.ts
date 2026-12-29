@@ -1,4 +1,7 @@
+import type { TSESTree } from '@typescript-eslint/types';
+
 import { isUnsafeAssignment } from '../src/index.js';
+import { parseCodeForEslint } from './test-utils/custom-matchers/custom-matchers.js';
 
 describe(isUnsafeAssignment, () => {
   describe('unsafe', () => {
@@ -209,6 +212,7 @@ describe(isUnsafeAssignment, () => {
       ['Record<number, string>', "{ ' ': any }"],
       ['Record<string, number>', '{ [Symbol.toStringTag]: any; a: number }'],
       ['Expanding<string | number>', 'Expanding<string>'],
+      ['Expanding<unknown>', 'Expanding<any>'],
       [
         'ExpandingIntersection<string | number>',
         'ExpandingIntersection<string>',
@@ -230,6 +234,25 @@ describe(isUnsafeAssignment, () => {
         checkNestedProperties: true,
         passSenderNode: true,
       });
+    });
+
+    it('unsafe: a type parameter with an unsafe constraint', () => {
+      const { ast, services } = parseCodeForEslint(
+        'function foo<T extends Set<{ a: any }>>(sender: T, receiver: Set<{ a: string }>) {}',
+      );
+      const [sender, receiver] = (
+        ast.body[0] as TSESTree.FunctionDeclaration
+      ).params.map(param => services.getTypeAtLocation(param));
+
+      expect(
+        isUnsafeAssignment(
+          sender,
+          receiver,
+          services.program.getTypeChecker(),
+          null,
+          { checkNestedProperties: true },
+        ),
+      ).toStrictEqual({ path: '<T>.a', receiver, sender });
     });
 
     it('safe: class with a type parameter to its base class', () => {
