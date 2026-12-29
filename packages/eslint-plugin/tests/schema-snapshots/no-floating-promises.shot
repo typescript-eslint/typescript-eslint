@@ -19,6 +19,9 @@
                   "enum": ["file"],
                   "type": "string"
                 },
+                "includeDerived": {
+                  "type": "boolean"
+                },
                 "name": {
                   "oneOf": [
                     {
@@ -56,6 +59,9 @@
                   "enum": ["lib"],
                   "type": "string"
                 },
+                "includeDerived": {
+                  "type": "boolean"
+                },
                 "name": {
                   "oneOf": [
                     {
@@ -89,6 +95,9 @@
                 "from": {
                   "enum": ["package"],
                   "type": "string"
+                },
+                "includeDerived": {
+                  "type": "boolean"
                 },
                 "name": {
                   "oneOf": [
@@ -138,6 +147,9 @@
                   "enum": ["file"],
                   "type": "string"
                 },
+                "includeDerived": {
+                  "type": "boolean"
+                },
                 "name": {
                   "oneOf": [
                     {
@@ -175,6 +187,9 @@
                   "enum": ["lib"],
                   "type": "string"
                 },
+                "includeDerived": {
+                  "type": "boolean"
+                },
                 "name": {
                   "oneOf": [
                     {
@@ -208,6 +223,9 @@
                 "from": {
                   "enum": ["package"],
                   "type": "string"
+                },
+                "includeDerived": {
+                  "type": "boolean"
                 },
                 "name": {
                   "oneOf": [
@@ -269,17 +287,20 @@ type Options = [
     allowForKnownSafeCalls?: (
       | {
           from: 'file';
+          includeDerived?: boolean;
           name: string | string[];
           path?: string;
           properties?: string[];
         }
       | {
           from: 'lib';
+          includeDerived?: boolean;
           name: string | string[];
           properties?: string[];
         }
       | {
           from: 'package';
+          includeDerived?: boolean;
           name: string | string[];
           package: string;
           properties?: string[];
@@ -290,17 +311,20 @@ type Options = [
     allowForKnownSafePromises?: (
       | {
           from: 'file';
+          includeDerived?: boolean;
           name: string | string[];
           path?: string;
           properties?: string[];
         }
       | {
           from: 'lib';
+          includeDerived?: boolean;
           name: string | string[];
           properties?: string[];
         }
       | {
           from: 'package';
+          includeDerived?: boolean;
           name: string | string[];
           package: string;
           properties?: string[];

@@ -18,6 +18,11 @@ export interface FileSpecifier {
   from: 'file';
 
   /**
+   * Whether to also match types that extend a matched type.
+   */
+  includeDerived?: boolean;
+
+  /**
    * Type or value name(s) to match on, as exact strings or regex literal strings such as `"/^Foo/u"`.
    */
   name: string | string[];
@@ -39,6 +44,11 @@ export interface LibSpecifier {
   from: 'lib';
 
   /**
+   * Whether to also match types that extend a matched type.
+   */
+  includeDerived?: boolean;
+
+  /**
    * Type or value name(s) to match on, as exact strings or regex literal strings such as `"/^Foo/u"`.
    */
   name: string | string[];
@@ -53,6 +63,11 @@ export interface LibSpecifier {
  */
 export interface PackageSpecifier {
   from: 'package';
+
+  /**
+   * Whether to also match types that extend a matched type.
+   */
+  includeDerived?: boolean;
 
   /**
    * Type or value name(s) to match on, as exact strings or regex literal strings such as `"/^Foo/u"`.
@@ -87,6 +102,9 @@ const schema = {
           from: {
             enum: ['file'],
             type: 'string',
+          },
+          includeDerived: {
+            type: 'boolean',
           },
           name: {
             oneOf: [
@@ -125,6 +143,9 @@ const schema = {
             enum: ['lib'],
             type: 'string',
           },
+          includeDerived: {
+            type: 'boolean',
+          },
           name: {
             oneOf: [
               {
@@ -158,6 +179,9 @@ const schema = {
           from: {
             enum: ['package'],
             type: 'string',
+          },
+          includeDerived: {
+            type: 'boolean',
           },
           name: {
             oneOf: [
@@ -207,6 +231,29 @@ export type TypeOrValueSpecifiersSchema = MutableArraysRecursive<typeof schema>;
 export const typeOrValueSpecifiersSchema =
   schema as TypeOrValueSpecifiersSchema;
 
+function getBaseTypes(type: ts.Type, program: ts.Program): ts.Type[] {
+  if (tsutils.isTypeParameter(type)) {
+    const constraint = type.getConstraint();
+    return constraint ? [constraint] : [];
+  }
+
+  const symbol = type.getSymbol();
+  if (
+    symbol &&
+    tsutils.isSymbolFlagSet(
+      symbol,
+      ts.SymbolFlags.Class | ts.SymbolFlags.Interface,
+    )
+  ) {
+    const checker = program.getTypeChecker();
+    return checker.getBaseTypes(
+      checker.getDeclaredTypeOfSymbol(symbol) as ts.InterfaceType,
+    );
+  }
+
+  return [];
+}
+
 function typeMatchesSpecifierHelper(
   type: ts.Type,
   specifier: TypeOrValueSpecifier,
@@ -237,6 +284,7 @@ function typeMatchesSpecifierHelper(
       specifier,
       type.getSymbol() ?? type.aliasSymbol,
       program,
+      type.aliasSymbol,
     );
   })();
 
@@ -255,21 +303,13 @@ function typeMatchesSpecifierHelper(
     return true;
   }
 
-  if (propertyName != null && tsutils.isObjectType(type)) {
-    const target = tsutils.isTypeReference(type) ? type.target : type;
-    if (
-      tsutils.isObjectFlagSet(
-        target,
-        ts.ObjectFlags.Interface | ts.ObjectFlags.Class,
-      )
-    ) {
-      return program
-        .getTypeChecker()
-        .getBaseTypes(target as ts.InterfaceType)
-        .some(base =>
-          typeMatchesSpecifierHelper(base, specifier, program, propertyName),
-        );
-    }
+  if (
+    propertyName != null ||
+    (typeof specifier !== 'string' && specifier.includeDerived)
+  ) {
+    return getBaseTypes(type, program).some(baseType =>
+      typeMatchesSpecifierHelper(baseType, specifier, program, propertyName),
+    );
   }
 
   return false;
@@ -346,7 +386,7 @@ export function valueMatchesSpecifier(
     );
     return typeDeclaredInPackageDeclarationFile(
       specifier.package,
-      symbol,
+      [symbol, type.aliasSymbol],
       declarations,
       declarationFiles,
       program,
