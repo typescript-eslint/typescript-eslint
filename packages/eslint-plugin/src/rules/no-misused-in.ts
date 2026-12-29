@@ -11,6 +11,7 @@ import {
   getParserServices,
   isBuiltinSymbolLike,
   isSymbolFromDefaultLibrary,
+  isTypeAnyType,
   isTypeUnknownType,
 } from '../util';
 
@@ -20,7 +21,8 @@ export type Options = [
   },
 ];
 
-export type MessageIds = 'misusedArray' | 'misusedCollection' | 'misusedObject';
+export type MessageIds =
+  'misusedArray' | 'misusedCollection' | 'misusedKnownKey' | 'misusedObject';
 
 const COLLECTION_NAMES = [
   'Map',
@@ -45,8 +47,10 @@ export default createRule<Options, MessageIds>({
         'Using `in` on an array checks for an index or property name, not an element. Did you mean to use a method such as `.includes()`?',
       misusedCollection:
         'Using `in` on a Map or Set checks for a property name, not an entry. Did you mean to use `.has()`?',
+      misusedKnownKey:
+        "This `in` check uses a key that's declared on the object's type, but finding it doesn't prove which type the object is.",
       misusedObject:
-        "Avoid using `in` on a type that doesn't allow arbitrary keys. TypeScript doesn't check that the key is one of the type's properties.",
+        "This `in` check uses a key that isn't declared on the object's type.",
     },
     schema: [
       {
@@ -75,9 +79,13 @@ export default createRule<Options, MessageIds>({
     // Arrays, tuples, and array-likes such as `Uint8Array` and `NodeList` have
     // a number index signature for their elements, not for arbitrary keys
     function isArrayLike(type: ts.Type): boolean {
+      const indexInfos = checker.getIndexInfosOfType(type);
+
       return (
-        !!type.getNumberIndexType() &&
-        !type.getStringIndexType() &&
+        indexInfos.length > 0 &&
+        indexInfos.every(info =>
+          tsutils.isTypeFlagSet(info.keyType, ts.TypeFlags.Number),
+        ) &&
         !!tsutils.getWellKnownSymbolPropertyOfType(type, 'iterator', checker)
       );
     }
@@ -93,12 +101,22 @@ export default createRule<Options, MessageIds>({
       );
     }
 
-    function isGlobalObjectType(type: ts.Type): boolean {
+    function isBuiltinType(type: ts.Type, names: string[]): boolean {
       const symbol = type.getSymbol();
 
       return (
-        symbol?.name === 'Object' &&
+        !!symbol &&
+        names.includes(symbol.name) &&
         isSymbolFromDefaultLibrary(services.program, symbol)
+      );
+    }
+
+    function isGlobalThisType(type: ts.Type): boolean {
+      const symbol = type.getSymbol();
+
+      return (
+        symbol?.name === 'globalThis' &&
+        tsutils.isSymbolFlagSet(symbol, ts.SymbolFlags.ValueModule)
       );
     }
 
@@ -125,19 +143,23 @@ export default createRule<Options, MessageIds>({
               part,
               ts.TypeFlags.NonPrimitive | ts.TypeFlags.Object,
             ) &&
+            !isGlobalThisType(part) &&
             (isArrayLike(part) ||
               checker.getIndexInfosOfType(part).length === 0),
         ) &&
         !parts.every(
           part =>
             isEmptyObjectType(part) ||
-            isGlobalObjectType(part) ||
+            isBuiltinType(part, ['Object']) ||
             isNarrowedByIn(part),
         )
       );
     }
 
-    function getMessageId(misusedTypes: ts.Type[]): MessageIds {
+    function getMessageId(
+      misusedTypes: ts.Type[],
+      isKnownKey: boolean,
+    ): MessageIds {
       if (
         misusedTypes.some(
           type => isArrayLike(type) && type.getProperty('includes'),
@@ -146,14 +168,28 @@ export default createRule<Options, MessageIds>({
         return 'misusedArray';
       }
 
-      return misusedTypes.some(type =>
-        isBuiltinSymbolLike(services.program, type, COLLECTION_NAMES),
-      )
-        ? 'misusedCollection'
-        : 'misusedObject';
+      if (
+        misusedTypes.some(type =>
+          isBuiltinSymbolLike(services.program, type, COLLECTION_NAMES),
+        )
+      ) {
+        return 'misusedCollection';
+      }
+
+      return isKnownKey ? 'misusedKnownKey' : 'misusedObject';
     }
 
-    function isKnownKey(keyType: ts.Type, objectTypes: ts.Type[]): boolean {
+    // A tuple's indexes and members such as `push` or `add` are declared, but
+    // checking for them is more likely a mistaken check for an element
+    function isArrayOrCollection(type: ts.Type): boolean {
+      return (
+        checker.isArrayType(type) ||
+        checker.isTupleType(type) ||
+        isBuiltinType(type, COLLECTION_NAMES)
+      );
+    }
+
+    function hasProperty(type: ts.Type, keyType: ts.Type): boolean {
       const escapedName =
         keyType.isStringLiteral() || keyType.isNumberLiteral()
           ? ts.escapeLeadingUnderscores(String(keyType.value))
@@ -162,17 +198,80 @@ export default createRule<Options, MessageIds>({
             : undefined;
 
       // `type.getProperty()` would also find members of `Object.prototype`
-      return objectTypes.some(type =>
+      return (
+        escapedName != null &&
         type
           .getProperties()
-          .some(property => property.escapedName === escapedName),
+          .some(property => property.escapedName === escapedName)
       );
+    }
+
+    function hasIndexSignature(type: ts.Type, keyType: ts.Type): boolean {
+      return checker
+        .getIndexInfosOfType(type)
+        .some(
+          info =>
+            checker.isTypeAssignableTo(keyType, info.keyType) ||
+            (tsutils.isTypeFlagSet(info.keyType, ts.TypeFlags.String) &&
+              tsutils.isTypeFlagSet(keyType, ts.TypeFlags.NumberLike)),
+        );
+    }
+
+    // The constraint of `keyof T` is `string | number | symbol`, which no
+    // longer says that the key is declared on `T`
+    function isKeyof(keyType: ts.Type, objectTypes: ts.Type[]): boolean {
+      const constraint = keyType
+        .getSymbol()
+        ?.getDeclarations()
+        ?.find(ts.isTypeParameterDeclaration)?.constraint;
+
+      return tsutils
+        .intersectionConstituents(
+          constraint ? checker.getTypeFromTypeNode(constraint) : keyType,
+        )
+        .some(
+          part => tsutils.isIndexType(part) && objectTypes.includes(part.type),
+        );
+    }
+
+    function isKeyDeclared(
+      node: TSESTree.BinaryExpression,
+      constrainedObjectTypes: ts.Type[],
+    ): boolean {
+      const objectTypes = tsutils
+        .unionConstituents(services.getTypeAtLocation(node.right))
+        .flatMap(type => tsutils.intersectionConstituents(type));
+
+      return tsutils
+        .unionConstituents(services.getTypeAtLocation(node.left))
+        .every(
+          keyType =>
+            isKeyof(keyType, objectTypes) ||
+            tsutils
+              .unionConstituents(
+                checker.getBaseConstraintOfType(keyType) ?? keyType,
+              )
+              .every(constrainedKeyType =>
+                constrainedObjectTypes.some(
+                  type =>
+                    (!isArrayOrCollection(type) &&
+                      hasProperty(type, constrainedKeyType)) ||
+                    (!isArrayLike(type) &&
+                      hasIndexSignature(type, constrainedKeyType)),
+                ),
+              ),
+        );
     }
 
     return defineRuleListener({
       'BinaryExpression[operator = "in"]'(node: TSESTree.BinaryExpression) {
         // `#field in value` is how a class checks for its own instances
         if (node.left.type === AST_NODE_TYPES.PrivateIdentifier) {
+          return;
+        }
+
+        // `no-unsafe-in` reports `any`-typed keys
+        if (isTypeAnyType(getConstrainedTypeAtLocation(services, node.left))) {
           return;
         }
 
@@ -184,20 +283,14 @@ export default createRule<Options, MessageIds>({
           return;
         }
 
-        if (
-          !disallowKnownKeys &&
-          tsutils
-            .unionConstituents(
-              getConstrainedTypeAtLocation(services, node.left),
-            )
-            .every(keyType => isKnownKey(keyType, objectTypes))
-        ) {
+        const isKnownKey = isKeyDeclared(node, objectTypes);
+        if (isKnownKey && !disallowKnownKeys) {
           return;
         }
 
         context.report({
           node,
-          messageId: getMessageId(misusedTypes),
+          messageId: getMessageId(misusedTypes, isKnownKey),
         });
       },
     });

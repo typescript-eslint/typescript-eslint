@@ -22,9 +22,12 @@ It allows checking for any key when the object's type is one of:
 - `object` or `Object`
 - `{}`, or an interface with no members
 - a type with an index signature, such as `Record<string, number>`
+- `typeof globalThis`
 - one of those types after an earlier `in` check has narrowed it
 
 Arrays and other iterables with only a number index signature, such as `Uint8Array`, are still reported.
+Members of arrays, tuples, `Map`s, and `Set`s, such as `'length'` or a tuple's indexes, don't count as declared keys, because checking for them is easily confused with checking for an element.
+To narrow a union that includes one of those types, use `Array.isArray()` or `instanceof` instead.
 
 ## Examples
 
@@ -91,7 +94,7 @@ const hasData = 'data' in response;
 </TabItem>
 </Tabs>
 
-This rule doesn't report `#field in value` checks, or `any`-typed values, which are reported by [`no-unsafe-in`](./no-unsafe-in.mdx).
+This rule doesn't report `#field in value` checks, or `any`-typed keys and values, which are reported by [`no-unsafe-in`](./no-unsafe-in.mdx).
 
 ## Options
 

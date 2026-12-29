@@ -22,7 +22,7 @@ interface Square {
 
 declare const shape: Circle | Square;
 const isCircle = 'diameter' in shape;
-                 ~~~~~~~~~~~~~~~~~~~ Avoid using `in` on a type that doesn't allow arbitrary keys. TypeScript doesn't check that the key is one of the type's properties.
+                 ~~~~~~~~~~~~~~~~~~~ This `in` check uses a key that isn't declared on the object's type.
 
 Correct
 
@@ -68,7 +68,7 @@ interface Square {
 
 declare const shape: Circle | Square;
 const isCircle = 'radius' in shape;
-                 ~~~~~~~~~~~~~~~~~ Avoid using `in` on a type that doesn't allow arbitrary keys. TypeScript doesn't check that the key is one of the type's properties.
+                 ~~~~~~~~~~~~~~~~~ This `in` check uses a key that's declared on the object's type, but finding it doesn't prove which type the object is.
 
 Correct
 Options: { "disallowKnownKeys": true }

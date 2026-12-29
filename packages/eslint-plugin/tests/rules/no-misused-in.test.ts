@@ -178,6 +178,125 @@ function check<K extends 'a' | 'b'>(key: K, value: Record<'a' | 'b', string>) {
   return key in value;
 }
     `,
+    `
+interface Fields extends Iterable<string> {
+  [index: number]: string;
+  [key: symbol]: unknown;
+}
+declare const value: Fields;
+'key' in value;
+    `,
+    `
+declare const key: any;
+declare const value: { a: string };
+key in value;
+    `,
+    `
+let key: Unresolved;
+declare const value: { a: string };
+key in value;
+    `,
+    `
+function hasKey<T extends { id: string }>(value: T, key: keyof T) {
+  return key in value;
+}
+    `,
+    `
+function hasKey<T extends { id: string }, K extends keyof T>(value: T, key: K) {
+  return key in value;
+}
+    `,
+    `
+function hasKey<T extends { id: string }>(value: T, key: keyof T & string) {
+  return key in value;
+}
+    `,
+    `
+function hasKey<T extends { id: string }>(
+  value: T | undefined,
+  key: keyof T | 'id',
+) {
+  return key in value!;
+}
+    `,
+    `
+function hasKey<T extends { id: string }>(
+  value: T & { other: string },
+  key: keyof T,
+) {
+  return key in value;
+}
+    `,
+    `
+class Box {
+  a = 1;
+  has(key: keyof this) {
+    return key in this;
+  }
+}
+    `,
+    `
+declare const value: { a: string } | Record<string, unknown>;
+'b' in value;
+    `,
+    `
+declare const key: string;
+declare const value: { a: string } | Record<string, unknown>;
+key in value;
+    `,
+    `
+declare const value: { a: string } | Record<string, unknown>;
+1 in value;
+    `,
+    `
+declare const value: { a: string } | { [key: \`data-\${string}\`]: string };
+'data-id' in value;
+    `,
+    `
+'Deno' in globalThis;
+    `,
+    `
+declare const strings: TemplateStringsArray;
+'raw' in strings;
+    `,
+    `
+class Registry extends Map<string, string> {
+  owner = 'me';
+}
+'owner' in new Registry();
+    `,
+    `
+declare const value: { size: number } | Set<string>;
+'size' in value;
+    `,
+    `
+declare const value: { a: string; b: number };
+declare const key: keyof typeof value;
+key in value;
+    `,
+    `
+declare const key: 'a' | undefined;
+declare const value: { a: string };
+key! in value;
+    `,
+    `
+declare const value: { a: string };
+('a' as const) in value;
+    `,
+    `
+declare const key: string;
+declare const value: { a: string };
+(key as 'a') in value;
+    `,
+    `
+declare const value: { a: string };
+'key' in (value as object);
+    `,
+    `
+declare function log(): void;
+declare const value: { a: string };
+(log(), 'a') in value;
+    `,
     {
       code: `
 declare const value: { a: string; [key: string]: unknown };
@@ -580,7 +699,7 @@ declare const value: { a: string };
           endColumn: 13,
           endLine: 3,
           line: 3,
-          messageId: 'misusedObject',
+          messageId: 'misusedKnownKey',
         },
       ],
       options: [{ disallowKnownKeys: true }],
@@ -596,7 +715,7 @@ declare const value: { a: string } | { b: string };
           endColumn: 13,
           endLine: 3,
           line: 3,
-          messageId: 'misusedObject',
+          messageId: 'misusedKnownKey',
         },
       ],
       options: [{ disallowKnownKeys: true }],
@@ -612,7 +731,7 @@ declare const value: { a: string } | Record<string, unknown>;
           endColumn: 13,
           endLine: 3,
           line: 3,
-          messageId: 'misusedObject',
+          messageId: 'misusedKnownKey',
         },
       ],
       options: [{ disallowKnownKeys: true }],
@@ -628,7 +747,7 @@ declare const value: { a: string } & { b: string };
           endColumn: 13,
           endLine: 3,
           line: 3,
-          messageId: 'misusedObject',
+          messageId: 'misusedKnownKey',
         },
       ],
       options: [{ disallowKnownKeys: true }],
@@ -690,7 +809,7 @@ function check<T extends { a: string }>(value: T) {
           endColumn: 22,
           endLine: 3,
           line: 3,
-          messageId: 'misusedObject',
+          messageId: 'misusedKnownKey',
         },
       ],
       options: [{ disallowKnownKeys: true }],
@@ -755,6 +874,334 @@ key in value;
           endLine: 4,
           line: 4,
           messageId: 'misusedObject',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: ReadonlyMap<string, string>;
+'key' in value;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 15,
+          endLine: 3,
+          line: 3,
+          messageId: 'misusedCollection',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: WeakSet<object>;
+'key' in value;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 15,
+          endLine: 3,
+          line: 3,
+          messageId: 'misusedCollection',
+        },
+      ],
+    },
+    {
+      code: `
+const value = [1, 2] as const;
+1 in value;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'misusedArray',
+        },
+      ],
+    },
+    {
+      code: `
+'push' in ['push'];
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 19,
+          endLine: 2,
+          line: 2,
+          messageId: 'misusedArray',
+        },
+      ],
+    },
+    {
+      code: `
+'add' in new Set(['add']);
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 26,
+          endLine: 2,
+          line: 2,
+          messageId: 'misusedCollection',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: { a: string } | string[];
+'length' in value;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 18,
+          endLine: 3,
+          line: 3,
+          messageId: 'misusedArray',
+        },
+      ],
+    },
+    {
+      code: `
+interface Names extends Iterable<string> {
+  [index: number]: string;
+}
+declare const value: { a: string } | Names;
+1 in value;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 11,
+          endLine: 6,
+          line: 6,
+          messageId: 'misusedObject',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: { a: string } | Record<symbol, unknown>;
+'b' in value;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 13,
+          endLine: 3,
+          line: 3,
+          messageId: 'misusedObject',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: { a: string } | { [key: \`data-\${string}\`]: string };
+'b' in value;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 13,
+          endLine: 3,
+          line: 3,
+          messageId: 'misusedObject',
+        },
+      ],
+    },
+    {
+      code: `
+function hasKey<T extends { id: string }, U extends { id: string }>(
+  value: T,
+  key: keyof U,
+) {
+  return key in value;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 22,
+          endLine: 6,
+          line: 6,
+          messageId: 'misusedObject',
+        },
+      ],
+    },
+    {
+      code: `
+function hasKey<T extends { id: string }>(value: T, key: string | keyof T) {
+  return key in value;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 22,
+          endLine: 3,
+          line: 3,
+          messageId: 'misusedObject',
+        },
+      ],
+    },
+    {
+      code: `
+function hasKey<T extends { id: string }>(value: T, key: keyof T) {
+  return key in value;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 22,
+          endLine: 3,
+          line: 3,
+          messageId: 'misusedKnownKey',
+        },
+      ],
+      options: [{ disallowKnownKeys: true }],
+    },
+    {
+      code: `
+declare const value: { a: string };
+'b' in value;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 13,
+          endLine: 3,
+          line: 3,
+          messageId: 'misusedObject',
+        },
+      ],
+      options: [{ disallowKnownKeys: true }],
+    },
+    {
+      code: `
+class globalThis {}
+'key' in new globalThis();
+export {};
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 26,
+          endLine: 3,
+          line: 3,
+          messageId: 'misusedObject',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: { a: string };
+('a' as string) in value;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 25,
+          endLine: 3,
+          line: 3,
+          messageId: 'misusedObject',
+        },
+      ],
+    },
+    {
+      code: `
+function check<T extends string[]>(value: NoInfer<T>) {
+  return 'key' in value;
+}
+      `,
+      dependencyConstraints: { typescript: '5.4' },
+      errors: [
+        {
+          column: 10,
+          endColumn: 24,
+          endLine: 3,
+          line: 3,
+          messageId: 'misusedArray',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: string[] | undefined;
+'key' in value!;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 16,
+          endLine: 3,
+          line: 3,
+          messageId: 'misusedArray',
+        },
+      ],
+    },
+    {
+      code: `
+declare const wrapper: { value: string[] } | undefined;
+'key' in wrapper?.value!;
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 25,
+          endLine: 3,
+          line: 3,
+          messageId: 'misusedArray',
+        },
+      ],
+    },
+    {
+      code: `
+'key' in (['a'] satisfies string[]);
+      `,
+      dependencyConstraints: { typescript: '4.9' },
+      errors: [
+        {
+          column: 1,
+          endColumn: 36,
+          endLine: 2,
+          line: 2,
+          messageId: 'misusedArray',
+        },
+      ],
+    },
+    {
+      code: `
+declare const value: object;
+'key' in (value as string[]);
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 29,
+          endLine: 3,
+          line: 3,
+          messageId: 'misusedArray',
+        },
+      ],
+    },
+    {
+      code: `
+declare function log(): void;
+declare const value: string[];
+'key' in (log(), value);
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 24,
+          endLine: 4,
+          line: 4,
+          messageId: 'misusedArray',
         },
       ],
     },
