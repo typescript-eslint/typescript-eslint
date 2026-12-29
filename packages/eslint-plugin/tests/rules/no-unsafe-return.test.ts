@@ -18,7 +18,7 @@ ruleTester.run('no-unsafe-return', rule, {
     requireData: true,
   },
   valid: [
-    // nested `any` is only checked with `checkNested`
+    // nested `any` is only checked with `checkNestedProperties`
     `
 declare const x: { a: any };
 function foo(): { a: number } {
@@ -32,7 +32,7 @@ function foo(): { a: unknown } {
   return x;
 }
       `,
-      options: [{ checkNested: true }],
+      options: [{ checkNestedProperties: true }],
     },
     {
       code: `
@@ -41,7 +41,7 @@ function* foo(): Generator<number, Record<string, any>> {
   return x;
 }
       `,
-      options: [{ checkNested: true }],
+      options: [{ checkNestedProperties: true }],
     },
     `
 function foo() {
@@ -922,7 +922,7 @@ function foo(): { a: number } {
           messageId: 'unsafeNestedReturnAssignment',
         },
       ],
-      options: [{ checkNested: true }],
+      options: [{ checkNestedProperties: true }],
     },
     {
       code: `
@@ -945,7 +945,7 @@ async function foo(): Promise<{ a: number }> {
           messageId: 'unsafeNestedReturnAssignment',
         },
       ],
-      options: [{ checkNested: true }],
+      options: [{ checkNestedProperties: true }],
     },
   ],
 });

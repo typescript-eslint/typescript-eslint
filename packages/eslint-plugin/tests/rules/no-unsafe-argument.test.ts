@@ -8,7 +8,7 @@ ruleTester.run('no-unsafe-argument', rule, {
     requireData: true,
   },
   valid: [
-    // nested `any` is only checked with `checkNested`
+    // nested `any` is only checked with `checkNestedProperties`
     `
 declare function foo(arg: { a: number }): void;
 declare const x: { a: any };
@@ -20,7 +20,7 @@ declare function foo(arg: { a: unknown }): void;
 declare const x: { a: any };
 foo(x);
       `,
-      options: [{ checkNested: true }],
+      options: [{ checkNestedProperties: true }],
     },
     // reported by no-unsafe-assignment instead
     {
@@ -28,14 +28,14 @@ foo(x);
 declare function foo(arg: { a: number }[]): void;
 foo([{ a: 1 as any }]);
       `,
-      options: [{ checkNested: true }],
+      options: [{ checkNestedProperties: true }],
     },
     {
       code: `
 declare function foo(arg: ReadonlyMap<string, number>): void;
 foo(new Map());
       `,
-      options: [{ checkNested: true }],
+      options: [{ checkNestedProperties: true }],
     },
     // unknown function should be ignored
     `
@@ -608,7 +608,7 @@ foo(x);
           messageId: 'unsafeNestedArgument',
         },
       ],
-      options: [{ checkNested: true }],
+      options: [{ checkNestedProperties: true }],
     },
     {
       code: `
@@ -630,7 +630,7 @@ foo({ ...x });
           messageId: 'unsafeNestedArgument',
         },
       ],
-      options: [{ checkNested: true }],
+      options: [{ checkNestedProperties: true }],
     },
     {
       code: `
@@ -652,7 +652,7 @@ foo(x);
           messageId: 'unsafeNestedArgument',
         },
       ],
-      options: [{ checkNested: true }],
+      options: [{ checkNestedProperties: true }],
     },
     {
       code: `
@@ -664,16 +664,40 @@ foo(...x);
         {
           column: 5,
           data: {
+            path: 'a',
             receiver: '`{ a: number; }`',
             sender: 'of type `{ a: any; }`',
           },
           endColumn: 9,
           endLine: 4,
           line: 4,
-          messageId: 'unsafeTupleSpread',
+          messageId: 'unsafeNestedTupleSpread',
         },
       ],
-      options: [{ checkNested: true }],
+      options: [{ checkNestedProperties: true }],
+    },
+    {
+      code: `
+declare function foo(arg: Set<{ a: string }>): void;
+function bar<T extends Set<{ a: any }>>(x: T) {
+  foo(x);
+}
+      `,
+      errors: [
+        {
+          column: 7,
+          data: {
+            path: '<T>.a',
+            receiver: '`Set<{ a: string; }>`',
+            sender: '`T`',
+          },
+          endColumn: 8,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeNestedArgument',
+        },
+      ],
+      options: [{ checkNestedProperties: true }],
     },
     {
       code: `
@@ -692,7 +716,7 @@ function bar<T extends { a: any }>(x: T) {
           messageId: 'unsafeNestedArgument',
         },
       ],
-      options: [{ checkNested: true }],
+      options: [{ checkNestedProperties: true }],
     },
   ],
 });

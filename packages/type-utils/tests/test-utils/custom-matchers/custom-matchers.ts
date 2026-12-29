@@ -171,7 +171,7 @@ expect.extend({
   toBeSafeAssignment(
     code: string,
     additionalOptions: {
-      checkNested?: boolean;
+      checkNestedProperties?: boolean;
       declarationIndex?: number;
       passSenderNode?: boolean;
     } = {},
@@ -179,7 +179,7 @@ expect.extend({
     const { isNot } = this;
 
     const {
-      checkNested = true,
+      checkNestedProperties = true,
       declarationIndex = 0,
       passSenderNode = false,
     } = additionalOptions;
@@ -194,7 +194,7 @@ expect.extend({
       receiver,
       checker,
       passSenderNode ? senderNode : null,
-      { checkNested },
+      { checkNestedProperties },
     );
 
     const expected = false;
@@ -290,13 +290,13 @@ expect.extend({
       declarationIndex?: number;
       passSenderNode?: boolean;
       pathStr?: string;
-      checkNested?: boolean;
+      checkNestedProperties?: boolean;
     },
   ) {
     const { isNot } = this;
 
     const {
-      checkNested = true,
+      checkNestedProperties = true,
       declarationIndex = 0,
       passSenderNode = false,
       pathStr,
@@ -314,7 +314,7 @@ expect.extend({
       receiver,
       checker,
       passSenderNode ? senderNode : null,
-      { checkNested },
+      { checkNestedProperties },
     );
 
     assert.isNotFalse(result);

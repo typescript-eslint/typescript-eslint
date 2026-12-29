@@ -5,7 +5,7 @@
   {
     "additionalProperties": false,
     "properties": {
-      "checkNested": {
+      "checkNestedProperties": {
         "description": "Whether to also check for `any` nested in the properties and index signatures of object types.",
         "type": "boolean"
       }
@@ -20,6 +20,6 @@
 type Options = [
   {
     /** Whether to also check for `any` nested in the properties and index signatures of object types. */
-    checkNested?: boolean;
+    checkNestedProperties?: boolean;
   },
 ];

@@ -39,7 +39,7 @@ interface TypesOptions {
   declarationIndex?: number;
   passSenderNode?: boolean;
   pathStr?: string;
-  checkNested?: boolean;
+  checkNestedProperties?: boolean;
 }
 
 interface ContainsAllTypesByNameOptions {
@@ -49,7 +49,7 @@ interface ContainsAllTypesByNameOptions {
 }
 
 interface SafeAssignmentOptions {
-  checkNested?: boolean;
+  checkNestedProperties?: boolean;
   declarationIndex?: number;
   passSenderNode?: boolean;
 }

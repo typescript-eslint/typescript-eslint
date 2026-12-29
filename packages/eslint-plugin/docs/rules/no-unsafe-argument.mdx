@@ -84,17 +84,17 @@ foo(1 as any, new Set<any>(), [] as any[]);
 
 ## Options
 
-### `checkNested`
+### `checkNestedProperties`
 
 {/* insert option description */}
 Function and method return types aren't compared.
 
-Examples of code for this rule with `{ checkNested: true }`:
+Examples of code for this rule with `{ checkNestedProperties: true }`:
 
 <Tabs>
 <TabItem value="❌ Incorrect">
 
-```ts option='{ "checkNested": true }'
+```ts option='{ "checkNestedProperties": true }'
 declare function foo(arg: { value: string }): void;
 declare const withAnyValue: { value: any };
 
@@ -104,7 +104,7 @@ foo(withAnyValue);
 </TabItem>
 <TabItem value="✅ Correct">
 
-```ts option='{ "checkNested": true }'
+```ts option='{ "checkNestedProperties": true }'
 declare function foo(arg: { value: string }): void;
 declare const withStringValue: { value: string };
 

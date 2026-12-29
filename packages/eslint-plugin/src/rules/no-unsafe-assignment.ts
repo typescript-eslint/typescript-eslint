@@ -32,7 +32,7 @@ const enum ComparisonType {
 
 export type Options = [
   {
-    checkNested?: boolean;
+    checkNestedProperties?: boolean;
   },
 ];
 
@@ -79,7 +79,7 @@ export default createRule<Options, MessageIds>({
         type: 'object',
         additionalProperties: false,
         properties: {
-          checkNested: {
+          checkNestedProperties: {
             type: 'boolean',
             description:
               'Whether to also check for `any` nested in the properties and index signatures of object types.',
@@ -91,10 +91,10 @@ export default createRule<Options, MessageIds>({
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [
     {
-      checkNested: false,
+      checkNestedProperties: false,
     },
   ],
-  create(context, [{ checkNested }]) {
+  create(context, [{ checkNestedProperties }]) {
     const services = getParserServices(context);
     const checker = services.program.getTypeChecker();
     const compilerOptions = services.program.getCompilerOptions();
@@ -339,7 +339,7 @@ export default createRule<Options, MessageIds>({
         receiverType,
         checker,
         senderNode,
-        { checkNested },
+        { checkNestedProperties },
       );
       if (!result) {
         return false;

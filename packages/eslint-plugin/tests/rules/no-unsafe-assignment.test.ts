@@ -13,7 +13,7 @@ ruleTester.run('no-unsafe-assignment', rule, {
     requireData: true,
   },
   valid: [
-    // nested `any` is only checked with `checkNested`
+    // nested `any` is only checked with `checkNestedProperties`
     `
 declare const x: { a: any };
 const y: { a: number } = x;
@@ -23,7 +23,7 @@ const y: { a: number } = x;
 declare const x: { a: any };
 const y: { a: unknown } = x;
       `,
-      options: [{ checkNested: true }],
+      options: [{ checkNestedProperties: true }],
     },
     'const x = 1;',
     'const x: number = 1;',
@@ -943,6 +943,30 @@ const foo: Foo = { bar };
         },
       ],
     },
+    ...["'x-y'", '0'].map(key => ({
+      code: `
+declare function foo(arg: { ${key}: { a: number } }): void;
+declare const x: { a: any };
+foo({ ${key}: x });
+      `,
+      errors: [
+        {
+          column: 7,
+          data: {
+            path: 'a',
+            receiver: '`{ a: number; }`',
+            sender: '`{ a: any; }`',
+          },
+          endColumn: 10 + key.length,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeNestedAssignment' as const,
+        },
+      ],
+      options: [{ checkNestedProperties: true }] as [
+        { checkNestedProperties: boolean },
+      ],
+    })),
     {
       code: `
 declare const x: { a: any };
@@ -962,7 +986,7 @@ const y: { a: number } = x;
           messageId: 'unsafeNestedAssignment',
         },
       ],
-      options: [{ checkNested: true }],
+      options: [{ checkNestedProperties: true }],
     },
     {
       code: `
@@ -985,7 +1009,7 @@ const foo: Foo = { bar };
           messageId: 'unsafeNestedAssignment',
         },
       ],
-      options: [{ checkNested: true }],
+      options: [{ checkNestedProperties: true }],
     },
     {
       code: `
@@ -1007,7 +1031,7 @@ function foo<T extends { a: any }>(x?: T) {
           messageId: 'unsafeNestedAssignment',
         },
       ],
-      options: [{ checkNested: true }],
+      options: [{ checkNestedProperties: true }],
     },
   ],
 });

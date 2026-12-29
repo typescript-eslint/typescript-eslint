@@ -1403,7 +1403,7 @@ describe('nested any assertions', () => {
       requireData: true,
     },
     valid: [
-      // nested `any` is only checked with `checkNested`
+      // nested `any` is only checked with `checkNestedProperties`
       `
 declare const a: { b: any };
 a as { b: number };
@@ -1413,7 +1413,7 @@ a as { b: number };
 declare const a: { b: any };
 a as { b: unknown };
         `,
-        options: [{ checkNested: true }],
+        options: [{ checkNestedProperties: true }],
       },
       // same crash as #11824, through a union member
       {
@@ -1431,7 +1431,7 @@ function foo<T extends string>(source: { v: A<T> }) {
 }
         `,
         dependencyConstraints: { typescript: '5.5' },
-        options: [{ checkNested: true }],
+        options: [{ checkNestedProperties: true }],
       },
     ],
     invalid: [
@@ -1450,7 +1450,7 @@ a as { b: number };
             messageId: 'unsafeOfNestedAnyTypeAssertion',
           },
         ],
-        options: [{ checkNested: true }],
+        options: [{ checkNestedProperties: true }],
       },
       {
         code: `
@@ -1467,7 +1467,7 @@ a as { b: any };
             messageId: 'unsafeToNestedAnyTypeAssertion',
           },
         ],
-        options: [{ checkNested: true }],
+        options: [{ checkNestedProperties: true }],
       },
     ],
   });

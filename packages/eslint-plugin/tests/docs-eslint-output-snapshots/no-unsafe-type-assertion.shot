@@ -25,7 +25,7 @@ const items = [1, '2', 3, '4'];
 const number = items[0] as number | string | undefined;
 
 Incorrect
-Options: { "checkNested": true }
+Options: { "checkNestedProperties": true }
 
 declare const withAnyValue: { value: any };
 
@@ -33,7 +33,7 @@ withAnyValue as { value: string };
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ Unsafe assertion from a type with a nested `any` at `value` detected: consider using type guards or a safer assertion.
 
 Correct
-Options: { "checkNested": true }
+Options: { "checkNestedProperties": true }
 
 declare const withStringValue: { value: string };
 

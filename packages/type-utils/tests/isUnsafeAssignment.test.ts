@@ -147,14 +147,38 @@ describe(isUnsafeAssignment, () => {
       });
     });
 
-    it('any in a type that is first reached too deep to check', () => {
-      expect(`type Foo<T> = { a: { b: { c: { d: { e: T } } } }; z: T };
-        const test: Foo<{ v: string }> = {} as Foo<{ v: any }>;`).toHaveTypes({
+    it('any in a deeply nested property', () => {
+      expect(`type Reply<T> = {
+          data: { user: { posts: { edges: { node: { author: { name: T } } }[] } } };
+        };
+        const test: Reply<string> = {} as Reply<any>;`).toHaveTypes({
         declarationIndex: 1,
-        pathStr: 'z.v',
-        receiverStr: 'Foo<{ v: string; }>',
-        senderStr: 'Foo<{ v: any; }>',
+        pathStr: 'data.user.posts.edges[number].node.author.name',
+        receiverStr: 'Reply<string>',
+        senderStr: 'Reply<any>',
       });
+    });
+
+    it('any in a type that expands through arrays', () => {
+      expect(`type Nested<T> = { value: T } | Nested<T[]>[];
+        const test: Nested<string> = {} as Nested<any>;`).toHaveTypes({
+        declarationIndex: 1,
+        pathStr: 'value',
+        receiverStr: 'Nested<string>',
+        senderStr: 'Nested<any>',
+      });
+    });
+
+    it('any in a property that only some discriminated union members have', () => {
+      expect(`type Result = { ok: true; value: string } | { ok: false; error: string };
+        const test: Result = {} as { ok: boolean; value: any; error: any };`).toHaveTypes(
+        {
+          declarationIndex: 1,
+          pathStr: 'value',
+          receiverStr: 'Result',
+          senderStr: '{ ok: boolean; value: any; error: any; }',
+        },
+      );
     });
 
     it.for([
@@ -261,10 +285,10 @@ describe(isUnsafeAssignment, () => {
       );
     });
 
-    it('any in a nested property without checkNested', () => {
+    it('any in a nested property without checkNestedProperties', () => {
       expect(
         'const test: { a: string } = {} as { a: any };',
-      ).toBeSafeAssignment({ checkNested: false });
+      ).toBeSafeAssignment({ checkNestedProperties: false });
     });
 
     it('any in a non-numeric property to a number index signature', () => {
@@ -339,6 +363,30 @@ describe(isUnsafeAssignment, () => {
         const test: Foo<string | number> = {} as Foo<string>;`).toBeSafeAssignment(
         { declarationIndex: 1 },
       );
+    });
+
+    it.for([
+      '{ value: T } | Nested<T[]>[]',
+      '{ next: Nested<[T]> }',
+      '[T, Nested<Set<T>>, Nested<Map<T, T>>]',
+    ])('types that keep expanding: %s', body => {
+      expect(`type Nested<T> = ${body};
+        const test: Nested<string | number> = {} as Nested<string>;`).toBeSafeAssignment(
+        { declarationIndex: 1 },
+      );
+    });
+
+    it('any in a property that no matching discriminated union member has', () => {
+      expect(`type Result = { ok: true; value: string } | { ok: false; error?: string } | { ok: 1; other: string };
+        const test: Result = {} as { ok: boolean; value: string; other: any };`).toBeSafeAssignment(
+        { declarationIndex: 1 },
+      );
+    });
+
+    it('any in a blank property to a number index signature', () => {
+      expect(
+        `const test: Record<number, string> = {} as { ' ': any };`,
+      ).toBeSafeAssignment();
     });
 
     it('circular reference', () => {

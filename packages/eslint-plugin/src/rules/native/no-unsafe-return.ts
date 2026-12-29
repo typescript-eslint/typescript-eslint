@@ -25,11 +25,11 @@ export type Create = ESLintUtils.RuleCreateAndOptions<
  */
 export function createNative(createDefault: Create): Create {
   return (context, options) => {
-    const [{ checkNested }] = options;
+    const [{ checkNestedProperties }] = options;
     const listeners = createDefault(context, options);
 
     // `mayContainAny` doesn't look inside object types, so let the rule check.
-    if (checkNested) {
+    if (checkNestedProperties) {
       return listeners;
     }
 

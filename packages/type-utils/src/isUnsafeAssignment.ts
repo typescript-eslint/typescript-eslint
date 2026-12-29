@@ -23,20 +23,19 @@ export interface IsUnsafeAssignmentOptions {
    * signatures of object types.
    * @default false
    */
-  checkNested?: boolean | undefined;
+  checkNestedProperties?: boolean | undefined;
 }
 
-// Types like `type Foo<T> = { next: Foo<{ x: T }> }` never repeat, so the
-// visited pairs alone don't stop the walk.
-const MAX_DEPTH = 5;
+/** How often a declaration can nest inside itself, same as in TypeScript. */
+const MAX_SELF_NESTING = 3;
 
 interface WalkState {
-  checkNested: boolean;
+  checkNestedProperties: boolean;
   literals: TSESTree.ObjectExpression[];
-  visited: Map<
-    ts.Type,
-    Map<ts.Type, { depth: number; result: false | string[] }>
-  >;
+  /** The types being compared, from the outermost to the innermost. */
+  receivers: ts.Type[];
+  senders: ts.Type[];
+  visited: Map<ts.Type, Map<ts.Type, false | string[]>>;
 }
 
 /**
@@ -45,7 +44,7 @@ interface WalkState {
  * This also checks generic positions to ensure there's no unsafe sub-assignments.
  * Note: in the case of generic positions, it makes the assumption that the two types are the same.
  *
- * With `checkNested`, it also walks the properties and index signatures of
+ * With `checkNestedProperties`, it also walks the properties and index signatures of
  * object types, so `{ a: any }` assigned to `{ a: number }` is reported.
  * Signatures aren't compared.
  *
@@ -58,11 +57,13 @@ export function isUnsafeAssignment(
   receiver: ts.Type,
   checker: ts.TypeChecker,
   senderNode: TSESTree.Node | null,
-  { checkNested = false }: IsUnsafeAssignmentOptions = {},
+  { checkNestedProperties = false }: IsUnsafeAssignmentOptions = {},
 ): false | UnsafeAssignment {
   const path = isUnsafeAssignmentWorker(type, receiver, checker, senderNode, {
-    checkNested,
-    literals: checkNested ? getObjectLiterals(senderNode) : [],
+    checkNestedProperties,
+    literals: checkNestedProperties ? getObjectLiterals(senderNode) : [],
+    receivers: [],
+    senders: [],
     visited: new Map(),
   });
 
@@ -81,7 +82,6 @@ function isUnsafeAssignmentWorker(
   checker: ts.TypeChecker,
   senderNode: TSESTree.Node | null,
   state: WalkState,
-  depth = 0,
 ): false | string[] {
   if (isTypeAnyType(type)) {
     // Allow assignment of any ==> unknown.
@@ -102,6 +102,11 @@ function isUnsafeAssignmentWorker(
     return false;
   }
 
+  // comparing large unions is slow, and there's nothing to find without an `any`
+  if (state.checkNestedProperties && !containsAny(type, checker)) {
+    return false;
+  }
+
   let results = state.visited.get(type);
   if (!results) {
     results = new Map();
@@ -109,22 +114,25 @@ function isUnsafeAssignmentWorker(
   }
 
   const previous = results.get(receiver);
-  // a safe result from deeper down may have been cut off by `MAX_DEPTH`
-  if (previous && (previous.result || previous.depth <= depth)) {
-    return previous.result;
+  if (previous != null) {
+    return previous;
   }
 
   // a pair that is reached again while it's being compared adds nothing new
-  results.set(receiver, { depth, result: false });
-  const result = compareTypes(
-    type,
-    receiver,
-    checker,
-    senderNode,
-    state,
-    depth,
-  );
-  results.set(receiver, { depth, result });
+  results.set(receiver, false);
+  if (
+    isDeeplyNestedType(type, state.senders) ||
+    isDeeplyNestedType(receiver, state.receivers)
+  ) {
+    return false;
+  }
+
+  state.senders.push(type);
+  state.receivers.push(receiver);
+  const result = compareTypes(type, receiver, checker, senderNode, state);
+  state.senders.pop();
+  state.receivers.pop();
+  results.set(receiver, result);
   return result;
 }
 
@@ -134,7 +142,6 @@ function compareTypes(
   checker: ts.TypeChecker,
   senderNode: TSESTree.Node | null,
   state: WalkState,
-  depth: number,
 ): false | string[] {
   if (
     senderNode?.type === AST_NODE_TYPES.NewExpression &&
@@ -167,7 +174,6 @@ function compareTypes(
         checker,
         senderNode,
         state,
-        depth,
       );
       if (unsafe) {
         // an `any` that is itself a type argument already shows in the type
@@ -180,31 +186,28 @@ function compareTypes(
     return false;
   }
 
-  if (!state.checkNested || depth >= MAX_DEPTH) {
+  if (!state.checkNestedProperties) {
     return false;
   }
 
-  const compare = (
-    sender: ts.Type,
-    target: ts.Type,
-    nextDepth = depth,
-  ): false | string[] =>
-    isUnsafeAssignmentWorker(sender, target, checker, null, state, nextDepth);
+  const compare = (sender: ts.Type, target: ts.Type): false | string[] =>
+    isUnsafeAssignmentWorker(sender, target, checker, null, state);
 
-  const sender = tsutils.isTypeParameter(type)
-    ? (checker.getBaseConstraintOfType(type) ?? type)
-    : type;
+  if (tsutils.isTypeParameter(type)) {
+    const constraint = checker.getBaseConstraintOfType(type);
+    return constraint != null && compare(constraint, receiver);
+  }
 
-  if (sender.isUnion()) {
+  if (type.isUnion()) {
     return findUnsafe(
-      sender.types.filter(
+      type.types.filter(
         member => isStructuredType(member) || tsutils.isTypeParameter(member),
       ),
       member => compare(member, receiver),
     );
   }
 
-  if (!isStructuredType(sender)) {
+  if (!isStructuredType(type)) {
     return false;
   }
 
@@ -220,18 +223,20 @@ function compareTypes(
 
     const members = receiver.types.filter(isStructuredType);
     const accepting = members.filter(member =>
-      isAssignableTo(sender, member, checker),
+      isAssignableTo(type, member, checker),
     );
     if (accepting.length === 0) {
       // TypeScript splits the sender on its discriminant when no single member accepts it
       return findUnsafe(
-        members.filter(member => isAssignableTo(member, sender, checker)),
-        member => compare(sender, member),
+        members.filter(member =>
+          haveOverlappingProperties(type, member, checker),
+        ),
+        member => compare(type, member),
       );
     }
 
     // `{ a: any }` is fine for `{ a: number } | { a: any }`
-    const results = accepting.map(member => compare(sender, member));
+    const results = accepting.map(member => compare(type, member));
     return results.every(result => result !== false) && results[0];
   }
 
@@ -239,13 +244,7 @@ function compareTypes(
     return false;
   }
 
-  return compareMembers(
-    sender,
-    receiver,
-    checker,
-    state.literals,
-    (member, target) => compare(member, target, depth + 1),
-  );
+  return compareMembers(type, receiver, checker, state.literals, compare);
 }
 
 function findUnsafe(
@@ -339,12 +338,137 @@ function getMemberType(
   if (isSymbolKeyed(property)) {
     return undefined;
   }
-  const isNumeric =
-    property.name !== '' && !Number.isNaN(Number(property.name));
+  const isNumeric = String(Number(property.name)) === property.name;
   return (
     (isNumeric ? type.getNumberIndexType() : undefined) ??
     type.getStringIndexType()
   );
+}
+
+/**
+ * Whether the sender could be the given member of a union once TypeScript has
+ * split it on its discriminants, e.g. `{ ok: boolean; value: any }` for
+ * `{ ok: true; value: string }`.
+ */
+function haveOverlappingProperties(
+  sender: ts.Type,
+  member: ts.Type,
+  checker: ts.TypeChecker,
+): boolean {
+  const senderProperties = getPropertiesByName(sender, checker);
+
+  return checker.getPropertiesOfType(member).every(property => {
+    const senderType = getMemberType(
+      sender,
+      senderProperties.get(property.escapedName),
+      property,
+      checker,
+    );
+    if (!senderType) {
+      return tsutils.isSymbolFlagSet(property, ts.SymbolFlags.Optional);
+    }
+    const memberType = checker.getTypeOfSymbol(property);
+    return (
+      isAssignableTo(senderType, memberType, checker) ||
+      isAssignableTo(memberType, senderType, checker)
+    );
+  });
+}
+
+const containsAnyCache = new WeakMap<ts.Type, boolean>();
+
+/**
+ * Whether there's an `any` anywhere in the type that the walk could reach.
+ * This visits each type once, instead of once per receiver it's compared to.
+ */
+function containsAny(root: ts.Type, checker: ts.TypeChecker): boolean {
+  const ancestors: ts.Type[] = [];
+  const visited = new Set<ts.Type>();
+  const visit = (type: ts.Type): boolean => {
+    if (isTypeAnyType(type)) {
+      return true;
+    }
+    const cached = containsAnyCache.get(type);
+    if (cached != null || visited.has(type)) {
+      return cached ?? false;
+    }
+    if (isDeeplyNestedType(type, ancestors)) {
+      return false;
+    }
+    visited.add(type);
+    ancestors.push(type);
+    const result = getNestedTypes(type, checker).some(visit);
+    ancestors.pop();
+    return result;
+  };
+
+  if (visit(root)) {
+    containsAnyCache.set(root, true);
+    return true;
+  }
+  for (const type of visited) {
+    containsAnyCache.set(type, false);
+  }
+  return false;
+}
+
+function getNestedTypes(type: ts.Type, checker: ts.TypeChecker): ts.Type[] {
+  if (tsutils.isTypeParameter(type)) {
+    const constraint = checker.getBaseConstraintOfType(type);
+    return constraint ? [constraint] : [];
+  }
+  if (type.isUnion()) {
+    return type.types;
+  }
+  if (!isStructuredType(type)) {
+    return [];
+  }
+  return [
+    ...(tsutils.isTypeReference(type) ? checker.getTypeArguments(type) : []),
+    ...[...getPropertiesByName(type, checker).values()].map(property =>
+      checker.getTypeOfSymbol(property),
+    ),
+    ...checker.getIndexInfosOfType(type).map(({ type }) => type),
+  ];
+}
+
+/**
+ * Whether the same declaration keeps nesting inside itself. Types such as
+ * `type Nest<T> = Nest<Set<T>>[]` have a new type at every level, so without
+ * this the walk would never stop.
+ *
+ * This is a simpler version of TypeScript's own `isDeeplyNestedType`.
+ */
+function isDeeplyNestedType(type: ts.Type, ancestors: ts.Type[]): boolean {
+  const identity = getRecursionIdentity(type);
+  let count = 0;
+  let lastId = 0;
+  for (const ancestor of ancestors) {
+    if (getRecursionIdentity(ancestor) === identity) {
+      const { id } = ancestor as { id: number } & ts.Type;
+      // types are numbered as they're created, so `Set<Set<Set<string>>>` counts
+      // down as it's written from the inside out, and an expanding type counts up
+      if (id >= lastId) {
+        count += 1;
+      }
+      lastId = id;
+    }
+  }
+  return count >= MAX_SELF_NESTING;
+}
+
+function getRecursionIdentity(type: ts.Type): object {
+  if (!tsutils.isObjectType(type)) {
+    return type;
+  }
+  const { node, symbol, target } = type as {
+    /** Only set for type references that TypeScript resolves lazily. */
+    node?: ts.Node;
+    symbol?: ts.Symbol;
+    /** Tuples don't have a symbol, but share this per shape. */
+    target?: ts.Type;
+  } & ts.Type;
+  return node ?? symbol ?? target ?? type;
 }
 
 /**

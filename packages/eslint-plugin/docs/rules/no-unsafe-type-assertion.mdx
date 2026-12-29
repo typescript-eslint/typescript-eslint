@@ -52,17 +52,17 @@ const number = items[0] as number | string | undefined;
 
 ## Options
 
-### `checkNested`
+### `checkNestedProperties`
 
 {/* insert option description */}
 Function and method return types aren't compared.
 
-Examples of code for this rule with `{ checkNested: true }`:
+Examples of code for this rule with `{ checkNestedProperties: true }`:
 
 <Tabs>
 <TabItem value="❌ Incorrect">
 
-```ts option='{ "checkNested": true }'
+```ts option='{ "checkNestedProperties": true }'
 declare const withAnyValue: { value: any };
 
 withAnyValue as { value: string };
@@ -71,7 +71,7 @@ withAnyValue as { value: string };
 </TabItem>
 <TabItem value="✅ Correct">
 
-```ts option='{ "checkNested": true }'
+```ts option='{ "checkNestedProperties": true }'
 declare const withStringValue: { value: string };
 
 withStringValue as { value: string | number };

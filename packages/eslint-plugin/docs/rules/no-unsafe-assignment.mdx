@@ -87,17 +87,17 @@ const x: Set<unknown> = y as Set<any>;
 
 ## Options
 
-### `checkNested`
+### `checkNestedProperties`
 
 {/* insert option description */}
 Function and method return types aren't compared.
 
-Examples of code for this rule with `{ checkNested: true }`:
+Examples of code for this rule with `{ checkNestedProperties: true }`:
 
 <Tabs>
 <TabItem value="❌ Incorrect">
 
-```ts option='{ "checkNested": true }'
+```ts option='{ "checkNestedProperties": true }'
 declare const withAnyValue: { value: any };
 
 const x: { value: string } = withAnyValue;
@@ -106,7 +106,7 @@ const x: { value: string } = withAnyValue;
 </TabItem>
 <TabItem value="✅ Correct">
 
-```ts option='{ "checkNested": true }'
+```ts option='{ "checkNestedProperties": true }'
 declare const withAnyValue: { value: any };
 
 const x: { value: unknown } = withAnyValue;
