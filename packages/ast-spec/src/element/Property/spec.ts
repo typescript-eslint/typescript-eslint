@@ -126,7 +126,7 @@ export interface ObjectPatternPropertyShorthand extends PropertyBase {
   kind: 'init';
   method: false;
   shorthand: true;
-  value: AssignmentPattern | Identifier;
+  value: (AssignmentPattern & { left: Identifier }) | Identifier;
 }
 
 export type ObjectPatternProperty =

@@ -2,9 +2,11 @@
 // Original Code: https://github.com/eslint/eslint/blob/522d8a32f326c52886c531f43cf6a1ff15af8286/tests/lib/rules/no-unused-private-class-members.js
 // License      : https://github.com/eslint/eslint/blob/522d8a32f326c52886c531f43cf6a1ff15af8286/LICENSE
 
-import { RuleTester } from '@typescript-eslint/rule-tester';
+import { noFormat, RuleTester } from '@typescript-eslint/rule-tester';
 
 import rule from '../../src/rules/no-unused-private-class-members';
+import { isNativeBackend } from '../nativeBackend';
+import { createRuleTesterWithTypes } from '../RuleTester';
 
 const ruleTester = new RuleTester();
 
@@ -1470,4 +1472,21 @@ class Foo {
     },
     /* eslint-enable @typescript-eslint/internal/no-multiple-lines-of-errors */
   ],
+});
+
+// Only TypeScript 7 parses private names in `typeof` types.
+describe.runIf(isNativeBackend)('private names in type queries', () => {
+  createRuleTesterWithTypes().run('no-unused-private-class-members', rule, {
+    valid: [
+      noFormat`
+class Box {
+  #value = 1;
+  get(box: Box): typeof box.#value {
+    return 1;
+  }
+}
+      `,
+    ],
+    invalid: [],
+  });
 });

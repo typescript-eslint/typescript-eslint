@@ -48,7 +48,7 @@ describe.for([
   ],
   [
     'classes and decorators',
-    'declare const d: any;\n@d\nclass C { @d accessor x = 1; #p = 2; static s?: string; constructor(private readonly a: number) {} }',
+    'declare const d: any;\n@d\nclass C { @d accessor x = 1; #p = 2; static s?: string; t!: number; constructor(private readonly a: number) {} }',
   ],
   ['enums', 'const enum A { X = 1 }\nenum B { Y = "y" }\ndeclare enum C { Z }'],
   [
