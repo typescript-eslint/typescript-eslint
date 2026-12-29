@@ -540,10 +540,7 @@ jobs:
           for dir in coverage-artifacts/*; do
             # coverage__a,b__1 -> --flag a --flag b
             flags=$(basename "$dir" | sed -E 's/^coverage__(.*)__[0-9]+$/,\1/; s/,/ --flag /g')
-
-            files=$(printf ' --file %s' "$dir"/*/coverage/lcov.info)
-
-            codecovcli upload-coverage --git-service github --disable-search ${FORK_BRANCH:+--branch "$FORK_BRANCH"} $flags $files &
+            codecovcli upload-coverage --git-service github --dir "$dir" ${FORK_BRANCH:+--branch "$FORK_BRANCH"} $flags &
           done
 
           wait
