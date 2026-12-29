@@ -507,18 +507,15 @@ jobs:
           flags: tsgo-backend
           name: tsgo-backend-${{ strategy.job-index }}
 
-  # Codecov is configured to not report until told to (see `manual_trigger` in .codecov.yml), so that it doesn't report partial coverage.
-  # The number of uploads depends on the affected projects, so we can't use a fixed `after_n_builds` instead.
   codecov_notify:
     name: Send Codecov Notifications
     environment: ${{ (github.repository == 'typescript-eslint/typescript-eslint' && github.ref == 'refs/heads/main') && 'main' || '' }} # Have to specify per job
-    # All the jobs that upload coverage
     needs:
       - plugin_unit_tests
       - plugin_unit_tests_tsgo
       - unit_tests
       - unit_tests_project_service
-    # Run even if some of the tests failed, but not if all of them were skipped, since then there's no coverage to report
+    # Run even if some tests failed, but not if all were skipped
     if: ${{ !cancelled() && (contains(needs.*.result, 'success') || contains(needs.*.result, 'failure')) }}
     runs-on: ubuntu-latest
     steps:
