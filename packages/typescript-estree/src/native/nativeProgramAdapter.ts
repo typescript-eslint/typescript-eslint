@@ -1,22 +1,14 @@
-import type {
-  SourceFile as NativeSourceFile,
-  StringLiteralLikeNode as NativeStringLiteralLike,
-} from '@typescript/native/ast';
-import type {
-  Diagnostic as NativeDiagnostic,
-  Project as NativeProject,
-} from '@typescript/native/sync';
 import type * as ts from 'typescript';
 
+import type { ast, sync } from './backends/tsgoModules';
 import type { NativeNodeAdapter } from './nativeNodeAdapter';
 
-import { toClassicDiagnostic } from './nativeNodeAdapter';
 import { throwOnUnsupportedMembers } from './throwOnUnsupportedMembers';
 
 export interface NativeProgramAdapterContext {
   checker: ts.TypeChecker;
   nodeAdapter: NativeNodeAdapter;
-  project: NativeProject;
+  project: sync.Project;
 }
 
 const UNSUPPORTED_PROGRAM_MEMBERS = new Set([
@@ -30,6 +22,77 @@ const UNSUPPORTED_PROGRAM_MEMBERS = new Set([
   'getTypeCount',
 ] satisfies readonly (keyof ts.Program)[]);
 
+/** Classic's `parseDiagnostics` leave out the grammar errors that `getJSSyntacticDiagnosticsForFile` adds for JavaScript files. */
+const JS_ONLY_SYNTACTIC_CODES = new Set(
+  Object.values({
+    _0_declarations_can_only_be_used_in_TypeScript_files: 8006,
+    Decorators_are_not_valid_here: 1206,
+    Decorators_may_not_appear_after_export_or_export_default_if_they_also_appear_before_export: 8038,
+    export_can_only_be_used_in_TypeScript_files: 8003,
+    implements_clauses_can_only_be_used_in_TypeScript_files: 8005,
+    import_can_only_be_used_in_TypeScript_files: 8002,
+    Non_null_assertions_can_only_be_used_in_TypeScript_files: 8013,
+    Parameter_modifiers_can_only_be_used_in_TypeScript_files: 8012,
+    Signature_declarations_can_only_be_used_in_TypeScript_files: 8017,
+    The_0_modifier_can_only_be_used_in_TypeScript_files: 8009,
+    Type_aliases_can_only_be_used_in_TypeScript_files: 8008,
+    Type_annotations_can_only_be_used_in_TypeScript_files: 8010,
+    Type_arguments_can_only_be_used_in_TypeScript_files: 8011,
+    Type_assertion_expressions_can_only_be_used_in_TypeScript_files: 8016,
+    Type_parameter_declarations_can_only_be_used_in_TypeScript_files: 8004,
+    Type_satisfaction_expressions_can_only_be_used_in_TypeScript_files: 8037,
+  }),
+);
+
+function toClassicDiagnostic(
+  diagnostic: sync.Diagnostic,
+  getFile: (fileName: string | undefined) => ts.SourceFile | undefined,
+): ts.Diagnostic {
+  return {
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
+    category: diagnostic.category,
+    code: diagnostic.code,
+    file: getFile(diagnostic.fileName),
+    length: diagnostic.end - diagnostic.pos,
+    messageText: diagnostic.messageChain?.length
+      ? toMessageChain(diagnostic)
+      : diagnostic.text,
+    ...(diagnostic.relatedInformation && {
+      relatedInformation: diagnostic.relatedInformation.map(related =>
+        toClassicDiagnostic(related, getFile),
+      ),
+    }),
+    ...(diagnostic.reportsDeprecated != null && {
+      reportsDeprecated: diagnostic.reportsDeprecated,
+    }),
+    ...(diagnostic.reportsUnnecessary != null && {
+      reportsUnnecessary: diagnostic.reportsUnnecessary,
+    }),
+    ...(diagnostic.source != null && { source: diagnostic.source }),
+    start: diagnostic.pos,
+  };
+}
+
+function toMessageChain(
+  diagnostic: sync.Diagnostic,
+): ts.DiagnosticMessageChain {
+  return {
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
+    category: diagnostic.category,
+    code: diagnostic.code,
+    messageText: diagnostic.text,
+    ...(diagnostic.messageChain && {
+      next: diagnostic.messageChain.map(toMessageChain),
+    }),
+  };
+}
+
+/**
+ * Programs share the views of unchanged files. What was wrong with a file's text
+ * is the same in all of them, so the first one asked for the file sets it.
+ */
+const viewsWithParseDiagnostics = new WeakSet<ts.SourceFile>();
+
 export function createNativeProgram({
   checker,
   nodeAdapter,
@@ -39,17 +102,52 @@ export function createNativeProgram({
 
   function getSourceFile(fileName: string) {
     const sourceFile = program.getSourceFile(fileName);
-    return sourceFile && (nodeAdapter.wrapNode(sourceFile) as ts.SourceFile);
+    if (!sourceFile) {
+      return undefined;
+    }
+    const view = nodeAdapter.wrapNode(sourceFile) as ts.SourceFile;
+    if (!viewsWithParseDiagnostics.has(view)) {
+      parseDiagnosticsByFile ??= groupParseDiagnosticsByFile();
+      view.parseDiagnostics = (
+        parseDiagnosticsByFile.get(sourceFile.fileName) ?? []
+      ).map(
+        diagnostic =>
+          toClassicDiagnostic(
+            diagnostic,
+            () => view,
+          ) as ts.DiagnosticWithLocation,
+      );
+      viewsWithParseDiagnostics.add(view);
+    }
+    return view;
   }
 
-  function wrapDiagnostic(diagnostic: NativeDiagnostic) {
+  let parseDiagnosticsByFile: Map<string, sync.Diagnostic[]> | undefined;
+  function groupParseDiagnosticsByFile() {
+    const grouped = new Map<string, sync.Diagnostic[]>();
+    for (const diagnostic of program.getSyntacticDiagnostics()) {
+      if (JS_ONLY_SYNTACTIC_CODES.has(diagnostic.code)) {
+        continue;
+      }
+      const key = diagnostic.fileName ?? '';
+      const existing = grouped.get(key);
+      if (existing) {
+        existing.push(diagnostic);
+      } else {
+        grouped.set(key, [diagnostic]);
+      }
+    }
+    return grouped;
+  }
+
+  function wrapDiagnostic(diagnostic: sync.Diagnostic) {
     return toClassicDiagnostic(diagnostic, fileName =>
       fileName == null ? undefined : getSourceFile(fileName),
     );
   }
 
   function locatedDiagnosticsFor(
-    get: (fileName?: string) => readonly NativeDiagnostic[],
+    get: (fileName?: string) => readonly sync.Diagnostic[],
     file: ts.SourceFile | undefined,
   ) {
     return get(file?.fileName)
@@ -78,7 +176,7 @@ export function createNativeProgram({
       // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
       program.getModeForUsageLocation(
         file.fileName,
-        nodeAdapter.unwrapNode(usage) as NativeStringLiteralLike,
+        nodeAdapter.unwrapNode(usage) as ast.StringLiteralLikeNode,
       ) as ts.ResolutionMode | undefined,
     getOptionsDiagnostics: () =>
       program.getProgramDiagnostics().map(wrapDiagnostic),
@@ -102,11 +200,11 @@ export function createNativeProgram({
     getTypeChecker: () => checker,
     isSourceFileDefaultLibrary: sourceFile =>
       program.isSourceFileDefaultLibrary(
-        nodeAdapter.unwrapNode(sourceFile) as NativeSourceFile,
+        nodeAdapter.unwrapNode(sourceFile) as ast.SourceFile,
       ),
     isSourceFileFromExternalLibrary: sourceFile =>
       program.isSourceFileFromExternalLibrary(
-        nodeAdapter.unwrapNode(sourceFile) as NativeSourceFile,
+        nodeAdapter.unwrapNode(sourceFile) as ast.SourceFile,
       ),
 
     sourceFileToPackageName: { get: packageIdNameFromPath },

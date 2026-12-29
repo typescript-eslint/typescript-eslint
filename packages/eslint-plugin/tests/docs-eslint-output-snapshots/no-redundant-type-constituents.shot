@@ -15,6 +15,8 @@ type UnionStringLiteral = string | 'foo';
                                    ~~~~~ "foo" is overridden by string in this union type.
 type UnionArrayTuple = string[] | [string];
                                   ~~~~~~~~ '[string]' is overridden by other types in this union type.
+type UnionObjectLiteral = { a: string } | { a: 'foo' };
+                                          ~~~~~~~~~~~~ '{ a: "foo"; }' is overridden by other types in this union type.
 
 type IntersectionAny = any & 'foo';
                        ~~~ 'any' overrides all other types in this intersection type.
@@ -31,6 +33,8 @@ type IntersectionStringLiteral = string & 'foo';
                                  ~~~~~~ string is overridden by the "foo" in this intersection type.
 type IntersectionArrayTuple = string[] & [string];
                               ~~~~~~~~ 'string[]' is overridden by other types in this intersection type.
+type IntersectionObjectLiteral = { a: string } & { a: 'foo' };
+                                 ~~~~~~~~~~~~~ '{ a: string; }' is overridden by other types in this intersection type.
 
 Correct
 
@@ -42,6 +46,7 @@ type UnionBooleanLiteral = boolean;
 type UnionNumberLiteral = number;
 type UnionStringLiteral = string;
 type UnionArrayTuple = string[];
+type UnionObjectLiteral = { a: string };
 
 type IntersectionAny = any;
 type IntersectionUnknown = string;
@@ -51,3 +56,4 @@ type IntersectionBooleanLiteral = false;
 type IntersectionNumberLiteral = 1;
 type IntersectionStringLiteral = 'foo';
 type IntersectionArrayTuple = [string];
+type IntersectionObjectLiteral = { a: 'foo' };

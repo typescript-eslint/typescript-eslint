@@ -56,7 +56,7 @@ export default createRule<Options, MessageIds>({
       'VariableDeclarator,PropertyDefinition,AccessorProperty,:matches(FunctionDeclaration,FunctionExpression) > AssignmentPattern'(
         node:
           | TSESTree.AccessorProperty
-          | TSESTree.AssignmentPattern
+          | (TSESTree.AssignmentPattern & { left: TSESTree.BindingName })
           | TSESTree.PropertyDefinition
           | TSESTree.VariableDeclarator,
       ): void {

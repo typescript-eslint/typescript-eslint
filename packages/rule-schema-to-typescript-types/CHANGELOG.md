@@ -1,3 +1,25 @@
+## 8.79.0 (2026-12-28)
+
+This was a version bump only for rule-schema-to-typescript-types to align it with other projects, there were no code changes.
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.79.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning/) and [releases](https://typescript-eslint.io/users/releases/) on our website.
+
+## 8.78.0 (2026-12-28)
+
+### 🚀 Features
+
+- **eslint-plugin:** [no-unnecessary-type-annotations] add rule ([#13391](https://github.com/typescript-eslint/typescript-eslint/pull/13391))
+
+### ❤️ Thank You
+
+- Josh Goldberg
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.78.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning/) and [releases](https://typescript-eslint.io/users/releases/) on our website.
+
 ## 8.77.0 (2026-12-21)
 
 This was a version bump only for rule-schema-to-typescript-types to align it with other projects, there were no code changes.

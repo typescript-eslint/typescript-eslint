@@ -376,7 +376,7 @@ export class Converter {
       return undefined;
     }
 
-    const greaterThanToken = findNextToken(typeArguments, this.ast, this.ast)!;
+    const greaterThanToken = findNextToken(typeArguments, node, this.ast)!;
     const range: TSESTree.Range = [typeArguments.pos - 1, greaterThanToken.end];
 
     if (typeArguments.length === 0) {
@@ -421,7 +421,7 @@ export class Converter {
       return undefined;
     }
 
-    const greaterThanToken = findNextToken(typeParameters, this.ast, this.ast)!;
+    const greaterThanToken = findNextToken(typeParameters, node, this.ast)!;
     const range: TSESTree.Range = [
       typeParameters.pos - 1,
       greaterThanToken.end,
@@ -1611,6 +1611,7 @@ export class Converter {
         });
 
       case SyntaxKind.ImportDeclaration: {
+        const phase = getImportClausePhaseModifier(node.importClause);
         const result = this.createNode<TSESTree.ImportDeclaration>(
           node,
           this.#withDeprecatedAliasGetter(
@@ -1618,10 +1619,7 @@ export class Converter {
               type: AST_NODE_TYPES.ImportDeclaration,
               attributes: this.convertImportAttributes(node),
               importKind: 'value',
-              phase:
-                getImportClausePhaseModifier(node.importClause) === 'defer'
-                  ? 'defer'
-                  : null,
+              phase: phase === 'type' ? null : phase,
               source: this.convertChild(node.moduleSpecifier),
               specifiers: [],
             },
@@ -1632,7 +1630,7 @@ export class Converter {
         );
 
         if (node.importClause) {
-          if (getImportClausePhaseModifier(node.importClause) === 'type') {
+          if (phase === 'type') {
             result.importKind = 'type';
           }
 
@@ -1916,7 +1914,7 @@ export class Converter {
               phase: null,
             };
           }
-          // import.defer(...);
+          // import.defer(...); import.source(...);
           if (node.expression.kind === SyntaxKind.MetaProperty) {
             const metaPropertyNode = node.expression as ts.MetaProperty;
             const metaObject = getTextForTokenKind(
@@ -1924,9 +1922,12 @@ export class Converter {
             );
             if (metaObject === 'import') {
               const metaPropertyName = metaPropertyNode.name.text;
-              if (metaPropertyName === 'defer') {
+              if (
+                metaPropertyName === 'defer' ||
+                metaPropertyName === 'source'
+              ) {
                 return {
-                  phase: 'defer',
+                  phase: metaPropertyName,
                 };
               }
             }
@@ -3068,9 +3069,12 @@ export class Converter {
       const declarationIsDefault =
         nextModifier?.kind === SyntaxKind.DefaultKeyword;
 
+      // Use the modifier's parent rather than `node` because nested namespace
+      // declarations (e.g. `export namespace A.B {}`) borrow modifiers from
+      // the outermost `ModuleDeclaration`.
       const varToken = declarationIsDefault
-        ? findNextToken(nextModifier, this.ast, this.ast)
-        : findNextToken(exportKeyword, this.ast, this.ast);
+        ? findNextToken(nextModifier, nextModifier.parent, this.ast)
+        : findNextToken(exportKeyword, exportKeyword.parent, this.ast);
 
       result.range[0] = varToken!.getStart(this.ast);
       result.loc = getLocFor(result.range, this.ast);

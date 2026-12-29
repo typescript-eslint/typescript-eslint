@@ -3,6 +3,7 @@ import * as path from 'node:path';
 
 import rule from '../../src/rules/prefer-readonly-parameter-types';
 import { readonlynessOptionsDefaults } from '../../src/util';
+import { isNativeBackend } from '../nativeBackend';
 import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
 
 const rootDir = getFixturesRootDir();
@@ -127,6 +128,13 @@ type Test = readonly string[] & {
   readonly property: boolean;
 };
 function foo(arg: Readonly<Test>) {}
+    `,
+    'function foo<T extends readonly unknown[]>(arg: Readonly<T>) {}',
+    `
+class Container {
+  #values: string[] = [];
+}
+function foo(arg: Container) {}
     `,
     `
 type Test = string & number;
@@ -1690,10 +1698,6 @@ foo<string[]>(arg => {});
     },
   ],
 });
-
-const isNativeBackend =
-  process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsgo' ||
-  process.env.TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND === 'tsrs';
 
 // TypeScript 7 doesn't treat constructor functions as classes.
 describe.skipIf(isNativeBackend)('constructor functions', () => {
