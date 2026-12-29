@@ -1,3 +1,32 @@
+## 8.79.0 (2026-12-28)
+
+This was a version bump only for ast-spec to align it with other projects, there were no code changes.
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.79.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning/) and [releases](https://typescript-eslint.io/users/releases/) on our website.
+
+## 8.78.0 (2026-12-28)
+
+### 🚀 Features
+
+- **ast-spec:** allow assignment targets in `AssignmentPattern.left` ([#13476](https://github.com/typescript-eslint/typescript-eslint/pull/13476))
+- support TypeScript 7.1 ([#13462](https://github.com/typescript-eslint/typescript-eslint/pull/13462))
+- expose import attributes on ambient module declarations ([#13236](https://github.com/typescript-eslint/typescript-eslint/pull/13236))
+- **eslint-plugin:** [require-types-exports] add rule ([#13387](https://github.com/typescript-eslint/typescript-eslint/pull/13387))
+
+### ❤️ Thank You
+
+- Cameron
+- Evyatar Daud @StyleShit
+- Josh Goldberg
+- StyleShit @StyleShit
+- Sun Pochin @sunpochin
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.78.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning/) and [releases](https://typescript-eslint.io/users/releases/) on our website.
+
 ## 8.77.0 (2026-12-21)
 
 ### 🚀 Features
