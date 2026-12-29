@@ -1802,6 +1802,100 @@ class Service {
         },
       },
     },
+    `
+enum Size {
+  Small,
+  Large,
+}
+const size: Size = Size.Small;
+    `,
+    `
+enum Size {
+  Small,
+  Large,
+}
+let size: Size.Small = Size.Small;
+    `,
+    `
+class Sizes {
+  size = (value: number = this.options.width): number => 10;
+  options = { width: this.size(1) };
+}
+    `,
+    `
+const RUN = 'run';
+const loader = {
+  load() {
+    const value: number = this[RUN as 'run']();
+    return value;
+  },
+  run() {
+    return this.load();
+  },
+};
+    `,
+    `
+class Store {
+  total;
+  constructor() {
+    const total: number = getTotal();
+    this.total = total;
+  }
+}
+function getTotal() {
+  return new Store().total;
+}
+    `,
+    `
+const run = () => {};
+run.start = (limit: number = getLimit()): number => limit;
+function getLimit() {
+  return run.start(1);
+}
+    `,
+    {
+      code: `
+declare function getLimit(): number;
+export function createRun(isLimited: boolean) {
+  if (isLimited) return (limit: number = getLimit()): void => {};
+  return undefined;
+}
+      `,
+      dependencyConstraints: { typescript: '5.5' },
+      languageOptions: {
+        parserOptions: {
+          project: './tsconfig.json',
+          projectService: false,
+          tsconfigRootDir: path.join(
+            getFixturesRootDir(),
+            'isolatedDeclarations',
+          ),
+        },
+      },
+    },
+    {
+      code: `
+declare function getLimit(): number;
+export function createRun(kind: string) {
+  switch (kind) {
+    case 'limited':
+      return (limit: number = getLimit()): void => {};
+  }
+  return undefined;
+}
+      `,
+      dependencyConstraints: { typescript: '5.5' },
+      languageOptions: {
+        parserOptions: {
+          project: './tsconfig.json',
+          projectService: false,
+          tsconfigRootDir: path.join(
+            getFixturesRootDir(),
+            'isolatedDeclarations',
+          ),
+        },
+      },
+    },
   ],
 
   invalid: [
@@ -4476,6 +4570,339 @@ declare const text: string;
 each(item => {
   const value = text;
 });
+      `,
+    },
+    {
+      code: `
+enum Size {
+  Small,
+  Large,
+}
+let size: Size = Size.Small;
+      `,
+      errors: [
+        {
+          column: 9,
+          endColumn: 15,
+          endLine: 6,
+          line: 6,
+          messageId: 'unnecessaryTypeAnnotation',
+        },
+      ],
+      output: `
+enum Size {
+  Small,
+  Large,
+}
+let size = Size.Small;
+      `,
+    },
+    {
+      code: `
+enum Size {
+  Small,
+  Large,
+}
+function resize(size: Size = Size['Small']) {}
+      `,
+      errors: [
+        {
+          column: 21,
+          endColumn: 27,
+          endLine: 6,
+          line: 6,
+          messageId: 'unnecessaryDefaultValueTypeAnnotation',
+        },
+      ],
+      output: `
+enum Size {
+  Small,
+  Large,
+}
+function resize(size = Size['Small']) {}
+      `,
+    },
+    {
+      code: `
+enum Size {
+  Only,
+}
+function resize(size: Size = Size.Only) {}
+      `,
+      errors: [
+        {
+          column: 21,
+          endColumn: 27,
+          endLine: 5,
+          line: 5,
+          messageId: 'unnecessaryDefaultValueTypeAnnotation',
+        },
+      ],
+      output: `
+enum Size {
+  Only,
+}
+function resize(size = Size.Only) {}
+      `,
+    },
+    {
+      code: `
+declare const defaults: { limit: number };
+declare function get(options: object): void;
+function fetchUsers(limit: number = defaults.limit) {
+  get({ limit });
+}
+      `,
+      errors: [
+        {
+          column: 26,
+          endColumn: 34,
+          endLine: 4,
+          line: 4,
+          messageId: 'unnecessaryDefaultValueTypeAnnotation',
+        },
+      ],
+      output: `
+declare const defaults: { limit: number };
+declare function get(options: object): void;
+function fetchUsers(limit = defaults.limit) {
+  get({ limit });
+}
+      `,
+    },
+    {
+      code: `
+declare const defaults: { limit: number };
+declare const state: { limit: number };
+function setLimit(limit: number = defaults.limit) {
+  state.limit = limit;
+}
+      `,
+      errors: [
+        {
+          column: 24,
+          endColumn: 32,
+          endLine: 4,
+          line: 4,
+          messageId: 'unnecessaryDefaultValueTypeAnnotation',
+        },
+      ],
+      output: `
+declare const defaults: { limit: number };
+declare const state: { limit: number };
+function setLimit(limit = defaults.limit) {
+  state.limit = limit;
+}
+      `,
+    },
+    {
+      code: `
+declare const defaults: { limit: number };
+class Search {
+  limit: number;
+  constructor(limit: number = defaults.limit) {
+    this.limit = limit;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 20,
+          endColumn: 28,
+          endLine: 5,
+          line: 5,
+          messageId: 'unnecessaryDefaultValueTypeAnnotation',
+        },
+      ],
+      output: `
+declare const defaults: { limit: number };
+class Search {
+  limit: number;
+  constructor(limit = defaults.limit) {
+    this.limit = limit;
+  }
+}
+      `,
+    },
+    {
+      code: `
+declare const defaults: { limit: number };
+class Search {
+  constructor(private limit: number = defaults.limit) {}
+  getLimit() {
+    return this.limit;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 28,
+          endColumn: 36,
+          endLine: 4,
+          line: 4,
+          messageId: 'unnecessaryDefaultValueTypeAnnotation',
+        },
+      ],
+      output: `
+declare const defaults: { limit: number };
+class Search {
+  constructor(private limit = defaults.limit) {}
+  getLimit() {
+    return this.limit;
+  }
+}
+      `,
+    },
+    {
+      code: `
+type Assert = (condition: unknown) => asserts condition;
+declare function getLimit(): number;
+function run(limit: number = getLimit(), assert: Assert) {
+  assert(true);
+}
+      `,
+      errors: [
+        {
+          column: 19,
+          endColumn: 27,
+          endLine: 4,
+          line: 4,
+          messageId: 'unnecessaryDefaultValueTypeAnnotation',
+        },
+      ],
+      output: `
+type Assert = (condition: unknown) => asserts condition;
+declare function getLimit(): number;
+function run(limit = getLimit(), assert: Assert) {
+  assert(true);
+}
+      `,
+    },
+    {
+      code: `
+interface Options {
+  tags?: string[];
+}
+declare const options: Options;
+const { tags = undefined }: Options = options;
+      `,
+      errors: [
+        {
+          column: 27,
+          endColumn: 36,
+          endLine: 6,
+          line: 6,
+          messageId: 'unnecessaryTypeAnnotation',
+        },
+      ],
+      output: `
+interface Options {
+  tags?: string[];
+}
+declare const options: Options;
+const { tags = undefined } = options;
+      `,
+    },
+    {
+      code: `
+interface Options {
+  enabled?: boolean;
+}
+declare const options: Options;
+const { enabled = true }: Options = options;
+      `,
+      errors: [
+        {
+          column: 25,
+          endColumn: 34,
+          endLine: 6,
+          line: 6,
+          messageId: 'unnecessaryTypeAnnotation',
+        },
+      ],
+      output: `
+interface Options {
+  enabled?: boolean;
+}
+declare const options: Options;
+const { enabled = true } = options;
+      `,
+    },
+    {
+      code: `
+interface Options {
+  size?: 1 | 2;
+}
+declare const options: Options;
+const { size = 1 }: Options = options;
+      `,
+      errors: [
+        {
+          column: 19,
+          endColumn: 28,
+          endLine: 6,
+          line: 6,
+          messageId: 'unnecessaryTypeAnnotation',
+        },
+      ],
+      output: `
+interface Options {
+  size?: 1 | 2;
+}
+declare const options: Options;
+const { size = 1 } = options;
+      `,
+    },
+    {
+      code: `
+interface Options {
+  size?: 1n | 2n;
+}
+declare const options: Options;
+const { size = 1n }: Options = options;
+      `,
+      errors: [
+        {
+          column: 20,
+          endColumn: 29,
+          endLine: 6,
+          line: 6,
+          messageId: 'unnecessaryTypeAnnotation',
+        },
+      ],
+      output: `
+interface Options {
+  size?: 1n | 2n;
+}
+declare const options: Options;
+const { size = 1n } = options;
+      `,
+    },
+    {
+      code: `
+interface Options {
+  key?: string | symbol;
+}
+declare const key: symbol;
+declare const options: Options;
+const { key: value = key }: Options = options;
+      `,
+      errors: [
+        {
+          column: 27,
+          endColumn: 36,
+          endLine: 7,
+          line: 7,
+          messageId: 'unnecessaryTypeAnnotation',
+        },
+      ],
+      output: `
+interface Options {
+  key?: string | symbol;
+}
+declare const key: symbol;
+declare const options: Options;
+const { key: value = key } = options;
       `,
     },
   ],

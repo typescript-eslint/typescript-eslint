@@ -65,6 +65,8 @@ export default createRule<[], MessageIds>({
     const services = getParserServices(context);
     const checker = services.program.getTypeChecker();
     const isInferenceCircular = createCircularInferenceChecker(sourceCode);
+    let cachedMemberAccesses:
+      Map<unknown, TSESTree.MemberExpression[]> | undefined;
 
     function getSignatures(node: CallLike): readonly ts.Signature[] {
       const calleeType = checker.getNonNullableType(
@@ -88,7 +90,7 @@ export default createRule<[], MessageIds>({
               ancestor.type === AST_NODE_TYPES.ClassDeclaration ||
               ancestor.type === AST_NODE_TYPES.ClassExpression) &&
               ancestor.typeParameters) ||
-            (ASTUtils.isFunction(ancestor) && isContextuallyGeneric(ancestor)),
+            (isFunctionExpression(ancestor) && isContextuallyGeneric(ancestor)),
         );
     }
 
@@ -96,7 +98,7 @@ export default createRule<[], MessageIds>({
      * Whether a function gets type parameters from where it's used, such as when
      * it's passed as a generic callback.
      */
-    function isContextuallyGeneric(node: TSESTree.FunctionLike): boolean {
+    function isContextuallyGeneric(node: FunctionExpression): boolean {
       if (node.parent.type === AST_NODE_TYPES.Property) {
         // TypeScript only gives methods their contextual type parameters when it
         // checks the whole object.
@@ -113,9 +115,18 @@ export default createRule<[], MessageIds>({
       isMutable: boolean,
     ): ts.Type {
       const type = services.getTypeAtLocation(init);
-      return isMutable && isLiteralSyntax(init)
+      return isMutable && (isLiteralSyntax(init) || isEnumMember(init))
         ? checker.getBaseTypeOfLiteralType(type)
         : type;
+    }
+
+    function isEnumMember(node: TSESTree.Expression): boolean {
+      const symbol =
+        node.type === AST_NODE_TYPES.MemberExpression &&
+        services.getSymbolAtLocation(node.property);
+      return (
+        !!symbol && tsutils.isSymbolFlagSet(symbol, ts.SymbolFlags.EnumMember)
+      );
     }
 
     /**
@@ -468,13 +479,28 @@ export default createRule<[], MessageIds>({
      * control flow, such as `this.api.assert.isOk(value)`.
      */
     function isPropertyUsedForControlFlow({ name }: ScopeVariable): boolean {
-      return !!forEachChildESTree(
-        sourceCode.ast,
-        node =>
-          node.type === AST_NODE_TYPES.MemberExpression &&
-          getStaticMemberAccessValue(node, context) === name &&
-          isUsedForControlFlow(node),
-      );
+      cachedMemberAccesses ??= collectMemberAccesses();
+      return !!cachedMemberAccesses.get(name)?.some(isUsedForControlFlow);
+    }
+
+    function collectMemberAccesses(): Map<
+      unknown,
+      TSESTree.MemberExpression[]
+    > {
+      const accesses = new Map<unknown, TSESTree.MemberExpression[]>();
+      forEachChildESTree(sourceCode.ast, node => {
+        if (node.type === AST_NODE_TYPES.MemberExpression) {
+          const name = getStaticMemberAccessValue(node, context);
+          const existing = accesses.get(name);
+          if (existing) {
+            existing.push(node);
+          } else {
+            accesses.set(name, [node]);
+          }
+        }
+        return undefined;
+      });
+      return accesses;
     }
 
     /**
@@ -482,10 +508,7 @@ export default createRule<[], MessageIds>({
      * which TypeScript prefers over their default values.
      */
     function mightBeContextuallyTyped(node: TSESTree.FunctionLike): boolean {
-      if (
-        node.type !== AST_NODE_TYPES.ArrowFunctionExpression &&
-        node.type !== AST_NODE_TYPES.FunctionExpression
-      ) {
+      if (!isFunctionExpression(node)) {
         return false;
       }
       const { parent } = node;
@@ -797,6 +820,13 @@ function hasTypeParameters(signature: ts.Signature): boolean {
   return !!signature.getTypeParameters()?.length;
 }
 
+function isFunctionExpression(node: TSESTree.Node): node is FunctionExpression {
+  return (
+    node.type === AST_NODE_TYPES.ArrowFunctionExpression ||
+    node.type === AST_NODE_TYPES.FunctionExpression
+  );
+}
+
 function isLiteralSyntax(node: TSESTree.Expression): boolean {
   return (
     node.type === AST_NODE_TYPES.Literal ||
@@ -810,17 +840,14 @@ function isLiteralSyntax(node: TSESTree.Expression): boolean {
  * be part of an exported type without being mentioned by name.
  */
 function isLocal(node: TSESTree.FunctionLike): boolean {
-  let current: TSESTree.Node = node;
-  while (
-    current.parent &&
-    current.parent.type !== AST_NODE_TYPES.BlockStatement
-  ) {
+  let current: TSESTree.Node | undefined = node.parent;
+  while (current && current.type !== AST_NODE_TYPES.BlockStatement) {
+    if (current.type === AST_NODE_TYPES.ReturnStatement) {
+      return false;
+    }
     current = current.parent;
   }
-  return (
-    current.type !== AST_NODE_TYPES.Program &&
-    current.type !== AST_NODE_TYPES.ReturnStatement
-  );
+  return !!current;
 }
 
 function isMissingAnnotation(parameter: TSESTree.Parameter): boolean {

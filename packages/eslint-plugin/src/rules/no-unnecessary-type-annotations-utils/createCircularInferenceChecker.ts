@@ -61,6 +61,9 @@ export function createCircularInferenceChecker(
       const name = getMentionedName(descendant);
       if (name != null) {
         names.push(name);
+        if (isPropertyOfThis(descendant)) {
+          names.push(getObjectPropertyName(name));
+        }
       }
       return undefined;
     });
@@ -119,6 +122,19 @@ export function createCircularInferenceChecker(
           addSources(getDeclaredNames(node), node.id, node.init);
           break;
 
+        case AST_NODE_TYPES.AssignmentExpression:
+          if (mightInferTypeOfTarget(node.left)) {
+            addSources(getMentionedNames(node.left), node.right);
+          }
+          break;
+
+        case AST_NODE_TYPES.Property:
+          addSources(
+            getMentionedNames(node.key).map(getObjectPropertyName),
+            getTypeSource(node),
+          );
+          break;
+
         default: {
           const [name, ...sources] = getNamedTypeSources(node) ?? [];
           if (name) {
@@ -136,6 +152,44 @@ export function createCircularInferenceChecker(
       ),
       namesByNode,
     };
+  }
+
+  /**
+   * Whether the type of what's being assigned to might be inferred from the
+   * assigned value. Most properties' types are inferred from where they're
+   * declared, except for those added to functions, such as `run.limit = limit`,
+   * and those declared by a class without a type or value.
+   */
+  function mightInferTypeOfTarget(target: TSESTree.Expression): boolean {
+    if (target.type !== AST_NODE_TYPES.MemberExpression || target.computed) {
+      return true;
+    }
+    const { object, property } = target;
+    if (object.type === AST_NODE_TYPES.ThisExpression) {
+      const container = getThisContainer(object);
+      return (
+        container?.type === AST_NODE_TYPES.ClassBody &&
+        container.body.some(
+          member =>
+            member.type === AST_NODE_TYPES.PropertyDefinition &&
+            !member.typeAnnotation &&
+            !member.value &&
+            getMentionedName(member.key) === getMentionedName(property),
+        )
+      );
+    }
+    return (
+      object.type === AST_NODE_TYPES.Identifier &&
+      !!ASTUtils.findVariable(
+        sourceCode.getScope(object),
+        object.name,
+      )?.defs.some(
+        ({ node }) =>
+          ASTUtils.isFunction(node) ||
+          (node.type === AST_NODE_TYPES.VariableDeclarator &&
+            ASTUtils.isFunction(node.init)),
+      )
+    );
   }
 
   /**
@@ -224,7 +278,6 @@ function getNamedTypeSources(
   node: TSESTree.Node,
 ): (TSESTree.Node | null | undefined)[] | undefined {
   switch (node.type) {
-    case AST_NODE_TYPES.AssignmentExpression:
     case AST_NODE_TYPES.ForInStatement:
     case AST_NODE_TYPES.ForOfStatement:
       return [node.left, node.right];
@@ -244,7 +297,6 @@ function getNamedTypeSources(
 
     case AST_NODE_TYPES.AccessorProperty:
     case AST_NODE_TYPES.MethodDefinition:
-    case AST_NODE_TYPES.Property:
     case AST_NODE_TYPES.PropertyDefinition:
     case AST_NODE_TYPES.TSAbstractAccessorProperty:
     case AST_NODE_TYPES.TSAbstractMethodDefinition:
@@ -275,7 +327,7 @@ function getNamedTypeSources(
  * that the member's type is inferred from even if it has a return type.
  */
 function getParameters(
-  node: TSESTree.ClassElement | TSESTree.Property | TSESTree.TypeElement,
+  node: TSESTree.ClassElement | TSESTree.TypeElement,
 ): TSESTree.Parameter[] {
   switch (node.type) {
     case AST_NODE_TYPES.AccessorProperty:
@@ -333,9 +385,21 @@ function getThisName(node: TSESTree.Node): string {
   return `this:${node.range[0]}`;
 }
 
-function getEnclosingThisName(
+/**
+ * Gets a name for a property of an object literal, which is separate from other
+ * things with the same name. Getting such a property from anything other than
+ * `this` mentions a name whose type is inferred from the whole object literal.
+ */
+function getObjectPropertyName(name: string): string {
+  return `property:${name}`;
+}
+
+/**
+ * Gets the class or object literal that `this` refers to an instance of.
+ */
+function getThisContainer(
   node: TSESTree.ThisExpression,
-): string | undefined {
+): TSESTree.ClassBody | TSESTree.ObjectExpression | undefined {
   for (
     let current: TSESTree.Node | undefined = node.parent;
     current;
@@ -343,36 +407,51 @@ function getEnclosingThisName(
   ) {
     switch (current.type) {
       case AST_NODE_TYPES.ClassBody:
-        return getThisName(current);
+        return current;
       case AST_NODE_TYPES.FunctionDeclaration:
       case AST_NODE_TYPES.FunctionExpression:
         if (current.parent.type === AST_NODE_TYPES.MethodDefinition) {
           continue;
         }
-        return current.parent.type === AST_NODE_TYPES.Property
-          ? getThisName(current.parent.parent)
+        return current.parent.type === AST_NODE_TYPES.Property &&
+          current.parent.parent.type === AST_NODE_TYPES.ObjectExpression
+          ? current.parent.parent
           : undefined;
     }
   }
   return undefined;
 }
 
-function getMentionedName(node: TSESTree.Node): string | undefined {
+function isPropertyOfThis(node: TSESTree.Node): boolean {
+  return (
+    node.parent?.type === AST_NODE_TYPES.MemberExpression &&
+    node.parent.property === node &&
+    node.parent.object.type === AST_NODE_TYPES.ThisExpression
+  );
+}
+
+function getMentionedName(node: TSESTree.Node): string | null | undefined {
   switch (node.type) {
     case AST_NODE_TYPES.Identifier:
     case AST_NODE_TYPES.PrivateIdentifier:
       return node.name;
     case AST_NODE_TYPES.Literal:
       return String(node.value);
-    case AST_NODE_TYPES.ThisExpression:
-      // `this.name` already mentions `name`, but `[...this]` might use any member.
-      return node.parent.type === AST_NODE_TYPES.MemberExpression
-        ? undefined
-        : getEnclosingThisName(node);
+    case AST_NODE_TYPES.ThisExpression: {
+      // `this.name` already mentions `name`, but `[...this]` and `this[key]`
+      // might use any member.
+      if (
+        node.parent.type === AST_NODE_TYPES.MemberExpression &&
+        (!node.parent.computed ||
+          getMentionedName(node.parent.property) != null)
+      ) {
+        return undefined;
+      }
+      const container = getThisContainer(node);
+      return container && getThisName(container);
+    }
     case AST_NODE_TYPES.TemplateLiteral:
-      return node.expressions.length
-        ? undefined
-        : (node.quasis[0].value.cooked ?? undefined);
+      return node.expressions.length ? undefined : node.quasis[0].value.cooked;
     default:
       return undefined;
   }
