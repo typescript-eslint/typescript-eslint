@@ -1,0 +1,392 @@
+Program {
+  type: "Program",
+  body: [
+    ExpressionStatement {
+      type: "ExpressionStatement",
+      expression: AssignmentExpression {
+        type: "AssignmentExpression",
+        left: ArrayPattern {
+          type: "ArrayPattern",
+          decorators: [],
+          elements: [
+            AssignmentPattern {
+              type: "AssignmentPattern",
+              decorators: [],
+              left: Identifier {
+                type: "Identifier",
+                decorators: [],
+                name: "a",
+                optional: false,
+
+                range: [1, 2],
+                loc: {
+                  start: { column: 1, line: 1 },
+                  end: { column: 2, line: 1 },
+                },
+              },
+              optional: false,
+              right: Literal {
+                type: "Literal",
+                raw: "1",
+                value: 1,
+
+                range: [5, 6],
+                loc: {
+                  start: { column: 5, line: 1 },
+                  end: { column: 6, line: 1 },
+                },
+              },
+
+              range: [1, 6],
+              loc: {
+                start: { column: 1, line: 1 },
+                end: { column: 6, line: 1 },
+              },
+            },
+            AssignmentPattern {
+              type: "AssignmentPattern",
+              decorators: [],
+              left: MemberExpression {
+                type: "MemberExpression",
+                computed: false,
+                object: Identifier {
+                  type: "Identifier",
+                  decorators: [],
+                  name: "b",
+                  optional: false,
+
+                  range: [8, 9],
+                  loc: {
+                    start: { column: 8, line: 1 },
+                    end: { column: 9, line: 1 },
+                  },
+                },
+                optional: false,
+                property: Identifier {
+                  type: "Identifier",
+                  decorators: [],
+                  name: "c",
+                  optional: false,
+
+                  range: [10, 11],
+                  loc: {
+                    start: { column: 10, line: 1 },
+                    end: { column: 11, line: 1 },
+                  },
+                },
+
+                range: [8, 11],
+                loc: {
+                  start: { column: 8, line: 1 },
+                  end: { column: 11, line: 1 },
+                },
+              },
+              optional: false,
+              right: Literal {
+                type: "Literal",
+                raw: "2",
+                value: 2,
+
+                range: [14, 15],
+                loc: {
+                  start: { column: 14, line: 1 },
+                  end: { column: 15, line: 1 },
+                },
+              },
+
+              range: [8, 15],
+              loc: {
+                start: { column: 8, line: 1 },
+                end: { column: 15, line: 1 },
+              },
+            },
+            AssignmentPattern {
+              type: "AssignmentPattern",
+              decorators: [],
+              left: ArrayPattern {
+                type: "ArrayPattern",
+                decorators: [],
+                elements: [
+                  Identifier {
+                    type: "Identifier",
+                    decorators: [],
+                    name: "d",
+                    optional: false,
+
+                    range: [18, 19],
+                    loc: {
+                      start: { column: 18, line: 1 },
+                      end: { column: 19, line: 1 },
+                    },
+                  },
+                ],
+                optional: false,
+
+                range: [17, 20],
+                loc: {
+                  start: { column: 17, line: 1 },
+                  end: { column: 20, line: 1 },
+                },
+              },
+              optional: false,
+              right: ArrayExpression {
+                type: "ArrayExpression",
+                elements: [],
+
+                range: [23, 25],
+                loc: {
+                  start: { column: 23, line: 1 },
+                  end: { column: 25, line: 1 },
+                },
+              },
+
+              range: [17, 25],
+              loc: {
+                start: { column: 17, line: 1 },
+                end: { column: 25, line: 1 },
+              },
+            },
+            AssignmentPattern {
+              type: "AssignmentPattern",
+              decorators: [],
+              left: ObjectPattern {
+                type: "ObjectPattern",
+                decorators: [],
+                optional: false,
+                properties: [
+                  Property {
+                    type: "Property",
+                    computed: false,
+                    key: Identifier {
+                      type: "Identifier",
+                      decorators: [],
+                      name: "e",
+                      optional: false,
+
+                      range: [29, 30],
+                      loc: {
+                        start: { column: 29, line: 1 },
+                        end: { column: 30, line: 1 },
+                      },
+                    },
+                    kind: "init",
+                    method: false,
+                    optional: false,
+                    shorthand: true,
+                    value: Identifier {
+                      type: "Identifier",
+                      decorators: [],
+                      name: "e",
+                      optional: false,
+
+                      range: [29, 30],
+                      loc: {
+                        start: { column: 29, line: 1 },
+                        end: { column: 30, line: 1 },
+                      },
+                    },
+
+                    range: [29, 30],
+                    loc: {
+                      start: { column: 29, line: 1 },
+                      end: { column: 30, line: 1 },
+                    },
+                  },
+                ],
+
+                range: [27, 32],
+                loc: {
+                  start: { column: 27, line: 1 },
+                  end: { column: 32, line: 1 },
+                },
+              },
+              optional: false,
+              right: ObjectExpression {
+                type: "ObjectExpression",
+                properties: [],
+
+                range: [35, 37],
+                loc: {
+                  start: { column: 35, line: 1 },
+                  end: { column: 37, line: 1 },
+                },
+              },
+
+              range: [27, 37],
+              loc: {
+                start: { column: 27, line: 1 },
+                end: { column: 37, line: 1 },
+              },
+            },
+          ],
+          optional: false,
+
+          range: [0, 38],
+          loc: {
+            start: { column: 0, line: 1 },
+            end: { column: 38, line: 1 },
+          },
+        },
+        operator: "=",
+        right: Identifier {
+          type: "Identifier",
+          decorators: [],
+          name: "x",
+          optional: false,
+
+          range: [41, 42],
+          loc: {
+            start: { column: 41, line: 1 },
+            end: { column: 42, line: 1 },
+          },
+        },
+
+        range: [0, 42],
+        loc: {
+          start: { column: 0, line: 1 },
+          end: { column: 42, line: 1 },
+        },
+      },
+
+      range: [0, 43],
+      loc: {
+        start: { column: 0, line: 1 },
+        end: { column: 43, line: 1 },
+      },
+    },
+    ExpressionStatement {
+      type: "ExpressionStatement",
+      expression: AssignmentExpression {
+        type: "AssignmentExpression",
+        left: ObjectPattern {
+          type: "ObjectPattern",
+          decorators: [],
+          optional: false,
+          properties: [
+            Property {
+              type: "Property",
+              computed: false,
+              key: Identifier {
+                type: "Identifier",
+                decorators: [],
+                name: "a",
+                optional: false,
+
+                range: [47, 48],
+                loc: {
+                  start: { column: 3, line: 2 },
+                  end: { column: 4, line: 2 },
+                },
+              },
+              kind: "init",
+              method: false,
+              optional: false,
+              shorthand: false,
+              value: AssignmentPattern {
+                type: "AssignmentPattern",
+                decorators: [],
+                left: MemberExpression {
+                  type: "MemberExpression",
+                  computed: false,
+                  object: Identifier {
+                    type: "Identifier",
+                    decorators: [],
+                    name: "b",
+                    optional: false,
+
+                    range: [50, 51],
+                    loc: {
+                      start: { column: 6, line: 2 },
+                      end: { column: 7, line: 2 },
+                    },
+                  },
+                  optional: false,
+                  property: Identifier {
+                    type: "Identifier",
+                    decorators: [],
+                    name: "c",
+                    optional: false,
+
+                    range: [52, 53],
+                    loc: {
+                      start: { column: 8, line: 2 },
+                      end: { column: 9, line: 2 },
+                    },
+                  },
+
+                  range: [50, 53],
+                  loc: {
+                    start: { column: 6, line: 2 },
+                    end: { column: 9, line: 2 },
+                  },
+                },
+                optional: false,
+                right: Literal {
+                  type: "Literal",
+                  raw: "1",
+                  value: 1,
+
+                  range: [56, 57],
+                  loc: {
+                    start: { column: 12, line: 2 },
+                    end: { column: 13, line: 2 },
+                  },
+                },
+
+                range: [50, 57],
+                loc: {
+                  start: { column: 6, line: 2 },
+                  end: { column: 13, line: 2 },
+                },
+              },
+
+              range: [47, 57],
+              loc: {
+                start: { column: 3, line: 2 },
+                end: { column: 13, line: 2 },
+              },
+            },
+          ],
+
+          range: [45, 59],
+          loc: {
+            start: { column: 1, line: 2 },
+            end: { column: 15, line: 2 },
+          },
+        },
+        operator: "=",
+        right: Identifier {
+          type: "Identifier",
+          decorators: [],
+          name: "y",
+          optional: false,
+
+          range: [62, 63],
+          loc: {
+            start: { column: 18, line: 2 },
+            end: { column: 19, line: 2 },
+          },
+        },
+
+        range: [45, 63],
+        loc: {
+          start: { column: 1, line: 2 },
+          end: { column: 19, line: 2 },
+        },
+      },
+
+      range: [44, 65],
+      loc: {
+        start: { column: 0, line: 2 },
+        end: { column: 21, line: 2 },
+      },
+    },
+  ],
+  sourceType: "script",
+
+  range: [0, 66],
+  loc: {
+    start: { column: 0, line: 1 },
+    end: { column: 0, line: 3 },
+  },
+}

@@ -1,5 +1,4 @@
 export interface UnitTestsGroup {
-  codecovName: string;
   name: string;
   os: 'ubuntu-latest' | 'windows-latest';
   projects: string[];
@@ -74,8 +73,6 @@ const WINDOWS_GROUPS = [
   ['eslint-plugin', 'type-utils', 'parser', 'tsconfig-utils'],
 ];
 
-const CODECOV_NAME_MAX_LENGTH = 100;
-
 const toMatrix = (
   os: UnitTestsGroup['os'],
   groups: string[][],
@@ -85,7 +82,6 @@ const toMatrix = (
     .map(group => group.filter(pkg => packages.includes(pkg)))
     .filter(projects => projects.length > 0)
     .map(projects => ({
-      codecovName: projects.join('-').slice(0, CODECOV_NAME_MAX_LENGTH),
       name: projects.join(', '),
       os,
       projects,
