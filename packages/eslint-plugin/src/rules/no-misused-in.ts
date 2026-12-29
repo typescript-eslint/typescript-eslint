@@ -17,12 +17,12 @@ import {
 
 export type Options = [
   {
-    disallowKnownKeys?: boolean;
+    checkDeclaredKeys?: boolean;
   },
 ];
 
 export type MessageIds =
-  'misusedArray' | 'misusedCollection' | 'misusedKnownKey' | 'misusedObject';
+  'misusedArray' | 'misusedCollection' | 'misusedDeclaredKey' | 'misusedObject';
 
 const COLLECTION_NAMES = [
   'Map',
@@ -47,7 +47,7 @@ export default createRule<Options, MessageIds>({
         'Using `in` on an array checks for an index or property name, not an element. Did you mean to use a method such as `.includes()`?',
       misusedCollection:
         'Using `in` on a Map or Set checks for a property name, not an entry. Did you mean to use `.has()`?',
-      misusedKnownKey:
+      misusedDeclaredKey:
         "This `in` check uses a key that's declared on the object's type, but finding it doesn't prove which type the object is.",
       misusedObject:
         "This `in` check uses a key that isn't declared on the object's type.",
@@ -57,7 +57,7 @@ export default createRule<Options, MessageIds>({
         type: 'object',
         additionalProperties: false,
         properties: {
-          disallowKnownKeys: {
+          checkDeclaredKeys: {
             type: 'boolean',
             description:
               'Whether to also report checking for keys that are declared on the type, or on at least one type in a union.',
@@ -69,10 +69,10 @@ export default createRule<Options, MessageIds>({
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [
     {
-      disallowKnownKeys: false,
+      checkDeclaredKeys: false,
     },
   ],
-  create(context, [{ disallowKnownKeys }]) {
+  create(context, [{ checkDeclaredKeys }]) {
     const services = getParserServices(context);
     const checker = services.program.getTypeChecker();
 
@@ -158,7 +158,7 @@ export default createRule<Options, MessageIds>({
 
     function getMessageId(
       misusedTypes: ts.Type[],
-      isKnownKey: boolean,
+      isDeclaredKey: boolean,
     ): MessageIds {
       if (
         misusedTypes.some(
@@ -176,7 +176,7 @@ export default createRule<Options, MessageIds>({
         return 'misusedCollection';
       }
 
-      return isKnownKey ? 'misusedKnownKey' : 'misusedObject';
+      return isDeclaredKey ? 'misusedDeclaredKey' : 'misusedObject';
     }
 
     // A tuple's indexes and members such as `push` or `add` are declared, but
@@ -283,14 +283,14 @@ export default createRule<Options, MessageIds>({
           return;
         }
 
-        const isKnownKey = isKeyDeclared(node, objectTypes);
-        if (isKnownKey && !disallowKnownKeys) {
+        const isDeclaredKey = isKeyDeclared(node, objectTypes);
+        if (isDeclaredKey && !checkDeclaredKeys) {
           return;
         }
 
         context.report({
           node,
-          messageId: getMessageId(misusedTypes, isKnownKey),
+          messageId: getMessageId(misusedTypes, isDeclaredKey),
         });
       },
     });

@@ -56,7 +56,7 @@ declare const response: object;
 const hasData = 'data' in response;
 
 Incorrect
-Options: { "disallowKnownKeys": true }
+Options: { "checkDeclaredKeys": true }
 
 interface Circle {
   radius: number;
@@ -71,7 +71,7 @@ const isCircle = 'radius' in shape;
                  ~~~~~~~~~~~~~~~~~ This `in` check uses a key that's declared on the object's type, but finding it doesn't prove which type the object is.
 
 Correct
-Options: { "disallowKnownKeys": true }
+Options: { "checkDeclaredKeys": true }
 
 interface Circle {
   kind: 'circle';

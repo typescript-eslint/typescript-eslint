@@ -98,7 +98,7 @@ This rule doesn't report `#field in value` checks, or `any`-typed keys and value
 
 ## Options
 
-### `disallowKnownKeys`
+### `checkDeclaredKeys`
 
 {/* insert option description */}
 
@@ -107,12 +107,12 @@ Finding a key therefore doesn't prove which type in a union an object is.
 Set this option to `true` if your project prefers narrowing unions with a shared property such as `kind`.
 See [the discussion of narrowing unions in the rule's proposal](https://github.com/typescript-eslint/typescript-eslint/issues/5677) for the tradeoffs.
 
-Examples of code for this rule with `{ disallowKnownKeys: true }`:
+Examples of code for this rule with `{ checkDeclaredKeys: true }`:
 
 <Tabs>
 <TabItem value="❌ Incorrect">
 
-```ts option='{ "disallowKnownKeys": true }'
+```ts option='{ "checkDeclaredKeys": true }'
 interface Circle {
   radius: number;
 }
@@ -128,7 +128,7 @@ const isCircle = 'radius' in shape;
 </TabItem>
 <TabItem value="✅ Correct">
 
-```ts option='{ "disallowKnownKeys": true }'
+```ts option='{ "checkDeclaredKeys": true }'
 interface Circle {
   kind: 'circle';
   radius: number;

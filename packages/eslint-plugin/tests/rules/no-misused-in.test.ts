@@ -302,7 +302,7 @@ declare const value: { a: string };
 declare const value: { a: string; [key: string]: unknown };
 'a' in value;
       `,
-      options: [{ disallowKnownKeys: true }],
+      options: [{ checkDeclaredKeys: true }],
     },
   ],
   invalid: [
@@ -550,7 +550,7 @@ declare const value: readonly [string, number];
           messageId: 'misusedArray',
         },
       ],
-      options: [{ disallowKnownKeys: true }],
+      options: [{ checkDeclaredKeys: true }],
     },
     {
       code: `
@@ -699,10 +699,10 @@ declare const value: { a: string };
           endColumn: 13,
           endLine: 3,
           line: 3,
-          messageId: 'misusedKnownKey',
+          messageId: 'misusedDeclaredKey',
         },
       ],
-      options: [{ disallowKnownKeys: true }],
+      options: [{ checkDeclaredKeys: true }],
     },
     {
       code: `
@@ -715,10 +715,10 @@ declare const value: { a: string } | { b: string };
           endColumn: 13,
           endLine: 3,
           line: 3,
-          messageId: 'misusedKnownKey',
+          messageId: 'misusedDeclaredKey',
         },
       ],
-      options: [{ disallowKnownKeys: true }],
+      options: [{ checkDeclaredKeys: true }],
     },
     {
       code: `
@@ -731,10 +731,10 @@ declare const value: { a: string } | Record<string, unknown>;
           endColumn: 13,
           endLine: 3,
           line: 3,
-          messageId: 'misusedKnownKey',
+          messageId: 'misusedDeclaredKey',
         },
       ],
-      options: [{ disallowKnownKeys: true }],
+      options: [{ checkDeclaredKeys: true }],
     },
     {
       code: `
@@ -747,10 +747,10 @@ declare const value: { a: string } & { b: string };
           endColumn: 13,
           endLine: 3,
           line: 3,
-          messageId: 'misusedKnownKey',
+          messageId: 'misusedDeclaredKey',
         },
       ],
-      options: [{ disallowKnownKeys: true }],
+      options: [{ checkDeclaredKeys: true }],
     },
     {
       code: `
@@ -809,10 +809,10 @@ function check<T extends { a: string }>(value: T) {
           endColumn: 22,
           endLine: 3,
           line: 3,
-          messageId: 'misusedKnownKey',
+          messageId: 'misusedDeclaredKey',
         },
       ],
-      options: [{ disallowKnownKeys: true }],
+      options: [{ checkDeclaredKeys: true }],
     },
     {
       code: `
@@ -1060,10 +1060,10 @@ function hasKey<T extends { id: string }>(value: T, key: keyof T) {
           endColumn: 22,
           endLine: 3,
           line: 3,
-          messageId: 'misusedKnownKey',
+          messageId: 'misusedDeclaredKey',
         },
       ],
-      options: [{ disallowKnownKeys: true }],
+      options: [{ checkDeclaredKeys: true }],
     },
     {
       code: `
@@ -1079,7 +1079,7 @@ declare const value: { a: string };
           messageId: 'misusedObject',
         },
       ],
-      options: [{ disallowKnownKeys: true }],
+      options: [{ checkDeclaredKeys: true }],
     },
     {
       code: `
