@@ -210,6 +210,17 @@ ruleTester.run('getWrappingFixer - voidEverythingRule', voidEverythingRule, {
         ;(void wrappedMe)\`\`
       `,
     },
+    {
+      code: `
+        dontWrap()
+        wrapMe.test()
+      `,
+      errors: [{ messageId: 'addVoid' }],
+      output: `
+        dontWrap()
+        ;(void wrappedMe).test()
+      `,
+    },
 
     // shouldn't add a semi when not necessary
     {

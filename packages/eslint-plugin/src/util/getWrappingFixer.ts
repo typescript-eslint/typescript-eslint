@@ -252,6 +252,14 @@ function isLeftHandSide(node: TSESTree.Node): boolean {
     return true;
   }
 
+  // a.b
+  if (
+    parent.type === AST_NODE_TYPES.MemberExpression &&
+    node === parent.object
+  ) {
+    return true;
+  }
+
   // a`b`
   if (
     parent.type === AST_NODE_TYPES.TaggedTemplateExpression &&
