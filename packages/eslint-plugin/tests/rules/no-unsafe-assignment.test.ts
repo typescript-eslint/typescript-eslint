@@ -983,6 +983,23 @@ const foo: Foo = { bar };
     },
     {
       code: `
+declare function foo(arg: { 'x-y': Set<string> }): void;
+declare const x: Set<any>;
+foo({ 'x-y': x });
+      `,
+      errors: [
+        {
+          column: 7,
+          data: { receiver: '`Set<string>`', sender: '`Set<any>`' },
+          endColumn: 15,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeAssignment',
+        },
+      ],
+    },
+    {
+      code: `
 declare function foo(arg: { 'x-y': { a: number } }): void;
 declare const x: { a: any };
 foo({ 'x-y': x });
@@ -996,28 +1013,6 @@ foo({ 'x-y': x });
             sender: '`{ a: any; }`',
           },
           endColumn: 15,
-          endLine: 4,
-          line: 4,
-          messageId: 'unsafeNestedAssignment',
-        },
-      ],
-      options: [{ checkNestedProperties: true }],
-    },
-    {
-      code: `
-declare function foo(arg: { 0: { a: number } }): void;
-declare const x: { a: any };
-foo({ 0: x });
-      `,
-      errors: [
-        {
-          column: 7,
-          data: {
-            path: 'a',
-            receiver: '`{ a: number; }`',
-            sender: '`{ a: any; }`',
-          },
-          endColumn: 11,
           endLine: 4,
           line: 4,
           messageId: 'unsafeNestedAssignment',

@@ -350,19 +350,11 @@ export default createRule<Options, MessageIds>({
       }
 
       const { path, receiver, sender } = result;
-      context.report(
-        path
-          ? {
-              node: reportingNode,
-              messageId: 'unsafeNestedAssignment',
-              data: { ...createData(sender, receiver), path },
-            }
-          : {
-              node: reportingNode,
-              messageId: 'unsafeAssignment',
-              data: createData(sender, receiver),
-            },
-      );
+      context.report({
+        node: reportingNode,
+        messageId: path ? 'unsafeNestedAssignment' : 'unsafeAssignment',
+        data: { ...createData(sender, receiver), path },
+      });
       return true;
     }
 

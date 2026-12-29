@@ -36,6 +36,14 @@ function foo(): { a: unknown } {
     },
     {
       code: `
+function foo<T extends Record<string, any>>(x: T): Readonly<T> {
+  return x;
+}
+      `,
+      options: [{ checkNestedProperties: true }],
+    },
+    {
+      code: `
 declare const x: Record<string, any>;
 function* foo(): Generator<number, Record<string, any>> {
   return x;

@@ -168,23 +168,17 @@ export default createRule<Options, MessageIds>({
                   { checkNestedProperties },
                 );
                 if (result) {
-                  const data = {
-                    receiver: describeType(parameterType),
-                    sender: describeTypeForTuple(tupleType),
-                  };
-                  context.report(
-                    result.path
-                      ? {
-                          node: argument,
-                          messageId: 'unsafeNestedTupleSpread',
-                          data: { ...data, path: result.path },
-                        }
-                      : {
-                          node: argument,
-                          messageId: 'unsafeTupleSpread',
-                          data,
-                        },
-                  );
+                  context.report({
+                    node: argument,
+                    messageId: result.path
+                      ? 'unsafeNestedTupleSpread'
+                      : 'unsafeTupleSpread',
+                    data: {
+                      path: result.path,
+                      receiver: describeType(parameterType),
+                      sender: describeTypeForTuple(tupleType),
+                    },
+                  });
                 }
               }
               if (
@@ -217,19 +211,17 @@ export default createRule<Options, MessageIds>({
               { checkNestedProperties },
             );
             if (result) {
-              const data = {
-                receiver: describeType(parameterType),
-                sender: describeType(argumentType),
-              };
-              context.report(
-                result.path
-                  ? {
-                      node: argument,
-                      messageId: 'unsafeNestedArgument',
-                      data: { ...data, path: result.path },
-                    }
-                  : { node: argument, messageId: 'unsafeArgument', data },
-              );
+              context.report({
+                node: argument,
+                messageId: result.path
+                  ? 'unsafeNestedArgument'
+                  : 'unsafeArgument',
+                data: {
+                  path: result.path,
+                  receiver: describeType(parameterType),
+                  sender: describeType(argumentType),
+                },
+              });
             }
           }
         }

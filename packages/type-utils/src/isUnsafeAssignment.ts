@@ -5,6 +5,8 @@ import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
 import { isTypeAnyType, isTypeUnknownType } from './predicates';
+import { getTypeOfPropertyOfType } from './propertyTypes';
+import { requiresQuoting } from './requiresQuoting';
 
 export interface UnsafeAssignment {
   /**
@@ -26,15 +28,14 @@ export interface IsUnsafeAssignmentOptions {
   checkNestedProperties?: boolean | undefined;
 }
 
-/** How often a declaration can nest inside itself, same as in TypeScript. */
-const MAX_SELF_NESTING = 3;
+/** How often the same declaration can nest inside itself. */
+const MAX_SELF_NESTING = 5;
 
 interface WalkState {
+  /** The sender types being compared, from the outermost to the innermost. */
+  ancestors: ts.Type[];
   checkNestedProperties: boolean;
   literals: TSESTree.ObjectExpression[];
-  /** The types being compared, from the outermost to the innermost. */
-  receivers: ts.Type[];
-  senders: ts.Type[];
   visited: Map<ts.Type, Map<ts.Type, false | string[]>>;
 }
 
@@ -60,10 +61,9 @@ export function isUnsafeAssignment(
   { checkNestedProperties = false }: IsUnsafeAssignmentOptions = {},
 ): false | UnsafeAssignment {
   const path = isUnsafeAssignmentWorker(type, receiver, checker, senderNode, {
+    ancestors: [],
     checkNestedProperties,
     literals: checkNestedProperties ? getObjectLiterals(senderNode) : [],
-    receivers: [],
-    senders: [],
     visited: new Map(),
   });
 
@@ -121,17 +121,15 @@ function isUnsafeAssignmentWorker(
   // a pair that is reached again while it's being compared adds nothing new
   results.set(receiver, false);
   if (
-    isDeeplyNestedType(type, state.senders) ||
-    isDeeplyNestedType(receiver, state.receivers)
+    state.checkNestedProperties &&
+    isDeeplyNestedType(type, state.ancestors)
   ) {
     return false;
   }
 
-  state.senders.push(type);
-  state.receivers.push(receiver);
+  state.ancestors.push(type);
   const result = compareTypes(type, receiver, checker, senderNode, state);
-  state.senders.pop();
-  state.receivers.pop();
+  state.ancestors.pop();
   results.set(receiver, result);
   return result;
 }
@@ -191,6 +189,8 @@ function compareTypes(
   }
 
   const compare = (sender: ts.Type, target: ts.Type): false | string[] =>
+    // `Readonly<T>` has a `T['a']` where `T` has its constraint's type
+    !tsutils.unionConstituents(target).some(tsutils.isIndexedAccessType) &&
     isUnsafeAssignmentWorker(sender, target, checker, null, state);
 
   if (tsutils.isTypeParameter(type)) {
@@ -199,36 +199,17 @@ function compareTypes(
   }
 
   if (type.isUnion()) {
-    return findUnsafe(
-      type.types.filter(
-        member => isStructuredType(member) || tsutils.isTypeParameter(member),
-      ),
-      member => compare(member, receiver),
-    );
-  }
-
-  if (!isStructuredType(type)) {
-    return false;
+    return findUnsafe(type.types, member => compare(member, receiver));
   }
 
   if (receiver.isUnion()) {
-    // `object` accepts any object as is
-    if (
-      receiver.types.some(member =>
-        tsutils.isTypeFlagSet(member, ts.TypeFlags.NonPrimitive),
-      )
-    ) {
-      return false;
-    }
-
-    const members = receiver.types.filter(isStructuredType);
-    const accepting = members.filter(member =>
+    const accepting = receiver.types.filter(member =>
       isAssignableTo(type, member, checker),
     );
     if (accepting.length === 0) {
       // TypeScript splits the sender on its discriminant when no single member accepts it
       return findUnsafe(
-        members.filter(member =>
+        receiver.types.filter(member =>
           haveOverlappingProperties(type, member, checker),
         ),
         member => compare(type, member),
@@ -240,11 +221,10 @@ function compareTypes(
     return results.every(result => result !== false) && results[0];
   }
 
-  if (!isStructuredType(receiver)) {
-    return false;
-  }
-
-  return compareMembers(type, receiver, checker, state.literals, compare);
+  return (
+    isStructuredType(receiver) &&
+    compareMembers(type, receiver, checker, state.literals, compare)
+  );
 }
 
 function findUnsafe(
@@ -355,20 +335,11 @@ function haveOverlappingProperties(
   member: ts.Type,
   checker: ts.TypeChecker,
 ): boolean {
-  const senderProperties = getPropertiesByName(sender, checker);
-
   return checker.getPropertiesOfType(member).every(property => {
-    const senderType = getMemberType(
-      sender,
-      senderProperties.get(property.escapedName),
-      property,
-      checker,
-    );
-    if (!senderType) {
-      return tsutils.isSymbolFlagSet(property, ts.SymbolFlags.Optional);
-    }
+    const senderType = getTypeOfPropertyOfType(checker, sender, property);
     const memberType = checker.getTypeOfSymbol(property);
     return (
+      !senderType ||
       isAssignableTo(senderType, memberType, checker) ||
       isAssignableTo(memberType, senderType, checker)
     );
@@ -440,21 +411,27 @@ function getNestedTypes(type: ts.Type, checker: ts.TypeChecker): ts.Type[] {
  * This is a simpler version of TypeScript's own `isDeeplyNestedType`.
  */
 function isDeeplyNestedType(type: ts.Type, ancestors: ts.Type[]): boolean {
-  const identity = getRecursionIdentity(type);
-  let count = 0;
-  let lastId = 0;
-  for (const ancestor of ancestors) {
-    if (getRecursionIdentity(ancestor) === identity) {
-      const { id } = ancestor as { id: number } & ts.Type;
-      // types are numbered as they're created, so `Set<Set<Set<string>>>` counts
-      // down as it's written from the inside out, and an expanding type counts up
-      if (id >= lastId) {
-        count += 1;
+  return tsutils.intersectionConstituents(type).some(constituent => {
+    const identity = getRecursionIdentity(constituent);
+    let count = 0;
+    let lastId = 0;
+    for (const ancestor of ancestors) {
+      if (
+        tsutils
+          .intersectionConstituents(ancestor)
+          .some(member => getRecursionIdentity(member) === identity)
+      ) {
+        const { id } = ancestor as { id: number } & ts.Type;
+        // types are numbered as they're created, so `Set<Set<Set<string>>>` counts
+        // down as it's written from the inside out, and an expanding type counts up
+        if (id >= lastId) {
+          count += 1;
+        }
+        lastId = id;
       }
-      lastId = id;
     }
-  }
-  return count >= MAX_SELF_NESTING;
+    return count >= MAX_SELF_NESTING;
+  });
 }
 
 function getRecursionIdentity(type: ts.Type): object {
@@ -560,7 +537,7 @@ function formatProperty(property: ts.Symbol): string {
   if (isSymbolKeyed(property)) {
     return `[${property.name.split('@')[1]}]`;
   }
-  return /^[$A-Z_a-z][\w$]*$/.test(property.name)
-    ? `.${property.name}`
-    : `[${JSON.stringify(property.name)}]`;
+  return requiresQuoting(property.name)
+    ? `[${JSON.stringify(property.name)}]`
+    : `.${property.name}`;
 }

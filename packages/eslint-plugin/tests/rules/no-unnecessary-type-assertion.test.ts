@@ -1514,6 +1514,27 @@ r as S<string>;
   invalid: [
     {
       code: `
+declare function foo(arg: { a: string | undefined }): void;
+declare const x: string | undefined;
+foo({ a: x! });
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 12,
+          endLine: 4,
+          line: 4,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+declare function foo(arg: { a: string | undefined }): void;
+declare const x: string | undefined;
+foo({ a: x });
+      `,
+    },
+    {
+      code: `
 interface A {
   a: string;
 }

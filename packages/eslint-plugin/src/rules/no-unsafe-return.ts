@@ -245,23 +245,17 @@ export default createRule<Options, MessageIds>({
         }
 
         const { path, receiver, sender } = result;
-        const data = {
-          receiver: checker.typeToString(receiver),
-          sender: checker.typeToString(sender),
-        };
-        return context.report(
-          path
-            ? {
-                node: reportingNode,
-                messageId: 'unsafeNestedReturnAssignment',
-                data: { ...data, path },
-              }
-            : {
-                node: reportingNode,
-                messageId: 'unsafeReturnAssignment',
-                data,
-              },
-        );
+        return context.report({
+          node: reportingNode,
+          messageId: path
+            ? 'unsafeNestedReturnAssignment'
+            : 'unsafeReturnAssignment',
+          data: {
+            path,
+            receiver: checker.typeToString(receiver),
+            sender: checker.typeToString(sender),
+          },
+        });
       }
     }
 

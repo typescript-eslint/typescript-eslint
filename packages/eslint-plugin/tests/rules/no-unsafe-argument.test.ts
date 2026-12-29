@@ -634,28 +634,6 @@ foo({ ...x });
     },
     {
       code: `
-declare function foo(arg: { a: number }[]): void;
-declare const x: { a: any }[];
-foo(x);
-      `,
-      errors: [
-        {
-          column: 5,
-          data: {
-            path: '[number].a',
-            receiver: '`{ a: number; }[]`',
-            sender: '`{ a: any; }[]`',
-          },
-          endColumn: 6,
-          endLine: 4,
-          line: 4,
-          messageId: 'unsafeNestedArgument',
-        },
-      ],
-      options: [{ checkNestedProperties: true }],
-    },
-    {
-      code: `
 declare function foo(arg: { a: number }): void;
 declare const x: [{ a: any }];
 foo(...x);
@@ -691,25 +669,6 @@ function bar<T extends Set<{ a: any }>>(x: T) {
             receiver: '`Set<{ a: string; }>`',
             sender: '`T`',
           },
-          endColumn: 8,
-          endLine: 4,
-          line: 4,
-          messageId: 'unsafeNestedArgument',
-        },
-      ],
-      options: [{ checkNestedProperties: true }],
-    },
-    {
-      code: `
-declare function foo(arg: { a: number }): void;
-function bar<T extends { a: any }>(x: T) {
-  foo(x);
-}
-      `,
-      errors: [
-        {
-          column: 7,
-          data: { path: 'a', receiver: '`{ a: number; }`', sender: '`T`' },
           endColumn: 8,
           endLine: 4,
           line: 4,

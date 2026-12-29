@@ -118,16 +118,16 @@ export default createRule<Options, MessageIds>({
       );
 
       if (unsafeExpressionAny) {
-        const type = getAnyTypeName(unsafeExpressionAny.sender);
-        context.report(
-          unsafeExpressionAny.path
-            ? {
-                node,
-                messageId: 'unsafeOfNestedAnyTypeAssertion',
-                data: { type, path: unsafeExpressionAny.path },
-              }
-            : { node, messageId: 'unsafeOfAnyTypeAssertion', data: { type } },
-        );
+        context.report({
+          node,
+          messageId: unsafeExpressionAny.path
+            ? 'unsafeOfNestedAnyTypeAssertion'
+            : 'unsafeOfAnyTypeAssertion',
+          data: {
+            type: getAnyTypeName(unsafeExpressionAny.sender),
+            path: unsafeExpressionAny.path,
+          },
+        });
 
         return;
       }
@@ -141,16 +141,16 @@ export default createRule<Options, MessageIds>({
       );
 
       if (unsafeAssertedAny) {
-        const type = getAnyTypeName(unsafeAssertedAny.sender);
-        context.report(
-          unsafeAssertedAny.path
-            ? {
-                node,
-                messageId: 'unsafeToNestedAnyTypeAssertion',
-                data: { type, path: unsafeAssertedAny.path },
-              }
-            : { node, messageId: 'unsafeToAnyTypeAssertion', data: { type } },
-        );
+        context.report({
+          node,
+          messageId: unsafeAssertedAny.path
+            ? 'unsafeToNestedAnyTypeAssertion'
+            : 'unsafeToAnyTypeAssertion',
+          data: {
+            type: getAnyTypeName(unsafeAssertedAny.sender),
+            path: unsafeAssertedAny.path,
+          },
+        });
 
         return;
       }

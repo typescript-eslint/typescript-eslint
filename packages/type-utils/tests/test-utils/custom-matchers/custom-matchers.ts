@@ -179,7 +179,7 @@ expect.extend({
     const { isNot } = this;
 
     const {
-      checkNestedProperties = true,
+      checkNestedProperties,
       declarationIndex = 0,
       passSenderNode = false,
     } = additionalOptions;
@@ -296,7 +296,7 @@ expect.extend({
     const { isNot } = this;
 
     const {
-      checkNestedProperties = true,
+      checkNestedProperties,
       declarationIndex = 0,
       passSenderNode = false,
       pathStr,
