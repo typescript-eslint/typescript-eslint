@@ -160,7 +160,7 @@ describe(isUnsafeAssignment, () => {
     });
 
     it('any in a type that expands through arrays', () => {
-      expect(`type Nested<T> = { value: T } | Nested<T[]>[];
+      expect(`type Nested<T> = { value: T; next: Nested<T[]>[] };
         const test: Nested<string> = {} as Nested<any>;`).toHaveTypes({
         declarationIndex: 1,
         pathStr: 'value',

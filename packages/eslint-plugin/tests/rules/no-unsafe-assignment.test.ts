@@ -943,11 +943,11 @@ const foo: Foo = { bar };
         },
       ],
     },
-    ...["'x-y'", '0'].map(key => ({
+    {
       code: `
-declare function foo(arg: { ${key}: { a: number } }): void;
+declare function foo(arg: { 'x-y': { a: number } }): void;
 declare const x: { a: any };
-foo({ ${key}: x });
+foo({ 'x-y': x });
       `,
       errors: [
         {
@@ -957,16 +957,36 @@ foo({ ${key}: x });
             receiver: '`{ a: number; }`',
             sender: '`{ a: any; }`',
           },
-          endColumn: 10 + key.length,
+          endColumn: 15,
           endLine: 4,
           line: 4,
-          messageId: 'unsafeNestedAssignment' as const,
+          messageId: 'unsafeNestedAssignment',
         },
       ],
-      options: [{ checkNestedProperties: true }] as [
-        { checkNestedProperties: boolean },
+      options: [{ checkNestedProperties: true }],
+    },
+    {
+      code: `
+declare function foo(arg: { 0: { a: number } }): void;
+declare const x: { a: any };
+foo({ 0: x });
+      `,
+      errors: [
+        {
+          column: 7,
+          data: {
+            path: 'a',
+            receiver: '`{ a: number; }`',
+            sender: '`{ a: any; }`',
+          },
+          endColumn: 11,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeNestedAssignment',
+        },
       ],
-    })),
+      options: [{ checkNestedProperties: true }],
+    },
     {
       code: `
 declare const x: { a: any };
