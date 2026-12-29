@@ -1,3 +1,53 @@
+## 8.79.0 (2026-12-28)
+
+### 🚀 Features
+
+- **typescript-estree:** simplify and harden the experimental native backends ([#13466](https://github.com/typescript-eslint/typescript-eslint/pull/13466))
+
+### 🩹 Fixes
+
+- **typescript-estree:** match `declaredIndexInfos` and `getImpliedNodeFormat` on native backends ([#13498](https://github.com/typescript-eslint/typescript-eslint/pull/13498))
+
+### ❤️ Thank You
+
+- Josh Goldberg
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.79.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning/) and [releases](https://typescript-eslint.io/users/releases/) on our website.
+
+## 8.78.0 (2026-12-28)
+
+### 🚀 Features
+
+- support TypeScript 7.1 ([#13462](https://github.com/typescript-eslint/typescript-eslint/pull/13462))
+- add support for native rule implementation ([#13292](https://github.com/typescript-eslint/typescript-eslint/pull/13292))
+- **eslint-plugin:** [no-unnecessary-condition] check always-false type predicates ([#13197](https://github.com/typescript-eslint/typescript-eslint/pull/13197))
+- expose import attributes on ambient module declarations ([#13236](https://github.com/typescript-eslint/typescript-eslint/pull/13236))
+- **eslint-plugin:** [require-types-exports] add rule ([#13387](https://github.com/typescript-eslint/typescript-eslint/pull/13387))
+- **eslint-plugin:** [no-unsafe-never] add rule ([#13402](https://github.com/typescript-eslint/typescript-eslint/pull/13402))
+- **eslint-plugin:** [no-unnecessary-type-annotations] add rule ([#13391](https://github.com/typescript-eslint/typescript-eslint/pull/13391))
+
+### 🩹 Fixes
+
+- **typescript-estree:** scope findNextToken calls to enclosing node ([#13479](https://github.com/typescript-eslint/typescript-eslint/pull/13479))
+- **typescript-estree:** fall back to the requested types when a native prefetch fails ([#13486](https://github.com/typescript-eslint/typescript-eslint/pull/13486))
+- **typescript-estree:** use the cached checker for inherited JSDoc tags ([#13435](https://github.com/typescript-eslint/typescript-eslint/pull/13435))
+- **typescript-estree:** treat extraFileExtensions files as modules in typed linting ([#13415](https://github.com/typescript-eslint/typescript-eslint/pull/13415))
+
+### ❤️ Thank You
+
+- Cameron
+- Evyatar Daud @StyleShit
+- Josh Goldberg
+- Lê Văn Xuân Hoàn @hoanle0126
+- StyleShit @StyleShit
+- Sun Pochin @sunpochin
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.78.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning/) and [releases](https://typescript-eslint.io/users/releases/) on our website.
+
 ## 8.77.0 (2026-12-21)
 
 ### 🚀 Features

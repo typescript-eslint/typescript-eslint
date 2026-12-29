@@ -688,12 +688,18 @@ export default createRule<Options, MessageId>({
       }
 
       for (const nodeMember of tsNode.members) {
+        if (ts.isIndexSignatureDeclaration(nodeMember)) {
+          checkIndexSignatureAgainstHeritageTypes(
+            tsNode,
+            nodeMember,
+            heritageTypes,
+          );
+          continue;
+        }
         const memberName = nodeMember.name?.getText();
         if (memberName == null) {
-          // Call/construct/index signatures don't have names. TS allows call signatures to mismatch,
+          // Call/construct signatures don't have names. TS allows call signatures to mismatch,
           // and construct signatures can't be async.
-          // TODO - Once we're able to use `checker.isTypeAssignableTo` (v8), we can check an index
-          // signature here against its compatible index signatures in `heritageTypes`
           continue;
         }
         if (!returnsThenable(checker, nodeMember)) {
@@ -711,6 +717,71 @@ export default createRule<Options, MessageId>({
             heritageType,
             memberName,
           );
+        }
+      }
+    }
+
+    /**
+     * Reports an index signature whose value returns a thenable when the index signature
+     * that applies to the same keys in a heritage type expects a void return.
+     */
+    function checkIndexSignatureAgainstHeritageTypes(
+      tsNode:
+        ts.ClassDeclaration | ts.ClassExpression | ts.InterfaceDeclaration,
+      nodeMember: ts.IndexSignatureDeclaration,
+      heritageTypes: ts.Type[],
+    ): void {
+      if (!returnsThenable(checker, nodeMember.type)) {
+        return;
+      }
+      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+      const nodeSymbol = tsutils
+        .intersectionConstituents(checker.getTypeAtLocation(tsNode))
+        .map(type => type.getSymbol())
+        .find(symbol => symbol?.declarations?.includes(tsNode))!;
+      const nodeIndexInfos = checker.getIndexInfosOfType(
+        checker.getDeclaredTypeOfSymbol(nodeSymbol),
+      );
+
+      for (const heritageType of heritageTypes) {
+        const heritageIndexInfos = checker.getIndexInfosOfType(heritageType);
+
+        const overridesVoidReturn = [
+          ...nodeIndexInfos,
+          ...heritageIndexInfos,
+        ].some(({ keyType }) => {
+          const nodeMemberApplies = getApplicableIndexInfos(
+            checker,
+            nodeIndexInfos,
+            keyType,
+          ).some(indexInfo => indexInfo.declaration === nodeMember);
+          if (!nodeMemberApplies) {
+            return false;
+          }
+
+          // TS intersects the types of all applicable index signatures, so one that
+          // returns a thenable makes a thenable return valid.
+          const heritageValueTypes = getApplicableIndexInfos(
+            checker,
+            heritageIndexInfos,
+            keyType,
+          ).map(indexInfo => indexInfo.type);
+          return (
+            heritageValueTypes.some(type =>
+              isVoidReturningFunctionType(checker, nodeMember, type),
+            ) &&
+            !heritageValueTypes.some(type =>
+              isThenableReturningFunctionType(checker, nodeMember, type),
+            )
+          );
+        });
+
+        if (overridesVoidReturn) {
+          context.report({
+            node: services.tsNodeToESTreeNodeMap.get(nodeMember),
+            messageId: 'voidReturnInheritedMethod',
+            data: { heritageTypeName: checker.typeToString(heritageType) },
+          });
         }
       }
     }
@@ -1079,6 +1150,40 @@ function returnsThenable(checker: ts.TypeChecker, node: ts.Node): boolean {
   return tsutils
     .unionConstituents(type)
     .some(t => anySignatureIsThenableType(checker, node, t));
+}
+
+/**
+ * @returns The index signatures of `indexInfos` that apply to `keyType`. Like in TS, a
+ * `string` index signature applies only when no other index signature does.
+ */
+function getApplicableIndexInfos(
+  checker: ts.TypeChecker,
+  indexInfos: readonly ts.IndexInfo[],
+  keyType: ts.Type,
+): ts.IndexInfo[] {
+  const applicable = indexInfos.filter(indexInfo =>
+    isApplicableIndexKey(checker, keyType, indexInfo.keyType),
+  );
+  const specific = applicable.filter(
+    indexInfo => !tsutils.isTypeFlagSet(indexInfo.keyType, ts.TypeFlags.String),
+  );
+  return specific.length ? specific : applicable;
+}
+
+/**
+ * @returns Whether keys of `keyType` are also covered by an index signature keyed by
+ * `indexKeyType`. Like in TS, numeric keys are covered by string index signatures.
+ */
+function isApplicableIndexKey(
+  checker: ts.TypeChecker,
+  keyType: ts.Type,
+  indexKeyType: ts.Type,
+): boolean {
+  return (
+    checker.isTypeAssignableTo(keyType, indexKeyType) ||
+    (tsutils.isTypeFlagSet(indexKeyType, ts.TypeFlags.String) &&
+      checker.isTypeAssignableTo(keyType, checker.getNumberType()))
+  );
 }
 
 function getHeritageTypes(

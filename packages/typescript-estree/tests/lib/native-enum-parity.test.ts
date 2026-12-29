@@ -45,6 +45,7 @@ describe.each([
   ['SignatureKind', nativeSync.SignatureKind, ts.SignatureKind],
   ['SymbolFlags', nativeSync.SymbolFlags, ts.SymbolFlags],
   ['TypeFlags', nativeSync.TypeFlags, ts.TypeFlags],
+  ['SymbolFormatFlags', nativeSync.SymbolFormatFlags, ts.SymbolFormatFlags],
   ['TypeFormatFlags', nativeSync.TypeFormatFlags, ts.TypeFormatFlags],
   ['TypePredicateKind', nativeSync.TypePredicateKind, ts.TypePredicateKind],
 ] as const)('%s', (_name, native, classic) => {

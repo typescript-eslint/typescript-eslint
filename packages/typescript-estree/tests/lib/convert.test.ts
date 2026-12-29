@@ -7,6 +7,7 @@ import type { TSNode } from '../../src';
 import type { ConverterOptions } from '../../src/convert';
 
 import { Converter } from '../../src/convert';
+import { simpleTraverse } from '../../src/simple-traverse';
 
 describe('convert', () => {
   afterEach(() => {
@@ -543,5 +544,89 @@ describe('convert', () => {
 
       expect(templateElement.value.cooked).toBe(`\\uXXXX`);
     });
+  });
+
+  describe('type parameter, type argument and export ranges', () => {
+    function convertProgram(code: string) {
+      return new Converter(convertCode(code)).convertProgram();
+    }
+
+    function getTypeParameterAndArgumentTexts(code: string) {
+      const texts: string[] = [];
+
+      simpleTraverse(convertProgram(code), {
+        enter(node) {
+          if (
+            node.type === AST_NODE_TYPES.TSTypeParameterDeclaration ||
+            node.type === AST_NODE_TYPES.TSTypeParameterInstantiation
+          ) {
+            texts.push(code.slice(...node.range));
+          }
+        },
+      });
+
+      return texts;
+    }
+
+    it('preserves type parameter and type argument ranges in functions and calls', () => {
+      const code = [
+        'const a = 1;',
+        'function f<T>(x: Map<string, T>): Promise<[T]> { return g<T[]>(x); }',
+      ].join('\n');
+
+      expect(getTypeParameterAndArgumentTexts(code)).toEqual([
+        '<T>',
+        '<string, T>',
+        '<[T]>',
+        '<T[]>',
+      ]);
+    });
+
+    it('preserves type parameter and type argument ranges on interface members', () => {
+      const code = [
+        'const a = 1;',
+        'interface I { m<U>(x: Set<U[]>): Array<[U]>; }',
+      ].join('\n');
+
+      expect(getTypeParameterAndArgumentTexts(code)).toEqual([
+        '<U>',
+        '<U[]>',
+        '<[U]>',
+      ]);
+    });
+
+    it.each([
+      {
+        declaration: 'const x: Array<number> = [];',
+        statement: 'export const x: Array<number> = [];',
+        type: AST_NODE_TYPES.ExportNamedDeclaration,
+      },
+      {
+        declaration: 'class C<T> {}',
+        statement: 'export default class C<T> {}',
+        type: AST_NODE_TYPES.ExportDefaultDeclaration,
+      },
+      {
+        declaration: 'namespace A.B {}',
+        statement: 'export namespace A.B {}',
+        type: AST_NODE_TYPES.ExportNamedDeclaration,
+      },
+      {
+        declaration: 'declare namespace C.D {}',
+        statement: 'export declare namespace C.D {}',
+        type: AST_NODE_TYPES.ExportNamedDeclaration,
+      },
+    ])(
+      'preserves export declaration range for "$statement"',
+      ({ declaration, statement, type }) => {
+        const code = `const a = 1;\n${statement}`;
+        const node = convertProgram(code).body[1] as
+          TSESTree.ExportDefaultDeclaration | TSESTree.ExportNamedDeclaration;
+
+        expect(node.type).toBe(type);
+        expect(code.slice(...node.range)).toBe(statement);
+        expect(code.slice(...node.declaration!.range)).toBe(declaration);
+      },
+    );
   });
 });
