@@ -625,6 +625,48 @@ export default createRule<[], MessageIds>({
     }
 
     return defineRuleListener({
+      ':matches(:function, TSParameterProperty) > AssignmentPattern'(
+        node: TSESTree.AssignmentPattern & { left: TSESTree.BindingName },
+      ): void {
+        const { left, parent, right } = node;
+        const isProperty = parent.type === AST_NODE_TYPES.TSParameterProperty;
+        const functionNode = isProperty ? parent.parent : parent;
+        if (
+          !left.typeAnnotation ||
+          !ASTUtils.isFunction(functionNode) ||
+          (services.isolatedDeclarations && !isLocal(functionNode)) ||
+          (services.emitDecoratorMetadata && isDecorated(functionNode)) ||
+          mightBeContextuallyTyped(functionNode)
+        ) {
+          return;
+        }
+
+        const type = getTypeInferredFromValue(
+          left,
+          left.typeAnnotation.typeAnnotation,
+          right,
+          true,
+        );
+        if (!type) {
+          return;
+        }
+
+        const variables = sourceCode
+          .getDeclaredVariables(functionNode)
+          .filter(variable =>
+            variable.identifiers.some(identifier =>
+              isNodeInside(identifier, left),
+            ),
+          );
+        if (
+          !isRequiredForControlFlow(type, variables) &&
+          !(isProperty && variables.some(isPropertyUsedForControlFlow)) &&
+          !isInferenceCircular(node, variables, right)
+        ) {
+          report(left.typeAnnotation, 'unnecessaryDefaultValueTypeAnnotation');
+        }
+      },
+
       'ArrowFunctionExpression, FunctionExpression'(
         node: FunctionExpression,
       ): void {
@@ -666,46 +708,6 @@ export default createRule<[], MessageIds>({
               'unnecessaryParameterTypeAnnotation',
             );
           }
-        }
-      },
-
-      AssignmentPattern(node): void {
-        const { left, parent, right } = node;
-        const isProperty = parent.type === AST_NODE_TYPES.TSParameterProperty;
-        const functionNode = isProperty ? parent.parent : parent;
-        if (
-          !left.typeAnnotation ||
-          !ASTUtils.isFunction(functionNode) ||
-          (services.isolatedDeclarations && !isLocal(functionNode)) ||
-          (services.emitDecoratorMetadata && isDecorated(functionNode)) ||
-          mightBeContextuallyTyped(functionNode)
-        ) {
-          return;
-        }
-
-        const type = getTypeInferredFromValue(
-          left,
-          left.typeAnnotation.typeAnnotation,
-          right,
-          true,
-        );
-        if (!type) {
-          return;
-        }
-
-        const variables = sourceCode
-          .getDeclaredVariables(functionNode)
-          .filter(variable =>
-            variable.identifiers.some(identifier =>
-              isNodeInside(identifier, left),
-            ),
-          );
-        if (
-          !isRequiredForControlFlow(type, variables) &&
-          !(isProperty && variables.some(isPropertyUsedForControlFlow)) &&
-          !isInferenceCircular(node, variables, right)
-        ) {
-          report(left.typeAnnotation, 'unnecessaryDefaultValueTypeAnnotation');
         }
       },
 
