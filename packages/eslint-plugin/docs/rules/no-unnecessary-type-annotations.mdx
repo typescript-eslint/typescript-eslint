@@ -9,7 +9,7 @@ import TabItem from '@theme/TabItem';
 >
 > See **https://typescript-eslint.io/rules/no-unnecessary-type-annotations/** for documentation.
 
-TypeScript infers variable types from their initial values, and parameter types from how the function is used.
+TypeScript infers variable types from their initial values, and parameter types from their default values or how the function is used.
 Annotating them with the type TypeScript would infer anyway adds code to read and keep up to date, without making any types stricter.
 
 This rule checks for those unnecessary annotations.
@@ -81,6 +81,11 @@ type Greet = (user: User) => string;
 
 // `Greet` already tells TypeScript that `user` is a `User`
 const greet: Greet = (user: User) => `Hello, ${user.name}!`;
+
+declare const defaults: { limit: number };
+
+// `defaults.limit` already tells TypeScript that `limit` is a `number`
+function fetchUsers(limit: number = defaults.limit) {}
 ```
 
 </TabItem>
@@ -100,6 +105,13 @@ users.forEach(user => {
 type Greet = (user: User) => string;
 
 const greet: Greet = user => `Hello, ${user.name}!`;
+
+declare const defaults: { limit: number };
+
+function fetchUsers(limit = defaults.limit) {}
+
+// Without the annotation, the type would be just `number`
+function parseLimit(limit: number | string = defaults.limit) {}
 
 // Nothing else says what `user` is, so the annotation is needed
 const getLength = (user: User) => user.name.length;
@@ -157,6 +169,22 @@ function countDown(n: number) {
 }
 ```
 
+### Default Values Inside Destructuring
+
+TypeScript adds the type of a default value inside a destructuring pattern to the type of its variable only if the pattern has no annotation.
+Removing this annotation would change the type of `size` from `number` to `any`:
+
+```ts showPlaygroundButton
+interface Options {
+  size?: number;
+}
+
+declare const config: any;
+declare const options: Options;
+
+const { size = config.size }: Options = options;
+```
+
 ### Other Meaningful Annotations
 
 This rule also doesn't report these annotations, which say more than the type alone:
@@ -172,7 +200,8 @@ So this rule only reports an annotation when the code shows that the value's typ
 
 It doesn't check:
 
-- Function return types, class properties, or parameters with default values
+- Function return types or class properties
+- Parameters with default values in functions whose parameters might get types from how the function is used, such as callbacks
 - Parameters of functions that aren't directly a variable's value or a call's argument, such as methods in an object literal
 
 It also skips values whose type might be inferred from the annotation:
@@ -180,6 +209,8 @@ It also skips values whose type might be inferred from the annotation:
 - Functions, object literals, array literals, and JSX
 - Calls to generic functions or classes without explicit type arguments, such as `users.map(user => user.name)`
 - Functions passed to a generic function from inside that same function
+- Immediately invoked functions without a return type
+- Destructuring patterns containing default values that are functions, object literals, or non-empty array literals, or that are for a union of an object type and other types, such as `Element | string`
 
 ### Circular Inference Across Files
 
@@ -204,7 +235,12 @@ export function getNext() {
 ### `isolatedDeclarations`
 
 The [`isolatedDeclarations`](https://www.typescriptlang.org/tsconfig/#isolatedDeclarations) compiler option requires explicit types on exports.
-When it's enabled, this rule doesn't check variables declared at the top level of a file or namespace.
+When it's enabled, this rule doesn't check variables declared at the top level of a file or namespace, or parameters with default values unless their function is inside a block and isn't returned from it.
+
+### `emitDecoratorMetadata`
+
+The [`emitDecoratorMetadata`](https://www.typescriptlang.org/tsconfig/#emitDecoratorMetadata) compiler option emits the types that decorated functions' parameters are annotated with.
+When it's enabled, this rule doesn't check those parameters' annotations if they have default values.
 
 ## When Not To Use It
 
@@ -213,7 +249,7 @@ If you prefer variables and parameters to have explicit types even when TypeScri
 This rule conflicts with [`typedef`](./typedef.mdx) options that require annotations on variables or parameters.
 
 [`no-inferrable-types`](./no-inferrable-types.mdx) overlaps with this rule for variables initialized to primitive values, and is planned to be deprecated in favor of this rule.
-It also reports class properties and parameters with default values, which this rule doesn't check.
+It also reports class properties, which this rule doesn't check.
 But it reports `const count: number = 0`, which this rule allows because the annotation changes the type from `0` to `number`.
 
 ## Related To
