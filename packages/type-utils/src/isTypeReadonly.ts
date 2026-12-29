@@ -280,10 +280,16 @@ function isTypeReadonlyObject(
 
   const properties = type.getProperties();
   if (properties.length) {
-    const propertiesToCheck = properties.filter(
-      property =>
-        !isAllowedType(type, options.allow, program, property.getName()),
+    const hasPropertyAllow = options.allow?.some(
+      specifier =>
+        typeof specifier !== 'string' && specifier.properties != null,
     );
+    const propertiesToCheck = hasPropertyAllow
+      ? properties.filter(
+          property =>
+            !isAllowedType(type, options.allow, program, property.getName()),
+        )
+      : properties;
 
     // ensure the properties are marked as readonly
     for (const property of propertiesToCheck) {

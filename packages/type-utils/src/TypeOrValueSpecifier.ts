@@ -237,18 +237,16 @@ function getBaseTypes(type: ts.Type, program: ts.Program): ts.Type[] {
     return constraint ? [constraint] : [];
   }
 
-  const symbol = type.getSymbol();
-  if (
-    symbol &&
-    tsutils.isSymbolFlagSet(
-      symbol,
-      ts.SymbolFlags.Class | ts.SymbolFlags.Interface,
-    )
-  ) {
-    const checker = program.getTypeChecker();
-    return checker.getBaseTypes(
-      checker.getDeclaredTypeOfSymbol(symbol) as ts.InterfaceType,
-    );
+  if (tsutils.isObjectType(type)) {
+    const target = tsutils.isTypeReference(type) ? type.target : type;
+    if (
+      tsutils.isObjectFlagSet(
+        target,
+        ts.ObjectFlags.Class | ts.ObjectFlags.Interface,
+      )
+    ) {
+      return program.getTypeChecker().getBaseTypes(target as ts.InterfaceType);
+    }
   }
 
   return [];
@@ -303,12 +301,16 @@ function typeMatchesSpecifierHelper(
     return true;
   }
 
-  if (
-    propertyName != null ||
-    (typeof specifier !== 'string' && specifier.includeDerived)
-  ) {
+  const includeDerived =
+    typeof specifier !== 'string' && Boolean(specifier.includeDerived);
+  if (propertyName != null || includeDerived) {
     return getBaseTypes(type, program).some(baseType =>
-      typeMatchesSpecifierHelper(baseType, specifier, program, propertyName),
+      typeMatchesSpecifierHelper(
+        baseType,
+        specifier,
+        program,
+        includeDerived ? undefined : propertyName,
+      ),
     );
   }
 

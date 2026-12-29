@@ -163,6 +163,15 @@ export function memberExpressionMatchesSomeSpecifier(
   services: ParserServicesWithTypeInformation,
   options?: MemberExpressionMatchesSomeSpecifierOptions,
 ): boolean {
+  if (
+    !specifiers?.some(
+      specifier =>
+        typeof specifier !== 'string' && specifier.properties != null,
+    )
+  ) {
+    return false;
+  }
+
   const unwrapped = unwrapExpression(node);
   if (unwrapped.type !== AST_NODE_TYPES.MemberExpression) {
     return false;
