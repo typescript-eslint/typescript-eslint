@@ -1,5 +1,6 @@
 /* eslint-disable perfectionist/sort-objects */
 import type { TSESLint } from '@typescript-eslint/utils';
+import type { AnyRuleCreateFunction } from '@typescript-eslint/utils/ts-eslint';
 
 import * as parser from '@typescript-eslint/parser';
 import { AST_NODE_TYPES, ESLintUtils } from '@typescript-eslint/utils';
@@ -66,6 +67,17 @@ const cwdRule = ESLintUtils.RuleCreator.withoutDocs({
         }
       },
     };
+  },
+});
+
+const cwdFunctionRule: AnyRuleCreateFunction = context => ({
+  Program(node): void {
+    if (context.cwd !== process.cwd()) {
+      context.report({
+        messageId: 'unexpectedCwd',
+        node,
+      });
+    }
   },
 });
 
@@ -216,6 +228,20 @@ describe('rule tester filename', () => {
 });
 
 describe('rule tester cwd', () => {
+  new RuleTester().run(
+    'uses process.cwd for function-style rules',
+    cwdFunctionRule as never,
+    {
+      invalid: [],
+      valid: [
+        {
+          code: '_',
+          filename: '/an-absolute-path/foo.js',
+        },
+      ],
+    },
+  );
+
   new RuleTester().run(
     'uses process.cwd for absolute and parent filenames',
     cwdRule,
