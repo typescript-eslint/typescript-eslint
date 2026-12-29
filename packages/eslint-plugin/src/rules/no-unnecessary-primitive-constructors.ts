@@ -12,6 +12,7 @@ import {
   getStaticMemberAccessValue,
   getStaticValue,
   getWrappingFixer,
+  isBuiltinSymbolLike,
   isPossiblyFalsy,
   isPossiblyTruthy,
   isReferenceToGlobalFunction,
@@ -114,7 +115,6 @@ export default createRule<Options, MessageIds>({
 
     function acceptsAnyPrimitive(type: ts.Type): boolean {
       return [
-        checker.getBigIntType(),
         checker.getBooleanType(),
         checker.getNumberType(),
         checker.getStringType(),
@@ -131,7 +131,9 @@ export default createRule<Options, MessageIds>({
               ts.TypeFlags.Never |
                 ts.TypeFlags.Void |
                 ts.TypeFlags.Instantiable,
-            ) || acceptsAnyPrimitive(part),
+            ) ||
+            isBuiltinSymbolLike(services.program, part, 'BigInt') ||
+            acceptsAnyPrimitive(part),
         );
     }
 
