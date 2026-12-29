@@ -445,7 +445,16 @@ export class RuleTester extends TestFramework {
         // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8
         freezeDeeply(context.parserOptions);
 
-        return (typeof rule === 'function' ? rule : rule.create)(context);
+        const contextWithProcessCwd = Object.create(context, {
+          cwd: {
+            enumerable: true,
+            value: process.cwd(),
+          },
+        }) as typeof context;
+
+        return (typeof rule === 'function' ? rule : rule.create)(
+          Object.freeze(contextWithProcessCwd),
+        );
       },
     };
   }
