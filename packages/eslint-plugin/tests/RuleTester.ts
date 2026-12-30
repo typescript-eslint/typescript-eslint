@@ -101,8 +101,13 @@ export function createTSConfig(
   compilerOptions: TSConfigCompilerOptions = {},
   extraFiles: string[] = [],
 ): string {
+  const mergedCompilerOptions: TSConfigCompilerOptions = {
+    ...defaultCompilerOptions,
+    ...compilerOptions,
+  };
+
   return JSON.stringify({
-    compilerOptions: { ...defaultCompilerOptions, ...compilerOptions },
+    compilerOptions: mergedCompilerOptions,
     files: ['file.ts', 'react.tsx', ...extraFiles],
   });
 }
