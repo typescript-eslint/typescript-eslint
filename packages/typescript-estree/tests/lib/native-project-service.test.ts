@@ -222,6 +222,42 @@ describe('native project service lifecycle', () => {
     clearNativeProjectService();
   });
 
+  it('keeps the singleton service when the host is copied', () => {
+    const host = { args: [], readFile: () => undefined };
+    const copiedHost = { ...host, args: [] };
+
+    const service = getNativeProjectService(undefined, false, host);
+    const sameService = getNativeProjectService(undefined, false, copiedHost);
+
+    expect(sameService).toBe(service);
+
+    clearNativeProjectService();
+  });
+
+  it('replaces the singleton service when the host changes', () => {
+    const oldHost = { readFile: () => undefined };
+    const newHost = { readFile: () => undefined };
+
+    const oldService = getNativeProjectService(undefined, false, oldHost);
+    const newService = getNativeProjectService(undefined, false, newHost);
+
+    expect(newService).not.toBe(oldService);
+    expect(() => oldService.openFile(filePath, '')).toThrow('closed');
+
+    clearNativeProjectService();
+  });
+
+  it('replaces the singleton service when the host is removed', () => {
+    const host = { readFile: () => undefined };
+
+    const service = getNativeProjectService(undefined, false, host);
+    const serviceWithoutHost = getNativeProjectService();
+
+    expect(serviceWithoutHost).not.toBe(service);
+
+    clearNativeProjectService();
+  });
+
   it('clears the singleton service for running external code', () => {
     const external = getNativeProjectService(undefined, true);
     clearNativeProjectService();

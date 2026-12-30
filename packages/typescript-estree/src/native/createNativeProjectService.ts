@@ -6,7 +6,7 @@ import path from 'node:path';
 import type { fs as nativeFs, sync } from './backends/tsgoModules';
 import type { NativeProjectContext, NativeProjectService } from './types';
 
-import { getCanonicalFileName } from '../create-program/shared';
+import { getCanonicalFileName, isSameHost } from '../create-program/shared';
 import {
   CONFIG_NAMES,
   createNativeConfigs,
@@ -367,12 +367,18 @@ export function createNativeProjectService(
   };
 }
 
-const nativeProjectServices = new Map<boolean, NativeProjectService>();
+const nativeProjectServices = new Map<
+  boolean,
+  {
+    service: NativeProjectService;
+    host: Partial<ts.server.ServerHost> | undefined;
+  }
+>();
 
 export function clearNativeProjectService(): void {
   const services = [...nativeProjectServices.values()];
   nativeProjectServices.clear();
-  for (const service of services) {
+  for (const { service } of services) {
     service.close();
   }
 }
@@ -382,10 +388,16 @@ export function getNativeProjectService(
   runExternalCode = false,
   host?: Partial<ts.server.ServerHost>,
 ): NativeProjectService {
-  let service = nativeProjectServices.get(runExternalCode);
-  if (!service) {
-    service = createNativeProjectService(cwd, runExternalCode, host);
-    nativeProjectServices.set(runExternalCode, service);
+  let current = nativeProjectServices.get(runExternalCode);
+
+  if (!current || !isSameHost(current.host, host)) {
+    const service = createNativeProjectService(cwd, runExternalCode, host);
+
+    current?.service.close();
+    current = { host, service };
+
+    nativeProjectServices.set(runExternalCode, current);
   }
-  return service;
+
+  return current.service;
 }

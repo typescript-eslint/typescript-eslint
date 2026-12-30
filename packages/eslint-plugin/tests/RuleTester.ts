@@ -1,6 +1,5 @@
 import type { ParserOptions } from '@typescript-eslint/utils/ts-eslint';
 
-import { clearCaches } from '@typescript-eslint/parser';
 import { RuleTester } from '@typescript-eslint/rule-tester';
 import { createFSBackedSystem } from '@typescript/vfs';
 import * as path from 'node:path';
@@ -72,9 +71,6 @@ export function createTypedParserOptions(
       }
     }
   }
-
-  // A test file's project service must not be reused from a previous test file with other files.
-  clearCaches();
 
   return {
     projectService: {
