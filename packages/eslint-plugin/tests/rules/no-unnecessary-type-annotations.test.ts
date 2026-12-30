@@ -14,6 +14,7 @@ const ruleTester = createRuleTesterWithTypes(
       declaration: true,
       isolatedDeclarations: true,
     }),
+    'withmeta/tsconfig.json': createTSConfig({ emitDecoratorMetadata: true }),
   },
 );
 
@@ -1709,8 +1710,6 @@ export function run(limit: number = getLimit()): void {}
       dependencyConstraints: { typescript: '5.5' },
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.json',
-          projectService: false,
           tsconfigRootDir: path.join(
             getFixturesRootDir(),
             'isolatedDeclarations',
@@ -1728,8 +1727,6 @@ export const createRun =
       dependencyConstraints: { typescript: '5.5' },
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.json',
-          projectService: false,
           tsconfigRootDir: path.join(
             getFixturesRootDir(),
             'isolatedDeclarations',
@@ -1747,8 +1744,6 @@ export function createRun() {
       dependencyConstraints: { typescript: '5.5' },
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.json',
-          projectService: false,
           tsconfigRootDir: path.join(
             getFixturesRootDir(),
             'isolatedDeclarations',
@@ -1766,8 +1761,6 @@ class Service {
       `,
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.json',
-          projectService: false,
           tsconfigRootDir: path.join(getFixturesRootDir(), 'withmeta'),
         },
       },
@@ -1783,8 +1776,6 @@ class Service {
       `,
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.json',
-          projectService: false,
           tsconfigRootDir: path.join(getFixturesRootDir(), 'withmeta'),
         },
       },
@@ -1800,8 +1791,6 @@ class Service {
       `,
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.json',
-          projectService: false,
           tsconfigRootDir: path.join(getFixturesRootDir(), 'withmeta'),
         },
       },
@@ -1868,8 +1857,6 @@ export function createRun(isLimited: boolean) {
       dependencyConstraints: { typescript: '5.5' },
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.json',
-          projectService: false,
           tsconfigRootDir: path.join(
             getFixturesRootDir(),
             'isolatedDeclarations',
@@ -1891,8 +1878,6 @@ export function createRun(kind: string) {
       dependencyConstraints: { typescript: '5.5' },
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.json',
-          projectService: false,
           tsconfigRootDir: path.join(
             getFixturesRootDir(),
             'isolatedDeclarations',
@@ -4307,8 +4292,6 @@ export function run() {
       ],
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.json',
-          projectService: false,
           tsconfigRootDir: path.join(
             getFixturesRootDir(),
             'isolatedDeclarations',
@@ -4343,8 +4326,6 @@ class Service {
       ],
       languageOptions: {
         parserOptions: {
-          project: './tsconfig.json',
-          projectService: false,
           tsconfigRootDir: path.join(getFixturesRootDir(), 'withmeta'),
         },
       },
