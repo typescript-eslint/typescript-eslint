@@ -98,16 +98,16 @@ const defaultCompilerOptions = {
  * Creates a `tsconfig.json` with the default compiler options, for `file.ts`, `react.tsx` and any extra files.
  */
 export function createTSConfig(
-  compilerOptions: TSConfigCompilerOptions = {},
+  providedCompilerOptions: TSConfigCompilerOptions = {},
   extraFiles: string[] = [],
 ): string {
-  const mergedCompilerOptions: TSConfigCompilerOptions = {
+  const compilerOptions: TSConfigCompilerOptions = {
     ...defaultCompilerOptions,
-    ...compilerOptions,
+    ...providedCompilerOptions,
   };
 
   return JSON.stringify({
-    compilerOptions: mergedCompilerOptions,
+    compilerOptions,
     files: ['file.ts', 'react.tsx', ...extraFiles],
   });
 }
