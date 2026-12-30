@@ -129,6 +129,11 @@ export interface MutableParseSettings {
   projectService: ProjectServiceAndMetadata | undefined;
 
   /**
+   * Custom host for the project service, such as a virtual file system.
+   */
+  projectServiceHost: Partial<ts.server.ServerHost> | undefined;
+
+  /**
    * Whether to add the `range` property to AST nodes.
    */
   range: boolean;

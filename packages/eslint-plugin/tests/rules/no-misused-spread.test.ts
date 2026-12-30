@@ -1,12 +1,12 @@
 import { noFormat } from '@typescript-eslint/rule-tester';
-import * as path from 'node:path';
 
 import rule from '../../src/rules/no-misused-spread';
-import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
+import { createRuleTesterWithTypes, createTSConfig } from '../RuleTester';
 
-const ruleTester = createRuleTesterWithTypes({
-  tsconfigRootDir: path.join(getFixturesRootDir(), 'with-dom'),
-});
+const ruleTester = createRuleTesterWithTypes(
+  {},
+  { 'tsconfig.json': createTSConfig({ lib: ['esnext', 'DOM'] }) },
+);
 
 ruleTester.run('no-misused-spread', rule, {
   assertionOptions: {

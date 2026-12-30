@@ -1,10 +1,12 @@
+import type * as ts from 'typescript';
+
 import fs from 'node:fs';
 import path from 'node:path';
 
-import type { sync } from './backends/tsgoModules';
+import type { fs as nativeFs, sync } from './backends/tsgoModules';
 import type { NativeProjectContext, NativeProjectService } from './types';
 
-import { getCanonicalFileName } from '../create-program/shared';
+import { getCanonicalFileName, isSameHost } from '../create-program/shared';
 import {
   CONFIG_NAMES,
   createNativeConfigs,
@@ -13,7 +15,7 @@ import {
 import { getNativeBackendName, getNativeModules } from './nativeModules';
 
 const {
-  fs: { createFileSystemLayer },
+  fs: { createFileSystemLayer, serverFS },
   sync: { API },
 } = getNativeModules();
 const backendName = getNativeBackendName();
@@ -42,6 +44,7 @@ function isNativeProcessFailure(error: unknown): boolean {
   );
 }
 
+// The native servers use forward slashes and lowercase drives on Windows.
 export function toCompilerPath(filePath: string): string {
   return path
     .resolve(filePath)
@@ -49,10 +52,51 @@ export function toCompilerPath(filePath: string): string {
     .replace(/^[A-Z]:\//, drive => drive.toLowerCase());
 }
 
+// Virtual hosts look paths up as is, and Node.js uses uppercase drives on Windows.
+function toHostPath(filePath: string): string {
+  return filePath
+    .replaceAll('\\', '/')
+    .replace(/^[a-z]:\//, drive => drive.toUpperCase());
+}
+
+// Whatever the host doesn't provide is read from the disk.
+function toNativeFileSystem(
+  host: Partial<ts.server.ServerHost>,
+): nativeFs.FileSystemCallbacks {
+  const { directoryExists, fileExists, readFile, realpath } = host;
+
+  return {
+    directoryExists: directoryExists
+      ? directoryName => directoryExists(toHostPath(directoryName))
+      : serverFS.useOS,
+
+    fileExists: fileExists
+      ? fileName => fileExists(toHostPath(fileName))
+      : serverFS.useOS,
+
+    readFile: readFile
+      ? fileName => readFile(toHostPath(fileName))
+      : serverFS.useOS,
+
+    realpath: realpath
+      ? filePath => toCompilerPath(realpath(toHostPath(filePath)))
+      : serverFS.useOS,
+
+    // Folders are always listed from the disk, so a tsconfig's `include` doesn't find virtual files.
+    getAccessibleEntries: serverFS.useOS,
+
+    removeFile: serverFS.noop,
+    stat: serverFS.fakeStat,
+    writeFile: serverFS.noop,
+  };
+}
+
 export function createNativeProjectService(
   cwd: string = process.cwd(),
   runExternalCode = false,
+  host?: Partial<ts.server.ServerHost>,
 ): NativeProjectService {
+  const configExists = host?.fileExists ?? fs.existsSync;
   const configs = createNativeConfigs();
   const fileContexts = new Map<string, NativeProjectContext>();
   const fileProjects = new Map<string, string>();
@@ -65,7 +109,11 @@ export function createNativeProjectService(
 
   function startAPI() {
     try {
-      return new API({ cwd, runExternalCode });
+      return new API({
+        cwd,
+        runExternalCode,
+        ...(host && { fs: toNativeFileSystem(host) }),
+      });
     } catch (error) {
       throw startupError(error);
     }
@@ -108,7 +156,7 @@ export function createNativeProjectService(
       CONFIG_NAMES.map(name => path.join(directory, name)).find(fileName =>
         tracksConfigs
           ? configs.exists(toCompilerPath(fileName))
-          : fs.existsSync(fileName),
+          : configExists(toHostPath(fileName)),
       ) ?? (parent === directory ? undefined : findNearestConfig(parent));
     nearestConfigs.set(directory, nearest);
     return nearest;
@@ -324,7 +372,8 @@ export function createNativeProjectService(
       if (closed) {
         throw new Error(CLOSED_ERROR);
       }
-      if (!isSingleRun && !tracksConfigs) {
+      // Changes are tracked on the disk, which a custom host's configs may not be on.
+      if (!host && !isSingleRun && !tracksConfigs) {
         tracksConfigs = true;
         // What single runs already read may have changed since, untracked.
         if (snapshot) {
@@ -338,12 +387,18 @@ export function createNativeProjectService(
   };
 }
 
-const nativeProjectServices = new Map<boolean, NativeProjectService>();
+const nativeProjectServices = new Map<
+  boolean,
+  {
+    service: NativeProjectService;
+    host: Partial<ts.server.ServerHost> | undefined;
+  }
+>();
 
 export function clearNativeProjectService(): void {
   const services = [...nativeProjectServices.values()];
   nativeProjectServices.clear();
-  for (const service of services) {
+  for (const { service } of services) {
     service.close();
   }
 }
@@ -351,11 +406,18 @@ export function clearNativeProjectService(): void {
 export function getNativeProjectService(
   cwd?: string,
   runExternalCode = false,
+  host?: Partial<ts.server.ServerHost>,
 ): NativeProjectService {
-  let service = nativeProjectServices.get(runExternalCode);
-  if (!service) {
-    service = createNativeProjectService(cwd, runExternalCode);
-    nativeProjectServices.set(runExternalCode, service);
+  let current = nativeProjectServices.get(runExternalCode);
+
+  if (!current || !isSameHost(current.host, host)) {
+    const service = createNativeProjectService(cwd, runExternalCode, host);
+
+    current?.service.close();
+    current = { host, service };
+
+    nativeProjectServices.set(runExternalCode, current);
   }
-  return service;
+
+  return current.service;
 }

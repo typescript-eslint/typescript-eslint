@@ -1,7 +1,5 @@
-import * as path from 'node:path';
-
 import rule from '../../src/rules/non-nullable-type-assertion-style';
-import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
+import { createRuleTesterWithTypes, createTSConfig } from '../RuleTester';
 
 const ruleTester = createRuleTesterWithTypes();
 
@@ -258,9 +256,10 @@ const b = (a || undefined)!;
   ],
 });
 
-const ruleTesterWithNoUncheckedIndexAccess = createRuleTesterWithTypes({
-  tsconfigRootDir: path.join(getFixturesRootDir(), 'noUncheckedIndexedAccess'),
-});
+const ruleTesterWithNoUncheckedIndexAccess = createRuleTesterWithTypes(
+  {},
+  { 'tsconfig.json': createTSConfig({ noUncheckedIndexedAccess: true }) },
+);
 
 ruleTesterWithNoUncheckedIndexAccess.run(
   'non-nullable-type-assertion-style - noUncheckedIndexedAccess',

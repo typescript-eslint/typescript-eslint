@@ -78,15 +78,16 @@ export function clearProgramCache(): void {
  * bookkeeping for each opened file isn't needed. Instead, each file can come
  * from a Program created once for its tsconfig, the same as with
  * `parserOptions.project`. Anything less straightforward is left to the
- * project service: default project files, extra file extensions, project
- * references, and files not found in their tsconfig's Program.
+ * project service: custom hosts, default project files, extra file extensions,
+ * project references, and files not found in their tsconfig's Program.
  */
 function useSingleRunProgramForProjectService(
   parseSettings: ParseSettings,
 ): ASTAndDefiniteProgram | undefined {
   if (
     parseSettings.extraFileExtensions.length ||
-    parseSettings.projectService?.allowDefaultProject?.length
+    parseSettings.projectService?.allowDefaultProject?.length ||
+    parseSettings.projectServiceHost
   ) {
     return undefined;
   }

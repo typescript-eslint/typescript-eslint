@@ -1,12 +1,12 @@
 import { noFormat } from '@typescript-eslint/rule-tester';
-import * as path from 'node:path';
 
 import rule from '../../src/rules/no-unsafe-assignment';
-import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
+import { createRuleTesterWithTypes, createTSConfig } from '../RuleTester';
 
-const ruleTester = createRuleTesterWithTypes({
-  tsconfigRootDir: path.join(getFixturesRootDir(), 'noImplicitThis'),
-});
+const ruleTester = createRuleTesterWithTypes(
+  {},
+  { 'tsconfig.json': createTSConfig({ noImplicitThis: false }) },
+);
 
 ruleTester.run('no-unsafe-assignment', rule, {
   assertionOptions: {

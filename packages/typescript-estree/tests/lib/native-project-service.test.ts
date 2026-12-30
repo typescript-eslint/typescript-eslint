@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 
 import type { NativeProjectService } from '../../src/native/types';
 
@@ -194,6 +195,41 @@ describe('native project service lifecycle', () => {
     });
   });
 
+  it('opens a project that only exists in the host', () => {
+    const directory = path.join(__dirname, 'virtual').replaceAll('\\', '/');
+
+    const files = new Map([
+      [`${directory}/file.ts`, "export * from './other';"],
+      [`${directory}/other.ts`, 'export const other = 1;'],
+      [
+        `${directory}/tsconfig.json`,
+        '{ "compilerOptions": { "types": [] }, "files": ["file.ts"] }',
+      ],
+    ]);
+
+    const service = createNativeProjectService(undefined, false, {
+      fileExists: fileName => files.has(fileName),
+      readFile: fileName => files.get(fileName),
+    });
+
+    try {
+      const { project } = service.openFile(
+        `${directory}/file.ts`,
+        "export * from './other';",
+      );
+
+      expect(project.configFileName).toBe(
+        nativePath(directory, 'tsconfig.json'),
+      );
+
+      expect(
+        project.program.getSourceFile(nativePath(directory, 'other.ts'))?.text,
+      ).toBe('export const other = 1;');
+    } finally {
+      service.close();
+    }
+  });
+
   it('rejects opening a file after close and closes idempotently', () => {
     const service = createNativeProjectService();
     service.openFile(filePath, readFixture());
@@ -219,6 +255,42 @@ describe('native project service lifecycle', () => {
 
     expect(external).not.toBe(service);
     expect(getNativeProjectService(undefined, true)).toBe(external);
+    clearNativeProjectService();
+  });
+
+  it('keeps the singleton service when the host is copied', () => {
+    const host = { args: [], readFile: () => undefined };
+    const copiedHost = { ...host, args: [] };
+
+    const service = getNativeProjectService(undefined, false, host);
+    const sameService = getNativeProjectService(undefined, false, copiedHost);
+
+    expect(sameService).toBe(service);
+
+    clearNativeProjectService();
+  });
+
+  it('replaces the singleton service when the host changes', () => {
+    const oldHost = { readFile: () => undefined };
+    const newHost = { readFile: () => undefined };
+
+    const oldService = getNativeProjectService(undefined, false, oldHost);
+    const newService = getNativeProjectService(undefined, false, newHost);
+
+    expect(newService).not.toBe(oldService);
+    expect(() => oldService.openFile(filePath, '')).toThrow('closed');
+
+    clearNativeProjectService();
+  });
+
+  it('replaces the singleton service when the host is removed', () => {
+    const host = { readFile: () => undefined };
+
+    const service = getNativeProjectService(undefined, false, host);
+    const serviceWithoutHost = getNativeProjectService();
+
+    expect(serviceWithoutHost).not.toBe(service);
+
     clearNativeProjectService();
   });
 

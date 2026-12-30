@@ -1,10 +1,19 @@
 import path from 'node:path';
 
 import rule from '../../src/rules/restrict-comparison-operands';
-import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
+import {
+  createRuleTesterWithTypes,
+  createTSConfig,
+  getFixturesRootDir,
+} from '../RuleTester';
 
 const rootDir = getFixturesRootDir();
-const ruleTester = createRuleTesterWithTypes();
+const ruleTester = createRuleTesterWithTypes(
+  {},
+  {
+    'unstrict/tsconfig.json': createTSConfig({ strict: false }),
+  },
+);
 
 ruleTester.run('restrict-comparison-operands', rule, {
   valid: [

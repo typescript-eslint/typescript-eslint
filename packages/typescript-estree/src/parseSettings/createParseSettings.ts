@@ -13,7 +13,7 @@ import type { NativeBackendName } from '../nativeParserRegistry';
 import type { TSESTreeOptions } from '../parser-options';
 import type { MutableParseSettings } from './index';
 
-import { ensureAbsolutePath } from '../create-program/shared';
+import { ensureAbsolutePath, isSameHost } from '../create-program/shared';
 import { treatExtraFilesAsModulesInProjectService } from '../create-program/treatExtraFilesAsModules';
 import { validateDefaultProjectForFilesGlob } from '../create-program/validateDefaultProjectForFilesGlob';
 import { isSourceFile } from '../source-files';
@@ -34,6 +34,7 @@ const log = debug(
 
 let TSCONFIG_MATCH_CACHE: ExpiringCache<string, string> | null;
 let TSSERVER_PROJECT_SERVICE: ProjectServiceAndMetadata | null = null;
+let TSSERVER_PROJECT_SERVICE_HOST: ProjectServiceOptions['host'];
 let warnedAboutBackendFallback = false;
 
 // NOTE - we intentionally use "unnecessary" `?.` here because in TS<5.3 this enum doesn't exist
@@ -166,6 +167,11 @@ export function createParseSettings(
             jsDocParsingMode,
             tsconfigRootDir,
           })
+        : undefined,
+    projectServiceHost:
+      tsestreeOptions.projectService &&
+      typeof tsestreeOptions.projectService === 'object'
+        ? tsestreeOptions.projectService.host
         : undefined,
     runExternalCode,
     setExternalModuleIndicator:
@@ -415,8 +421,16 @@ function populateProjectService(
 
   validateDefaultProjectForFilesGlob(options.allowDefaultProject);
 
-  if (!TSSERVER_PROJECT_SERVICE) {
-    TSSERVER_PROJECT_SERVICE = createProjectService({ options, ...settings });
+  if (
+    !TSSERVER_PROJECT_SERVICE ||
+    !isSameHost(TSSERVER_PROJECT_SERVICE_HOST, options.host)
+  ) {
+    TSSERVER_PROJECT_SERVICE_HOST = options.host;
+    TSSERVER_PROJECT_SERVICE = createProjectService({
+      ...(options.host && { host: options.host }),
+      options,
+      ...settings,
+    });
     treatExtraFilesAsModulesInProjectService(TSSERVER_PROJECT_SERVICE.service);
   }
 

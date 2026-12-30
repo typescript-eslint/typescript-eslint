@@ -1,10 +1,26 @@
 import * as path from 'node:path';
 
 import rule from '../../src/rules/unbound-method';
-import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
+import {
+  createRuleTesterWithTypes,
+  createTSConfig,
+  getFixturesRootDir,
+} from '../RuleTester';
 
 const rootDir = getFixturesRootDir();
-const ruleTester = createRuleTesterWithTypes();
+const ruleTester = createRuleTesterWithTypes(
+  {},
+  {
+    'class.ts': `
+      export const console = { log() {} };
+      export interface BoundStyle {
+        bound: () => number;
+      }
+    `,
+
+    'unstrict/tsconfig.json': createTSConfig({ strict: false }),
+  },
+);
 
 ruleTester.run('unbound-method', rule, {
   assertionOptions: {

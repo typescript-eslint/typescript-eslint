@@ -1,4 +1,4 @@
-import type { Program } from 'typescript';
+import type { Program, server } from 'typescript';
 
 import type { Lib } from './lib';
 
@@ -86,6 +86,12 @@ export interface ProjectServiceOptions {
    * @default 'tsconfig.json'
    */
   defaultProject?: string;
+
+  /**
+   * Custom project service host, such as a virtual file system.
+   * @default `ts.sys` with stub watchers
+   */
+  host?: Partial<server.ServerHost>;
 
   /**
    * Whether to allow TypeScript plugins as configured in the TSConfig.

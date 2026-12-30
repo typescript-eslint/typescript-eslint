@@ -4,7 +4,14 @@ import rule from '../../src/rules/no-unnecessary-qualifier';
 import { isNativeBackend } from '../nativeBackend';
 import { createRuleTesterWithTypes } from '../RuleTester';
 
-const ruleTester = createRuleTesterWithTypes();
+const ruleTester = createRuleTesterWithTypes(
+  {},
+  {
+    'foo.ts': `
+      export type T = number;
+    `,
+  },
+);
 
 ruleTester.run('no-unnecessary-qualifier', rule, {
   assertionOptions: {

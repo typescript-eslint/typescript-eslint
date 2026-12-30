@@ -52,6 +52,34 @@ describe(createParseSettings, () => {
       expect(parseSettings.projectService).toBe(projectService);
     });
 
+    it('is reused when options.projectService.host is copied', () => {
+      const host = { args: [], readFile: () => undefined };
+      const copiedHost = { ...host, args: [] };
+
+      createParseSettings('', { projectService: { host } });
+      createParseSettings('', { projectService: { host: copiedHost } });
+
+      expect(createProjectService).toHaveBeenCalledOnce();
+    });
+
+    it('is created again when options.projectService.host changes', () => {
+      const oldHost = { readFile: () => undefined };
+      const newHost = { readFile: () => undefined };
+
+      createParseSettings('', { projectService: { host: oldHost } });
+      createParseSettings('', { projectService: { host: newHost } });
+
+      expect(createProjectService).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ host: oldHost }),
+      );
+
+      expect(createProjectService).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ host: newHost }),
+      );
+    });
+
     it('forwards classic options to the project service', () => {
       const options = {
         maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 9,

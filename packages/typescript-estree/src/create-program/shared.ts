@@ -252,3 +252,20 @@ export function createHash(content: string): string {
   }
   return content;
 }
+
+export type ProjectServiceHost = Partial<ts.server.ServerHost>;
+
+/**
+ * `RuleTester` copies `parserOptions` for every test case, so the hosts themselves are never equal.
+ * Their functions aren't copied, so those are compared instead.
+ */
+export function isSameHost(
+  a: ProjectServiceHost = {},
+  b: ProjectServiceHost = {},
+): boolean {
+  const keys = Object.keys({ ...a, ...b }) as (keyof ProjectServiceHost)[];
+
+  return keys
+    .filter(key => typeof (a[key] ?? b[key]) === 'function')
+    .every(key => a[key] === b[key]);
+}

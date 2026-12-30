@@ -1,9 +1,16 @@
 import { noFormat } from '@typescript-eslint/rule-tester';
 
 import rule from '../../src/rules/no-unused-destructure-type-properties';
-import { createRuleTesterWithTypes } from '../RuleTester';
+import { createRuleTesterWithTypes, createTSConfig } from '../RuleTester';
 
-const ruleTester = createRuleTesterWithTypes();
+const ruleTester = createRuleTesterWithTypes(
+  {},
+  {
+    'definition.d.ts': '',
+
+    'tsconfig.json': createTSConfig({}, ['definition.d.ts']),
+  },
+);
 
 describe('object types', () => {
   ruleTester.run('no-unused-destructure-type-properties', rule, {

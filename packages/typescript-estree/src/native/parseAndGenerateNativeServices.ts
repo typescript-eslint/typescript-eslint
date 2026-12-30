@@ -103,6 +103,7 @@ export function parseAndGenerateNativeServices<
   const context = getNativeProjectService(
     parseSettings.tsconfigRootDir,
     parseSettings.runExternalCode,
+    parseSettings.projectServiceHost,
   ).openFile(
     parseSettings.filePath,
     parseSettings.codeFullText,

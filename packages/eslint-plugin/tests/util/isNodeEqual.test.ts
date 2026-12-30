@@ -40,9 +40,7 @@ const rule = createRule({
   name: 'no-useless-expression',
 });
 
-const ruleTester = createRuleTesterWithTypes({
-  project: './tsconfig.json',
-});
+const ruleTester = createRuleTesterWithTypes();
 
 ruleTester.run('isNodeEqual', rule, {
   invalid: [

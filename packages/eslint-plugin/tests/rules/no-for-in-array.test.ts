@@ -2,10 +2,21 @@ import { noFormat } from '@typescript-eslint/rule-tester';
 import * as path from 'node:path';
 
 import rule from '../../src/rules/no-for-in-array';
-import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
+import {
+  createRuleTesterWithTypes,
+  createTSConfig,
+  getFixturesRootDir,
+} from '../RuleTester';
 
 const rootDir = getFixturesRootDir();
-const ruleTester = createRuleTesterWithTypes();
+const ruleTester = createRuleTesterWithTypes(
+  {},
+  {
+    'lib-dom/tsconfig.json': createTSConfig({
+      lib: ['es2015', 'es2017', 'esnext', 'dom'],
+    }),
+  },
+);
 
 ruleTester.run('no-for-in-array', rule, {
   assertionOptions: {

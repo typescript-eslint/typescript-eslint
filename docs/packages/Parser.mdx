@@ -419,6 +419,7 @@ The native backends also differ from classic TypeScript in a few known ways:
 
 - A file that a project only includes through a symlinked path is not found by its real path.
 - Boolean literal types have a `value` property.
+- Files that only exist in a custom `projectService.host` are not matched by `include` in a TSConfig. List them in `files` instead.
 - JavaScript constructor functions are not treated as classes.
 
 #### `ProjectServiceOptions`
@@ -474,6 +475,13 @@ Path to a TSConfig to use instead of TypeScript's default project configuration.
 It takes in a string path that will be resolved relative to the [`tsconfigRootDir`](#tsconfigrootdir).
 
 `projectService.defaultProject` only impacts the "out-of-project" files included by [`allowDefaultProject`](#allowdefaultproject).
+
+##### `host`
+
+> Default: `ts.sys` with stub watchers
+
+A custom TypeScript project service host, such as a virtual file system.
+Any method it doesn't provide falls back to the default.
 
 ##### `loadTypeScriptPlugins`
 

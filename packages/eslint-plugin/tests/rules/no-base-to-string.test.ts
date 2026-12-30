@@ -1,10 +1,27 @@
 import * as path from 'node:path';
 
 import rule from '../../src/rules/no-base-to-string';
-import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
+import {
+  createRuleTesterWithTypes,
+  createTSConfig,
+  getFixturesRootDir,
+} from '../RuleTester';
 
 const rootDir = getFixturesRootDir();
-const ruleTester = createRuleTesterWithTypes();
+const ruleTester = createRuleTesterWithTypes(
+  {},
+  {
+    'definition.d.ts': '',
+
+    'lib-es2018/tsconfig.json': createTSConfig({ lib: ['es2018'], types: [] }),
+
+    'noUncheckedIndexedAccess/tsconfig.json': createTSConfig({
+      noUncheckedIndexedAccess: true,
+    }),
+
+    'tsconfig.json': createTSConfig({}, ['definition.d.ts']),
+  },
+);
 
 /**
  * ref: https://github.com/typescript-eslint/typescript-eslint/issues/11043
