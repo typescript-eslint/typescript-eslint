@@ -64,6 +64,7 @@ function toNativeFileSystem(
   host: Partial<ts.server.ServerHost>,
 ): nativeFs.FileSystemCallbacks {
   const { directoryExists, fileExists, readFile, realpath } = host;
+
   return {
     directoryExists: directoryExists
       ? directoryName => directoryExists(toHostPath(directoryName))
@@ -73,9 +74,6 @@ function toNativeFileSystem(
       ? fileName => fileExists(toHostPath(fileName))
       : serverFS.useOS,
 
-    // Virtual directories aren't listed, so tsconfig `include` globs only see the disk.
-    getAccessibleEntries: serverFS.useOS,
-
     readFile: readFile
       ? fileName => readFile(toHostPath(fileName))
       : serverFS.useOS,
@@ -83,6 +81,9 @@ function toNativeFileSystem(
     realpath: realpath
       ? filePath => toCompilerPath(realpath(toHostPath(filePath)))
       : serverFS.useOS,
+
+    // Folders are always listed from the disk, so a tsconfig's `include` doesn't find virtual files.
+    getAccessibleEntries: serverFS.useOS,
 
     removeFile: serverFS.noop,
     stat: serverFS.fakeStat,
@@ -110,8 +111,8 @@ export function createNativeProjectService(
     try {
       return new API({
         cwd,
-        ...(host && { fs: toNativeFileSystem(host) }),
         runExternalCode,
+        ...(host && { fs: toNativeFileSystem(host) }),
       });
     } catch (error) {
       throw startupError(error);
