@@ -60,13 +60,22 @@ describe(isUnsafeAssignment, () => {
       );
     });
 
-    it('any in a type that was already seen at the depth limit', () => {
+    it('any in a type that is also nested in an earlier type argument', () => {
       expect(`const test: [
           Set<Set<Set<Set<Set<string>>>>>,
           Set<Set<string>>,
         ] = {} as [Set<Set<Set<Set<Set<any>>>>>, Set<Set<any>>];`).toHaveTypes({
         receiverStr: '[Set<Set<Set<Set<Set<string>>>>>, Set<Set<string>>]',
         senderStr: '[Set<Set<Set<Set<Set<any>>>>>, Set<Set<any>>]',
+      });
+    });
+
+    it('any nested in the same type more than 5 times', () => {
+      expect(
+        'const test: Set<Set<Set<Set<Set<Set<Set<string>>>>>>> = {} as Set<Set<Set<Set<Set<Set<Set<any>>>>>>>;',
+      ).toHaveTypes({
+        receiverStr: 'Set<Set<Set<Set<Set<Set<Set<string>>>>>>>',
+        senderStr: 'Set<Set<Set<Set<Set<Set<Set<any>>>>>>>',
       });
     });
 
@@ -151,6 +160,13 @@ describe(isUnsafeAssignment, () => {
     it('type that keeps expanding', () => {
       expect(`type Nest<T> = Nest<Set<T>>[];
         const test: Nest<unknown> = [] as Nest<string>;`).toBeSafeAssignment({
+        declarationIndex: 1,
+      });
+    });
+
+    it('type that keeps expanding into a tuple', () => {
+      expect(`type Nest<T> = [Nest<[T]>];
+        const test: Nest<unknown> = {} as Nest<string>;`).toBeSafeAssignment({
         declarationIndex: 1,
       });
     });

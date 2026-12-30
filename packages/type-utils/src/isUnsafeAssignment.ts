@@ -4,14 +4,8 @@ import type * as ts from 'typescript';
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 
+import { isDeeplyNestedType } from './isDeeplyNestedType';
 import { isTypeAnyType, isTypeUnknownType } from './predicates';
-
-/**
- * How many nested type arguments to look through. Types such as
- * `type Nest<T> = Nest<Set<T>>[]` have a new type at every level, so without a
- * limit the check would never stop.
- */
-const MAX_TYPE_ARGUMENT_DEPTH = 5;
 
 export interface UnsafeAssignment {
   receiver: ts.Type;
@@ -34,7 +28,14 @@ export function isUnsafeAssignment(
   checker: ts.TypeChecker,
   senderNode: TSESTree.Node | null,
 ): false | UnsafeAssignment {
-  return isUnsafeAssignmentWorker(type, receiver, checker, senderNode, 0);
+  return isUnsafeAssignmentWorker(
+    type,
+    receiver,
+    checker,
+    senderNode,
+    new Map(),
+    [],
+  );
 }
 
 function isUnsafeAssignmentWorker(
@@ -42,7 +43,8 @@ function isUnsafeAssignmentWorker(
   receiver: ts.Type,
   checker: ts.TypeChecker,
   senderNode: TSESTree.Node | null,
-  depth: number,
+  visited: Map<ts.Type, Set<ts.Type>>,
+  ancestors: readonly ts.Type[],
 ): false | UnsafeAssignment {
   if (isTypeAnyType(type)) {
     // Allow assignment of any ==> unknown.
@@ -55,8 +57,21 @@ function isUnsafeAssignmentWorker(
     }
   }
 
-  if (depth >= MAX_TYPE_ARGUMENT_DEPTH) {
+  // has to come before `visited`, so a type that's skipped here is still checked
+  // when it shows up again higher up
+  if (isDeeplyNestedType(type, ancestors)) {
     return false;
+  }
+
+  const typeAlreadyVisited = visited.get(type);
+
+  if (typeAlreadyVisited) {
+    if (typeAlreadyVisited.has(receiver)) {
+      return false;
+    }
+    typeAlreadyVisited.add(receiver);
+  } else {
+    visited.set(type, new Set([receiver]));
   }
 
   if (tsutils.isTypeReference(type) && tsutils.isTypeReference(receiver)) {
@@ -104,7 +119,8 @@ function isUnsafeAssignmentWorker(
         receiverArg,
         checker,
         senderNode,
-        depth + 1,
+        visited,
+        [...ancestors, type],
       );
       if (unsafe) {
         return { receiver, sender: type };
