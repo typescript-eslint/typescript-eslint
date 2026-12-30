@@ -5,18 +5,6 @@ import { createFSBackedSystem } from '@typescript/vfs';
 import * as path from 'node:path';
 import * as ts from 'typescript';
 
-const defaultCompilerOptions = {
-  esModuleInterop: true,
-  experimentalDecorators: true,
-  jsx: 'preserve',
-  lib: ['es2015', 'es2017', 'esnext'],
-  module: 'commonjs',
-  stableTypeOrdering: true,
-  strict: true,
-  target: 'es2015',
-  types: ['node', 'react'],
-};
-
 // Setting the project here would bypass the virtual files.
 export interface ParserOptionsWithTypes extends ParserOptions {
   project?: never;
@@ -81,10 +69,36 @@ export function getFixturesRootDir(): string {
 }
 
 /**
+ * TypeScript's compiler options as written in a `tsconfig.json`, e.g. `'es2015'` and not `ScriptTarget.ES2015`.
+ */
+export interface TSConfigCompilerOptions extends KnownCompilerOptions {
+  // Missing from TypeScript's own types.
+  stableTypeOrdering?: boolean;
+}
+
+// Turns the string enums into plain strings, and skips the index signature, which would allow unknown options.
+export type KnownCompilerOptions<T = ts.server.protocol.CompilerOptions> = {
+  [K in keyof T as string extends K ? never : K]:
+    `${Extract<T[K], string>}` | Exclude<T[K], string>;
+};
+
+const defaultCompilerOptions = {
+  esModuleInterop: true,
+  experimentalDecorators: true,
+  jsx: 'preserve',
+  lib: ['es2015', 'es2017', 'esnext'],
+  module: 'commonjs',
+  stableTypeOrdering: true,
+  strict: true,
+  target: 'es2015',
+  types: ['node', 'react'],
+} satisfies TSConfigCompilerOptions;
+
+/**
  * Creates a `tsconfig.json` with the default compiler options, for `file.ts`, `react.tsx` and any extra files.
  */
 export function createTSConfig(
-  compilerOptions: Record<string, unknown> = {},
+  compilerOptions: TSConfigCompilerOptions = {},
   extraFiles: string[] = [],
 ): string {
   return JSON.stringify({
