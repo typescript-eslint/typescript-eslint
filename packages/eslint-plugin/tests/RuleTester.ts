@@ -18,7 +18,7 @@ const defaultCompilerOptions = {
 };
 
 // Setting the project here would bypass the virtual files.
-export interface TypedParserOptions extends ParserOptions {
+export interface ParserOptionsWithTypes extends ParserOptions {
   project?: never;
   projectService?: never;
 }
@@ -28,14 +28,14 @@ export interface TypedParserOptions extends ParserOptions {
  * @param files Virtual files, relative to {@link getFixturesRootDir}. A default `tsconfig.json` is provided.
  */
 export function createRuleTesterWithTypes(
-  providedParserOptions: TypedParserOptions = {},
+  providedParserOptions: ParserOptionsWithTypes = {},
   files: Record<string, string> = {},
 ): RuleTester {
   return new RuleTester({
     languageOptions: {
       parserOptions: {
         ...providedParserOptions,
-        ...createTypedParserOptions(files),
+        ...createParserOptionsWithTypes(files),
         tsconfigRootDir:
           providedParserOptions.tsconfigRootDir ?? getFixturesRootDir(),
       },
@@ -47,7 +47,7 @@ export function createRuleTesterWithTypes(
  * Parser options for type information, with the project files in memory.
  * Only `node_modules` and TypeScript's lib files are read from disk.
  */
-export function createTypedParserOptions(
+export function createParserOptionsWithTypes(
   files: Record<string, string> = {},
 ): ParserOptions {
   const system = createFSBackedSystem(new Map(), __dirname, ts);

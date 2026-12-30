@@ -2,12 +2,12 @@
 import { noFormat, RuleTester } from '@typescript-eslint/rule-tester';
 
 import rule from '../../../src/rules/naming-convention';
-import { createTypedParserOptions } from '../../RuleTester';
+import { createParserOptionsWithTypes } from '../../RuleTester';
 
 const ruleTester = new RuleTester();
 
 // only need parserOptions for the `type` option tests
-const parserOptions = createTypedParserOptions();
+const parserOptions = createParserOptionsWithTypes();
 
 ruleTester.run('naming-convention', rule, {
   assertionOptions: {

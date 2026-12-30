@@ -6,10 +6,13 @@ import * as path from 'node:path';
 import * as tsutils from 'ts-api-utils';
 
 import { getConstraintInfo } from '../../src/util/getConstraintInfo.js';
-import { createTypedParserOptions, getFixturesRootDir } from '../RuleTester.js';
+import {
+  createParserOptionsWithTypes,
+  getFixturesRootDir,
+} from '../RuleTester.js';
 
 const DEFAULT_PARSER_OPTIONS = {
-  ...createTypedParserOptions(),
+  ...createParserOptionsWithTypes(),
   disallowAutomaticSingleRunInference: true,
   filePath: path.join(getFixturesRootDir(), 'file.ts'),
 } as const satisfies ParserOptions;

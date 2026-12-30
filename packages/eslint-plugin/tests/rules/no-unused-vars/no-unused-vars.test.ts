@@ -2,7 +2,7 @@ import { noFormat, RuleTester } from '@typescript-eslint/rule-tester';
 
 import rule from '../../../src/rules/no-unused-vars';
 import { collectVariables } from '../../../src/util';
-import { createTSConfig, createTypedParserOptions } from '../../RuleTester';
+import { createTSConfig, createParserOptionsWithTypes } from '../../RuleTester';
 
 const ruleTester = new RuleTester({
   languageOptions: {
@@ -14,7 +14,7 @@ const ruleTester = new RuleTester({
   },
 });
 
-const withMetaParserOptions = createTypedParserOptions({
+const withMetaParserOptions = createParserOptionsWithTypes({
   'tsconfig.json': createTSConfig({ emitDecoratorMetadata: true }),
 });
 
