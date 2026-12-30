@@ -768,6 +768,29 @@ export default defineConfig(
         {
           patterns: [
             {
+              group: [
+                '@typescript/native',
+                '@typescript/native/*',
+                'tsrs',
+                'tsrs/*',
+              ],
+              message:
+                'Only native backend entry points may import a native package. Use getNativeModules() for values and backends/tsgoModules for types instead.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    name: 'native-rules/native-backend-imports',
+    files: ['packages/eslint-plugin/src/**/*.ts', 'packages/utils/src/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
               allowTypeImports: true,
               group: [
                 '@typescript/native',
@@ -776,7 +799,7 @@ export default defineConfig(
                 'tsrs/*',
               ],
               message:
-                'Only native backend entry points may load a native package at runtime. Use getNativeModules() instead.',
+                'Only native backend entry points may load a native package at runtime. Use the native parser services instead.',
             },
           ],
         },

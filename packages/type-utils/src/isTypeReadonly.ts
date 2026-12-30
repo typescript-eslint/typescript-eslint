@@ -6,6 +6,7 @@ import * as ts from 'typescript';
 
 import type { TypeOrValueSpecifier } from './TypeOrValueSpecifier';
 
+import { isSymbolFromDefaultLibrary } from './isSymbolFromDefaultLibrary';
 import { getTypeOfPropertyOfType } from './propertyTypes';
 import {
   typeMatchesSomeSpecifier,
@@ -178,6 +179,20 @@ export function isPropertyReadonlyInType(
   );
 }
 
+function isPrivateIdentifierProperty(property: ts.Symbol) {
+  const name = ts.getNameOfDeclaration(property.valueDeclaration);
+  return !!name && ts.isPrivateIdentifier(name);
+}
+
+// `Readonly<T>` is shallow, so the lib's mutable `Symbol.unscopables` object
+// would otherwise make every `Readonly` type that extends an array mutable.
+function isLibUnscopablesProperty(program: ts.Program, property: ts.Symbol) {
+  return (
+    property.getName().startsWith('__@unscopables@') &&
+    isSymbolFromDefaultLibrary(program, property)
+  );
+}
+
 function isTypeReadonlyArrayOrTuple(
   program: ts.Program,
   type: ts.Type,
@@ -288,8 +303,7 @@ function isTypeReadonlyObject(
         continue;
       }
 
-      const name = ts.getNameOfDeclaration(property.valueDeclaration);
-      if (name && ts.isPrivateIdentifier(name)) {
+      if (isPrivateIdentifierProperty(property)) {
         continue;
       }
 
@@ -303,6 +317,13 @@ function isTypeReadonlyObject(
     // as we might be able to bail out early due to a mutable property before
     // doing this deep, potentially expensive check.
     for (const property of properties) {
+      if (
+        isPrivateIdentifierProperty(property) ||
+        isLibUnscopablesProperty(program, property)
+      ) {
+        continue;
+      }
+
       const propertyType = ESLintUtils.nullThrows(
         getTypeOfPropertyOfType(checker, type, property),
         ESLintUtils.NullThrowsReasons.MissingToken(

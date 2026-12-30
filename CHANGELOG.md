@@ -1,3 +1,87 @@
+## 8.79.0 (2026-12-28)
+
+### 🚀 Features
+
+- **typescript-estree:** simplify and harden the experimental native backends ([#13466](https://github.com/typescript-eslint/typescript-eslint/pull/13466))
+
+### 🩹 Fixes
+
+- **typescript-estree:** match `declaredIndexInfos` and `getImpliedNodeFormat` on native backends ([#13498](https://github.com/typescript-eslint/typescript-eslint/pull/13498))
+
+### ❤️ Thank You
+
+- Josh Goldberg
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.79.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning/) and [releases](https://typescript-eslint.io/users/releases/) on our website.
+
+## 8.78.0 (2026-12-28)
+
+### 🚀 Features
+
+- expose import attributes on ambient module declarations ([#13236](https://github.com/typescript-eslint/typescript-eslint/pull/13236))
+- add support for native rule implementation ([#13292](https://github.com/typescript-eslint/typescript-eslint/pull/13292))
+- support TypeScript 7.1 ([#13462](https://github.com/typescript-eslint/typescript-eslint/pull/13462))
+- **ast-spec:** allow assignment targets in `AssignmentPattern.left` ([#13476](https://github.com/typescript-eslint/typescript-eslint/pull/13476))
+- **eslint-plugin:** [no-unnecessary-type-annotations] add rule ([#13391](https://github.com/typescript-eslint/typescript-eslint/pull/13391))
+- **eslint-plugin:** [prefer-at] add rule ([#13385](https://github.com/typescript-eslint/typescript-eslint/pull/13385))
+- **eslint-plugin:** [prefer-optional-chain] add checkIfStatements option ([#13418](https://github.com/typescript-eslint/typescript-eslint/pull/13418))
+- **eslint-plugin:** [no-base-to-string] check values assigned to types with a custom toString ([#13414](https://github.com/typescript-eslint/typescript-eslint/pull/13414))
+- **eslint-plugin:** [no-unsafe-never] add rule ([#13402](https://github.com/typescript-eslint/typescript-eslint/pull/13402))
+- **eslint-plugin:** [unbound-method] add checkImplementations option ([#13400](https://github.com/typescript-eslint/typescript-eslint/pull/13400))
+- **eslint-plugin:** [require-types-exports] add rule ([#13387](https://github.com/typescript-eslint/typescript-eslint/pull/13387))
+- **eslint-plugin:** [no-unnecessary-condition] check always-false type predicates ([#13197](https://github.com/typescript-eslint/typescript-eslint/pull/13197))
+- **eslint-plugin:** [no-unnecessary-type-assertion] report redundant 'as const' on contextually typed literals ([#13278](https://github.com/typescript-eslint/typescript-eslint/pull/13278))
+- **eslint-plugin:** [prefer-optional-chain] support nullish-check ternaries ([#13133](https://github.com/typescript-eslint/typescript-eslint/pull/13133))
+- **eslint-plugin:** [prefer-for-of] add suggestions ([#13068](https://github.com/typescript-eslint/typescript-eslint/pull/13068))
+- **eslint-plugin:** [no-misleading-return-type] add rule ([#12750](https://github.com/typescript-eslint/typescript-eslint/pull/12750))
+- **eslint-plugin:** [no-redundant-type-constituents] check object type assignability ([#13144](https://github.com/typescript-eslint/typescript-eslint/pull/13144))
+- **eslint-plugin:** [no-misused-promises] check index signatures against inherited ones ([#13204](https://github.com/typescript-eslint/typescript-eslint/pull/13204))
+- **eslint-plugin:** [restrict-comparison-operands] add rule ([#13186](https://github.com/typescript-eslint/typescript-eslint/pull/13186))
+- **eslint-plugin:** [no-unnecessary-condition] report redundant right-hand side of logical operators ([#13419](https://github.com/typescript-eslint/typescript-eslint/pull/13419))
+- **type-utils:** add `includeDerived` to `TypeOrValueSpecifier` ([#13447](https://github.com/typescript-eslint/typescript-eslint/pull/13447))
+
+### 🩹 Fixes
+
+- **eslint-plugin:** skip unnecessary scope lookups in collectUnusedVariables ([#13446](https://github.com/typescript-eslint/typescript-eslint/pull/13446))
+- **eslint-plugin:** [no-redundant-type-constituents] don't report union members that are only partially overridden ([#13351](https://github.com/typescript-eslint/typescript-eslint/pull/13351))
+- **eslint-plugin:** [strict-void-return] fix async arrow shorthand and decorated method suggestions ([#13208](https://github.com/typescript-eslint/typescript-eslint/pull/13208))
+- **eslint-plugin:** [no-unnecessary-type-assertion] handle contextually typed generic overloads ([#13200](https://github.com/typescript-eslint/typescript-eslint/pull/13200))
+- **eslint-plugin:** [prefer-optional-chain] keep parentheses balanced and operands intact when fixing ([#13421](https://github.com/typescript-eslint/typescript-eslint/pull/13421))
+- **eslint-plugin:** [no-unnecessary-type-parameters] track variance and mutability in class and return types ([#13212](https://github.com/typescript-eslint/typescript-eslint/pull/13212))
+- **scope-manager:** support TypeScript 7.1's es2026 libs ([#13393](https://github.com/typescript-eslint/typescript-eslint/pull/13393))
+- **type-utils:** resolve value types of symbol-keyed properties ([#13005](https://github.com/typescript-eslint/typescript-eslint/pull/13005))
+- **type-utils:** match named package re-exports in TypeOrValueSpecifier ([#13021](https://github.com/typescript-eslint/typescript-eslint/pull/13021))
+- **typescript-estree:** treat extraFileExtensions files as modules in typed linting ([#13415](https://github.com/typescript-eslint/typescript-eslint/pull/13415))
+- **typescript-estree:** use the cached checker for inherited JSDoc tags ([#13435](https://github.com/typescript-eslint/typescript-eslint/pull/13435))
+- **typescript-estree:** fall back to the requested types when a native prefetch fails ([#13486](https://github.com/typescript-eslint/typescript-eslint/pull/13486))
+- **typescript-estree:** scope findNextToken calls to enclosing node ([#13479](https://github.com/typescript-eslint/typescript-eslint/pull/13479))
+
+### ❤️ Thank You
+
+- Abraham Guo
+- Alex @nomadical
+- Cameron
+- Christopher Buss @christopher-buss
+- Diptajoy Mistry @diptomistry
+- Evyatar Daud @StyleShit
+- James @Zamiell
+- Josh Goldberg @JoshuaKGoldberg
+- Lê Văn Xuân Hoàn @hoanle0126
+- Maksim @maksimgm
+- Miit Daga @miit-daga
+- Mikhail Baev @baevm
+- MINSEONG KIM @minseong0324
+- Shaan GS
+- ShaanGS @ShaanGS
+- StyleShit @StyleShit
+- Sun Pochin @sunpochin
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.78.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning/) and [releases](https://typescript-eslint.io/users/releases/) on our website.
+
 ## 8.77.0 (2026-12-21)
 
 ### 🚀 Features

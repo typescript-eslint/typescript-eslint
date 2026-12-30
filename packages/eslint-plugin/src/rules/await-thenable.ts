@@ -7,6 +7,8 @@ import type * as ts from 'typescript';
 import { TSESTree } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 
+import type * as NativeAwaitThenable from './native/await-thenable';
+
 import {
   Awaitable,
   createRule,
@@ -298,6 +300,14 @@ export default createRule<Options, MessageId>({
         }
       },
     });
+  },
+
+  EXPERIMENTAL_createNative: createDefault => {
+    const native =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when a native backend is in use
+      require('./native/await-thenable') as typeof NativeAwaitThenable;
+
+    return native.createNative(createDefault);
   },
 });
 

@@ -52,7 +52,7 @@ it('returns the loaded parser when its backend is requested again', () => {
 
 it.each([
   ['stable TypeScript 7.0', '7.0.2'],
-  ['an older 7.1 nightly', '7.1.0-dev.20261008.1'],
+  ['the 7.1 release candidate', '7.1.1-rc'],
 ])('rejects %s as @typescript/native', async (_name, version) => {
   vi.resetModules();
   vi.doMock('@typescript/native/package.json', () => ({

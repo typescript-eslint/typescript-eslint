@@ -1,3 +1,35 @@
+## 8.79.0 (2026-12-28)
+
+This was a version bump only for scope-manager to align it with other projects, there were no code changes.
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.79.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning/) and [releases](https://typescript-eslint.io/users/releases/) on our website.
+
+## 8.78.0 (2026-12-28)
+
+### 🚀 Features
+
+- support TypeScript 7.1 ([#13462](https://github.com/typescript-eslint/typescript-eslint/pull/13462))
+- **eslint-plugin:** [require-types-exports] add rule ([#13387](https://github.com/typescript-eslint/typescript-eslint/pull/13387))
+- **eslint-plugin:** [no-unsafe-never] add rule ([#13402](https://github.com/typescript-eslint/typescript-eslint/pull/13402))
+- **eslint-plugin:** [no-unnecessary-type-annotations] add rule ([#13391](https://github.com/typescript-eslint/typescript-eslint/pull/13391))
+
+### 🩹 Fixes
+
+- **scope-manager:** support TypeScript 7.1's es2026 libs ([#13393](https://github.com/typescript-eslint/typescript-eslint/pull/13393))
+
+### ❤️ Thank You
+
+- Cameron
+- Evyatar Daud @StyleShit
+- Josh Goldberg
+- StyleShit @StyleShit
+
+See [GitHub Releases](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.78.0) for more information.
+
+You can read about our [versioning strategy](https://typescript-eslint.io/users/versioning/) and [releases](https://typescript-eslint.io/users/releases/) on our website.
+
 ## 8.77.0 (2026-12-21)
 
 ### 🩹 Fixes

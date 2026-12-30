@@ -4,6 +4,8 @@ import type * as ts from 'typescript';
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 
+import type * as NativeNoUnsafeAssignment from './native/no-unsafe-assignment';
+
 import {
   createRule,
   getConstrainedTypeAtLocation,
@@ -28,7 +30,16 @@ const enum ComparisonType {
   Contextual,
 }
 
-export default createRule({
+export type MessageIds =
+  | 'anyAssignment'
+  | 'anyAssignmentThis'
+  | 'unsafeArrayPattern'
+  | 'unsafeArrayPatternFromTuple'
+  | 'unsafeArraySpread'
+  | 'unsafeAssignment'
+  | 'unsafeObjectPattern';
+
+export default createRule<[], MessageIds>({
   name: 'no-unsafe-assignment',
   meta: {
     type: 'problem',
@@ -58,6 +69,7 @@ export default createRule({
   },
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
+
   create(context) {
     const services = getParserServices(context);
     const checker = services.program.getTypeChecker();
@@ -179,10 +191,7 @@ export default createRule({
       const properties = new Map(
         senderType
           .getProperties()
-          .map(property => [
-            property.getName(),
-            checker.getTypeOfSymbolAtLocation(property, senderNode),
-          ]),
+          .map(property => [property.getName(), property]),
       );
 
       let didReport = false;
@@ -214,10 +223,17 @@ export default createRule({
           continue;
         }
 
-        const senderType = properties.get(key);
-        if (!senderType) {
+        const property = properties.get(key);
+        if (!property) {
           continue;
         }
+
+        // only look up the types of destructured properties, as resolving every
+        // property's type is slow for large types such as DOM elements
+        const senderType = checker.getTypeOfSymbolAtLocation(
+          property,
+          senderNode,
+        );
 
         // check for the any type first so we can handle {x: {y: z}} = {x: any}
         if (isTypeAnyType(senderType)) {
@@ -435,5 +451,13 @@ export default createRule({
         }
       },
     });
+  },
+
+  EXPERIMENTAL_createNative: createDefault => {
+    const native =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when a native backend is in use
+      require('./native/no-unsafe-assignment') as typeof NativeNoUnsafeAssignment;
+
+    return native.createNative(createDefault);
   },
 });

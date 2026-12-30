@@ -227,6 +227,46 @@ function double<T extends Record<string, any>>(record: T, key: keyof T) {
     },
     {
       code: `
+function double<T extends Record<string, any>>(
+  record: T,
+  key: keyof T,
+  fallback: number,
+) {
+  const value = Math.random() ? record[key] : fallback;
+  return value * 2;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { operator: '*' },
+          endColumn: 15,
+          endLine: 8,
+          line: 8,
+          messageId: 'unsafeOperand',
+        },
+      ],
+    },
+    {
+      code: `
+function double<T extends Record<string, any>>(record: T, key: keyof T) {
+  const value = record[key] as T[keyof T] & {};
+  return value * 2;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { operator: '*' },
+          endColumn: 15,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeOperand',
+        },
+      ],
+    },
+    {
+      code: `
 declare const a: any;
 a & 1;
       `,
