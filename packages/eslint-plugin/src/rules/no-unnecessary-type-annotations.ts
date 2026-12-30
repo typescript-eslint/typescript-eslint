@@ -16,7 +16,7 @@ import {
 } from '../util';
 import { createCircularInferenceChecker } from './no-unnecessary-type-annotations-utils/createCircularInferenceChecker';
 
-type MessageIds =
+export type MessageIds =
   'unnecessaryParameterTypeAnnotation' | 'unnecessaryTypeAnnotation';
 
 type FunctionExpression =

@@ -31,10 +31,15 @@ export function createURI(marker: Monaco.editor.IMarkerData): string {
   ].join('|')}]`;
 }
 
+export interface EditOperation {
+  range: Monaco.IRange;
+  text: string;
+}
+
 export function createEditOperation(
   model: Monaco.editor.ITextModel,
   action: LintCodeAction,
-): { range: Monaco.IRange; text: string } {
+): EditOperation {
   const start = model.getPositionAt(action.fix.range[0]);
   const end = model.getPositionAt(action.fix.range[1]);
   return {

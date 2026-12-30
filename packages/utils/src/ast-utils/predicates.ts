@@ -9,11 +9,11 @@ import {
   isTokenOfTypeWithConditions,
 } from './helpers';
 
-type NodePredicate<Node extends TSESTree.Node> = (
+export type NodePredicate<Node extends TSESTree.Node> = (
   node: TSESTree.Node | null | undefined,
 ) => node is Node;
 
-type TokenPredicate<Token extends TSESTree.Token> = (
+export type TokenPredicate<Token extends TSESTree.Token> = (
   token: TSESTree.Token | null | undefined,
 ) => token is Token;
 
@@ -155,12 +155,14 @@ export const isConstructor: NodePredicate<TSESTree.MethodDefinition> =
     kind: 'constructor',
   });
 
+export type SetterNode = { kind: 'set' } & (
+  TSESTree.MethodDefinition | TSESTree.Property
+);
+
 /**
  * Checks if a node is a setter method.
  */
-export function isSetter(
-  node: TSESTree.Node | undefined,
-): node is { kind: 'set' } & (TSESTree.MethodDefinition | TSESTree.Property) {
+export function isSetter(node: TSESTree.Node | undefined): node is SetterNode {
   return (
     !!node &&
     (node.type === AST_NODE_TYPES.MethodDefinition ||

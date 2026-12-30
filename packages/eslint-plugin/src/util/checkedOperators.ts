@@ -1,0 +1,31 @@
+export const CHECKED_BINARY_AND_ASSIGNMENT_OPERATORS = new Set([
+  '-',
+  '*',
+  '/',
+  '%',
+  '**',
+  '&',
+  '|',
+  '^',
+  '<<',
+  '>>',
+  '>>>',
+  '<',
+  '<=',
+  '>',
+  '>=',
+  '-=',
+  '*=',
+  '/=',
+  '%=',
+  '**=',
+  '&=',
+  '|=',
+  '^=',
+  '<<=',
+  '>>=',
+  '>>>=',
+]);
+
+// Unary `+` is an explicit conversion to a number, so it is allowed
+export const CHECKED_UNARY_OPERATORS = new Set(['-', '~']);

@@ -10,7 +10,7 @@ import type {
   PropertyNameNonComputed,
 } from '../../unions/PropertyName';
 
-interface TSMethodSignatureBase extends BaseNode {
+export interface TSMethodSignatureBase extends BaseNode {
   type: AST_NODE_TYPES.TSMethodSignature;
   accessibility: Accessibility | undefined;
   computed: boolean;

@@ -5,7 +5,7 @@
 import type * as ts from 'typescript';
 
 // https://github.com/microsoft/TypeScript/blob/b84e65db4ea5c39dbaa2ccd6594efe4653318251/src/compiler/watchUtilities.ts#L6-L18
-interface DirectoryStructureHost {
+export interface DirectoryStructureHost {
   readDirectory?(
     path: string,
     extensions?: readonly string[],
@@ -16,7 +16,7 @@ interface DirectoryStructureHost {
 }
 
 // https://github.com/microsoft/TypeScript/blob/b84e65db4ea5c39dbaa2ccd6594efe4653318251/src/compiler/watchUtilities.ts#L25-L35
-interface CachedDirectoryStructureHost extends DirectoryStructureHost {
+export interface CachedDirectoryStructureHost extends DirectoryStructureHost {
   readDirectory(
     path: string,
     extensions?: readonly string[],

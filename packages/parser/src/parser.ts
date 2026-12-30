@@ -23,13 +23,13 @@ import { JsxEmit, ScriptTarget } from 'typescript';
 
 const log = debug('typescript-eslint:parser:parser');
 
-interface ESLintProgram extends AST<{ comment: true; tokens: true }> {
+export interface ESLintProgram extends AST<{ comment: true; tokens: true }> {
   comments: TSESTree.Comment[];
   range: [number, number];
   tokens: TSESTree.Token[];
 }
 
-interface ParseForESLintResult {
+export interface ParseForESLintResult {
   ast: ESLintProgram;
   scopeManager: ScopeManager;
   services: ParserServices;

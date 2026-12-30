@@ -1,6 +1,10 @@
 import type { ESLintPluginRuleModule } from '../../rules';
 
-type Loader = () => { default: ESLintPluginRuleModule };
+export interface RuleModuleExports {
+  default: ESLintPluginRuleModule;
+}
+
+export type Loader = () => RuleModuleExports;
 
 export function lazyRules<T extends Record<string, Loader>>(
   loaders: T,

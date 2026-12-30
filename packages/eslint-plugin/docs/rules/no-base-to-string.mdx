@@ -69,6 +69,63 @@ const literalWithToString = {
 </TabItem>
 </Tabs>
 
+## Assigning to Types That Expect a Custom `toString()`
+
+TypeScript lets any object satisfy a `toString()` declared on a type, because every object inherits one from `Object.prototype`.
+Once a value is assigned to such a type, this rule can no longer tell that it would be stringified as `"[object Object]"`.
+So this rule also reports values that use Object's default stringification where the expected type declares its own `toString()`, `toLocaleString()`, or `valueOf()`.
+
+<Tabs>
+<TabItem value="❌ Incorrect">
+
+```ts
+interface Printable {
+  toString(): string;
+}
+
+function log(value: Printable) {
+  console.log(`Value: ${value}`);
+}
+
+class MyClass {}
+log(new MyClass());
+
+const value: Printable = {};
+
+class Implementation implements Printable {}
+```
+
+</TabItem>
+<TabItem value="✅ Correct">
+
+```ts
+interface Printable {
+  toString(): string;
+}
+
+function log(value: Printable) {
+  console.log(`Value: ${value}`);
+}
+
+class MyClass {
+  toString() {
+    return 'MyClass';
+  }
+}
+log(new MyClass());
+
+const value: Printable = { toString: () => 'Hello, world!' };
+
+class Implementation implements Printable {
+  toString() {
+    return 'Implementation';
+  }
+}
+```
+
+</TabItem>
+</Tabs>
+
 ## Alternatives
 
 Consider using `JSON.stringify` when you want to convert non-primitive things to string for logging, debugging, etc.

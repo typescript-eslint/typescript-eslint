@@ -2,9 +2,14 @@ import type { AST_NODE_TYPES, TSESTree } from '@typescript-eslint/types';
 
 import { simpleTraverse } from '@typescript-eslint/typescript-estree';
 
+export type NodeOfType<NodeType extends AST_NODE_TYPES> = Extract<
+  TSESTree.Node,
+  { type: NodeType }
+>;
+
 export function getSpecificNode<
   Selector extends AST_NODE_TYPES,
-  Node extends Extract<TSESTree.Node, { type: Selector }>,
+  Node extends NodeOfType<Selector>,
 >(
   ast: TSESTree.Node,
   selector: Selector,
@@ -16,9 +21,7 @@ export function getSpecificNode<
 >(
   ast: TSESTree.Node,
   selector: Selector,
-  cb: (
-    node: Extract<TSESTree.Node, { type: Selector }>,
-  ) => ReturnType | null | undefined,
+  cb: (node: NodeOfType<Selector>) => ReturnType | null | undefined,
 ): ReturnType;
 
 export function getSpecificNode(
@@ -26,7 +29,7 @@ export function getSpecificNode(
   selector: AST_NODE_TYPES,
   cb?: (node: TSESTree.Node) => boolean | TSESTree.Node | null | undefined,
 ): TSESTree.Node {
-  let node: TSESTree.Node | null | undefined = null;
+  let node: TSESTree.Node | undefined;
   simpleTraverse(
     ast,
     {

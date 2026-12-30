@@ -5,7 +5,7 @@ Object.freeze(tsExtensions);
 const jstsExtensions = [...jsExtensions, ...tsExtensions];
 Object.freeze(jstsExtensions);
 
-interface Extensions {
+export interface Extensions {
   /**
    * File extensions (without leading .) for standard JS-based files supported by typescript-eslint.
    *

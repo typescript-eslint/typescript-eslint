@@ -12,19 +12,21 @@ const fileExtensionsSortedByLength = fileTypes
     return [language, new RegExp(`^${language}\\b`)] as const;
   });
 
+export interface TryInPlaygroundProps {
+  children?: React.ReactNode;
+  className?: string;
+  codeHash?: string;
+  eslintrcHash: string;
+  language?: string;
+}
+
 export function TryInPlayground({
   children,
   className,
   codeHash,
   eslintrcHash,
   language,
-}: {
-  children?: React.ReactNode;
-  className?: string;
-  codeHash?: string;
-  eslintrcHash: string;
-  language?: string;
-}): React.ReactNode {
+}: TryInPlaygroundProps): React.ReactNode {
   const params = new URLSearchParams({ eslintrc: eslintrcHash });
   if (codeHash) {
     params.set('code', codeHash);

@@ -1,17 +1,9 @@
-import type {
-  Node as NativeNode,
-  SourceFile as NativeSourceFile,
-  SyntaxKind as NativeSyntaxKindEnum,
-} from '@typescript/native/ast';
-import type {
-  Diagnostic as NativeDiagnostic,
-  Program as NativeProgram,
-} from '@typescript/native/sync';
 import type * as ts from 'typescript';
 
 import type { ParseAndGenerateServicesResult } from '../parser';
 import type { TSESTreeOptions } from '../parser-options';
 import type { ParseSettings } from '../parseSettings';
+import type { ast, sync } from './backends/tsgoModules';
 import type { NativeProjectContext } from './types';
 
 import { astConverter } from '../ast-converter';
@@ -20,152 +12,79 @@ import { createParserServices } from '../createParserServices';
 import { getFirstSemanticOrSyntacticError } from '../semantic-or-syntactic-errors';
 import { getNativeProjectService } from './createNativeProjectService';
 import { createNativeChecker } from './nativeCheckerAdapter';
-import { getNativeModules } from './nativeModules';
+import { getNativeBackendName, getNativeModules } from './nativeModules';
 import { createNativeNodeAdapter } from './nativeNodeAdapter';
+import { collectPrefetchNodes } from './nativePrefetch';
 import { createNativeProgram } from './nativeProgramAdapter';
-import { createNativeTypeAdapter } from './nativeTypeAdapter';
 
-const { SyntaxKind: NativeSyntaxKind } = getNativeModules().ast;
-type NativeSyntaxKind = NativeSyntaxKindEnum;
+const {
+  sync: { ModuleKind, ModuleResolutionKind },
+} = getNativeModules();
 
-const PREFETCH_KINDS = new Set(
-  Object.entries(NativeSyntaxKind)
-    .filter(
-      ([name, value]) =>
-        typeof value === 'number' &&
-        /Expression$|Literal$|^Identifier$|^FunctionDeclaration$|^(?:False|Null|Super|This|True)Keyword$/.test(
-          name,
-        ),
-    )
-    .map(([, value]) => value as NativeSyntaxKind),
-);
-
-const NAME_PREFETCH_PARENT_KINDS = new Set([
-  NativeSyntaxKind.ShorthandPropertyAssignment,
-  NativeSyntaxKind.VariableDeclaration,
-]);
-
-const UNTYPED_IDENTIFIER_PARENT_KINDS = new Set([
-  NativeSyntaxKind.ExportSpecifier,
-  NativeSyntaxKind.ImportClause,
-  NativeSyntaxKind.ImportSpecifier,
-  NativeSyntaxKind.NamespaceExport,
-  NativeSyntaxKind.NamespaceImport,
-  NativeSyntaxKind.QualifiedName,
-  NativeSyntaxKind.TypeReference,
-]);
-
-/** Rules ask after an identifier's type where it is a value, rarely where it names something. */
-function isTypedIdentifier(node: NativeNode) {
-  const { parent } = node;
-  return (
-    !UNTYPED_IDENTIFIER_PARENT_KINDS.has(parent.kind) &&
-    ((parent as NativeNode & { name?: NativeNode }).name !== node ||
-      NAME_PREFETCH_PARENT_KINDS.has(parent.kind))
-  );
+function resolvesLikeNode({ module, moduleResolution }: sync.CompilerOptions) {
+  return moduleResolution
+    ? moduleResolution >= ModuleResolutionKind.Node16 &&
+        moduleResolution <= ModuleResolutionKind.NodeNext
+    : module != null &&
+        module >= ModuleKind.Node16 &&
+        module <= ModuleKind.NodeNext;
 }
-
-const CALL_KINDS = new Set([
-  NativeSyntaxKind.CallExpression,
-  NativeSyntaxKind.NewExpression,
-]);
-
-function isContextualTypeCandidate(node: NativeNode) {
-  switch (node.parent.kind) {
-    case NativeSyntaxKind.CallExpression:
-    case NativeSyntaxKind.NewExpression:
-      return (
-        (
-          node.parent as NativeNode & { arguments?: readonly NativeNode[] }
-        ).arguments?.includes(node) ?? false
-      );
-    case NativeSyntaxKind.PropertyAssignment:
-    case NativeSyntaxKind.ReturnStatement:
-    case NativeSyntaxKind.ShorthandPropertyAssignment:
-      return true;
-    default:
-      return false;
-  }
-}
-
-function collectPrefetchNodes(sourceFile: NativeSourceFile) {
-  const calls: NativeNode[] = [];
-  const contextual: NativeNode[] = [];
-  const typed: NativeNode[] = [];
-  const visit = (node: NativeNode): void => {
-    if (CALL_KINDS.has(node.kind)) {
-      calls.push(node);
-    }
-    if (isContextualTypeCandidate(node)) {
-      contextual.push(node);
-    }
-    if (
-      node.kind === NativeSyntaxKind.Identifier
-        ? isTypedIdentifier(node)
-        : PREFETCH_KINDS.has(node.kind)
-    ) {
-      typed.push(node);
-    }
-    node.forEachChild(visit);
-  };
-  sourceFile.forEachChild(visit);
-  return { calls, contextual, typed };
-}
-
-/** Classic's `parseDiagnostics` leave out the grammar errors that `getJSSyntacticDiagnosticsForFile` adds for JavaScript files. */
-const JS_ONLY_SYNTACTIC_CODES = new Set([
-  1206, 1486, 8002, 8003, 8004, 8005, 8006, 8008, 8009, 8010, 8011, 8012, 8013,
-  8016, 8017, 8037, 8038,
-]);
 
 function createAdapters({ api, project }: NativeProjectContext) {
-  let diagnosticsByFile: Map<string, NativeDiagnostic[]> | undefined;
-  const { checker, prefetch } = createNativeChecker({
+  const { checker, getTypesAtLocations, prefetch } = createNativeChecker({
     api,
     checker: project.checker,
     nodeAdapter,
-    typeAdapter: createNativeTypeAdapter({
-      checker: project.checker,
-      nodeAdapter,
-      project,
-    }),
+    project,
   });
+
+  function getImpliedNodeFormat({ fileName, path }: ast.SourceFile) {
+    const format =
+      project.program.getSourceFileMetadataByPath(path)?.impliedNodeFormat;
+
+    // Native falls back to CommonJS where classic has no format: for files whose
+    // `package.json` the module resolution doesn't read.
+    const isNativeFallback =
+      format === ModuleKind.CommonJS &&
+      !/\.c[jt]s$|\/node_modules\//.test(fileName) &&
+      !resolvesLikeNode(project.program.getCompilerOptions());
+
+    if (!format || isNativeFallback) {
+      return undefined;
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- values match classic; see native-enum-parity.test.ts
+    return format as ts.ResolutionMode;
+  }
+
   return {
-    getSyntacticDiagnostics(fileName: string) {
-      if (!diagnosticsByFile) {
-        diagnosticsByFile = new Map();
-        for (const diagnostic of project.program.getSyntacticDiagnostics()) {
-          if (JS_ONLY_SYNTACTIC_CODES.has(diagnostic.code)) {
-            continue;
-          }
-          const key = diagnostic.fileName ?? '';
-          const existing = diagnosticsByFile.get(key);
-          if (existing) {
-            existing.push(diagnostic);
-          } else {
-            diagnosticsByFile.set(key, [diagnostic]);
-          }
-        }
-      }
-      return diagnosticsByFile.get(fileName) ?? [];
-    },
+    getImpliedNodeFormat,
+    getTypesAtLocations,
     prefetch,
-    prefetchedSourceFiles: new WeakSet<NativeSourceFile>(),
+    prefetchedSourceFiles: new WeakSet<ast.SourceFile>(),
     program: createNativeProgram({ checker, nodeAdapter, project }),
   };
 }
 
+// The program that was parsed for last, as node views don't know their program.
 let currentAdapters: ReturnType<typeof createAdapters> | undefined;
 
-// Views depend only on their native node, so one adapter lets every program
-// share them; native nodes of unchanged files outlive snapshots.
+// The native adapters' caches have these lifetimes:
+// - Node views, and the properties they cache, live as long as their native
+//   nodes. Those depend on nothing else, so one adapter lets every program share
+//   them; native nodes of unchanged files outlive snapshots.
+// - Nodes' children are dropped once their file is converted.
+// - Type, symbol and signature views, checker answers and pending prefetches
+//   live as long as their program: see `adaptersByProgram`.
+// - Files' projects, nearest configs and what configs looked like live as long as
+//   the native process, which restarts when a config changes.
 const nodeAdapter = createNativeNodeAdapter({
-  getSyntacticDiagnostics: fileName =>
-    currentAdapters?.getSyntacticDiagnostics(fileName) ?? [],
+  getImpliedNodeFormat: sourceFile =>
+    currentAdapters?.getImpliedNodeFormat(sourceFile),
 });
 
 const adaptersByProgram = new WeakMap<
-  NativeProgram,
+  sync.Program,
   ReturnType<typeof createAdapters>
 >();
 
@@ -185,10 +104,16 @@ export function parseAndGenerateNativeServices<
     parseSettings.tsconfigRootDir,
     parseSettings.runExternalCode,
     parseSettings.nativeHost,
-  ).openFile(parseSettings.filePath, parseSettings.codeFullText);
+  ).openFile(
+    parseSettings.filePath,
+    parseSettings.codeFullText,
+    parseSettings.singleRun,
+  );
   currentAdapters = getAdapters(context);
-  const { prefetch, prefetchedSourceFiles, program } = currentAdapters;
-  const sourceFile = nodeAdapter.wrapNode(context.sourceFile) as ts.SourceFile;
+  const { getTypesAtLocations, prefetch, prefetchedSourceFiles, program } =
+    currentAdapters;
+  // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- the context's program contains its file
+  const sourceFile = program.getSourceFile(context.sourceFile.fileName)!;
   const { astMaps, estree } = astConverter(
     sourceFile,
     parseSettings,
@@ -197,14 +122,15 @@ export function parseAndGenerateNativeServices<
   nodeAdapter.releaseChildren(context.sourceFile);
   if (!prefetchedSourceFiles.has(context.sourceFile)) {
     prefetchedSourceFiles.add(context.sourceFile);
-    const wrap = (nodes: NativeNode[]) =>
+    const wrap = (nodes: readonly ast.Node[]) =>
       nodes.map(node => nodeAdapter.wrapNode(node));
-    const { calls, contextual, typed } = collectPrefetchNodes(
+    const { calls, contextual, referencing, typed } = collectPrefetchNodes(
       context.sourceFile,
     );
     prefetch({
       calls: wrap(calls),
       contextual: wrap(contextual),
+      referencing: wrap(referencing),
       typed: wrap(typed),
     });
   }
@@ -218,6 +144,23 @@ export function parseAndGenerateNativeServices<
 
   return {
     ast: estree as ParseAndGenerateServicesResult<T>['ast'],
-    services: createParserServices(astMaps, program),
+    services: createParserServices(
+      astMaps,
+      program,
+
+      /* native */
+      {
+        backend: getNativeBackendName(),
+        services: {
+          api: context.api,
+          checker: context.project.checker,
+          getTypesAtLocations: nodes =>
+            getTypesAtLocations(
+              nodes.map(node => astMaps.esTreeNodeToTSNodeMap.get(node)),
+            ),
+          modules: getNativeModules(),
+        },
+      },
+    ),
   };
 }

@@ -141,5 +141,21 @@ ruleTester.run('no-unsafe-unary-minus', rule, {
         },
       ],
     },
+    {
+      code: `
+declare const a: number | string;
+-a;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { type: 'string | number' },
+          endColumn: 3,
+          endLine: 3,
+          line: 3,
+          messageId: 'unaryMinus',
+        },
+      ],
+    },
   ],
 });

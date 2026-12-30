@@ -13,6 +13,11 @@ export interface CodePathGraph {
   range: TSESTree.Range;
 }
 
+export interface CodePathCollector {
+  getGraphs: () => CodePathGraph[];
+  rule: TSESLint.LooseRuleDefinition;
+}
+
 /**
  * An ESLint rule that records the code paths of the linted file, with the nodes of
  * each segment. ESLint has no API for code paths, only rule events, so we manually
@@ -20,10 +25,7 @@ export interface CodePathGraph {
  *
  * @see https://github.com/eslint/code-explorer/blob/b91037ad500dc5be0622b7503ce97cecf157fd47/src/lib/generate-code-path.ts
  */
-export function createCodePathCollector(): {
-  getGraphs: () => CodePathGraph[];
-  rule: TSESLint.LooseRuleDefinition;
-} {
+export function createCodePathCollector(): CodePathCollector {
   let collected: CodePathStack[] = [];
 
   return {

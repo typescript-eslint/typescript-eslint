@@ -77,6 +77,7 @@ export default (
       '@typescript-eslint/no-unsafe-enum-comparison': 'error',
       '@typescript-eslint/no-unsafe-function-type': 'error',
       '@typescript-eslint/no-unsafe-member-access': 'error',
+      '@typescript-eslint/no-unsafe-never': 'error',
       '@typescript-eslint/no-unsafe-return': 'error',
       '@typescript-eslint/no-unsafe-unary-minus': 'error',
       '@typescript-eslint/no-unused-destructure-type-properties': 'error',
@@ -100,6 +101,7 @@ export default (
       '@typescript-eslint/related-getter-setter-pairs': 'error',
       'require-await': 'off',
       '@typescript-eslint/require-await': 'error',
+      '@typescript-eslint/restrict-comparison-operands': 'error',
       '@typescript-eslint/restrict-plus-operands': [
         'error',
         {

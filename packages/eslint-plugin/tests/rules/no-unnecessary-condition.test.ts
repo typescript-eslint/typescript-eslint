@@ -1397,6 +1397,152 @@ if (isNarrower(w)) {
     },
     {
       code: `
+declare function isNumber(x: unknown): x is number;
+declare const s: string;
+if (isNumber(s)) {
+}
+      `,
+      options: [{ checkTypePredicates: false }],
+    },
+    {
+      code: `
+declare function isPrefixed<T extends string>(
+  x: unknown,
+  s: T,
+): x is \`foo-\${T}\`;
+declare function isUpper<T extends string>(x: unknown, s: T): x is Uppercase<T>;
+declare function isFooBar(x: unknown): x is 'foo-bar';
+function f<T extends string>(s: T, x: \`foo-\${T}\` | number) {
+  if (isPrefixed('foo-bar', s)) {
+  }
+  if (isUpper('FOO', s)) {
+  }
+  if (isFooBar(x)) {
+  }
+}
+      `,
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isNumber(x: unknown): x is number;
+declare const v: string | number;
+if (isNumber(v)) {
+}
+
+declare function isB(x: unknown): x is { b: number };
+declare const a: { a: string };
+if (isB(a)) {
+}
+
+type BrandedString = string & { __brand: 'id' };
+declare function isBranded(x: unknown): x is BrandedString;
+declare const s: string;
+if (isBranded(s)) {
+}
+
+declare function isSuffixBar(x: unknown): x is \`\${string}-bar\`;
+declare const tpl: \`foo-\${string}\`;
+if (isSuffixBar(tpl)) {
+}
+
+declare function isObj(x: unknown): x is { a: number };
+declare const voidVal: void;
+if (isObj(voidVal)) {
+}
+
+interface OptStr {
+  a?: string;
+}
+interface ReqNum {
+  a: number;
+}
+declare function isReqNum(x: unknown): x is ReqNum;
+declare const optStr: OptStr;
+if (isReqNum(optStr)) {
+}
+      `,
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+interface OptCat {
+  kind?: 'cat';
+}
+interface OptDog {
+  kind?: 'dog';
+}
+declare function isOptDog(x: unknown): x is OptDog;
+declare const cat: OptCat;
+if (isOptDog(cat)) {
+}
+      `,
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(rootDir, 'unstrict'),
+        },
+      },
+      options: [
+        {
+          allowRuleToRunWithoutStrictNullChecksIKnowWhatIAmDoing: true,
+          checkTypePredicates: true,
+        },
+      ],
+    },
+    {
+      code: `
+declare function isNumber(x: unknown): x is number;
+declare function isUnknown(x: unknown): x is unknown;
+function fn<T>(a: any, u: unknown, x: T, y: T | string, n: never, s: string) {
+  if (isNumber(a)) {
+  }
+  if (isNumber(u)) {
+  }
+  if (isNumber(x)) {
+  }
+  if (isNumber(y)) {
+  }
+  if (isNumber(n)) {
+  }
+  if (isUnknown(s)) {
+  }
+}
+      `,
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isT<T>(x: unknown, t: T): x is T;
+declare function isNull(x: unknown): x is null;
+
+function f<T>(t: T) {
+  if (isT(null, t)) {
+  }
+  if (isNull(t)) {
+  }
+}
+      `,
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+interface A {
+  kind: 'same';
+  a: string;
+}
+interface B {
+  kind: 'same';
+  b: string;
+}
+declare function isB(x: unknown): x is B;
+declare const a: A;
+if (isB(a)) {
+}
+      `,
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
 type A = { [name in Lowercase<string>]?: A };
 declare const a: A;
 a.a?.a?.a;
@@ -1430,6 +1576,370 @@ t.A?.A?.A?.VALUE;
       `,
       // `Lowercase<string>` and `Uppercase<string>` index signatures require TS 4.9
       dependencyConstraints: { typescript: '4.9' },
+    },
+    // the right-hand side is not the only value the left-hand side can have
+    `
+declare const a: string | null | undefined;
+const x = a ?? undefined;
+    `,
+    `
+declare const a: string | null;
+const x = a ?? undefined;
+    `,
+    `
+declare const a: number;
+const x = a || 0;
+    `,
+    `
+declare const a: string | undefined;
+const x = a || '';
+    `,
+    `
+declare const a: boolean;
+const x = a || true;
+    `,
+    `
+declare const a: string | undefined;
+const b = undefined;
+const x = a ?? b;
+    `,
+    // the type of the left-hand side doesn't show all of its falsy values
+    `
+function f<T extends { a: boolean } | undefined>(value: T): boolean {
+  return (value && value.a) || false;
+}
+    `,
+    `
+function f<T>(value: T, text: string | null): string | null {
+  return (value && text) ?? null;
+}
+    `,
+    `
+type Id = string & { __brand: 'id' };
+declare const id: Id;
+declare const flag: boolean;
+const x = (id && flag) || false;
+    `,
+    `
+function f(value: unknown) {
+  if (value === undefined) return null;
+  return value || null;
+}
+    `,
+    `
+function f<T>(value: NonNullable<T> | false) {
+  return value || false;
+}
+    `,
+    `
+function f<T>(value: NonNullable<T> | false, flag: boolean) {
+  return (value && flag) || false;
+}
+    `,
+    `
+declare const a: Uppercase<string>;
+declare const flag: boolean;
+const x = (a && flag) || false;
+    `,
+    `
+declare function getValue(): number;
+enum E {
+  A = getValue(),
+}
+declare const e: E | false;
+declare const flag: boolean;
+const x = (e && flag) || false;
+    `,
+    `
+declare const a: {} | false;
+declare const flag: boolean;
+const x = (a && flag) || false;
+    `,
+    `
+function f<T>(value: T, flag: boolean) {
+  return (value &&= flag) || false;
+}
+    `,
+    `
+type Id = string & { __brand: 'id' };
+declare const id: Id;
+declare const flag: boolean | null;
+const x = ((id && flag) ?? false) || false;
+    `,
+    // a type assertion can hide values
+    `
+declare const row: Record<string, unknown>;
+const x = (row.path as string | undefined) ?? undefined;
+    `,
+    `
+declare const formData: FormData;
+const x = (formData.get('name') as string) || '';
+    `,
+    `
+declare const a: any;
+const x = <string | null>a ?? null;
+    `,
+    `
+declare const a: string | null | undefined;
+const x = (a as string | undefined) ?? undefined;
+    `,
+    `
+declare const a: number | undefined;
+const x = (a as 1 | undefined) || undefined;
+    `,
+    `
+declare const a: {} | null;
+const x = (a as { b: string } | null) || null;
+    `,
+    `
+declare const a: unknown;
+const x = (a as boolean) && true;
+    `,
+    `
+declare const a: unknown;
+declare const b: boolean;
+const x = ((a as boolean) || b) && true;
+    `,
+    `
+declare const a: unknown;
+declare const b: string;
+const x = ((a as string | undefined) ?? b) || '';
+    `,
+    `
+declare const a: string | undefined;
+declare const b: string | null;
+const x = (a! && b) ?? null;
+    `,
+    `
+declare const a: string | undefined;
+const x = a! || '';
+    `,
+    `
+declare const a: string | null;
+declare const c: boolean;
+const x = (c ? (a as string) : undefined) ?? undefined;
+    `,
+    `
+declare const response: Response;
+async function f() {
+  return (await (response.json() as Promise<string | undefined>)) ?? undefined;
+}
+    `,
+    `
+declare const a: Promise<string | null>;
+async function f() {
+  return (await (a as Promise<string | undefined>)) ?? undefined;
+}
+    `,
+    `
+declare let a: unknown;
+(a as string | null) ??= null;
+    `,
+    `
+declare let a: unknown;
+declare const b: string;
+const x = ((a as string | undefined) ??= b) || '';
+    `,
+    `
+declare let a: unknown;
+declare const b: boolean;
+const x = ((a as boolean) ||= b) && true;
+    `,
+    `
+declare const text: string;
+const x = (JSON.parse(text) as { a?: string }).a ?? undefined;
+    `,
+    `
+declare const a: unknown;
+const x = (<{ b: { c?: string } }>a).b.c ?? undefined;
+    `,
+    `
+declare const a: unknown;
+const x = (a as { b(): string | undefined }).b!() ?? undefined;
+    `,
+    `
+declare const a: unknown;
+const x = (a as object as { b?: string }).b ?? undefined;
+    `,
+    `
+declare const a: unknown;
+const x =
+  ((a as { b: object } | undefined)?.b as { c?: string }).c ?? undefined;
+    `,
+    // the type of an index access doesn't include `undefined`
+    `
+declare const arr: (string | null)[];
+const x = arr[0] ?? null;
+    `,
+    `
+declare const arr: { a: string | null }[];
+const x = arr[0]?.a ?? null;
+    `,
+    {
+      code: `
+declare const o: { a?: string | null };
+const x = o.a ?? null;
+      `,
+      languageOptions: {
+        parserOptions: optionsWithExactOptionalPropertyTypes,
+      },
+    },
+    {
+      code: `
+declare const o: { a?: boolean };
+o.a! ||= false;
+      `,
+      languageOptions: {
+        parserOptions: optionsWithExactOptionalPropertyTypes,
+      },
+    },
+    `
+declare const arr: string[];
+const x = arr[0] || arr[1] || '';
+    `,
+    `
+declare const arr: (string | null)[];
+const x = (arr[0] as string | null) ?? null;
+    `,
+    `
+function f<T>(a: T | null) {
+  return a ?? null;
+}
+    `,
+    `
+declare function run(): string | void;
+const result: string | undefined = run() ?? undefined;
+    `,
+    `
+declare const count: number;
+const result = (count && 1) || 0;
+    `,
+    `
+declare const rows: { a: { b: string | null } }[];
+const x = rows[0]?.a!.b ?? null;
+    `,
+    `
+declare const rows: { f(): { b: string | null } }[];
+const x = rows[0]?.f().b ?? null;
+    `,
+    `
+declare const arr: (string | null)[];
+declare const c: boolean;
+declare const s: string | null;
+const x = (c ? arr[0] : s) ?? null;
+    `,
+    `
+declare const arr: (string | null)[];
+declare const s: string | null;
+const x = (arr[0] && s) ?? null;
+    `,
+    `
+declare const a: string | undefined;
+declare function f(): void;
+const x = a ?? void f();
+    `,
+    `
+declare const a: boolean;
+const x = a || !1;
+    `,
+    `
+declare const fns: (() => string | null)[];
+const x = fns[0]?.() ?? null;
+    `,
+    `
+declare const arr: (string | null)[];
+declare const v: string | null;
+const x = (arr[0] &&= v) ?? null;
+    `,
+    `
+declare const arr: string[];
+const x = arr[0] ?? undefined;
+    `,
+    `
+declare const arr: string[];
+(arr[0] as string | undefined) ??= undefined;
+    `,
+    `
+declare const sym: unique symbol;
+declare const o: { [key: symbol]: string | null };
+const x = o[sym] ?? null;
+    `,
+    `
+declare const o: { a: string | null } | Record<string, string | null>;
+const x = o.a ?? null;
+    `,
+    `
+declare const o: { [key: string]: string | null; a: string | null };
+declare const k: 'a' | 'b';
+const x = o[k] ?? null;
+    `,
+    `
+declare const arr: (string | null)[];
+let y: string | null;
+const x = (y = arr[0]) ?? null;
+    `,
+    {
+      code: `
+declare const arr: (string | null)[];
+arr[0] ??= null;
+      `,
+      languageOptions: {
+        parserOptions: optionsWithNoUncheckedIndexedAccess,
+      },
+    },
+    {
+      code: `
+declare const record: Record<string, boolean>;
+record.key ||= false;
+      `,
+      languageOptions: {
+        parserOptions: optionsWithNoUncheckedIndexedAccess,
+      },
+    },
+    `
+async function f(arr: (string | null)[]) {
+  return (await arr[0]) ?? null;
+}
+    `,
+    `
+declare const arr: (string | null)[];
+const x = (0, arr[0]) ?? null;
+    `,
+    `
+declare const arr: (string | null)[];
+declare const s: string | null;
+declare const c: boolean;
+const x = (c ? s : arr[0]) ?? null;
+    `,
+    `
+function f(a: string | undefined, undefined: string) {
+  return a ?? undefined;
+}
+    `,
+    {
+      code: `
+declare const o: { a?: string | null };
+o.a ??= null;
+      `,
+      languageOptions: {
+        parserOptions: optionsWithExactOptionalPropertyTypes,
+      },
+    },
+    {
+      code: `
+declare const a: boolean;
+const x = a || false;
+      `,
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(rootDir, 'unstrict'),
+        },
+      },
+      options: [
+        {
+          allowRuleToRunWithoutStrictNullChecksIKnowWhatIAmDoing: true,
+        },
+      ],
     },
   ],
 
@@ -5266,6 +5776,355 @@ if (isNarrower(w)) {
       ],
       options: [{ checkTypePredicates: true }],
     },
+    {
+      code: `
+declare function isNumber(x: unknown): x is number;
+declare const s: string;
+if (isNumber(s)) {
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 15,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function assertNumber(x: unknown): asserts x is number;
+declare const s: string;
+assertNumber(s);
+      `,
+      errors: [
+        {
+          column: 14,
+          data: { typeGuardOrAssertionFunction: 'assertion function' },
+          endColumn: 15,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isBar(x: unknown): x is 'bar';
+declare const foo: 'foo';
+if (isBar(foo)) {
+}
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 14,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isStringOrNumber(x: unknown): x is string | number;
+declare const v: boolean | bigint;
+if (isStringOrNumber(v)) {
+}
+      `,
+      errors: [
+        {
+          column: 22,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 23,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isFooTemplate(x: unknown): x is \`foo-\${string}\`;
+declare const s: 'hello';
+if (isFooTemplate(s)) {
+}
+      `,
+      errors: [
+        {
+          column: 19,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 20,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+enum EnumA {
+  A = 'a',
+}
+enum EnumB {
+  B = 'b',
+}
+declare function isEnumB(x: unknown): x is EnumB;
+declare const a: EnumA;
+if (isEnumB(a)) {
+}
+      `,
+      errors: [
+        {
+          column: 13,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 14,
+          endLine: 10,
+          line: 10,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isObj(x: unknown): x is { a: number };
+declare const n: null;
+if (isObj(n)) {
+}
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 12,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isNull(x: unknown): x is null;
+declare const o: { a: number };
+if (isNull(o)) {
+}
+      `,
+      errors: [
+        {
+          column: 12,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 13,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+type BrandA = string & { __brand: 'a' };
+type BrandB = string & { __brand: 'b' };
+declare function isBrandB(x: unknown): x is BrandB;
+declare const a: BrandA;
+if (isBrandB(a)) {
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 15,
+          endLine: 6,
+          line: 6,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+interface Cat {
+  kind: 'cat';
+}
+interface Dog {
+  kind: 'dog';
+}
+declare function isDog(x: unknown): x is Dog;
+declare const cat: Cat;
+if (isDog(cat)) {
+}
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 14,
+          endLine: 10,
+          line: 10,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+interface Dog {
+  kind: 'dog';
+}
+declare function isDog(x: unknown): x is Dog;
+declare const numKind: { kind: number };
+if (isDog(numKind)) {
+}
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 18,
+          endLine: 7,
+          line: 7,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+interface OptCat {
+  kind?: 'cat';
+}
+interface Dog {
+  kind: 'dog';
+}
+declare function isDog(x: unknown): x is Dog;
+declare const optCat: OptCat;
+if (isDog(optCat)) {
+}
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 17,
+          endLine: 10,
+          line: 10,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isT<T extends string>(x: unknown, t: T): x is T;
+
+function f<T extends string>(t: T, x: number) {
+  if (isT(x, t)) {
+  }
+}
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 12,
+          endLine: 5,
+          line: 5,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isNumber(x: unknown): x is number;
+declare const s: \`foo-\${string}\`;
+if (isNumber(s)) {
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 15,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function hasNumericKind(x: unknown): x is { kind: number };
+declare const dog: { kind: 'dog' };
+if (hasNumericKind(dog)) {
+}
+      `,
+      errors: [
+        {
+          column: 20,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 23,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isDog(x: unknown): x is { kind: 'dog' };
+
+function f<T extends 'bird' | 'cat'>(x: { kind: T }) {
+  if (isDog(x)) {
+  }
+}
+      `,
+      errors: [
+        {
+          column: 13,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 14,
+          endLine: 5,
+          line: 5,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
+    {
+      code: `
+declare function isFooKind(x: unknown): x is { kind: \`foo-\${string}\` };
+declare const numKind: { kind: number };
+if (isFooKind(numKind)) {
+}
+      `,
+      errors: [
+        {
+          column: 15,
+          data: { typeGuardOrAssertionFunction: 'type guard' },
+          endColumn: 22,
+          endLine: 4,
+          line: 4,
+          messageId: 'typeGuardNeverIsType',
+        },
+      ],
+      options: [{ checkTypePredicates: true }],
+    },
 
     // "branded" types
     {
@@ -5728,6 +6587,1597 @@ if (arr[42] && arr[42]) {
           tsconfigRootDir: path.join(rootDir, 'noUncheckedIndexedAccess'),
         },
       },
+    },
+    {
+      code: `
+declare const a: boolean;
+const x = !(a || false);
+      `,
+      errors: [
+        {
+          column: 13,
+          data: { operator: '||', right: 'false' },
+          endColumn: 23,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '||' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: boolean;
+const x = !(a);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: boolean;
+const x = !!(a && true);
+      `,
+      errors: [
+        {
+          column: 14,
+          data: { operator: '&&', right: 'true' },
+          endColumn: 23,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '&&' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: boolean;
+const x = !!(a);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const rows: { name: string }[];
+const x = rows[0].name || '';
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '||', right: "''" },
+          endColumn: 29,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '||' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const rows: { name: string }[];
+const x = rows[0].name;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const env: Record<string, string | undefined>;
+const x = env.NAME ?? undefined;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 32,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const env: Record<string, string | undefined>;
+const x = env.NAME;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: boolean;
+declare const b: boolean;
+const x = !(a || {}) || b;
+      `,
+      errors: [
+        {
+          column: 18,
+          endColumn: 20,
+          endLine: 4,
+          line: 4,
+          messageId: 'alwaysTruthy',
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: string | undefined;
+const x = a ?? void 0;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'void 0' },
+          endColumn: 22,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: string | undefined;
+const x = a;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const arr: boolean[];
+const x = arr[0] && true;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '&&', right: 'true' },
+          endColumn: 25,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '&&' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const arr: boolean[];
+const x = arr[0];
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+class C {
+  [key: string]: string | null;
+  #x: string | null = null;
+  m() {
+    return this.#x ?? null;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 12,
+          data: { operator: '??', right: 'null' },
+          endColumn: 27,
+          endLine: 6,
+          line: 6,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+class C {
+  [key: string]: string | null;
+  #x: string | null = null;
+  m() {
+    return this.#x;
+  }
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const arr: (string | null)[];
+const x = (arr[0] ||= null) ?? null;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'null' },
+          endColumn: 36,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const arr: (string | null)[];
+const x = (arr[0] ||= null);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const arr: string[];
+declare const s: string | null;
+const x = (arr[0] || s) ?? null;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'null' },
+          endColumn: 32,
+          endLine: 4,
+          line: 4,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const arr: string[];
+declare const s: string | null;
+const x = (arr[0] || s);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const s: unique symbol;
+declare const o: { [s]: string | null };
+const x = o[s] ?? null;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'null' },
+          endColumn: 23,
+          endLine: 4,
+          line: 4,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const s: unique symbol;
+declare const o: { [s]: string | null };
+const x = o[s];
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: string | undefined;
+const x = a ?? undefined;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 25,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: string | undefined;
+const x = a;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: string | null;
+const x = a ?? null;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'null' },
+          endColumn: 20,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: string | null;
+const x = a;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: boolean;
+const x = a || false;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '||', right: 'false' },
+          endColumn: 21,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '||' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: boolean;
+const x = a;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: string;
+const x = a || '';
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '||', right: "''" },
+          endColumn: 18,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '||' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: string;
+const x = a;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: string;
+const x = a || \`\`;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '||', right: '``' },
+          endColumn: 18,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '||' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: string;
+const x = a;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: bigint;
+const x = a || 0n;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '||', right: '0n' },
+          endColumn: 18,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '||' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: bigint;
+const x = a;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: boolean;
+const x = a && true;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '&&', right: 'true' },
+          endColumn: 20,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '&&' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: boolean;
+const x = a;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: boolean;
+declare const b: boolean;
+const x = (a && b) || false;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '||', right: 'false' },
+          endColumn: 28,
+          endLine: 4,
+          line: 4,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '||' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: boolean;
+declare const b: boolean;
+const x = (a && b);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare let a: string | undefined;
+a ??= undefined;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { operator: '??=', right: 'undefined' },
+          endColumn: 16,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+        },
+      ],
+    },
+    {
+      code: `
+declare let a: boolean;
+a ||= false;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { operator: '||=', right: 'false' },
+          endColumn: 12,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+        },
+      ],
+    },
+    {
+      code: `
+declare let a: boolean;
+a &&= true;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { operator: '&&=', right: 'true' },
+          endColumn: 11,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+        },
+      ],
+    },
+    {
+      code: `
+declare const o: { a?: string };
+const x = o.a ?? undefined;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 27,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const o: { a?: string };
+const x = o.a;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const arr: string[];
+const x = arr.includes('a') || false;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '||', right: 'false' },
+          endColumn: 37,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '||' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const arr: string[];
+const x = arr.includes('a');
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const t: [string | null, number];
+const x = t[0] ?? null;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'null' },
+          endColumn: 23,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const t: [string | null, number];
+const x = t[0];
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const o: { [key: string]: boolean; known: boolean };
+const x = o.known || false;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '||', right: 'false' },
+          endColumn: 27,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '||' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const o: { [key: string]: boolean; known: boolean };
+const x = o.known;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: 'a' | null;
+const x = a || null;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '||', right: 'null' },
+          endColumn: 20,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '||' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: 'a' | null;
+const x = a;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: string | null;
+declare const b: string | undefined;
+const x = a ?? b ?? undefined;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 30,
+          endLine: 4,
+          line: 4,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: string | null;
+declare const b: string | undefined;
+const x = a ?? b;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+function f<T extends string | undefined>(a: T) {
+  return a ?? undefined;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 24,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+function f<T extends string | undefined>(a: T) {
+  return a;
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: boolean;
+const x = a || /* keep */ false;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '||', right: 'false' },
+          endColumn: 32,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [],
+        },
+      ],
+    },
+    {
+      code: `
+declare const arr: string[];
+const x = arr[0] ?? undefined;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 30,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const arr: string[];
+const x = arr[0];
+      `,
+            },
+          ],
+        },
+      ],
+      languageOptions: {
+        parserOptions: optionsWithNoUncheckedIndexedAccess,
+      },
+    },
+    {
+      code: noFormat`
+declare const a: boolean;
+declare function foo(x: boolean, y: number): void;
+foo(
+  a // keep this comment
+    || false,
+  1,
+);
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { operator: '||', right: 'false' },
+          endColumn: 13,
+          endLine: 6,
+          line: 5,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '||' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: boolean;
+declare function foo(x: boolean, y: number): void;
+foo(
+  a // keep this comment
+    ,
+  1,
+);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: boolean;
+if (a || false) {
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 15,
+          endLine: 3,
+          line: 3,
+          messageId: 'alwaysFalsy',
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: {} | null;
+const x = a ?? null;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'null' },
+          endColumn: 20,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: {} | null;
+const x = a;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+type Id = string & { __brand: 'id' };
+declare const id: Id;
+declare const flag: boolean;
+const x = id && flag && true;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '&&', right: 'true' },
+          endColumn: 29,
+          endLine: 5,
+          line: 5,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '&&' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+type Id = string & { __brand: 'id' };
+declare const id: Id;
+declare const flag: boolean;
+const x = id && flag;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: Record<string, boolean> | null;
+const x = a || null;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '||', right: 'null' },
+          endColumn: 20,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '||' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: Record<string, boolean> | null;
+const x = a;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: (() => void) | null;
+const x = a || null;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '||', right: 'null' },
+          endColumn: 20,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '||' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: (() => void) | null;
+const x = a;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: (new () => object) | null;
+const x = a || null;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '||', right: 'null' },
+          endColumn: 20,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '||' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: (new () => object) | null;
+const x = a;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+interface Empty {}
+declare const a: (Empty & { a: string }) | null;
+const x = a || null;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '||', right: 'null' },
+          endColumn: 20,
+          endLine: 4,
+          line: 4,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '||' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+interface Empty {}
+declare const a: (Empty & { a: string }) | null;
+const x = a;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const o: { a: boolean };
+o.a ||= false;
+      `,
+      errors: [
+        {
+          column: 1,
+          data: { operator: '||=', right: 'false' },
+          endColumn: 14,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: true;
+const x = a && true;
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 12,
+          endLine: 3,
+          line: 3,
+          messageId: 'alwaysTruthy',
+        },
+      ],
+    },
+    {
+      code: `
+type Id = string & { __brand: 'id' };
+declare const id: Id;
+declare const flag: boolean;
+const x = (id && flag) || flag || false;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '||', right: 'false' },
+          endColumn: 40,
+          endLine: 5,
+          line: 5,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '||' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+type Id = string & { __brand: 'id' };
+declare const id: Id;
+declare const flag: boolean;
+const x = (id && flag) || flag;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: false;
+const x = a || false;
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 12,
+          endLine: 3,
+          line: 3,
+          messageId: 'alwaysFalsy',
+        },
+      ],
+    },
+    {
+      code: `
+declare const o: { a: string } | undefined;
+const x = o?.a ?? undefined;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 28,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const o: { a: string } | undefined;
+const x = o?.a;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: string | undefined;
+const x = (a as string | undefined) ?? undefined;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 49,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: string | undefined;
+const x = (a as string | undefined);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: string;
+const x = (a as string | null) ?? null;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'null' },
+          endColumn: 39,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: string;
+const x = (a as string | null);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: string | undefined;
+const x = (a as 'a' | 'b' | undefined) ?? undefined;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 52,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: string | undefined;
+const x = (a as 'a' | 'b' | undefined);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: string | undefined;
+declare const b: string | undefined;
+const x = (a! && b) ?? undefined;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 33,
+          endLine: 4,
+          line: 4,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: string | undefined;
+declare const b: string | undefined;
+const x = (a! && b);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: unknown;
+declare const b: string | undefined;
+const x = ((a as string) || b) ?? undefined;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 44,
+          endLine: 4,
+          line: 4,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: unknown;
+declare const b: string | undefined;
+const x = ((a as string) || b);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: unknown;
+declare const b: string | undefined;
+const x = (a as string | null) ?? b ?? undefined;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 49,
+          endLine: 4,
+          line: 4,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: unknown;
+declare const b: string | undefined;
+const x = (a as string | null) ?? b;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: unknown;
+declare const b: boolean;
+const x = (a as string) && b && true;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '&&', right: 'true' },
+          endColumn: 37,
+          endLine: 4,
+          line: 4,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '&&' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: unknown;
+declare const b: boolean;
+const x = (a as string) && b;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: Promise<string | undefined>;
+async function f() {
+  return (await (a as Promise<string | undefined>)) ?? undefined;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 65,
+          endLine: 4,
+          line: 4,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: Promise<string | undefined>;
+async function f() {
+  return (await (a as Promise<string | undefined>));
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+type Id = string & { __brand: 'id' };
+declare const id: Id;
+declare const flag: boolean | null;
+const x = (id || flag) ?? null;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'null' },
+          endColumn: 31,
+          endLine: 5,
+          line: 5,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+type Id = string & { __brand: 'id' };
+declare const id: Id;
+declare const flag: boolean | null;
+const x = (id || flag);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: Promise<string | null> | undefined;
+const x = (a as Promise<string | null> | undefined) ?? undefined;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 65,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: Promise<string | null> | undefined;
+const x = (a as Promise<string | null> | undefined);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+type Id = string & { __brand: 'id' };
+declare const a: Id | null;
+const x = (a as string | null) ?? null;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'null' },
+          endColumn: 39,
+          endLine: 4,
+          line: 4,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+type Id = string & { __brand: 'id' };
+declare const a: Id | null;
+const x = (a as string | null);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+function f<T extends string | undefined>(a: () => T) {
+  return (a() as string | undefined) ?? undefined;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 50,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+function f<T extends string | undefined>(a: () => T) {
+  return (a() as string | undefined);
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const arr: string[];
+declare const a: string;
+const x = (arr[0] ?? a) || '';
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '||', right: "''" },
+          endColumn: 30,
+          endLine: 4,
+          line: 4,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '||' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const arr: string[];
+declare const a: string;
+const x = (arr[0] ?? a);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: object;
+const x = (a as { b?: string }).b ?? undefined;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 47,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: object;
+const x = (a as { b?: string }).b;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: { c: string } | null;
+declare const b: { c: string } | undefined;
+const x = ((a as { c: string } | null) ?? b)?.c ?? undefined;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 61,
+          endLine: 4,
+          line: 4,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: { c: string } | null;
+declare const b: { c: string } | undefined;
+const x = ((a as { c: string } | null) ?? b)?.c;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+function f<T extends object>(a: () => T) {
+  return (a() as { b?: string }).b ?? undefined;
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 48,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+function f<T extends object>(a: () => T) {
+  return (a() as { b?: string }).b;
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: boolean;
+const x = (a as boolean) || false;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '||', right: 'false' },
+          endColumn: 34,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '||' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: boolean;
+const x = (a as boolean);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const a: false | undefined;
+const x = a ?? undefined;
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { operator: '??', right: 'undefined' },
+          endColumn: 25,
+          endLine: 3,
+          line: 3,
+          messageId: 'redundantRightHandSide',
+          suggestions: [
+            {
+              data: { operator: '??' },
+              messageId: 'suggestRemoveRightHandSide',
+              output: `
+declare const a: false | undefined;
+const x = a;
+      `,
+            },
+          ],
+        },
+      ],
     },
   ],
 });

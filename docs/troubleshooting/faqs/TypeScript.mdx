@@ -37,6 +37,15 @@ For example:
 
 See [this issue comment](https://github.com/typescript-eslint/typescript-eslint/issues/4102#issuecomment-963265514) for more details.
 
+## Can I use TypeScript 7?
+
+Yes, as long as you also have a [supported version of TypeScript 6 or older](../../users/Dependency_Versions.mdx#typescript) installed as `typescript`.
+typescript-eslint will use that version for linting by default.
+You can [explicitly opt into using typed linting with TypeScript 7](/blog/native-typescript-backends).
+
+If TypeScript 7 is the only version installed, you'll see a peer dependency error when installing, or a _"typescript-eslint does not support TS 7.0"_ error when linting.
+See [Dependency Versions > TypeScript 7](../../users/Dependency_Versions.mdx#typescript-7) for how to install both.
+
 ## Why aren't `// @ts-expect-error` or `// @ts-ignore` comments affecting lint results?
 
 [`// @ts-expect-error`](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-3-9.html#-ts-expect-error-comments) and [`// @ts-ignore`](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-2-6.html#suppress-errors-in-ts-files-using--ts-ignore-comments) comment directives are a feature of TypeScript.
