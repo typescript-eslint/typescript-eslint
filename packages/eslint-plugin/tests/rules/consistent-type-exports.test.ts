@@ -7,72 +7,72 @@ const ruleTester = createRuleTesterWithTypes(
   {},
   {
     'ambient.d.ts': `
-declare module 'ambient-module' {
-  export type TypeFoo = 1;
-}
-  `,
+      declare module 'ambient-module' {
+        export type TypeFoo = 1;
+      }
+    `,
 
     'consistent-type-exports/index.ts': `
-export type Type1 = 1;
-export type Type2 = 1;
-export const value1 = 2;
-export const value2 = 2;
+      export type Type1 = 1;
+      export type Type2 = 1;
+      export const value1 = 2;
+      export const value2 = 2;
 
-export class Class1 {}
+      export class Class1 {}
 
-export type NAME = 'name';
-export const NAME = 'name';
-  `,
+      export type NAME = 'name';
+      export const NAME = 'name';
+    `,
 
     'consistent-type-exports/reexport-1.ts': `
-export type A = 1;
-  `,
+      export type A = 1;
+    `,
 
     'consistent-type-exports/reexport-2-named.ts': `
-import { A } from './reexport-1';
-const A = 1;
-export { A };
-  `,
+      import { A } from './reexport-1';
+      const A = 1;
+      export { A };
+    `,
 
     'consistent-type-exports/reexport-2-namespace.ts': `
-import { A } from './reexport-1';
-namespace A {
-  export const b = 2;
-}
-export { A };
-  `,
+      import { A } from './reexport-1';
+      namespace A {
+        export const b = 2;
+      }
+      export { A };
+    `,
 
     'consistent-type-exports/type-only-exports.ts': `
-export type TypeFoo = 1;
+      export type TypeFoo = 1;
 
-export interface InterfaceFoo {
-  foo: 'bar';
-}
+      export interface InterfaceFoo {
+        foo: 'bar';
+      }
 
-class LocalClass {}
+      class LocalClass {}
 
-export type { LocalClass };
-  `,
+      export type { LocalClass };
+    `,
 
     'consistent-type-exports/type-only-reexport.ts': `
-export * from './type-only-exports';
+      export * from './type-only-exports';
 
-export type * as typeOnlyExports from './type-only-exports';
+      export type * as typeOnlyExports from './type-only-exports';
 
-export type * from './index';
+      export type * from './index';
 
-export type * as indexExports from './index';
+      export type * as indexExports from './index';
 
-export { Type1 as AliasedType1 } from './index';
+      export { Type1 as AliasedType1 } from './index';
 
-import { Class1 } from './index';
+      import { Class1 } from './index';
 
-export { type Class1 as AliasedClass1 };
-  `,
+      export { type Class1 as AliasedClass1 };
+    `,
 
     'consistent-type-exports/value-reexport.ts': `
-export * from './index';
-  `,
+      export * from './index';
+    `,
 
     'tsconfig.json': createTSConfig({}, ['ambient.d.ts']),
   },

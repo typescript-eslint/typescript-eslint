@@ -5,15 +5,15 @@ const ruleTester = createRuleTesterWithTypes(
   {},
   {
     'class.ts': `
-export class Error {}
+      export class Error {}
     `,
 
     'errors.d.ts': `
-declare module 'errors' {
-  class ErrorLike {}
+      declare module 'errors' {
+        class ErrorLike {}
 
-  export function createError(): ErrorLike;
-}
+        export function createError(): ErrorLike;
+      }
     `,
 
     'tsconfig.json': createTSConfig({}, ['errors.d.ts']),

@@ -5,9 +5,9 @@ const ruleTester = createRuleTesterWithTypes(
   {},
   {
     'class.ts': `
-export class Reducable {
-  reduce() {}
-}
+      export class Reducable {
+        reduce() {}
+      }
     `,
   },
 );

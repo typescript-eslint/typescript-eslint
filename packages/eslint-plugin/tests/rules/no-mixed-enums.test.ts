@@ -5,10 +5,10 @@ const ruleTester = createRuleTesterWithTypes(
   {},
   {
     'mixed-enums-decl.ts': `
-export enum Enum {
-  A = 'A',
-  B = 'B',
-}
+      export enum Enum {
+        A = 'A',
+        B = 'B',
+      }
     `,
   },
 );

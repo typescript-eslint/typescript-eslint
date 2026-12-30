@@ -24,7 +24,7 @@ const ruleTester = createRuleTesterWithTypes(
     'tsconfig.json': createTSConfig({}, ['var-declaration.ts']),
 
     'var-declaration.ts': `
-var varDeclarationFromFixture = 1;
+      var varDeclarationFromFixture = 1;
     `,
   },
 );

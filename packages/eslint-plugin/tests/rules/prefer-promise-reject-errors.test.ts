@@ -7,11 +7,11 @@ const ruleTester = createRuleTesterWithTypes(
   {},
   {
     'errors.d.ts': `
-declare module 'errors' {
-  class ErrorLike {}
+      declare module 'errors' {
+        class ErrorLike {}
 
-  export function createError(): ErrorLike;
-}
+        export function createError(): ErrorLike;
+      }
     `,
 
     'tsconfig.json': createTSConfig({}, ['errors.d.ts']),

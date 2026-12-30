@@ -17,12 +17,12 @@ const ruleTester = createRuleTesterWithTypes(
     }),
 
     'switch-exhaustiveness-check.ts': `
-export namespace A {
-  export enum B {
-    C,
-    D,
-  }
-}
+      export namespace A {
+        export enum B {
+          C,
+          D,
+        }
+      }
     `,
   },
 );

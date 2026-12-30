@@ -12,9 +12,11 @@ const ruleTester = createRuleTesterWithTypes(
   {},
   {
     'lib-es2018/tsconfig.json': createTSConfig({ lib: ['es2018'], types: [] }),
+
     'noUncheckedIndexedAccess/tsconfig.json': createTSConfig({
       noUncheckedIndexedAccess: true,
     }),
+
     'tsconfig.json': createTSConfig({}, ['definition.d.ts']),
   },
 );

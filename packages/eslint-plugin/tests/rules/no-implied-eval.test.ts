@@ -5,7 +5,7 @@ const ruleTester = createRuleTesterWithTypes(
   {},
   {
     'class.ts': `
-export class Function {}
+      export class Function {}
     `,
   },
 );

@@ -12,11 +12,12 @@ const ruleTester = createRuleTesterWithTypes(
   {},
   {
     'class.ts': `
-export const console = { log() {} };
-export interface BoundStyle {
-  bound: () => number;
-}
+      export const console = { log() {} };
+      export interface BoundStyle {
+        bound: () => number;
+      }
     `,
+
     'unstrict/tsconfig.json': createTSConfig({ strict: false }),
   },
 );

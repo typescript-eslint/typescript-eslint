@@ -14,6 +14,7 @@ const ruleTester = createRuleTesterWithTypes(
       declaration: true,
       isolatedDeclarations: true,
     }),
+
     'withmeta/tsconfig.json': createTSConfig({ emitDecoratorMetadata: true }),
   },
 );
