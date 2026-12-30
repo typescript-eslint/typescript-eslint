@@ -1,0 +1,57 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`AST Fixtures > expression > JSDocSatisfiesExpression > with-type-tag > AST Alignment - AST`]
+Snapshot Diff:
+- TSESTree
++ Babel
+
+  Program {
+    type: 'Program',
+    body: Array [
+      ExpressionStatement {
+        type: 'ExpressionStatement',
+-       expression: JSDocSatisfiesExpression {
+-         type: 'JSDocSatisfiesExpression',
+-         expression: Identifier {
+-           type: 'Identifier',
+-           decorators: Array [],
+-           name: 'x',
+-           optional: false,
+-
+-           range: [44, 45],
+-           loc: {
+-             start: { column: 44, line: 1 },
+-             end: { column: 45, line: 1 },
+-           },
+-         },
++       expression: Identifier {
++         type: 'Identifier',
++         decorators: Array [],
++         name: 'x',
++         optional: false,
+
+-         range: [43, 46],
++         range: [44, 45],
+          loc: {
+-           start: { column: 43, line: 1 },
+-           end: { column: 46, line: 1 },
++           start: { column: 44, line: 1 },
++           end: { column: 45, line: 1 },
+          },
+        },
+
+        range: [43, 47],
+        loc: {
+          start: { column: 43, line: 1 },
+          end: { column: 47, line: 1 },
+        },
+      },
+    ],
+    sourceType: 'script',
+
+    range: [0, 48],
+    loc: {
+      start: { column: 0, line: 1 },
+      end: { column: 0, line: 2 },
+    },
+  }

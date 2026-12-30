@@ -23,6 +23,11 @@ import {
   getConstrainedTypeAtLocation,
   getFixOrSuggest,
   getOperatorPrecedenceForNode,
+  getRangeWithJSDoc,
+  getTextWithJSDoc,
+  needsParensAfterKeyword,
+  needsSemicolonBefore,
+  startsLikeContinuation,
   isClosingParenToken,
   isOpeningParenToken,
   isTypeFlagSet,
@@ -423,7 +428,8 @@ function getIfStatementReplacement(
     )
     .map(comment => sourceCode.getText(comment));
   const semicolon =
-    chainCode.startsWith('(') && needsPrecedingSemicolon(sourceCode, node)
+    startsLikeContinuation(chainCode) &&
+    needsPrecedingSemicolon(sourceCode, node)
       ? ';'
       : '';
 
@@ -495,6 +501,7 @@ function getReportDescriptor(
     sourceCode,
     chain.map(operand => operand.comparedName),
   );
+  const copiedRanges = [...optionalChain.ranges];
   let newCode = optionalChain.text;
 
   if (lastOperand.node.type === AST_NODE_TYPES.BinaryExpression) {
@@ -502,6 +509,11 @@ function getReportDescriptor(
     // x && x.a != null
     // x && typeof x.a !== 'undefined'
     const operator = lastOperand.node.operator;
+    const comparedValue = lastOperand.isYoda
+      ? lastOperand.node.left
+      : lastOperand.node.right;
+    const comparedText = getTextWithJSDoc(comparedValue, sourceCode);
+    copiedRanges.push(getRangeWithJSDoc(comparedValue, sourceCode));
     const { left, right } = (() => {
       if (lastOperand.isYoda) {
         const unaryOperator =
@@ -510,7 +522,7 @@ function getReportDescriptor(
             : '';
 
         return {
-          left: sourceCode.getText(lastOperand.node.left),
+          left: comparedText,
           right: unaryOperator + newCode,
         };
       }
@@ -520,7 +532,7 @@ function getReportDescriptor(
           : '';
       return {
         left: unaryOperator + newCode,
-        right: sourceCode.getText(lastOperand.node.right),
+        right: comparedText,
       };
     })();
 
@@ -534,21 +546,24 @@ function getReportDescriptor(
       ? node.range
       : getReportRange(chain, node.range, sourceCode);
 
+  // The replaced code has to include the comment of a JSDoc expression it starts with,
+  // unless the range already starts before that with a parenthesis.
+  const firstNode = chain[0].node;
+  const replacedRange: TSESTree.Range =
+    reportRange[0] === firstNode.range[0]
+      ? [getRangeWithJSDoc(firstNode, sourceCode)[0], reportRange[1]]
+      : reportRange;
+
   const fix: ReportFixFunction = fixer => {
     if (node.type === AST_NODE_TYPES.IfStatement) {
       return fixer.replaceText(
         node,
-        getIfStatementReplacement(
-          sourceCode,
-          node,
-          newCode,
-          optionalChain.ranges,
-        ),
+        getIfStatementReplacement(sourceCode, node, newCode, copiedRanges),
       );
     }
 
     const isReplaced = (token: TSESTree.Token) =>
-      token.range[0] >= reportRange[0] && token.range[1] <= reportRange[1];
+      token.range[0] >= replacedRange[0] && token.range[1] <= replacedRange[1];
 
     // The report range can contain only one half of a pair of parentheses, e.g.
     // `foo && (foo.bar` in `foo && (foo.bar && baz)`. The other half is outside
@@ -573,8 +588,16 @@ function getReportDescriptor(
       }
     }
 
+    const startsNode = reportRange[0] === node.range[0];
+    if (startsNode && needsParensAfterKeyword(replacement, node, sourceCode)) {
+      replacement = `(${replacement})`;
+    }
+    if (startsNode && needsSemicolonBefore(replacement, node, sourceCode)) {
+      replacement = `;${replacement}`;
+    }
+
     return [
-      fixer.replaceTextRange(reportRange, replacement),
+      fixer.replaceTextRange(replacedRange, replacement),
       ...danglingClosingParens.map(token => fixer.remove(token)),
     ];
   };
@@ -741,7 +764,8 @@ function flattenChainExpression(
     }
 
     case AST_NODE_TYPES.MemberExpression: {
-      const propertyText = sourceCode.getText(node.property);
+      const propertyRange = getRangeWithJSDoc(node.property, sourceCode);
+      const propertyText = sourceCode.text.slice(...propertyRange);
       return [
         ...flattenChainExpression(sourceCode, node.object),
         {
@@ -751,7 +775,7 @@ function flattenChainExpression(
             ? // computed is already wrapped in [] so no need to wrap in () as well
               OperatorPrecedence.Invalid
             : getOperatorPrecedenceForNode(node.property),
-          ranges: [node.property.range],
+          ranges: [propertyRange],
           requiresDot: !node.computed,
           text: node.computed ? `[${propertyText}]` : propertyText,
         },
@@ -767,9 +791,9 @@ function flattenChainExpression(
           nonNull: false,
           optional: false,
           precedence: getOperatorPrecedenceForNode(node),
-          ranges: [node.range],
+          ranges: [getRangeWithJSDoc(node, sourceCode)],
           requiresDot: false,
-          text: sourceCode.getText(node),
+          text: getTextWithJSDoc(node, sourceCode),
         },
       ];
   }

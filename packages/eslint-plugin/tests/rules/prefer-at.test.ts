@@ -157,6 +157,74 @@ lists[+!flag][lists[+flag].length - 1];
   ],
   invalid: [
     {
+      code: noFormat`
+/** @param {string[]} value */
+function test(value) {
+  value[value.length - /** @type {number} */ (1)];
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 50,
+          endLine: 4,
+          line: 4,
+          messageId: 'preferAt',
+          suggestions: [
+            {
+              messageId: 'useAt',
+              output: `
+/** @param {string[]} value */
+function test(value) {
+  value.at(-/** @type {number} */ (1));
+}
+      `,
+            },
+          ],
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
+      code: noFormat`
+/** @param {any[]} value */
+function test(value) {
+  new /** @type {any[]} */ (value)[/** @type {any[]} */ (value).length - 1]();
+}
+      `,
+      errors: [
+        {
+          column: 28,
+          endColumn: 76,
+          endLine: 4,
+          line: 4,
+          messageId: 'preferAt',
+          suggestions: [
+            {
+              messageId: 'useAt',
+              output: `
+/** @param {any[]} value */
+function test(value) {
+  new (/** @type {any[]} */ (value).at(/** @type {any[]} */ -1))();
+}
+      `,
+            },
+          ],
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
       code: `
 declare const array: string[];
 array[array.length - 1];

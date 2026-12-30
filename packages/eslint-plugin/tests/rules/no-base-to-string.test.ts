@@ -1,3 +1,4 @@
+import { noFormat } from '@typescript-eslint/rule-tester';
 import * as path from 'node:path';
 
 import rule from '../../src/rules/no-base-to-string';
@@ -38,6 +39,21 @@ ruleTester.run('no-base-to-string', rule, {
     requireData: true,
   },
   valid: [
+    {
+      code: noFormat`
+/** @typedef {{ toString(): string }} Stringable */
+/** @param {object} value */
+function test(value) {
+  return /** @type {Stringable[]} */ ([value, value ?? value]);
+}
+      `,
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
     // template
     "`${''}`;",
     "`${'text'}`;",
@@ -1251,6 +1267,60 @@ const target: Target = value;
     `,
   ],
   invalid: [
+    {
+      code: noFormat`
+/** @typedef {{ toString(): string }} Stringable */
+/** @param {object} value */
+function test(value) {
+  return /** @satisfies {Stringable} */ (value);
+}
+      `,
+      // `@satisfies` requires TS 5.0
+      dependencyConstraints: { typescript: '5.0' },
+      errors: [
+        {
+          column: 42,
+          data: { certainty: 'will', name: 'value', type: 'Stringable' },
+          endColumn: 47,
+          endLine: 5,
+          line: 5,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
+      code: noFormat`
+/** @param {readonly { toString(): string }[]} values */
+function test(values) {}
+test(/** @type {const} */ ([{}]));
+      `,
+      errors: [
+        {
+          column: 29,
+          data: {
+            certainty: 'will',
+            name: '{}',
+            type: '{ toString(): string; }',
+          },
+          endColumn: 31,
+          endLine: 4,
+          line: 4,
+          messageId: 'baseToStringAssignment',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
     {
       code: `
 class Foo {

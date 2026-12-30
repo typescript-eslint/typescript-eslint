@@ -88,6 +88,20 @@ new Function('lol');
     `
 Function('lol');
     `,
+    {
+      code: noFormat`
+/** @param {any} value */
+function foo(value) {
+  /** @type {() => void} */ (value)();
+}
+      `,
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
   ],
   invalid: [
     {

@@ -10,6 +10,8 @@ export * from './ConditionalExpression/spec';
 export * from './FunctionExpression/spec';
 export * from './Identifier/spec';
 export * from './ImportExpression/spec';
+export * from './JSDocSatisfiesExpression/spec';
+export * from './JSDocTypeAssertion/spec';
 export * from './JSXElement/spec';
 export * from './JSXFragment/spec';
 export * from './literal/spec';

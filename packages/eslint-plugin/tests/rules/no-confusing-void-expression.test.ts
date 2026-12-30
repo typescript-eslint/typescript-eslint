@@ -1,7 +1,8 @@
 import { noFormat } from '@typescript-eslint/rule-tester';
+import * as path from 'node:path';
 
 import rule from '../../src/rules/no-confusing-void-expression';
-import { createRuleTesterWithTypes } from '../RuleTester';
+import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
 
 const ruleTester = createRuleTesterWithTypes();
 
@@ -408,6 +409,125 @@ test((() => {
   ],
 
   invalid: [
+    {
+      code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  const result = () => /** @type {() => void} */ (value)();
+}
+      `,
+      errors: [
+        {
+          column: 50,
+          endColumn: 59,
+          endLine: 4,
+          line: 4,
+          messageId: 'invalidVoidExprArrowWrapVoid',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      options: [{ ignoreVoidOperator: true }],
+      output: `
+/** @param {unknown} value */
+function test(value) {
+  const result = () => void /** @type {() => void} */ (value)();
+}
+      `,
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  const result = () => /** @type {() => void} */ (value)();
+}
+      `,
+      errors: [
+        {
+          column: 50,
+          endColumn: 59,
+          endLine: 4,
+          line: 4,
+          messageId: 'invalidVoidExprArrow',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      output: `
+/** @param {unknown} value */
+function test(value) {
+  const result = () => { /** @type {() => void} */ (value)(); };
+}
+      `,
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  return /** @type {() => void} */ (value)();
+}
+      `,
+      errors: [
+        {
+          column: 36,
+          endColumn: 45,
+          endLine: 4,
+          line: 4,
+          messageId: 'invalidVoidExprReturnLast',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      output: `
+/** @param {unknown} value */
+function test(value) {
+  ;/** @type {() => void} */ (value)();
+}
+      `,
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  if (value) return /** @type {() => void} */ (value)();
+  test();
+}
+      `,
+      errors: [
+        {
+          column: 47,
+          endColumn: 56,
+          endLine: 4,
+          line: 4,
+          messageId: 'invalidVoidExprReturn',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      output: `
+/** @param {unknown} value */
+function test(value) {
+  if (value) { ;/** @type {() => void} */ (value)(); return; }
+  test();
+}
+      `,
+    },
     {
       code: `
 const x = console.log('foo');

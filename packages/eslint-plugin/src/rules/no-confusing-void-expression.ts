@@ -14,6 +14,8 @@ import {
   createRule,
   getConstrainedTypeAtLocation,
   getParserServices,
+  getRangeWithJSDoc,
+  getTextWithJSDoc,
   nullThrows,
   NullThrowsReasons,
   defineRuleListener,
@@ -126,9 +128,10 @@ export default createRule<Options, MessageId>({
         }
 
         const wrapVoidFix = (fixer: TSESLint.RuleFixer): TSESLint.RuleFix => {
-          const nodeText = context.sourceCode.getText(node);
-          const newNodeText = `void ${nodeText}`;
-          return fixer.replaceText(node, newNodeText);
+          return fixer.insertTextBeforeRange(
+            getRangeWithJSDoc(node, context.sourceCode),
+            'void ',
+          );
         };
 
         if (invalidAncestor.type === AST_NODE_TYPES.ArrowFunctionExpression) {
@@ -171,7 +174,13 @@ export default createRule<Options, MessageId>({
               );
               return [
                 fixer.replaceTextRange(
-                  [arrowToken.range[1], arrowFunction.body.range[0]],
+                  [
+                    arrowToken.range[1],
+                    getRangeWithJSDoc(
+                      arrowFunction.body,
+                      context.sourceCode,
+                    )[0],
+                  ],
                   ' { ',
                 ),
                 fixer.replaceTextRange(
@@ -217,7 +226,10 @@ export default createRule<Options, MessageId>({
                   return null;
                 }
                 const returnValue = invalidAncestor.argument;
-                const returnValueText = context.sourceCode.getText(returnValue);
+                const returnValueText = getTextWithJSDoc(
+                  returnValue,
+                  context.sourceCode,
+                );
                 let newReturnStmtText = `${returnValueText};`;
                 if (isPreventingASI(returnValue)) {
                   // put a semicolon at the beginning of the line
@@ -234,7 +246,10 @@ export default createRule<Options, MessageId>({
             messageId: 'invalidVoidExprReturn',
             fix(fixer) {
               const returnValue = invalidAncestor.argument;
-              const returnValueText = context.sourceCode.getText(returnValue);
+              const returnValueText = getTextWithJSDoc(
+                returnValue,
+                context.sourceCode,
+              );
               let newReturnStmtText = `${returnValueText}; return;`;
               if (isPreventingASI(returnValue)) {
                 // put a semicolon at the beginning of the line

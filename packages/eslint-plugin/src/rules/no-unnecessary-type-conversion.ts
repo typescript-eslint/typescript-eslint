@@ -9,6 +9,7 @@ import {
   createRule,
   getConstrainedTypeAtLocation,
   getParserServices,
+  getRangeWithJSDoc,
   getWrappingFixer,
   isTypeFlagSet,
   defineRuleListener,
@@ -137,10 +138,9 @@ export default createRule<Options, MessageIds>({
                 fix:
                   node.parent.type === AST_NODE_TYPES.ExpressionStatement
                     ? (fixer: RuleFixer): RuleFix[] => [
-                        fixer.removeRange([
-                          node.parent.range[0],
-                          node.parent.range[1],
-                        ]),
+                        fixer.removeRange(
+                          getRangeWithJSDoc(node.parent, context.sourceCode),
+                        ),
                       ]
                     : getWrappingFixer(wrappingFixerParams),
               },

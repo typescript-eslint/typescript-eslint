@@ -1,5 +1,8 @@
+import { noFormat } from '@typescript-eslint/rule-tester';
+import * as path from 'node:path';
+
 import rule from '../../src/rules/no-unsafe-class-instance-assignment';
-import { createRuleTesterWithTypes } from '../RuleTester';
+import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
 
 const ruleTester = createRuleTesterWithTypes();
 
@@ -584,6 +587,54 @@ const target: Target = source;
     `,
   ],
   invalid: [
+    {
+      code: noFormat`
+class Point {
+  x = 0;
+}
+const point = /** @type {Point} */ ({ x: 1 });
+      `,
+      errors: [
+        {
+          column: 37,
+          endColumn: 45,
+          endLine: 5,
+          line: 5,
+          messageId: 'objectLiteral',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
+      code: noFormat`
+class Point {
+  x = 0;
+}
+const point = /** @satisfies {Point} */ ({ x: 1 });
+      `,
+      // `@satisfies` requires TS 5.0
+      dependencyConstraints: { typescript: '5.0' },
+      errors: [
+        {
+          column: 42,
+          endColumn: 50,
+          endLine: 5,
+          line: 5,
+          messageId: 'objectLiteral',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
     {
       code: `
 class Point {

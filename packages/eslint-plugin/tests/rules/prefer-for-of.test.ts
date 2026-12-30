@@ -1,6 +1,8 @@
 import { noFormat, RuleTester } from '@typescript-eslint/rule-tester';
+import * as path from 'node:path';
 
 import rule from '../../src/rules/prefer-for-of';
+import { getFixturesRootDir } from '../RuleTester';
 
 const ruleTester = new RuleTester();
 
@@ -9,6 +11,22 @@ ruleTester.run('prefer-for-of', rule, {
     requireData: true,
   },
   valid: [
+    {
+      code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  for (let i = 0; i < /** @type {any[]} */ (value).length; i++) {
+    test(/** @type {string[]} */ (value)[i]);
+  }
+}
+      `,
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
     `
 for (let i = 0; i < arr1.length; i++) {
   const x = arr1[i] === arr2[i];
@@ -270,8 +288,75 @@ for (let i = 0; i < this.length; ++i) {
   yield this[i];
 }
     `,
+    {
+      code: noFormat`
+for (let i = 0; i < arr.length; i++) {
+  /** @type {any} */ (arr[i]) = 0;
+}
+      `,
+      filename: 'file.js',
+    },
+    {
+      code: noFormat`
+for (let i = 0; i < arr.length; i++) {
+  /** @satisfies {number} */ (arr[i]) = 0;
+}
+      `,
+      filename: 'file.js',
+    },
   ],
   invalid: [
+    {
+      code: noFormat`
+/** @param {{ a: string[] }} value */
+function test(value) {
+  for (let i = 0; i < value.a.length; i++) {
+    /** @type {any} */ (value).a = [];
+    test(value.a[i]);
+  }
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 4,
+          endLine: 7,
+          line: 4,
+          messageId: 'preferForOf',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
+      code: noFormat`
+/** @param {unknown[]} value */
+function test(value) {
+  for (let i = 0; i < value.length; i++) {
+    /** @type {Function} */ (value[i])();
+  }
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 4,
+          endLine: 6,
+          line: 4,
+          messageId: 'preferForOf',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
     {
       code: `
 for (var a = 0; a < obj.arr.length; a++) {

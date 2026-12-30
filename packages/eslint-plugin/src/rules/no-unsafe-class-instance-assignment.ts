@@ -339,6 +339,11 @@ export default createRule({
         checkSite(node.consequent);
         checkSite(node.alternate);
       },
+      'JSDocSatisfiesExpression, JSDocTypeAssertion, TSAsExpression, TSSatisfiesExpression, TSTypeAssertion'(
+        node,
+      ) {
+        checkSite(node.expression);
+      },
       JSXExpressionContainer(node) {
         if (node.expression.type !== AST_NODE_TYPES.JSXEmptyExpression) {
           checkSite(node.expression);
@@ -364,9 +369,6 @@ export default createRule({
       },
       SequenceExpression(node) {
         checkSite(node.expressions[node.expressions.length - 1]);
-      },
-      'TSAsExpression, TSSatisfiesExpression, TSTypeAssertion'(node) {
-        checkSite(node.expression);
       },
       VariableDeclarator(node) {
         if (node.init) {

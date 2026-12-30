@@ -106,35 +106,28 @@ export function shoutTyped(value) {
 }
 ```
 
-At the time of writing, JSDoc type assertions are not fully supported by typescript-eslint rules ([#1682](https://github.com/typescript-eslint/typescript-eslint/issues/1682)).
-TypeScript applies the asserted type, but typescript-eslint is currently unaware of these assertions, so rules still read the non-asserted type of the expression:
+JSDoc type assertions written with `@type` or `@satisfies` work too.
+Rules treat them like `as` and `satisfies` in a TypeScript file, so they see the type that `@type` asserts:
 
 ```js title="src/config.js"
 /** @param {any} value */
 export function readPort(value) {
-  const config = /** @type {{ port: number }} */ (value);
-        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-        // 3:9 - 3:57 Unsafe assignment of an `any` value. @typescript-eslint/no-unsafe-assignment
+  const config = /** @type {{ port: number }} */ (value); // Reports nothing
 
   return config.port;
 }
 ```
 
+As in TypeScript itself, the parentheses around the expression are required.
+
 <details>
-<summary>Why JSDoc assertions aren't fully supported</summary>
+<summary>How JSDoc assertions are represented in the AST</summary>
 
-A `/** @type {T} */ (expression)` assertion has no AST node of its own, so a rule asking for the type of that expression generally receives the type of `expression` rather than `T`.
+In JavaScript files, `/** @type {T} */ (expression)` is parsed as a `JSDocTypeAssertion` node, and `/** @satisfies {T} */ (expression)` as a `JSDocSatisfiesExpression` node.
+Both store the inner expression as `expression`.
 
-It isn't a complete breakdown, though.
-TypeScript still attaches the right types to the nodes typescript-eslint does see:
-
-```js
-const config = /** @type {{ port: number }} */ (value);
-//                                              ^? any
-
-config.port;
-//     ^? number
-```
+The nodes start at the opening parenthesis, so their ranges don't include the comment.
+ESLint rules that aren't aware of these nodes may treat an asserted expression differently from the expression on its own.
 
 </details>
 

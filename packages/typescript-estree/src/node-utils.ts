@@ -446,6 +446,60 @@ export function isOptional(node: NodeWithQuestionToken): boolean {
 }
 
 /**
+ * Returns which JSDoc expression a parenthesized expression represents, if any.
+ *
+ * This parses the comment separately instead of using `ts.getJSDocTypeTag(node)` because that:
+ * - doesn't find tags if `jsDocParsingMode` caused JSDoc comments to not be parsed
+ * - also finds tags documenting the declaration that contains the expression
+ */
+export function getJSDocExpressionType(
+  node: ts.ParenthesizedExpression,
+  ast: ts.SourceFile,
+):
+  | AST_NODE_TYPES.JSDocSatisfiesExpression
+  | AST_NODE_TYPES.JSDocTypeAssertion
+  | undefined {
+  if (!(node.flags & ts.NodeFlags.JavaScriptFile)) {
+    return undefined;
+  }
+
+  // As in TypeScript, only the last JSDoc comment before the parentheses applies.
+  const comment = [
+    ...(ts.getTrailingCommentRanges(ast.text, node.pos) ?? []),
+    ...(ts.getLeadingCommentRanges(ast.text, node.pos) ?? []),
+  ]
+    .map(({ end, pos }) => ast.text.slice(pos, end))
+    .filter(text => /^\/\*\*[^/]/.test(text))
+    .at(-1);
+
+  // Most comments have neither tag, so this skips parsing them.
+  if (!comment || !/@(?:satisfies|type)/.test(comment)) {
+    return undefined;
+  }
+
+  // Which text counts as a tag is intricate, so TypeScript's own parser decides.
+  // For example, tags may be in the middle of a line, but not in a `{@link}`.
+  const { statements } = ts.createSourceFile(
+    'comment.js',
+    `${comment}(0)`,
+    ts.ScriptTarget.Latest,
+    /* setParentNodes */ true,
+  );
+  const tagNames = ts
+    .getJSDocTags((statements[0] as ts.ExpressionStatement).expression)
+    .map(tag => tag.tagName.text);
+
+  // As in TypeScript, `@satisfies` takes priority over `@type`.
+  if (tagNames.includes('satisfies')) {
+    return AST_NODE_TYPES.JSDocSatisfiesExpression;
+  }
+
+  return tagNames.includes('type')
+    ? AST_NODE_TYPES.JSDocTypeAssertion
+    : undefined;
+}
+
+/**
  * Returns true if the node is an optional chain node
  */
 export function isChainExpression(

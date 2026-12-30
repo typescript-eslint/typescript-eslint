@@ -72,6 +72,8 @@ export function isAssignee(node: TSESTree.Node): boolean {
   // (a[i] as number)++, [...a[i]!] = [0], delete a?.[i], etc.
   if (
     (parent.type === AST_NODE_TYPES.ChainExpression ||
+      parent.type === AST_NODE_TYPES.JSDocSatisfiesExpression ||
+      parent.type === AST_NODE_TYPES.JSDocTypeAssertion ||
       parent.type === AST_NODE_TYPES.TSNonNullExpression ||
       parent.type === AST_NODE_TYPES.TSAsExpression ||
       parent.type === AST_NODE_TYPES.TSTypeAssertion ||

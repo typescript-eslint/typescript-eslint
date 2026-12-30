@@ -2224,6 +2224,42 @@ const b = a || 'bar';
 
   invalid: [
     {
+      code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  /** @type {string | null} */ (value) || 'a' || 'b';
+}
+      `,
+      errors: [
+        {
+          column: 40,
+          data: { description: 'or', equals: '' },
+          endColumn: 42,
+          endLine: 4,
+          line: 4,
+          messageId: 'preferNullishOverOr',
+          suggestions: [
+            {
+              data: { equals: '' },
+              messageId: 'suggestNullish',
+              output: `
+/** @param {unknown} value */
+function test(value) {
+  (/** @type {string | null} */ (value) ?? 'a') || 'b';
+}
+      `,
+            },
+          ],
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
       code: `
 declare let x: string | null | undefined;
 x || 'foo';

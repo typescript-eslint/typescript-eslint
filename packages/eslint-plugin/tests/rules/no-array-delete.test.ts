@@ -1,7 +1,8 @@
 import { noFormat } from '@typescript-eslint/rule-tester';
+import * as path from 'node:path';
 
 import rule from '../../src/rules/no-array-delete';
-import { createRuleTesterWithTypes } from '../RuleTester';
+import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
 
 const ruleTester = createRuleTesterWithTypes();
 
@@ -55,6 +56,183 @@ delete console.log();
   ],
 
   invalid: [
+    {
+      code: noFormat`
+/** @param {unknown[]} value */
+function test(value, index) {
+  delete value[1 + /** @type {number} */ (index)];
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 50,
+          endLine: 4,
+          line: 4,
+          messageId: 'noArrayDelete',
+          suggestions: [
+            {
+              messageId: 'useSplice',
+              output: `
+/** @param {unknown[]} value */
+function test(value, index) {
+  value.splice(1 + /** @type {number} */ (index), 1);
+}
+      `,
+            },
+          ],
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  delete /** @type {string[]} */ (value)[/** @type {number} */ (0)];
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 68,
+          endLine: 4,
+          line: 4,
+          messageId: 'noArrayDelete',
+          suggestions: [
+            {
+              messageId: 'useSplice',
+              output: `
+/** @param {unknown} value */
+function test(value) {
+  /** @type {string[]} */ (value).splice(/** @type {number} */ (0), 1);
+}
+      `,
+            },
+          ],
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  test()
+  delete /** @type {string[]} */ (value)[0];
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 44,
+          endLine: 5,
+          line: 5,
+          messageId: 'noArrayDelete',
+          suggestions: [
+            {
+              messageId: 'useSplice',
+              output: `
+/** @param {unknown} value */
+function test(value) {
+  test()
+  ;/** @type {string[]} */ (value).splice(0, 1);
+}
+      `,
+            },
+          ],
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
+      code: noFormat`
+/** @param {string[]} value */
+function test(value) {
+  delete value[/* first */ /** @type {number} */ (0)];
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 54,
+          endLine: 4,
+          line: 4,
+          messageId: 'noArrayDelete',
+          suggestions: [
+            {
+              messageId: 'useSplice',
+              output: `
+/** @param {string[]} value */
+function test(value) {
+  /* first */
+  value.splice(/** @type {number} */ (0), 1);
+}
+      `,
+            },
+          ],
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  return delete /**
+   * @type {string[]}
+   */ (value)[0];
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 17,
+          endLine: 6,
+          line: 4,
+          messageId: 'noArrayDelete',
+          suggestions: [
+            {
+              messageId: 'useSplice',
+              output: `
+/** @param {unknown} value */
+function test(value) {
+  return (/**
+   * @type {string[]}
+   */ (value).splice(0, 1));
+}
+      `,
+            },
+          ],
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
     {
       code: `
 declare const arr: number[];

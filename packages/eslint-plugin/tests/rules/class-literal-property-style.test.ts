@@ -1,6 +1,8 @@
-import { RuleTester } from '@typescript-eslint/rule-tester';
+import { noFormat, RuleTester } from '@typescript-eslint/rule-tester';
+import * as path from 'node:path';
 
 import rule from '../../src/rules/class-literal-property-style';
+import { getFixturesRootDir } from '../RuleTester';
 
 const ruleTester = new RuleTester();
 
@@ -9,6 +11,23 @@ ruleTester.run('class-literal-property-style', rule, {
     requireData: true,
   },
   valid: [
+    {
+      code: noFormat`
+const key = /** @type {const} */ ('key');
+class Test {
+  get [key]() {
+    return '';
+  }
+  set key(value) {}
+}
+      `,
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
     `
 class Mx {
   declare readonly p1 = 1;
@@ -313,6 +332,77 @@ class ChildClass extends BaseClass {
     },
   ],
   invalid: [
+    {
+      code: noFormat`
+class Test {
+  get [/** @type {string} */ ('key')]() {
+    return /** @type {any} */ (tag)\`value\`;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 30,
+          endColumn: 37,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferFieldStyle',
+          suggestions: [
+            {
+              messageId: 'preferFieldStyleSuggestion',
+              output: `
+class Test {
+  readonly [/** @type {string} */ ('key')] = /** @type {any} */ (tag)\`value\`;
+}
+      `,
+            },
+          ],
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
+      code: noFormat`
+class Test {
+  static readonly [/** @type {string} */ ('key')] = /**
+   * @type {any}
+   */ (tag)\`value\`;
+}
+      `,
+      errors: [
+        {
+          column: 42,
+          endColumn: 49,
+          endLine: 3,
+          line: 3,
+          messageId: 'preferGetterStyle',
+          suggestions: [
+            {
+              messageId: 'preferGetterStyleSuggestion',
+              output: `
+class Test {
+  static get [/** @type {string} */ ('key')]() { return (/**
+   * @type {any}
+   */ (tag)\`value\`); }
+}
+      `,
+            },
+          ],
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      options: ['getters'],
+    },
     {
       code: `
 class Mx {

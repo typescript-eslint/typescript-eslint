@@ -1,0 +1,79 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`AST Fixtures > expression > JSDocTypeAssertion > assignment-target > AST Alignment - AST`]
+Snapshot Diff:
+- TSESTree
++ Babel
+
+  Program {
+    type: 'Program',
+    body: Array [
+      ExpressionStatement {
+        type: 'ExpressionStatement',
+        expression: AssignmentExpression {
+          type: 'AssignmentExpression',
+-         left: JSDocTypeAssertion {
+-           type: 'JSDocTypeAssertion',
+-           expression: Identifier {
+-             type: 'Identifier',
+-             decorators: Array [],
+-             name: 'x',
+-             optional: false,
+-
+-             range: [20, 21],
+-             loc: {
+-               start: { column: 20, line: 1 },
+-               end: { column: 21, line: 1 },
+-             },
+-           },
++         left: Identifier {
++           type: 'Identifier',
++           decorators: Array [],
++           name: 'x',
++           optional: false,
+
+-           range: [19, 22],
++           range: [20, 21],
+            loc: {
+-             start: { column: 19, line: 1 },
+-             end: { column: 22, line: 1 },
++             start: { column: 20, line: 1 },
++             end: { column: 21, line: 1 },
+            },
+          },
+          operator: '=',
+          right: Identifier {
+            type: 'Identifier',
+            decorators: Array [],
+            name: 'y',
+            optional: false,
+
+            range: [25, 26],
+            loc: {
+              start: { column: 25, line: 1 },
+              end: { column: 26, line: 1 },
+            },
+          },
+
+          range: [19, 26],
+          loc: {
+            start: { column: 19, line: 1 },
+            end: { column: 26, line: 1 },
+          },
+        },
+
+        range: [19, 27],
+        loc: {
+          start: { column: 19, line: 1 },
+          end: { column: 27, line: 1 },
+        },
+      },
+    ],
+    sourceType: 'script',
+
+    range: [0, 28],
+    loc: {
+      start: { column: 0, line: 1 },
+      end: { column: 0, line: 2 },
+    },
+  }

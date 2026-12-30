@@ -1,0 +1,119 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`AST Fixtures > expression > JSDocSatisfiesExpression > object > AST Alignment - AST`]
+Snapshot Diff:
+- TSESTree
++ Babel
+
+  Program {
+    type: 'Program',
+    body: Array [
+      ExpressionStatement {
+        type: 'ExpressionStatement',
+-       expression: JSDocSatisfiesExpression {
+-         type: 'JSDocSatisfiesExpression',
+-         expression: ObjectExpression {
+-           type: 'ObjectExpression',
+-           properties: Array [
+-             Property {
+-               type: 'Property',
+-               computed: false,
+-               key: Identifier {
+-                 type: 'Identifier',
+-                 decorators: Array [],
+-                 name: 'x',
+-                 optional: false,
+-
+-                 range: [46, 47],
+-                 loc: {
+-                   start: { column: 46, line: 1 },
+-                   end: { column: 47, line: 1 },
+-                 },
+-               },
+-               kind: 'init',
+-               method: false,
++       expression: ObjectExpression {
++         type: 'ObjectExpression',
++         properties: Array [
++           Property {
++             type: 'Property',
++             computed: false,
++             key: Identifier {
++               type: 'Identifier',
++               decorators: Array [],
++               name: 'x',
+                optional: false,
+-               shorthand: false,
+-               value: Literal {
+-                 type: 'Literal',
+-                 raw: '1',
+-                 value: 1,
+
+-                 range: [49, 50],
+-                 loc: {
+-                   start: { column: 49, line: 1 },
+-                   end: { column: 50, line: 1 },
+-                 },
++               range: [46, 47],
++               loc: {
++                 start: { column: 46, line: 1 },
++                 end: { column: 47, line: 1 },
+                },
++             },
++             kind: 'init',
++             method: false,
++             optional: false,
++             shorthand: false,
++             value: Literal {
++               type: 'Literal',
++               raw: '1',
++               value: 1,
+
+-               range: [46, 50],
++               range: [49, 50],
+                loc: {
+-                 start: { column: 46, line: 1 },
++                 start: { column: 49, line: 1 },
+                  end: { column: 50, line: 1 },
+                },
+              },
+-           ],
+
+-           range: [44, 52],
+-           loc: {
+-             start: { column: 44, line: 1 },
+-             end: { column: 52, line: 1 },
++             range: [46, 50],
++             loc: {
++               start: { column: 46, line: 1 },
++               end: { column: 50, line: 1 },
++             },
+            },
+-         },
++         ],
+
+-         range: [43, 53],
++         range: [44, 52],
+          loc: {
+-           start: { column: 43, line: 1 },
+-           end: { column: 53, line: 1 },
++           start: { column: 44, line: 1 },
++           end: { column: 52, line: 1 },
+          },
+        },
+
+        range: [43, 54],
+        loc: {
+          start: { column: 43, line: 1 },
+          end: { column: 54, line: 1 },
+        },
+      },
+    ],
+    sourceType: 'script',
+
+    range: [0, 55],
+    loc: {
+      start: { column: 0, line: 1 },
+      end: { column: 0, line: 2 },
+    },
+  }

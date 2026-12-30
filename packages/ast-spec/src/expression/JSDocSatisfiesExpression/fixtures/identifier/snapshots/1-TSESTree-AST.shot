@@ -1,0 +1,42 @@
+Program {
+  type: "Program",
+  body: [
+    ExpressionStatement {
+      type: "ExpressionStatement",
+      expression: JSDocSatisfiesExpression {
+        type: "JSDocSatisfiesExpression",
+        expression: Identifier {
+          type: "Identifier",
+          decorators: [],
+          name: "x",
+          optional: false,
+
+          range: [28, 29],
+          loc: {
+            start: { column: 28, line: 1 },
+            end: { column: 29, line: 1 },
+          },
+        },
+
+        range: [27, 30],
+        loc: {
+          start: { column: 27, line: 1 },
+          end: { column: 30, line: 1 },
+        },
+      },
+
+      range: [27, 31],
+      loc: {
+        start: { column: 27, line: 1 },
+        end: { column: 31, line: 1 },
+      },
+    },
+  ],
+  sourceType: "script",
+
+  range: [0, 32],
+  loc: {
+    start: { column: 0, line: 1 },
+    end: { column: 0, line: 2 },
+  },
+}

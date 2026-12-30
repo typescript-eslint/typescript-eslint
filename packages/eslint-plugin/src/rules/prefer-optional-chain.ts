@@ -13,6 +13,8 @@ import {
   createRule,
   getOperatorPrecedence,
   getParserServices,
+  getTextWithJSDoc,
+  needsParensAfterKeyword,
   isUndefinedIdentifier,
   OperatorPrecedence,
   defineRuleListener,
@@ -332,20 +334,27 @@ export default createRule<
             {
               messageId: 'optionalChainSuggest',
               fix: (fixer): RuleFix => {
-                const leftNodeText = context.sourceCode.getText(leftNode);
+                const leftNodeText = getTextWithJSDoc(
+                  leftNode,
+                  context.sourceCode,
+                );
                 // Any node that is made of an operator with higher or equal precedence,
                 const maybeWrappedLeftNode = isLeftSideLowerPrecedence()
                   ? `(${leftNodeText})`
                   : leftNodeText;
-                const propertyToBeOptionalText = context.sourceCode.getText(
+                const propertyToBeOptionalText = getTextWithJSDoc(
                   parentNode.property,
+                  context.sourceCode,
                 );
                 const maybeWrappedProperty = parentNode.computed
                   ? `[${propertyToBeOptionalText}]`
                   : propertyToBeOptionalText;
+                const code = `${maybeWrappedLeftNode}?.${maybeWrappedProperty}`;
                 return fixer.replaceTextRange(
                   parentNode.range,
-                  `${maybeWrappedLeftNode}?.${maybeWrappedProperty}`,
+                  needsParensAfterKeyword(code, parentNode, context.sourceCode)
+                    ? `(${code})`
+                    : code,
                 );
               },
             },

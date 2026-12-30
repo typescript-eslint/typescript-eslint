@@ -1,5 +1,8 @@
+import { noFormat } from '@typescript-eslint/rule-tester';
+import * as path from 'node:path';
+
 import rule from '../../src/rules/no-unsafe-argument';
-import { createRuleTesterWithTypes } from '../RuleTester';
+import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
 
 const ruleTester = createRuleTesterWithTypes();
 
@@ -116,6 +119,22 @@ foo\`\${1 as any}\`;
 declare function foo(...args: any): void;
 foo(1 as any);
     `,
+    {
+      code: noFormat`
+/** @param {string} text */
+function foo(text) {}
+/** @param {any} value */
+function bar(value) {
+  foo(/** @type {string} */ (value));
+}
+      `,
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
   ],
   invalid: [
     {

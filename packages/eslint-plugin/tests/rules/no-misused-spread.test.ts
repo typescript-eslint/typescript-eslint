@@ -296,6 +296,74 @@ const a = {
 
   invalid: [
     {
+      code: noFormat`
+/** @param {unknown} value */
+async function test(value) {
+  return { .../** @type {Promise<object>} */ (value) || Promise.resolve({}) };
+}
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 76,
+          endLine: 4,
+          line: 4,
+          messageId: 'noPromiseSpreadInObject',
+          suggestions: [
+            {
+              messageId: 'addAwait',
+              output: `
+/** @param {unknown} value */
+async function test(value) {
+  return { ...await (/** @type {Promise<object>} */ (value) || Promise.resolve({})) };
+}
+      `,
+            },
+          ],
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+async function test(value) {
+  return { .../** @type {Promise<number>} */ (value) };
+}
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 53,
+          endLine: 4,
+          line: 4,
+          messageId: 'noPromiseSpreadInObject',
+          suggestions: [
+            {
+              messageId: 'addAwait',
+              output: `
+/** @param {unknown} value */
+async function test(value) {
+  return { ...await /** @type {Promise<number>} */ (value) };
+}
+      `,
+            },
+          ],
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
       code: "const a = [...'test'];",
       errors: [
         {

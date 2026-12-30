@@ -39,6 +39,8 @@ import type { ConditionalExpression } from '../expression/ConditionalExpression/
 import type { FunctionExpression } from '../expression/FunctionExpression/spec';
 import type { Identifier } from '../expression/Identifier/spec';
 import type { ImportExpression } from '../expression/ImportExpression/spec';
+import type { JSDocSatisfiesExpression } from '../expression/JSDocSatisfiesExpression/spec';
+import type { JSDocTypeAssertion } from '../expression/JSDocTypeAssertion/spec';
 import type { JSXElement } from '../expression/JSXElement/spec';
 import type { JSXFragment } from '../expression/JSXFragment/spec';
 import type { LogicalExpression } from '../expression/LogicalExpression/spec';
@@ -213,6 +215,8 @@ export type Node =
   | ImportExpression
   | ImportNamespaceSpecifier
   | ImportSpecifier
+  | JSDocSatisfiesExpression
+  | JSDocTypeAssertion
   | JSXAttribute
   | JSXClosingElement
   | JSXClosingFragment

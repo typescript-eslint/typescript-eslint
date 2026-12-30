@@ -39,6 +39,8 @@ export enum AST_NODE_TYPES {
   ImportExpression = 'ImportExpression',
   ImportNamespaceSpecifier = 'ImportNamespaceSpecifier',
   ImportSpecifier = 'ImportSpecifier',
+  JSDocSatisfiesExpression = 'JSDocSatisfiesExpression',
+  JSDocTypeAssertion = 'JSDocTypeAssertion',
   JSXAttribute = 'JSXAttribute',
   JSXClosingElement = 'JSXClosingElement',
   JSXClosingFragment = 'JSXClosingFragment',

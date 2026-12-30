@@ -735,6 +735,64 @@ declare function f(x: string | null): boolean;
   ],
 
   invalid: [
+    {
+      code: noFormat`
+/** @param {unknown} value */
+function test(value) {
+  return !/** @type {string} */
+  (value);
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { context: 'conditional' },
+          endColumn: 10,
+          endLine: 5,
+          line: 5,
+          messageId: 'conditionErrorString',
+          suggestions: [
+            {
+              messageId: 'conditionFixCompareStringLength',
+              output: `
+/** @param {unknown} value */
+function test(value) {
+  return (/** @type {string} */
+  (value).length === 0);
+}
+      `,
+            },
+            {
+              messageId: 'conditionFixCompareEmptyString',
+              output: `
+/** @param {unknown} value */
+function test(value) {
+  return (/** @type {string} */
+  (value) === "");
+}
+      `,
+            },
+            {
+              messageId: 'conditionFixCastBoolean',
+              output: `
+/** @param {unknown} value */
+function test(value) {
+  return !Boolean(/** @type {string} */
+  (value));
+}
+      `,
+            },
+          ],
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      options: [{ allowString: false }],
+    },
     // non-boolean in RHS of test expression
     {
       code: `

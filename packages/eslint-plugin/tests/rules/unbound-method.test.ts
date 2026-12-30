@@ -1,3 +1,4 @@
+import { noFormat } from '@typescript-eslint/rule-tester';
 import * as path from 'node:path';
 
 import rule from '../../src/rules/unbound-method';
@@ -1829,8 +1830,54 @@ declare const foo: Foo;
 declare const bazz: string;
 foo[bazz];
     `,
+    {
+      code: noFormat`
+class Foo {
+  bar() {}
+}
+const foo = new Foo();
+/** @type {Function} */ (foo.bar).call(foo);
+/** @satisfies {Function} */ (foo.bar).call(foo);
+      `,
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
   ],
   invalid: [
+    {
+      code: noFormat`
+/** @typedef {{ method: () => void }} Example */
+/** @type {Example} */
+const example = {
+  method: /** @type {any} */ (
+    function () {
+      return this;
+    }
+  ),
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { name: 'method', typeName: 'Example' },
+          endColumn: 9,
+          endLine: 5,
+          line: 5,
+          messageId: 'unboundImplementation',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      options: [{ checkImplementations: true }],
+    },
     {
       code: `
 class Console {

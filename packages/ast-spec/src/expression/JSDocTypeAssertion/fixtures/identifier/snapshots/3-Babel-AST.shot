@@ -1,0 +1,33 @@
+Program {
+  type: "Program",
+  body: [
+    ExpressionStatement {
+      type: "ExpressionStatement",
+      expression: Identifier {
+        type: "Identifier",
+        decorators: [],
+        name: "x",
+        optional: false,
+
+        range: [23, 24],
+        loc: {
+          start: { column: 23, line: 1 },
+          end: { column: 24, line: 1 },
+        },
+      },
+
+      range: [22, 26],
+      loc: {
+        start: { column: 22, line: 1 },
+        end: { column: 26, line: 1 },
+      },
+    },
+  ],
+  sourceType: "script",
+
+  range: [0, 27],
+  loc: {
+    start: { column: 0, line: 1 },
+    end: { column: 0, line: 2 },
+  },
+}

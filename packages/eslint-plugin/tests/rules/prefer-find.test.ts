@@ -1,7 +1,8 @@
 import { noFormat } from '@typescript-eslint/rule-tester';
+import * as path from 'node:path';
 
 import rule from '../../src/rules/prefer-find';
-import { createRuleTesterWithTypes } from '../RuleTester';
+import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
 
 const ruleTester = createRuleTesterWithTypes();
 
@@ -74,6 +75,42 @@ arr.filter(item => item === 'aha').at(s);
   ],
 
   invalid: [
+    {
+      code: noFormat`
+/** @param {string[]} value */
+function test(value) {
+  const first = /** @type {const} */ (0);
+  return value.filter(Boolean)[first];
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 38,
+          endLine: 5,
+          line: 5,
+          messageId: 'preferFind',
+          suggestions: [
+            {
+              messageId: 'preferFindSuggestion',
+              output: `
+/** @param {string[]} value */
+function test(value) {
+  const first = /** @type {const} */ (0);
+  return value.find(Boolean);
+}
+      `,
+            },
+          ],
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
     {
       code: `
 declare const arr: string[];

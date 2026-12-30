@@ -1,0 +1,82 @@
+Program {
+  type: "Program",
+  body: [
+    VariableDeclaration {
+      type: "VariableDeclaration",
+      declarations: [
+        VariableDeclarator {
+          type: "VariableDeclarator",
+          definite: false,
+          id: Identifier {
+            type: "Identifier",
+            decorators: [],
+            name: "x",
+            optional: false,
+
+            range: [28, 29],
+            loc: {
+              start: { column: 6, line: 2 },
+              end: { column: 7, line: 2 },
+            },
+          },
+          init: SequenceExpression {
+            type: "SequenceExpression",
+            expressions: [
+              Identifier {
+                type: "Identifier",
+                decorators: [],
+                name: "y",
+                optional: false,
+
+                range: [33, 34],
+                loc: {
+                  start: { column: 11, line: 2 },
+                  end: { column: 12, line: 2 },
+                },
+              },
+              Identifier {
+                type: "Identifier",
+                decorators: [],
+                name: "z",
+                optional: false,
+
+                range: [36, 37],
+                loc: {
+                  start: { column: 14, line: 2 },
+                  end: { column: 15, line: 2 },
+                },
+              },
+            ],
+
+            range: [33, 37],
+            loc: {
+              start: { column: 11, line: 2 },
+              end: { column: 15, line: 2 },
+            },
+          },
+
+          range: [28, 38],
+          loc: {
+            start: { column: 6, line: 2 },
+            end: { column: 16, line: 2 },
+          },
+        },
+      ],
+      declare: false,
+      kind: "const",
+
+      range: [22, 39],
+      loc: {
+        start: { column: 0, line: 2 },
+        end: { column: 17, line: 2 },
+      },
+    },
+  ],
+  sourceType: "script",
+
+  range: [0, 40],
+  loc: {
+    start: { column: 0, line: 1 },
+    end: { column: 0, line: 3 },
+  },
+}

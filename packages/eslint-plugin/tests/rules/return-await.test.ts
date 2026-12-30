@@ -1,7 +1,8 @@
 import { noFormat } from '@typescript-eslint/rule-tester';
+import * as path from 'node:path';
 
 import rule from '../../src/rules/return-await';
-import { createRuleTesterWithTypes } from '../RuleTester';
+import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
 
 const ruleTester = createRuleTesterWithTypes();
 
@@ -510,6 +511,158 @@ class C<R extends unknown> {
     },
   ],
   invalid: [
+    {
+      code: noFormat`
+/** @param {unknown} value */
+async function test(value) {
+  try {
+    return /** @type {Promise<number>} */ (value) || Promise.resolve(1);
+  } catch {}
+}
+      `,
+      errors: [
+        {
+          column: 43,
+          endColumn: 72,
+          endLine: 5,
+          line: 5,
+          messageId: 'requiredPromiseAwait',
+          suggestions: [
+            {
+              messageId: 'requiredPromiseAwaitSuggestion',
+              output: `
+/** @param {unknown} value */
+async function test(value) {
+  try {
+    return await (/** @type {Promise<number>} */ (value) || Promise.resolve(1));
+  } catch {}
+}
+      `,
+            },
+          ],
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+async function test(value) {
+  try {
+    return /** @type {Promise<number>} */ (value);
+  } catch {}
+}
+      `,
+      errors: [
+        {
+          column: 43,
+          endColumn: 50,
+          endLine: 5,
+          line: 5,
+          messageId: 'requiredPromiseAwait',
+          suggestions: [
+            {
+              messageId: 'requiredPromiseAwaitSuggestion',
+              output: `
+/** @param {unknown} value */
+async function test(value) {
+  try {
+    return await /** @type {Promise<number>} */ (value);
+  } catch {}
+}
+      `,
+            },
+          ],
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+async function test(value) {
+  try {
+    return /** @satisfies {Promise<number>} */ (Promise.resolve(1));
+  } catch {}
+}
+      `,
+      errors: [
+        {
+          column: 48,
+          endColumn: 68,
+          endLine: 5,
+          line: 5,
+          messageId: 'requiredPromiseAwait',
+          suggestions: [
+            {
+              messageId: 'requiredPromiseAwaitSuggestion',
+              output: `
+/** @param {unknown} value */
+async function test(value) {
+  try {
+    return await /** @satisfies {Promise<number>} */ (Promise.resolve(1));
+  } catch {}
+}
+      `,
+            },
+          ],
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
+      code: noFormat`
+/** @param {unknown} value */
+async function test(value) {
+  try {
+    return /** @type {{ a: Promise<number> }} */ (value).a;
+  } catch {}
+}
+      `,
+      errors: [
+        {
+          column: 50,
+          endColumn: 59,
+          endLine: 5,
+          line: 5,
+          messageId: 'requiredPromiseAwait',
+          suggestions: [
+            {
+              messageId: 'requiredPromiseAwaitSuggestion',
+              output: `
+/** @param {unknown} value */
+async function test(value) {
+  try {
+    return await /** @type {{ a: Promise<number> }} */ (value).a;
+  } catch {}
+}
+      `,
+            },
+          ],
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
     {
       code: `
 async function test() {

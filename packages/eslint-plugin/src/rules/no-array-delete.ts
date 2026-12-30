@@ -9,6 +9,10 @@ import {
   createRule,
   getConstrainedTypeAtLocation,
   getParserServices,
+  getRangeWithJSDoc,
+  getTextWithJSDoc,
+  needsParensAfterKeyword,
+  needsSemicolonBefore,
   defineRuleListener,
 } from '../util';
 
@@ -79,14 +83,31 @@ export default createRule<[], MessageId>({
                 const shouldHaveParentheses =
                   property.type === AST_NODE_TYPES.SequenceExpression;
 
-                const nodeMap = services.esTreeNodeToTSNodeMap;
-                const target = nodeMap.get(object).getText();
-                const rawKey = nodeMap.get(property).getText();
+                const { sourceCode } = context;
+                const copiedRanges = [object, property].map(copied =>
+                  getRangeWithJSDoc(copied, sourceCode),
+                );
+                const target = getTextWithJSDoc(object, sourceCode);
+                const rawKey = getTextWithJSDoc(property, sourceCode);
                 const key = shouldHaveParentheses ? `(${rawKey})` : rawKey;
 
                 let suggestion = `${target}.splice(${key}, 1)`;
 
-                const comments = context.sourceCode.getCommentsInside(node);
+                // JSDoc comments only apply where they were already copied to.
+                const comments = sourceCode
+                  .getCommentsInside(node)
+                  .filter(
+                    ({ type, range, value }) =>
+                      type === AST_TOKEN_TYPES.Line ||
+                      !value.startsWith('*') ||
+                      !copiedRanges.some(
+                        ([start, end]) => start <= range[0] && range[1] <= end,
+                      ),
+                  );
+
+                if (needsSemicolonBefore(suggestion, node, sourceCode)) {
+                  suggestion = `;${suggestion}`;
+                }
 
                 if (comments.length > 0) {
                   const indentationCount = node.loc.start.column;
@@ -103,7 +124,12 @@ export default createRule<[], MessageId>({
                   suggestion = `${commentsText}\n${indentation}${suggestion}`;
                 }
 
-                return fixer.replaceText(node, suggestion);
+                return fixer.replaceText(
+                  node,
+                  needsParensAfterKeyword(suggestion, node, sourceCode)
+                    ? `(${suggestion})`
+                    : suggestion,
+                );
               },
             },
           ],

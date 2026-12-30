@@ -20,6 +20,79 @@ ruleTester.run('no-unnecessary-condition', rule, {
     requireData: true,
   },
   valid: [
+    {
+      code: noFormat`
+/** @param {any} value */
+function test(value) {
+  return /** @type {string | undefined} */ (value) ?? undefined;
+}
+      `,
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
+      code: noFormat`
+/** @param {{ key?: boolean }} value */
+function test(value) {
+  /** @type {boolean} */ (value.key) ||= false;
+}
+      `,
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
+      code: noFormat`
+/** @param {Record<string, boolean>} value */
+function test(value) {
+  /** @satisfies {unknown} */ (value.key) ||= false;
+}
+      `,
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
+      code: noFormat`
+/** @param {any} value */
+function test(value) {
+  return /** @type {{ a: { b?: string } }} */ (value).a.b ?? undefined;
+}
+      `,
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
+      code: noFormat`
+/**
+ * @param {{ baz?: number; qux: number }} value
+ * @param {'baz' | 'qux'} key
+ */
+function test(value, key) {
+  /** @satisfies {unknown} */ (value[key]) ??= 1;
+}
+      `,
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
     `
 declare const b1: boolean;
 declare const b2: boolean;

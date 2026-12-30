@@ -742,6 +742,13 @@ export default createRule<Options, MessageId>({
     }
 
     function checkNodeForNullish(node: TSESTree.Expression): void {
+      // TypeScript gives parenthesized assignment targets the type that can be
+      // written to them, which doesn't include `undefined` from reading them.
+      if (node.type === AST_NODE_TYPES.JSDocSatisfiesExpression) {
+        checkNodeForNullish(node.expression);
+        return;
+      }
+
       const type = getConstrainedTypeAtLocation(services, node);
 
       // Conditional is always necessary if it involves `any`, `unknown` or a naked type parameter
@@ -944,6 +951,8 @@ export default createRule<Options, MessageId>({
       }
       switch (node.type) {
         case AST_NODE_TYPES.ChainExpression:
+        case AST_NODE_TYPES.JSDocSatisfiesExpression:
+        case AST_NODE_TYPES.JSDocTypeAssertion:
         case AST_NODE_TYPES.TSAsExpression:
         case AST_NODE_TYPES.TSNonNullExpression:
         case AST_NODE_TYPES.TSSatisfiesExpression:
@@ -1054,6 +1063,7 @@ export default createRule<Options, MessageId>({
           case AST_NODE_TYPES.TSNonNullExpression:
             object = object.expression;
             break;
+          case AST_NODE_TYPES.JSDocTypeAssertion:
           case AST_NODE_TYPES.TSAsExpression:
           case AST_NODE_TYPES.TSTypeAssertion:
             object = object.expression;
@@ -1091,6 +1101,7 @@ export default createRule<Options, MessageId>({
               value,
               true,
             );
+          case AST_NODE_TYPES.JSDocTypeAssertion:
           case AST_NODE_TYPES.TSAsExpression:
           case AST_NODE_TYPES.TSNonNullExpression:
           case AST_NODE_TYPES.TSTypeAssertion: {
@@ -1140,6 +1151,8 @@ export default createRule<Options, MessageId>({
       const leftType = getConstrainedTypeAtLocation(services, left);
       let target: TSESTree.Node = left;
       while (
+        target.type === AST_NODE_TYPES.JSDocSatisfiesExpression ||
+        target.type === AST_NODE_TYPES.JSDocTypeAssertion ||
         target.type === AST_NODE_TYPES.TSAsExpression ||
         target.type === AST_NODE_TYPES.TSNonNullExpression ||
         target.type === AST_NODE_TYPES.TSSatisfiesExpression ||

@@ -11,6 +11,7 @@ import {
   createRule,
   getOperatorPrecedenceForNode,
   getParserServices,
+  getRangeWithJSDoc,
   isBuiltinSymbolLike,
   isParenthesized,
   OperatorPrecedence,
@@ -191,10 +192,16 @@ export default createRule<Options, MessageId>({
                     getOperatorPrecedenceForNode(expression) >
                       OperatorPrecedence.Unary
                   ) {
-                    return fixer.insertTextBefore(node, 'void ');
+                    return fixer.insertTextBeforeRange(
+                      getRangeWithJSDoc(node, context.sourceCode),
+                      'void ',
+                    );
                   }
                   return [
-                    fixer.insertTextBefore(node, 'void ('),
+                    fixer.insertTextBeforeRange(
+                      getRangeWithJSDoc(node, context.sourceCode),
+                      'void (',
+                    ),
                     fixer.insertTextAfterRange(
                       [expression.range[1], expression.range[1]],
                       ')',
@@ -245,10 +252,16 @@ export default createRule<Options, MessageId>({
         isParenthesized(expression, context.sourceCode) ||
         getOperatorPrecedenceForNode(expression) > OperatorPrecedence.Unary
       ) {
-        return fixer.insertTextBefore(node, 'await ');
+        return fixer.insertTextBeforeRange(
+          getRangeWithJSDoc(node, context.sourceCode),
+          'await ',
+        );
       }
       return [
-        fixer.insertTextBefore(node, 'await ('),
+        fixer.insertTextBeforeRange(
+          getRangeWithJSDoc(node, context.sourceCode),
+          'await (',
+        ),
         fixer.insertTextAfterRange(
           [expression.range[1], expression.range[1]],
           ')',

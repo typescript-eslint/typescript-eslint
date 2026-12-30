@@ -1,3 +1,4 @@
+import { noFormat } from '@typescript-eslint/rule-tester';
 import * as path from 'node:path';
 
 import rule from '../../src/rules/no-unsafe-never';
@@ -11,6 +12,20 @@ ruleTester.run('no-unsafe-never', rule, {
     requireData: true,
   },
   valid: [
+    {
+      code: noFormat`
+/** @returns {number[]} */
+function test() {
+  return [/** @type {never} */ (1)];
+}
+      `,
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
     `
 declare const value: never;
 const inferred = value;
@@ -286,6 +301,59 @@ wrap(value);
     `,
   ],
   invalid: [
+    {
+      code: noFormat`
+/** @param {never} value */
+function test(value) {
+  return [/** @type {string} */ (value)];
+}
+      `,
+      errors: [
+        {
+          column: 34,
+          data: { receiver: 'string' },
+          endColumn: 39,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeValue',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
+    {
+      code: noFormat`
+/**
+ * @param {never} value
+ * @returns {string}
+ */
+function test(value) {
+  /** @type {string} */
+  const text = /** @satisfies {string} */ (value);
+  return text;
+}
+      `,
+      errors: [
+        {
+          column: 44,
+          data: { receiver: 'string' },
+          endColumn: 49,
+          endLine: 8,
+          line: 8,
+          messageId: 'unsafeValue',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
     {
       // the example from #2616
       code: `

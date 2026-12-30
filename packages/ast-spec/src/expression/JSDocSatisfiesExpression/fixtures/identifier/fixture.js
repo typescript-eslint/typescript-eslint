@@ -1,0 +1,1 @@
+/** @satisfies {string} */ (x);

@@ -1,6 +1,8 @@
-import { RuleTester } from '@typescript-eslint/rule-tester';
+import { noFormat, RuleTester } from '@typescript-eslint/rule-tester';
+import * as path from 'node:path';
 
 import rule from '../../src/rules/no-var-requires';
+import { getFixturesRootDir } from '../RuleTester';
 
 const ruleTester = new RuleTester();
 
@@ -9,6 +11,17 @@ ruleTester.run('no-var-requires', rule, {
     requireData: true,
   },
   valid: [
+    {
+      code: noFormat`
+/** @type {any} */ (require('foo'));
+      `,
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
     "import foo = require('foo');",
     "require('foo');",
     "require?.('foo');",
@@ -43,6 +56,26 @@ const json = require('./some.json');
     },
   ],
   invalid: [
+    {
+      code: noFormat`
+/** @type {any} */ (require('foo')).bar;
+      `,
+      errors: [
+        {
+          column: 21,
+          endColumn: 35,
+          endLine: 2,
+          line: 2,
+          messageId: 'noVarReqs',
+        },
+      ],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
     {
       code: "var foo = require('foo');",
       errors: [
@@ -267,6 +300,36 @@ configValidator.addSchema(require('./a.json'));
         },
       ],
       options: [{ allow: ['^some-package$'] }],
+    },
+    {
+      code: noFormat`
+const foo = /** @type {Foo} */ (require('foo'));
+      `,
+      errors: [
+        {
+          column: 33,
+          endColumn: 47,
+          endLine: 2,
+          line: 2,
+          messageId: 'noVarReqs',
+        },
+      ],
+      filename: 'file.js',
+    },
+    {
+      code: noFormat`
+const foo = /** @satisfies {Foo} */ (require('foo'));
+      `,
+      errors: [
+        {
+          column: 38,
+          endColumn: 52,
+          endLine: 2,
+          line: 2,
+          messageId: 'noVarReqs',
+        },
+      ],
+      filename: 'file.js',
     },
   ],
 });

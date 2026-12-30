@@ -1,11 +1,13 @@
 import type { TSESTree } from '@typescript-eslint/utils';
 
+import * as path from 'node:path';
+
 import {
   createRule,
   getWrappingFixer,
   defineRuleListener,
 } from '../../src/util';
-import { createRuleTesterWithTypes } from '../RuleTester';
+import { createRuleTesterWithTypes, getFixturesRootDir } from '../RuleTester';
 
 const ruleTester = createRuleTesterWithTypes();
 
@@ -28,6 +30,8 @@ const voidEverythingRule = createRule({
       'ClassExpression[id.name="wrapClass"]': report,
       'FunctionExpression[id.name="wrapFunction"]': report,
       'Identifier[name="wrapMe"]': report,
+      'JSDocSatisfiesExpression[expression.name="wrapJSDoc"]': report,
+      'JSDocTypeAssertion[expression.name="wrapJSDoc"]': report,
       'Literal[value="wrapMe"]': report,
       'ObjectExpression[properties.0.value.value="wrapObject"]': report,
     });
@@ -49,6 +53,50 @@ const voidEverythingRule = createRule({
 
 ruleTester.run('getWrappingFixer - voidEverythingRule', voidEverythingRule, {
   invalid: [
+    // should keep JSDoc expressions together with their comments
+    {
+      code: 'foo(/** @type {any} */ (wrapJSDoc));',
+      errors: [{ messageId: 'addVoid' }],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      output: 'foo(void /** @type {any} */ (wrappedJSDoc));',
+    },
+    {
+      code: `
+foo(
+  /** @type {any} */ //* comment
+  (wrapJSDoc),
+);
+      `,
+      errors: [{ messageId: 'addVoid' }],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      output: `
+foo(
+  void /** @type {any} */ //* comment
+  (wrappedJSDoc),
+);
+      `,
+    },
+    {
+      code: 'foo(/** @satisfies {any} */ (wrapJSDoc));',
+      errors: [{ messageId: 'addVoid' }],
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+      output: 'foo(void /** @satisfies {any} */ (wrappedJSDoc));',
+    },
     // should add parens when inner expression might need them
     {
       code: '(function wrapFunction() {})',

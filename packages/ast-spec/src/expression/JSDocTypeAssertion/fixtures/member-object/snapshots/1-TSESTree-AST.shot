@@ -1,0 +1,65 @@
+Program {
+  type: "Program",
+  body: [
+    ExpressionStatement {
+      type: "ExpressionStatement",
+      expression: MemberExpression {
+        type: "MemberExpression",
+        computed: false,
+        object: JSDocTypeAssertion {
+          type: "JSDocTypeAssertion",
+          expression: Identifier {
+            type: "Identifier",
+            decorators: [],
+            name: "x",
+            optional: false,
+
+            range: [30, 31],
+            loc: {
+              start: { column: 30, line: 1 },
+              end: { column: 31, line: 1 },
+            },
+          },
+
+          range: [29, 32],
+          loc: {
+            start: { column: 29, line: 1 },
+            end: { column: 32, line: 1 },
+          },
+        },
+        optional: false,
+        property: Identifier {
+          type: "Identifier",
+          decorators: [],
+          name: "y",
+          optional: false,
+
+          range: [33, 34],
+          loc: {
+            start: { column: 33, line: 1 },
+            end: { column: 34, line: 1 },
+          },
+        },
+
+        range: [29, 34],
+        loc: {
+          start: { column: 29, line: 1 },
+          end: { column: 34, line: 1 },
+        },
+      },
+
+      range: [29, 35],
+      loc: {
+        start: { column: 29, line: 1 },
+        end: { column: 35, line: 1 },
+      },
+    },
+  ],
+  sourceType: "script",
+
+  range: [0, 36],
+  loc: {
+    start: { column: 0, line: 1 },
+    end: { column: 0, line: 2 },
+  },
+}

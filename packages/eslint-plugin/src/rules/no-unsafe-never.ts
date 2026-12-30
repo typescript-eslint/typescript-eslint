@@ -122,6 +122,7 @@ export default createRule<[], MessageIds>({
     function getNeverValueNode(node: TSESTree.Node): TSESTree.Node | undefined {
       switch (node.type) {
         case AST_NODE_TYPES.ChainExpression:
+        case AST_NODE_TYPES.JSDocSatisfiesExpression:
         case AST_NODE_TYPES.TSSatisfiesExpression:
           return getNeverValueNode(node.expression);
 
@@ -153,6 +154,7 @@ export default createRule<[], MessageIds>({
       switch (node.type) {
         // An assertion that produces `never` from a non-`never` value is
         // reported by `no-unsafe-type-assertion` or `no-non-null-assertion`
+        case AST_NODE_TYPES.JSDocTypeAssertion:
         case AST_NODE_TYPES.TSAsExpression:
         case AST_NODE_TYPES.TSNonNullExpression:
         case AST_NODE_TYPES.TSTypeAssertion:
@@ -375,6 +377,7 @@ export default createRule<[], MessageIds>({
             ? getTransparentRoot(parent)
             : node;
 
+        case AST_NODE_TYPES.JSDocSatisfiesExpression:
         case AST_NODE_TYPES.TSSatisfiesExpression:
           return getTransparentRoot(parent);
       }
@@ -537,6 +540,12 @@ export default createRule<[], MessageIds>({
         checkTransparentOperand(node.consequent);
         checkTransparentOperand(node.alternate);
       },
+      'JSDocTypeAssertion, TSAsExpression, TSTypeAssertion'(node) {
+        const valueNode = getNeverValueNode(node.expression);
+        if (valueNode) {
+          reportValue(valueNode, services.getTypeAtLocation(node));
+        }
+      },
       JSXExpressionContainer(node) {
         if (node.expression.type !== AST_NODE_TYPES.JSXEmptyExpression) {
           checkValue(node.expression);
@@ -579,12 +588,6 @@ export default createRule<[], MessageIds>({
       },
       TaggedTemplateExpression(node) {
         checkArguments(node, node.quasi.expressions);
-      },
-      'TSAsExpression, TSTypeAssertion'(node) {
-        const valueNode = getNeverValueNode(node.expression);
-        if (valueNode) {
-          reportValue(valueNode, services.getTypeAtLocation(node));
-        }
       },
       UnaryExpression(node) {
         if (CHECKED_UNARY_OPERATORS.has(node.operator)) {

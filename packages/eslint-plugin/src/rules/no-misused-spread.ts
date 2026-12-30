@@ -10,6 +10,7 @@ import {
   createRule,
   getConstrainedTypeAtLocation,
   getParserServices,
+  getRangeWithJSDoc,
   getWrappingFixer,
   isBuiltinSymbolLike,
   isPromiseLike,
@@ -165,9 +166,15 @@ export default createRule<Options, MessageIds>({
           messageId: 'addAwait',
           fix: fixer =>
             isHighPrecedence
-              ? fixer.insertTextBefore(node, 'await ')
+              ? fixer.insertTextBeforeRange(
+                  getRangeWithJSDoc(node, context.sourceCode),
+                  'await ',
+                )
               : [
-                  fixer.insertTextBefore(node, 'await ('),
+                  fixer.insertTextBeforeRange(
+                    getRangeWithJSDoc(node, context.sourceCode),
+                    'await (',
+                  ),
                   fixer.insertTextAfter(node, ')'),
                 ],
         },

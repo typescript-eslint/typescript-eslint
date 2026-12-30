@@ -102,6 +102,20 @@ function foo(x: { a: number }, y: NotKnown) {
       `,
       options: [{ allowOptionalChaining: true }],
     },
+    {
+      code: noFormat`
+/** @param {any} value */
+function foo(value) {
+  /** @type {string} */ (value).length;
+}
+      `,
+      filename: 'file.js',
+      languageOptions: {
+        parserOptions: {
+          tsconfigRootDir: path.join(getFixturesRootDir(), 'javascript'),
+        },
+      },
+    },
   ],
   invalid: [
     {

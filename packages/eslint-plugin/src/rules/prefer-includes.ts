@@ -8,6 +8,9 @@ import {
   createRule,
   getConstrainedTypeAtLocation,
   getParserServices,
+  getRangeWithJSDoc,
+  getTextWithJSDoc,
+  needsParensAfterKeyword,
   getStaticValue,
   isStaticMemberAccessOfValue,
   defineRuleListener,
@@ -200,7 +203,10 @@ export default createRule({
         ...(allowFixing && {
           *fix(fixer): Generator<TSESLint.RuleFix> {
             if (negative) {
-              yield fixer.insertTextBefore(callNode, '!');
+              yield fixer.insertTextBeforeRange(
+                getRangeWithJSDoc(callNode, context.sourceCode),
+                '!',
+              );
             }
             yield fixer.replaceText(node.property, 'includes');
             yield fixer.removeRange([callNode.range[1], compareNode.range[1]]);
@@ -252,19 +258,35 @@ export default createRule({
               argNode.type !== AST_NODE_TYPES.Literal &&
               argNode.type !== AST_NODE_TYPES.TemplateLiteral &&
               argNode.type !== AST_NODE_TYPES.Identifier &&
+              argNode.type !== AST_NODE_TYPES.JSDocSatisfiesExpression &&
+              argNode.type !== AST_NODE_TYPES.JSDocTypeAssertion &&
               argNode.type !== AST_NODE_TYPES.MemberExpression &&
               argNode.type !== AST_NODE_TYPES.CallExpression;
 
-            yield fixer.removeRange([callNode.range[0], argNode.range[0]]);
+            const argRange = getRangeWithJSDoc(argNode, context.sourceCode);
+            yield fixer.removeRange([
+              getRangeWithJSDoc(callNode, context.sourceCode)[0],
+              argRange[0],
+            ]);
             yield fixer.removeRange([argNode.range[1], callNode.range[1]]);
             if (needsParen) {
-              yield fixer.insertTextBefore(argNode, '(');
+              yield fixer.insertTextBeforeRange(argRange, '(');
               yield fixer.insertTextAfter(argNode, ')');
             }
             yield fixer.insertTextAfter(
               argNode,
               `${node.optional ? '?.' : '.'}includes('${escapeString(text)}')`,
             );
+            if (
+              needsParensAfterKeyword(
+                getTextWithJSDoc(argNode, context.sourceCode),
+                callNode,
+                context.sourceCode,
+              )
+            ) {
+              yield fixer.insertTextBeforeRange(argRange, '(');
+              yield fixer.insertTextAfter(callNode, ')');
+            }
           },
         });
       },

@@ -75,10 +75,14 @@ export default createRule<Options, MessageIds>({
             return;
           }
         }
-        const parent =
-          node.parent.type === AST_NODE_TYPES.ChainExpression
-            ? node.parent.parent
-            : node.parent;
+        let parent: TSESTree.Node = node.parent;
+        while (
+          parent.type === AST_NODE_TYPES.ChainExpression ||
+          parent.type === AST_NODE_TYPES.JSDocSatisfiesExpression ||
+          parent.type === AST_NODE_TYPES.JSDocTypeAssertion
+        ) {
+          parent = parent.parent;
+        }
 
         if (
           [

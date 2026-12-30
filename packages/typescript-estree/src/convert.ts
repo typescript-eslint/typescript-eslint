@@ -19,6 +19,7 @@ import {
   findNextToken,
   getBinaryExpressionType,
   getDeclarationKind,
+  getJSDocExpressionType,
   getLastModifier,
   getLineAndCharacterFor,
   getLocFor,
@@ -2346,8 +2347,18 @@ export class Converter {
         );
       }
 
-      case SyntaxKind.ParenthesizedExpression:
-        return this.convertChild(node.expression, parent);
+      case SyntaxKind.ParenthesizedExpression: {
+        const type = getJSDocExpressionType(node, this.ast);
+
+        return type
+          ? this.createNode<
+              TSESTree.JSDocSatisfiesExpression | TSESTree.JSDocTypeAssertion
+            >(node, {
+              type,
+              expression: this.convertChild(node.expression),
+            })
+          : this.convertChild(node.expression, parent);
+      }
 
       case SyntaxKind.TypeAliasDeclaration: {
         const result = this.createNode<TSESTree.TSTypeAliasDeclaration>(node, {

@@ -8,6 +8,7 @@ import {
 
 import {
   createRule,
+  getTextWithJSDoc,
   getTextWithParentheses,
   isAssignee,
   nullThrows,
@@ -124,7 +125,7 @@ export default createRule({
       indexVar: TSESLint.Scope.Variable,
       arrayExpression: TSESTree.Expression,
     ): boolean {
-      const arrayText = context.sourceCode.getText(arrayExpression);
+      const arrayText = getTextWithJSDoc(arrayExpression, context.sourceCode);
       return indexVar.references.every(reference => {
         const id = reference.identifier;
         const node = id.parent;
@@ -133,7 +134,7 @@ export default createRule({
           (node.type === AST_NODE_TYPES.MemberExpression &&
             node.object.type !== AST_NODE_TYPES.ThisExpression &&
             node.property === id &&
-            context.sourceCode.getText(node.object) === arrayText &&
+            getTextWithJSDoc(node.object, context.sourceCode) === arrayText &&
             !isAssignee(node))
         );
       });
@@ -185,6 +186,8 @@ export default createRule({
       const parent = node.parent;
       switch (parent.type) {
         case AST_NODE_TYPES.ChainExpression:
+        case AST_NODE_TYPES.JSDocSatisfiesExpression:
+        case AST_NODE_TYPES.JSDocTypeAssertion:
         case AST_NODE_TYPES.TSAsExpression:
         case AST_NODE_TYPES.TSInstantiationExpression:
         case AST_NODE_TYPES.TSNonNullExpression:
@@ -205,6 +208,8 @@ export default createRule({
     // Returns null for anything that isn't a plain chain, like a call.
     function getLinkKey(node: TSESTree.Node): string | null {
       switch (node.type) {
+        case AST_NODE_TYPES.JSDocSatisfiesExpression:
+        case AST_NODE_TYPES.JSDocTypeAssertion:
         case AST_NODE_TYPES.TSAsExpression:
         case AST_NODE_TYPES.TSNonNullExpression:
         case AST_NODE_TYPES.TSSatisfiesExpression:
@@ -256,6 +261,8 @@ export default createRule({
       let current: TSESTree.Node = node;
       while (true) {
         switch (current.type) {
+          case AST_NODE_TYPES.JSDocSatisfiesExpression:
+          case AST_NODE_TYPES.JSDocTypeAssertion:
           case AST_NODE_TYPES.TSAsExpression:
           case AST_NODE_TYPES.TSNonNullExpression:
           case AST_NODE_TYPES.TSSatisfiesExpression:
@@ -298,6 +305,8 @@ export default createRule({
       switch (parent.type) {
         case AST_NODE_TYPES.MemberExpression:
           return parent.object === child;
+        case AST_NODE_TYPES.JSDocSatisfiesExpression:
+        case AST_NODE_TYPES.JSDocTypeAssertion:
         case AST_NODE_TYPES.TSAsExpression:
         case AST_NODE_TYPES.TSNonNullExpression:
         case AST_NODE_TYPES.TSSatisfiesExpression:

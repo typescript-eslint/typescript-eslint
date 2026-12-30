@@ -57,8 +57,40 @@ export default createRule<Options, MessageIds>({
       );
     }
 
+    /**
+     * The base rule doesn't know about JSDoc expressions, so this removes the
+     * ones around each expression it checks.
+     */
+    function skipJSDocExpressions(
+      node: TSESTree.Expression,
+    ): TSESTree.Expression {
+      switch (node.type) {
+        case AST_NODE_TYPES.JSDocSatisfiesExpression:
+        case AST_NODE_TYPES.JSDocTypeAssertion:
+          return skipJSDocExpressions(node.expression);
+        case AST_NODE_TYPES.LogicalExpression: {
+          const right = skipJSDocExpressions(node.right);
+          return right === node.right ? node : { ...node, right };
+        }
+        case AST_NODE_TYPES.ConditionalExpression: {
+          const alternate = skipJSDocExpressions(node.alternate);
+          const consequent = skipJSDocExpressions(node.consequent);
+          return alternate === node.alternate && consequent === node.consequent
+            ? node
+            : { ...node, alternate, consequent };
+        }
+        default:
+          return node;
+      }
+    }
+
     return defineRuleListener({
       ExpressionStatement(node): void {
+        const expression = skipJSDocExpressions(node.expression);
+        if (expression !== node.expression) {
+          node = { ...node, expression };
+        }
+
         if (node.directive || isValidExpression(node.expression)) {
           return;
         }
