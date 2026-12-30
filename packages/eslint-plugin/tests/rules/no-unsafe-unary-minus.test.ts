@@ -22,6 +22,9 @@ ruleTester.run('no-unsafe-unary-minus', rule, {
     '(a: { x: number }) => -a.x;',
     '(a: never) => -a;',
     '<T extends number>(t: T) => -t;',
+    "(a: bigint & { readonly __brand: 'MicroUsd' }) => -a;",
+    "(a: number & { readonly __brand: 'MicroUsd' }) => -a;",
+    "(a: (bigint & { readonly __brand: 'MicroUsd' }) | number) => -a;",
   ],
   invalid: [
     {
@@ -135,6 +138,19 @@ ruleTester.run('no-unsafe-unary-minus', rule, {
           column: 15,
           data: { type: 'T' },
           endColumn: 17,
+          endLine: 1,
+          line: 1,
+          messageId: 'unaryMinus',
+        },
+      ],
+    },
+    {
+      code: "(a: string & { readonly __brand: 'MicroUsd' }) => -a;",
+      errors: [
+        {
+          column: 51,
+          data: { type: 'string & { readonly __brand: "MicroUsd"; }' },
+          endColumn: 53,
           endLine: 1,
           line: 1,
           messageId: 'unaryMinus',
