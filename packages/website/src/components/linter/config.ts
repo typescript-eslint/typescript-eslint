@@ -23,6 +23,7 @@ export const defaultParseSettings: ParseSettings = {
   programs: null,
   projects: new Map(),
   projectService: undefined,
+  projectServiceHost: undefined,
   range: true,
   runExternalCode: false,
   singleRun: false,
