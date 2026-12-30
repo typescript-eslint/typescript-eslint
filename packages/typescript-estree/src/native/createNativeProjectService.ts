@@ -44,11 +44,19 @@ function isNativeProcessFailure(error: unknown): boolean {
   );
 }
 
+// The native servers use forward slashes and lowercase drives on Windows.
 export function toCompilerPath(filePath: string): string {
   return path
     .resolve(filePath)
     .replaceAll('\\', '/')
     .replace(/^[A-Z]:\//, drive => drive.toLowerCase());
+}
+
+// Virtual hosts look paths up as is, and Node.js uses uppercase drives on Windows.
+function toHostPath(filePath: string): string {
+  return filePath
+    .replaceAll('\\', '/')
+    .replace(/^[a-z]:\//, drive => drive.toUpperCase());
 }
 
 // Whatever the host doesn't provide is read from the disk.
@@ -58,13 +66,24 @@ function toNativeFileSystem(
   const { directoryExists, fileExists, readFile, realpath } = host;
   return {
     directoryExists: directoryExists
-      ? directoryName => directoryExists(directoryName)
+      ? directoryName => directoryExists(toHostPath(directoryName))
       : serverFS.useOS,
-    fileExists: fileExists ? fileName => fileExists(fileName) : serverFS.useOS,
+
+    fileExists: fileExists
+      ? fileName => fileExists(toHostPath(fileName))
+      : serverFS.useOS,
+
     // Virtual directories aren't listed, so tsconfig `include` globs only see the disk.
     getAccessibleEntries: serverFS.useOS,
-    readFile: readFile ? fileName => readFile(fileName) : serverFS.useOS,
-    realpath: realpath ? filePath => realpath(filePath) : serverFS.useOS,
+
+    readFile: readFile
+      ? fileName => readFile(toHostPath(fileName))
+      : serverFS.useOS,
+
+    realpath: realpath
+      ? filePath => toCompilerPath(realpath(toHostPath(filePath)))
+      : serverFS.useOS,
+
     removeFile: serverFS.noop,
     stat: serverFS.fakeStat,
     writeFile: serverFS.noop,
@@ -136,7 +155,7 @@ export function createNativeProjectService(
       CONFIG_NAMES.map(name => path.join(directory, name)).find(fileName =>
         tracksConfigs
           ? configs.exists(toCompilerPath(fileName))
-          : configExists(fileName),
+          : configExists(toHostPath(fileName)),
       ) ?? (parent === directory ? undefined : findNearestConfig(parent));
     nearestConfigs.set(directory, nearest);
     return nearest;
