@@ -18,12 +18,18 @@ const defaultCompilerOptions = {
   types: ['node', 'react'],
 };
 
+// Setting the project here would bypass the virtual files.
+export interface TypedParserOptions extends ParserOptions {
+  project?: never;
+  projectService?: never;
+}
+
 /**
  * Creates a RuleTester with type information.
  * @param files Virtual files, relative to {@link getFixturesRootDir}. A default `tsconfig.json` is provided.
  */
 export function createRuleTesterWithTypes(
-  providedParserOptions: ParserOptions = {},
+  providedParserOptions: TypedParserOptions = {},
   files: Record<string, string> = {},
 ): RuleTester {
   return new RuleTester({
