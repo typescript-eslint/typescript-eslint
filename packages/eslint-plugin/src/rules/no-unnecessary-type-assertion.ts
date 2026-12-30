@@ -1360,10 +1360,9 @@ export default createRule<Options, MessageIds>({
           : checker.getContextualType(originalNode);
 
         if (contextualType) {
-          const contextualTypeIsAny = isTypeFlagSet(
-            contextualType,
-            ts.TypeFlags.Any,
-          );
+          // An evolving array's element type also has the Any flag, but
+          // assertions passed to push can change its inferred type.
+          const contextualTypeIsAny = contextualType === checker.getAnyType();
 
           const isCallArgument =
             (node.parent.type === AST_NODE_TYPES.CallExpression ||

@@ -21,6 +21,15 @@ ruleTester.run('no-unnecessary-type-assertion', rule, {
     requireData: true,
   },
   valid: [
+    // https://github.com/typescript-eslint/typescript-eslint/issues/12268
+    `
+function foo() {
+  const arr = [];
+  arr.push({ x: 1 } as { x: number; y: number });
+  arr[0].y = 2;
+  return arr;
+}
+    `,
     {
       code: `
 declare const source: { a: number };
@@ -1512,6 +1521,25 @@ r as S<string>;
   ],
 
   invalid: [
+    {
+      code: `
+const arr: any[] = [];
+arr.push({ x: 1 } as { x: number; y: number });
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 46,
+          endLine: 3,
+          line: 3,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+const arr: any[] = [];
+arr.push({ x: 1 });
+      `,
+    },
     {
       code: `
 interface A {
