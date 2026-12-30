@@ -87,10 +87,11 @@ export function createParserOptionsWithTypes(
 }
 
 /**
- * Root directory of the virtual files. It doesn't exist on disk.
+ * Root directory of the virtual files.
+ * The few files that exist there on disk are for tests that don't use the virtual files.
  */
 export function getFixturesRootDir(): string {
-  return path.join(__dirname, 'vfs').replaceAll('\\', '/');
+  return path.join(__dirname, 'fixtures').replaceAll('\\', '/');
 }
 
 /**

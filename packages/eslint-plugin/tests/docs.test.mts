@@ -16,10 +16,11 @@ import * as unistUtilVisit from 'unist-util-visit';
 
 import rules from '../src/rules/index.js';
 import { areOptionsValid } from './areOptionsValid.js';
+import { getFixturesRootDir } from './RuleTester.js';
 
 const docsRoot = path.join(import.meta.dirname, '..', 'docs', 'rules');
 
-const FIXTURES_DIR = path.join(import.meta.dirname, 'fixtures');
+const FIXTURES_DIR = getFixturesRootDir();
 
 const rulesData = Object.entries(rules);
 
