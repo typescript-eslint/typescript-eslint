@@ -256,7 +256,7 @@ export function createHash(content: string): string {
 export type ProjectServiceHost = Partial<ts.server.ServerHost>;
 
 /**
- * ESLint copies `parserOptions` for every file, so the hosts themselves are never equal.
+ * `RuleTester` copies `parserOptions` for every test case, so the hosts themselves are never equal.
  * Their functions aren't copied, so those are compared instead.
  */
 export function isSameHost(
