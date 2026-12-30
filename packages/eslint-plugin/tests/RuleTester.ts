@@ -56,20 +56,6 @@ export function createParserOptionsWithTypes(
 
   for (const [fileName, content] of Object.entries(allFiles)) {
     system.writeFile(`${rootDir}/${fileName}`, content);
-
-    if (path.basename(fileName) !== 'tsconfig.json') {
-      continue;
-    }
-
-    // The linted files must exist when the project loads, so they're added as empty files.
-    const tsconfig = JSON.parse(content) as { files?: string[] };
-    const dir = path.posix.dirname(`${rootDir}/${fileName}`);
-
-    for (const lintedFile of tsconfig.files ?? []) {
-      if (!system.fileExists(`${dir}/${lintedFile}`)) {
-        system.writeFile(`${dir}/${lintedFile}`, '');
-      }
-    }
   }
 
   return {

@@ -5,7 +5,11 @@ import { createRuleTesterWithTypes, createTSConfig } from '../RuleTester';
 
 const ruleTester = createRuleTesterWithTypes(
   {},
-  { 'tsconfig.json': createTSConfig({}, ['definition.d.ts']) },
+  {
+    'definition.d.ts': '',
+
+    'tsconfig.json': createTSConfig({}, ['definition.d.ts']),
+  },
 );
 
 describe('object types', () => {
