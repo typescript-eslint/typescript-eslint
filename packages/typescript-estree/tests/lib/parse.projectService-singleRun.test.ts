@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import * as ts from 'typescript';
 
 import type { TSESTreeOptions } from '../../src/parser-options';
 
@@ -87,6 +88,22 @@ describe('parseAndGenerateServices with projectService in single-run mode', () =
     });
 
     expect(useProgramFromProjectService).toHaveBeenCalledOnce();
+  });
+
+  it('reads the tsconfig from a custom host instead of the disk', () => {
+    // The one on disk is strict.
+    const virtualTSConfig = '{ "compilerOptions": { "strict": false } }';
+
+    const readFile = (filePath: string) =>
+      filePath.endsWith('/simpleProject/tsconfig.json')
+        ? virtualTSConfig
+        : ts.sys.readFile(filePath);
+
+    const { services } = parse('simpleProject', 'file.ts', {
+      projectService: { host: { readFile } },
+    });
+
+    expect(services.program?.getCompilerOptions().strict).toBe(false);
   });
 
   it('uses the project service when extraFileExtensions are set', () => {

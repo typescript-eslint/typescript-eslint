@@ -129,14 +129,14 @@ export interface MutableParseSettings {
   projectService: ProjectServiceAndMetadata | undefined;
 
   /**
+   * Custom host for the project service, such as a virtual file system.
+   */
+  projectServiceHost: Partial<ts.server.ServerHost> | undefined;
+
+  /**
    * Whether to add the `range` property to AST nodes.
    */
   range: boolean;
-
-  /**
-   * Custom host for the native backend's project service, such as a virtual file system.
-   */
-  nativeHost: Partial<ts.server.ServerHost> | undefined;
 
   /**
    * Whether the native backend may run external code configured in the TSConfig, such as `contentMappers`.

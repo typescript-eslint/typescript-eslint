@@ -152,12 +152,6 @@ export function createParseSettings(
         : tsestreeOptions.loggerFn === false
           ? (): void => {} // eslint-disable-line @typescript-eslint/no-empty-function
           : console.log, // eslint-disable-line no-console
-    nativeHost:
-      backend !== 'classic' &&
-      tsestreeOptions.projectService &&
-      typeof tsestreeOptions.projectService === 'object'
-        ? tsestreeOptions.projectService.host
-        : undefined,
     preserveNodeMaps: tsestreeOptions.preserveNodeMaps !== false,
     programs: Array.isArray(tsestreeOptions.programs)
       ? tsestreeOptions.programs
@@ -173,6 +167,11 @@ export function createParseSettings(
             jsDocParsingMode,
             tsconfigRootDir,
           })
+        : undefined,
+    projectServiceHost:
+      tsestreeOptions.projectService &&
+      typeof tsestreeOptions.projectService === 'object'
+        ? tsestreeOptions.projectService.host
         : undefined,
     runExternalCode,
     setExternalModuleIndicator:
