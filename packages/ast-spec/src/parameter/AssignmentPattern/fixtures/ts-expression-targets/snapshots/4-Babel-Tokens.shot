@@ -1,0 +1,782 @@
+[
+  Punctuator {
+    type: "Punctuator",
+    value: "[",
+
+    range: [0, 1],
+    loc: {
+      start: { column: 0, line: 1 },
+      end: { column: 1, line: 1 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: "(",
+
+    range: [1, 2],
+    loc: {
+      start: { column: 1, line: 1 },
+      end: { column: 2, line: 1 },
+    },
+  },
+  Identifier {
+    type: "Identifier",
+    value: "a",
+
+    range: [2, 3],
+    loc: {
+      start: { column: 2, line: 1 },
+      end: { column: 3, line: 1 },
+    },
+  },
+  Identifier {
+    type: "Identifier",
+    value: "as",
+
+    range: [4, 6],
+    loc: {
+      start: { column: 4, line: 1 },
+      end: { column: 6, line: 1 },
+    },
+  },
+  Identifier {
+    type: "Identifier",
+    value: "T",
+
+    range: [7, 8],
+    loc: {
+      start: { column: 7, line: 1 },
+      end: { column: 8, line: 1 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: ")",
+
+    range: [8, 9],
+    loc: {
+      start: { column: 8, line: 1 },
+      end: { column: 9, line: 1 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: "=",
+
+    range: [10, 11],
+    loc: {
+      start: { column: 10, line: 1 },
+      end: { column: 11, line: 1 },
+    },
+  },
+  Numeric {
+    type: "Numeric",
+    value: "1",
+
+    range: [12, 13],
+    loc: {
+      start: { column: 12, line: 1 },
+      end: { column: 13, line: 1 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: ",",
+
+    range: [13, 14],
+    loc: {
+      start: { column: 13, line: 1 },
+      end: { column: 14, line: 1 },
+    },
+  },
+  Identifier {
+    type: "Identifier",
+    value: "b",
+
+    range: [15, 16],
+    loc: {
+      start: { column: 15, line: 1 },
+      end: { column: 16, line: 1 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: "!",
+
+    range: [16, 17],
+    loc: {
+      start: { column: 16, line: 1 },
+      end: { column: 17, line: 1 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: "=",
+
+    range: [18, 19],
+    loc: {
+      start: { column: 18, line: 1 },
+      end: { column: 19, line: 1 },
+    },
+  },
+  Numeric {
+    type: "Numeric",
+    value: "2",
+
+    range: [20, 21],
+    loc: {
+      start: { column: 20, line: 1 },
+      end: { column: 21, line: 1 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: ",",
+
+    range: [21, 22],
+    loc: {
+      start: { column: 21, line: 1 },
+      end: { column: 22, line: 1 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: "(",
+
+    range: [23, 24],
+    loc: {
+      start: { column: 23, line: 1 },
+      end: { column: 24, line: 1 },
+    },
+  },
+  Identifier {
+    type: "Identifier",
+    value: "c",
+
+    range: [24, 25],
+    loc: {
+      start: { column: 24, line: 1 },
+      end: { column: 25, line: 1 },
+    },
+  },
+  Identifier {
+    type: "Identifier",
+    value: "satisfies",
+
+    range: [26, 35],
+    loc: {
+      start: { column: 26, line: 1 },
+      end: { column: 35, line: 1 },
+    },
+  },
+  Identifier {
+    type: "Identifier",
+    value: "T",
+
+    range: [36, 37],
+    loc: {
+      start: { column: 36, line: 1 },
+      end: { column: 37, line: 1 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: ")",
+
+    range: [37, 38],
+    loc: {
+      start: { column: 37, line: 1 },
+      end: { column: 38, line: 1 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: "=",
+
+    range: [39, 40],
+    loc: {
+      start: { column: 39, line: 1 },
+      end: { column: 40, line: 1 },
+    },
+  },
+  Numeric {
+    type: "Numeric",
+    value: "3",
+
+    range: [41, 42],
+    loc: {
+      start: { column: 41, line: 1 },
+      end: { column: 42, line: 1 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: ",",
+
+    range: [42, 43],
+    loc: {
+      start: { column: 42, line: 1 },
+      end: { column: 43, line: 1 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: "(",
+
+    range: [44, 45],
+    loc: {
+      start: { column: 44, line: 1 },
+      end: { column: 45, line: 1 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: "<",
+
+    range: [45, 46],
+    loc: {
+      start: { column: 45, line: 1 },
+      end: { column: 46, line: 1 },
+    },
+  },
+  Identifier {
+    type: "Identifier",
+    value: "T",
+
+    range: [46, 47],
+    loc: {
+      start: { column: 46, line: 1 },
+      end: { column: 47, line: 1 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: ">",
+
+    range: [47, 48],
+    loc: {
+      start: { column: 47, line: 1 },
+      end: { column: 48, line: 1 },
+    },
+  },
+  Identifier {
+    type: "Identifier",
+    value: "d",
+
+    range: [48, 49],
+    loc: {
+      start: { column: 48, line: 1 },
+      end: { column: 49, line: 1 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: ")",
+
+    range: [49, 50],
+    loc: {
+      start: { column: 49, line: 1 },
+      end: { column: 50, line: 1 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: "=",
+
+    range: [51, 52],
+    loc: {
+      start: { column: 51, line: 1 },
+      end: { column: 52, line: 1 },
+    },
+  },
+  Numeric {
+    type: "Numeric",
+    value: "4",
+
+    range: [53, 54],
+    loc: {
+      start: { column: 53, line: 1 },
+      end: { column: 54, line: 1 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: "]",
+
+    range: [54, 55],
+    loc: {
+      start: { column: 54, line: 1 },
+      end: { column: 55, line: 1 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: "=",
+
+    range: [56, 57],
+    loc: {
+      start: { column: 56, line: 1 },
+      end: { column: 57, line: 1 },
+    },
+  },
+  Identifier {
+    type: "Identifier",
+    value: "x",
+
+    range: [58, 59],
+    loc: {
+      start: { column: 58, line: 1 },
+      end: { column: 59, line: 1 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: ";",
+
+    range: [59, 60],
+    loc: {
+      start: { column: 59, line: 1 },
+      end: { column: 60, line: 1 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: "(",
+
+    range: [61, 62],
+    loc: {
+      start: { column: 0, line: 2 },
+      end: { column: 1, line: 2 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: "{",
+
+    range: [62, 63],
+    loc: {
+      start: { column: 1, line: 2 },
+      end: { column: 2, line: 2 },
+    },
+  },
+  Identifier {
+    type: "Identifier",
+    value: "a",
+
+    range: [64, 65],
+    loc: {
+      start: { column: 3, line: 2 },
+      end: { column: 4, line: 2 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: ":",
+
+    range: [65, 66],
+    loc: {
+      start: { column: 4, line: 2 },
+      end: { column: 5, line: 2 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: "(",
+
+    range: [67, 68],
+    loc: {
+      start: { column: 6, line: 2 },
+      end: { column: 7, line: 2 },
+    },
+  },
+  Identifier {
+    type: "Identifier",
+    value: "b",
+
+    range: [68, 69],
+    loc: {
+      start: { column: 7, line: 2 },
+      end: { column: 8, line: 2 },
+    },
+  },
+  Identifier {
+    type: "Identifier",
+    value: "as",
+
+    range: [70, 72],
+    loc: {
+      start: { column: 9, line: 2 },
+      end: { column: 11, line: 2 },
+    },
+  },
+  Identifier {
+    type: "Identifier",
+    value: "T",
+
+    range: [73, 74],
+    loc: {
+      start: { column: 12, line: 2 },
+      end: { column: 13, line: 2 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: ")",
+
+    range: [74, 75],
+    loc: {
+      start: { column: 13, line: 2 },
+      end: { column: 14, line: 2 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: "=",
+
+    range: [76, 77],
+    loc: {
+      start: { column: 15, line: 2 },
+      end: { column: 16, line: 2 },
+    },
+  },
+  Numeric {
+    type: "Numeric",
+    value: "1",
+
+    range: [78, 79],
+    loc: {
+      start: { column: 17, line: 2 },
+      end: { column: 18, line: 2 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: ",",
+
+    range: [79, 80],
+    loc: {
+      start: { column: 18, line: 2 },
+      end: { column: 19, line: 2 },
+    },
+  },
+  Identifier {
+    type: "Identifier",
+    value: "c",
+
+    range: [81, 82],
+    loc: {
+      start: { column: 20, line: 2 },
+      end: { column: 21, line: 2 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: ":",
+
+    range: [82, 83],
+    loc: {
+      start: { column: 21, line: 2 },
+      end: { column: 22, line: 2 },
+    },
+  },
+  Identifier {
+    type: "Identifier",
+    value: "d",
+
+    range: [84, 85],
+    loc: {
+      start: { column: 23, line: 2 },
+      end: { column: 24, line: 2 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: "!",
+
+    range: [85, 86],
+    loc: {
+      start: { column: 24, line: 2 },
+      end: { column: 25, line: 2 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: "=",
+
+    range: [87, 88],
+    loc: {
+      start: { column: 26, line: 2 },
+      end: { column: 27, line: 2 },
+    },
+  },
+  Numeric {
+    type: "Numeric",
+    value: "2",
+
+    range: [89, 90],
+    loc: {
+      start: { column: 28, line: 2 },
+      end: { column: 29, line: 2 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: ",",
+
+    range: [90, 91],
+    loc: {
+      start: { column: 29, line: 2 },
+      end: { column: 30, line: 2 },
+    },
+  },
+  Identifier {
+    type: "Identifier",
+    value: "e",
+
+    range: [92, 93],
+    loc: {
+      start: { column: 31, line: 2 },
+      end: { column: 32, line: 2 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: ":",
+
+    range: [93, 94],
+    loc: {
+      start: { column: 32, line: 2 },
+      end: { column: 33, line: 2 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: "(",
+
+    range: [95, 96],
+    loc: {
+      start: { column: 34, line: 2 },
+      end: { column: 35, line: 2 },
+    },
+  },
+  Identifier {
+    type: "Identifier",
+    value: "f",
+
+    range: [96, 97],
+    loc: {
+      start: { column: 35, line: 2 },
+      end: { column: 36, line: 2 },
+    },
+  },
+  Identifier {
+    type: "Identifier",
+    value: "satisfies",
+
+    range: [98, 107],
+    loc: {
+      start: { column: 37, line: 2 },
+      end: { column: 46, line: 2 },
+    },
+  },
+  Identifier {
+    type: "Identifier",
+    value: "T",
+
+    range: [108, 109],
+    loc: {
+      start: { column: 47, line: 2 },
+      end: { column: 48, line: 2 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: ")",
+
+    range: [109, 110],
+    loc: {
+      start: { column: 48, line: 2 },
+      end: { column: 49, line: 2 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: "=",
+
+    range: [111, 112],
+    loc: {
+      start: { column: 50, line: 2 },
+      end: { column: 51, line: 2 },
+    },
+  },
+  Numeric {
+    type: "Numeric",
+    value: "3",
+
+    range: [113, 114],
+    loc: {
+      start: { column: 52, line: 2 },
+      end: { column: 53, line: 2 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: ",",
+
+    range: [114, 115],
+    loc: {
+      start: { column: 53, line: 2 },
+      end: { column: 54, line: 2 },
+    },
+  },
+  Identifier {
+    type: "Identifier",
+    value: "g",
+
+    range: [116, 117],
+    loc: {
+      start: { column: 55, line: 2 },
+      end: { column: 56, line: 2 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: ":",
+
+    range: [117, 118],
+    loc: {
+      start: { column: 56, line: 2 },
+      end: { column: 57, line: 2 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: "(",
+
+    range: [119, 120],
+    loc: {
+      start: { column: 58, line: 2 },
+      end: { column: 59, line: 2 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: "<",
+
+    range: [120, 121],
+    loc: {
+      start: { column: 59, line: 2 },
+      end: { column: 60, line: 2 },
+    },
+  },
+  Identifier {
+    type: "Identifier",
+    value: "T",
+
+    range: [121, 122],
+    loc: {
+      start: { column: 60, line: 2 },
+      end: { column: 61, line: 2 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: ">",
+
+    range: [122, 123],
+    loc: {
+      start: { column: 61, line: 2 },
+      end: { column: 62, line: 2 },
+    },
+  },
+  Identifier {
+    type: "Identifier",
+    value: "h",
+
+    range: [123, 124],
+    loc: {
+      start: { column: 62, line: 2 },
+      end: { column: 63, line: 2 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: ")",
+
+    range: [124, 125],
+    loc: {
+      start: { column: 63, line: 2 },
+      end: { column: 64, line: 2 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: "=",
+
+    range: [126, 127],
+    loc: {
+      start: { column: 65, line: 2 },
+      end: { column: 66, line: 2 },
+    },
+  },
+  Numeric {
+    type: "Numeric",
+    value: "4",
+
+    range: [128, 129],
+    loc: {
+      start: { column: 67, line: 2 },
+      end: { column: 68, line: 2 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: "}",
+
+    range: [130, 131],
+    loc: {
+      start: { column: 69, line: 2 },
+      end: { column: 70, line: 2 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: "=",
+
+    range: [132, 133],
+    loc: {
+      start: { column: 71, line: 2 },
+      end: { column: 72, line: 2 },
+    },
+  },
+  Identifier {
+    type: "Identifier",
+    value: "y",
+
+    range: [134, 135],
+    loc: {
+      start: { column: 73, line: 2 },
+      end: { column: 74, line: 2 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: ")",
+
+    range: [135, 136],
+    loc: {
+      start: { column: 74, line: 2 },
+      end: { column: 75, line: 2 },
+    },
+  },
+  Punctuator {
+    type: "Punctuator",
+    value: ";",
+
+    range: [136, 137],
+    loc: {
+      start: { column: 75, line: 2 },
+      end: { column: 76, line: 2 },
+    },
+  },
+]

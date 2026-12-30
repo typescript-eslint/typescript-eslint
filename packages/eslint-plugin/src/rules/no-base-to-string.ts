@@ -411,15 +411,11 @@ export default createRule<Options, MessageIds>({
     // TypeScript lets Object.prototype's toString satisfy a required one:
     // https://github.com/typescript-eslint/typescript-eslint/issues/6051
     function requiresOwnStringification(type: ts.Type) {
-      if (
-        !tsutils.isObjectType(type) ||
-        type.getCallSignatures().length ||
-        type.getConstructSignatures().length
-      ) {
+      if (!tsutils.isObjectType(type)) {
         return false;
       }
 
-      return stringificationMethodNames.some(propertyName => {
+      const isRequired = stringificationMethodNames.some(propertyName => {
         const property = checker.getPropertyOfType(type, propertyName);
         if (
           !property ||
@@ -434,6 +430,12 @@ export default createRule<Options, MessageIds>({
           isDeclaredOutside(declarations, ['Array', 'Object', 'ReadonlyArray'])
         );
       });
+
+      return (
+        isRequired &&
+        !type.getCallSignatures().length &&
+        !type.getConstructSignatures().length
+      );
     }
 
     function resolveConstraint(type: ts.Type) {
