@@ -4,6 +4,7 @@ import type * as ts from 'typescript';
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 
+import { isDeeplyNestedType } from './isDeeplyNestedType';
 import { isTypeAnyType, isTypeUnknownType } from './predicates';
 
 export interface UnsafeAssignment {
@@ -33,6 +34,7 @@ export function isUnsafeAssignment(
     checker,
     senderNode,
     new Map(),
+    [],
   );
 }
 
@@ -42,6 +44,7 @@ function isUnsafeAssignmentWorker(
   checker: ts.TypeChecker,
   senderNode: TSESTree.Node | null,
   visited: Map<ts.Type, Set<ts.Type>>,
+  ancestors: readonly ts.Type[],
 ): false | UnsafeAssignment {
   if (isTypeAnyType(type)) {
     // Allow assignment of any ==> unknown.
@@ -52,6 +55,12 @@ function isUnsafeAssignmentWorker(
     if (!isTypeAnyType(receiver)) {
       return { receiver, sender: type };
     }
+  }
+
+  // has to come before `visited`, so a type that's skipped here is still checked
+  // when it shows up again higher up
+  if (isDeeplyNestedType(type, ancestors)) {
+    return false;
   }
 
   const typeAlreadyVisited = visited.get(type);
@@ -111,6 +120,7 @@ function isUnsafeAssignmentWorker(
         checker,
         senderNode,
         visited,
+        [...ancestors, type],
       );
       if (unsafe) {
         return { receiver, sender: type };

@@ -108,6 +108,11 @@ type Nest<T> = Nest<Set<T>>[];
 declare const x: Nest<string>;
 export const y = x;
     `,
+    `
+type Nest<T> = Nest<Set<T>>[];
+declare const x: Nest<string>;
+const y: Nest<unknown> = x;
+    `,
   ],
   invalid: [
     {
