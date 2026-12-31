@@ -716,7 +716,7 @@ export namespace Foo {
 }
     `,
     `
-namespace foo.bar {
+export namespace foo.bar {
   export interface User {
     name: string;
   }
@@ -994,6 +994,19 @@ class Bar<T> {
 }
 new Bar();
     `,
+    `
+export declare namespace Foo {
+  namespace A.B.C {}
+}
+    `,
+    {
+      code: `
+declare namespace A.B {
+  interface Foo {}
+}
+      `,
+      filename: 'foo.d.ts',
+    },
     {
       code: `
 declare namespace A {
@@ -2037,6 +2050,27 @@ export class Bar implements baz.test {}
       `,
             },
           ],
+        },
+      ],
+    },
+    {
+      code: `
+namespace A.B {
+  export const x = 1;
+}
+      `,
+      errors: [
+        {
+          column: 11,
+          data: {
+            action: 'defined',
+            additional: '',
+            varName: 'A',
+          },
+          endColumn: 12,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedVar',
         },
       ],
     },
