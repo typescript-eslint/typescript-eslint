@@ -582,6 +582,55 @@ type Target = (Target | Point)[];
 declare const source: Source;
 const target: Target = source;
     `,
+    `
+interface Options {
+  compare?: (a: string, b: string) => number;
+}
+declare const options: Options;
+const { compare = (a, b) => a.localeCompare(b) } = options;
+    `,
+    `
+type Pick = (value: string) => string;
+declare const picks: Pick[];
+function first([pick = value => value.trim()] = picks) {
+  return pick;
+}
+    `,
+    `
+type Pick = (value: string) => string;
+declare const picks: Pick[];
+const first = ([pick = value => value.trim()] = picks) => pick;
+    `,
+    `
+interface Options {
+  compare?: (a: string, b: string) => number;
+}
+declare const key: string;
+declare const input: Record<string, Options>;
+const { [key]: { compare = (a, b) => a.localeCompare(b) } = {} } = input;
+    `,
+    `
+interface Options {
+  compare?: (a: string, b: string) => number;
+}
+declare const items: { options?: Options }[];
+for (const { options: { compare = (a, b) => a.localeCompare(b) } = {} } of items) {
+}
+    `,
+    `
+interface Options {
+  compare?: (a: string, b: string) => number;
+}
+function sort([{ options: { compare = (a, b) => a.localeCompare(b) } = {} } = {}]) {}
+    `,
+    `
+interface Options {
+  compare?: (a: string, b: string) => number;
+}
+function sort({
+  input: { options: { compare = (a, b) => a.localeCompare(b) } = {} } = {},
+}) {}
+    `,
   ],
   invalid: [
     {
@@ -1119,6 +1168,134 @@ function draw(point: Point = { x: 0, y: 0 }) {}
           endColumn: 44,
           endLine: 8,
           line: 8,
+          messageId: 'objectLiteral',
+        },
+      ],
+    },
+    {
+      code: `
+class Point {
+  constructor(
+    public x: number,
+    public y: number,
+  ) {}
+}
+function draw({ point: { x } = { x: 0, y: 0 } }: { point?: Point }) {}
+      `,
+      errors: [
+        {
+          column: 32,
+          data: { type: 'Point' },
+          endColumn: 46,
+          endLine: 8,
+          line: 8,
+          messageId: 'objectLiteral',
+        },
+      ],
+    },
+    {
+      code: `
+class Point {
+  constructor(
+    public x: number,
+    public y: number,
+  ) {}
+}
+const { point: { x } = { x: 0, y: 0 } }: { point?: Point } = {};
+      `,
+      errors: [
+        {
+          column: 24,
+          data: { type: 'Point' },
+          endColumn: 38,
+          endLine: 8,
+          line: 8,
+          messageId: 'objectLiteral',
+        },
+      ],
+    },
+    {
+      code: `
+class Point {
+  constructor(
+    public x: number,
+    public y: number,
+  ) {}
+}
+const draw: (point?: Point) => void = ({ x } = { x: 0, y: 0 }) => {};
+      `,
+      errors: [
+        {
+          column: 48,
+          data: { type: 'Point' },
+          endColumn: 62,
+          endLine: 8,
+          line: 8,
+          messageId: 'objectLiteral',
+        },
+      ],
+    },
+    {
+      code: `
+class Point {
+  constructor(
+    public x: number,
+    public y: number,
+  ) {}
+}
+const draw: (point?: Point) => void = function ({ x } = { x: 0, y: 0 }) {};
+      `,
+      errors: [
+        {
+          column: 57,
+          data: { type: 'Point' },
+          endColumn: 71,
+          endLine: 8,
+          line: 8,
+          messageId: 'objectLiteral',
+        },
+      ],
+    },
+    {
+      code: `
+class Point {
+  constructor(
+    public x: number,
+    public y: number,
+  ) {}
+}
+declare const source: { point?: Point };
+const { point: { x } = { x: 0, y: 0 } } = source;
+      `,
+      errors: [
+        {
+          column: 24,
+          data: { type: 'Point' },
+          endColumn: 38,
+          endLine: 9,
+          line: 9,
+          messageId: 'objectLiteral',
+        },
+      ],
+    },
+    {
+      code: `
+class Point {
+  constructor(
+    public x: number,
+    public y: number,
+  ) {}
+}
+declare const source: { point?: Point };
+function draw({ point: { x } = { x: 0, y: 0 } } = source) {}
+      `,
+      errors: [
+        {
+          column: 32,
+          data: { type: 'Point' },
+          endColumn: 46,
+          endLine: 9,
+          line: 9,
           messageId: 'objectLiteral',
         },
       ],
