@@ -205,6 +205,8 @@ export default createRule<Options, MessageIds>({
 
       const { dangerous, firstParamIsThis } = checkIfMethod(
         symbol,
+        checker,
+        services.esTreeNodeToTSNodeMap.get(node),
         ignoreStatic,
       );
       if (dangerous) {
@@ -753,11 +755,17 @@ interface CheckMethodResult {
 
 function checkIfMethod(
   symbol: ts.Symbol,
+  checker: ts.TypeChecker,
+  location: ts.Node,
   ignoreStatic: boolean | undefined,
 ): CheckMethodResult {
   // valueDeclaration may be missing: https://github.com/microsoft/TypeScript/issues/31294
-  const method =
-    symbol.valueDeclaration && getDeclaredMethod(symbol.valueDeclaration);
+  const method = symbol.valueDeclaration
+    ? getDeclaredMethod(symbol.valueDeclaration)
+    : getMappedMethod(
+        symbol,
+        checker.getTypeOfSymbolAtLocation(symbol, location),
+      );
   return method ? checkMethod(method, ignoreStatic) : { dangerous: false };
 }
 
@@ -786,6 +794,25 @@ function getDeclaredMethod(
   }
 
   return undefined;
+}
+
+/**
+ * Returns the method a mapped type's property was declared as, if the mapped
+ * type kept its signature. Mapped types may change a property's type while
+ * keeping its declarations, and a property that isn't a method may have a
+ * method's type, so neither is enough on its own.
+ */
+function getMappedMethod(
+  symbol: ts.Symbol,
+  type: ts.Type,
+): MethodLike | undefined {
+  const signatureDeclarations = new Set<ts.Node>(
+    getCallSignatures(type).map(signature => signature.getDeclaration()),
+  );
+  return symbol
+    .getDeclarations()
+    ?.map(getDeclaredMethod)
+    .find(method => method && signatureDeclarations.has(method));
 }
 
 function checkMethod(
