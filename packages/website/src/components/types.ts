@@ -42,7 +42,8 @@ export interface ConfigModel {
 export type SelectedRange = [number, number];
 
 export interface ErrorFix {
-  fix(): boolean;
+  fix(): void;
+  isPreferred: boolean;
   message: string;
   preview: {
     after: string;

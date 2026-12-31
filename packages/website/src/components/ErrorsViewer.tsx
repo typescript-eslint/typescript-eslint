@@ -31,7 +31,7 @@ export interface ErrorBlockProps {
 export interface FixButtonProps {
   readonly children?: React.ReactNode;
   readonly disabled: boolean;
-  readonly fix: () => boolean;
+  readonly fix: () => void;
   readonly setIsLocked: (value: boolean) => void;
 }
 
@@ -62,9 +62,8 @@ function FixButton(props: FixButtonProps): React.JSX.Element {
       className="button button--primary button--sm"
       disabled={props.disabled}
       onClick={(): void => {
-        if (props.fix()) {
-          props.setIsLocked(true);
-        }
+        props.fix();
+        props.setIsLocked(true);
       }}
     >
       {props.children}
@@ -82,18 +81,16 @@ function FixPreview({ label, preview }: FixPreviewProps): React.JSX.Element {
     >
       <summary>{label}</summary>
       {isOpen && (
-        <>
-          <CodeBlock
-            language={preview.language}
-            metastring="raw"
-            title="Before"
-          >
-            {preview.before || '(empty)'}
-          </CodeBlock>
-          <CodeBlock language={preview.language} metastring="raw" title="After">
-            {preview.after || '(empty)'}
-          </CodeBlock>
-        </>
+        <CodeBlock language={preview.language}>
+          {[
+            '// Removed lines start',
+            preview.before,
+            '// Removed lines end',
+            '// Added lines start',
+            preview.after,
+            '// Added lines end',
+          ].join('\n')}
+        </CodeBlock>
       )}
     </details>
   );

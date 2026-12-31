@@ -36,7 +36,7 @@ export default function CodeBlockString(props: Props): React.JSX.Element {
 function useCodeBlockMetadata(props: Props): CodeBlockMetadata {
   const { prism } = useThemeConfig();
 
-  const metadata = createCodeBlockMetadata({
+  return createCodeBlockMetadata({
     className: props.className,
     code: props.children,
     defaultLanguage: prism.defaultLanguage,
@@ -46,11 +46,6 @@ function useCodeBlockMetadata(props: Props): CodeBlockMetadata {
     showLineNumbers: props.showLineNumbers,
     title: props.title,
   });
-
-  // Playground previews must preserve comments from the editor verbatim.
-  return props.metastring === 'raw'
-    ? { ...metadata, code: props.children, lineClassNames: {} }
-    : metadata;
 }
 
 const eslintrcHashRegex = /eslintrcHash=(?<quote>["'])(?<eslintrcHash>.*?)\1/;
