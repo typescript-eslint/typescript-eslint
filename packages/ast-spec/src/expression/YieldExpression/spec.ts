@@ -2,7 +2,7 @@ import type { AST_NODE_TYPES } from '../../ast-node-types';
 import type { BaseNode } from '../../base/BaseNode';
 import type { Expression } from '../../unions/Expression';
 
-interface YieldExpressionBase extends BaseNode {
+export interface YieldExpressionBase extends BaseNode {
   type: AST_NODE_TYPES.YieldExpression;
   argument: Expression | null;
   delegate: boolean;

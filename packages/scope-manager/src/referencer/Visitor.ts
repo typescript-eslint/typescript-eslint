@@ -9,7 +9,7 @@ import type { VisitorOptions } from './VisitorBase';
 import { PatternVisitor } from './PatternVisitor';
 import { VisitorBase } from './VisitorBase';
 
-interface VisitPatternOptions extends PatternVisitorOptions {
+export interface VisitPatternOptions extends PatternVisitorOptions {
   processRightHandNodes?: boolean;
 }
 export class Visitor extends VisitorBase {

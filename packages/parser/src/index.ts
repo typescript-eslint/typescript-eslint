@@ -32,7 +32,7 @@ export {
 // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
 export const version: string = require('../package.json').version;
 
-interface Meta {
+export interface Meta {
   name: string;
   version: string;
 }

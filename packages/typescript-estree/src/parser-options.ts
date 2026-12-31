@@ -2,6 +2,7 @@ import type {
   CacheDurationSeconds,
   DebugLevel,
   JSDocParsingMode,
+  NativeBackend,
   ProjectServiceOptions,
   SourceType,
 } from '@typescript-eslint/types';
@@ -13,7 +14,7 @@ import type { TSESTree, TSESTreeToTSNode, TSNode, TSToken } from './ts-estree';
 // MAKE SURE THIS IS KEPT IN SYNC WITH THE WEBSITE DOCS //
 //////////////////////////////////////////////////////////
 
-interface ParseOptions {
+export interface ParseOptions {
   /**
    * Specify the `sourceType`.
    * For more details, see https://github.com/typescript-eslint/typescript-eslint/pull/9121
@@ -118,7 +119,7 @@ interface ParseOptions {
   suppressDeprecatedPropertyWarnings?: boolean | undefined;
 }
 
-interface ParseAndGenerateServicesOptions extends ParseOptions {
+export interface ParseAndGenerateServicesOptions extends ParseOptions {
   /**
    * Granular control of the expiry lifetime of our internal caches.
    * You can specify the number of seconds as an integer number, or the string
@@ -167,6 +168,7 @@ interface ParseAndGenerateServicesOptions extends ParseOptions {
   /**
    * When `project` is provided, this controls the non-standard file extensions which will be parsed.
    * It accepts an array of file extensions, each preceded by a `.`.
+   * Files with these extensions are treated as modules even if they don't have any imports or exports.
    *
    * NOTE: When used with {@link projectService}, full project reloads may occur.
    */
@@ -247,6 +249,14 @@ export interface ParserWeakMapESTreeToTSNode<
 }
 
 export interface ParserServicesBase {
+  /**
+   * Which TypeScript implementation produced these services.
+   * Rules can read this to pick a backend-specific implementation.
+   *
+   * @experimental This is not part of the public API. It may change or be
+   * removed in any release, including a patch.
+   */
+  EXPERIMENTAL_backend?: 'classic' | NativeBackend;
   emitDecoratorMetadata: boolean | undefined;
   experimentalDecorators: boolean | undefined;
   isolatedDeclarations: boolean | undefined;
@@ -270,6 +280,49 @@ export interface ParserServicesWithTypeInformation
   ) => ts.Type;
   program: ts.Program;
 }
+
+/**
+ * The selected native backend's modules. Typed loosely, since
+ * `@typescript/native` is an optional dependency.
+ *
+ * @experimental This is not part of the public API. It may change or be
+ * removed in any release, including a patch.
+ */
+export interface EXPERIMENTAL_NativeModules {
+  ast: unknown;
+  fs: unknown;
+  sync: unknown;
+}
+
+/**
+ * Direct access to the native backend's own API, skipping the classic adapters.
+ * Typed loosely, since `@typescript/native` is an optional dependency.
+ *
+ * @experimental This is not part of the public API. It may change or be
+ * removed in any release, including a patch.
+ */
+export interface NativeParserServices {
+  /** The native `API`, e.g. for `api.batch()` to run several checker requests in one IPC call. */
+  api: unknown;
+  /** The native `Checker`. */
+  checker: unknown;
+  /** The nodes' native types in one IPC call, sharing `getTypeAtLocation`'s cache. */
+  getTypesAtLocations: (nodes: readonly TSESTree.Node[]) => unknown[];
+  /** The native backend's modules, such as `sync` for its flag enums. */
+  modules: EXPERIMENTAL_NativeModules;
+}
+
+/**
+ * Parser services from a native backend, with direct access to its own API.
+ *
+ * @experimental This is not part of the public API. It may change or be
+ * removed in any release, including a patch.
+ */
+export interface EXPERIMENTAL_ParserServicesWithNativeTypeInformation extends ParserServicesWithTypeInformation {
+  EXPERIMENTAL_backend: NativeBackend;
+  native: NativeParserServices;
+}
+
 export interface ParserServicesWithoutTypeInformation
   extends ParserServicesNodeMaps, ParserServicesBase {
   program: null;

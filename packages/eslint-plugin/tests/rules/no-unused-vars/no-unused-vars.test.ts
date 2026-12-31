@@ -867,6 +867,24 @@ export type Test<U> = U extends (arg: {
   ? I
   : never;
     `,
+    // https://github.com/typescript-eslint/typescript-eslint/issues/6253
+    `
+export type Test<T> = T extends (T extends unknown ? infer R : never)
+  ? R
+  : never;
+    `,
+    `
+export type Test<T> = T extends (T extends {} ? NonNullable<infer R> : infer R)
+  ? { [P in keyof R]: R[P] }
+  : never;
+    `,
+    `
+export type Test<T> = T extends (
+  [infer A] extends [string] ? (arg: infer B) => void : never
+)
+  ? [A, B]
+  : never;
+    `,
     // https://github.com/typescript-eslint/typescript-eslint/issues/2455
     {
       code: `

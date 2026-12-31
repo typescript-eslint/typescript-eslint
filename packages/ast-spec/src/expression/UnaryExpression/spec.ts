@@ -2,7 +2,7 @@ import type { AST_NODE_TYPES } from '../../ast-node-types';
 import type { BaseNode } from '../../base/BaseNode';
 import type { Expression } from '../../unions/Expression';
 
-interface UnaryExpressionBase extends BaseNode {
+export interface UnaryExpressionBase extends BaseNode {
   type: AST_NODE_TYPES.UnaryExpression;
   argument: Expression;
   operator: string;
@@ -13,7 +13,7 @@ interface UnaryExpressionBase extends BaseNode {
   prefix: true;
 }
 
-interface UnaryExpressionSpecific<
+export interface UnaryExpressionSpecific<
   T extends string,
 > extends UnaryExpressionBase {
   operator: T;

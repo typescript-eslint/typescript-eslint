@@ -1,0 +1,10 @@
+{
+  "compilerOptions": {
+    "lib": ["es2022"],
+    "moduleDetection": "legacy",
+    "strict": true,
+    "target": "es2022",
+    "types": []
+  },
+  "include": ["*"]
+}

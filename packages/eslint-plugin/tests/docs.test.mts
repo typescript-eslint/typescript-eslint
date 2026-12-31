@@ -1,7 +1,4 @@
-import type {
-  JSONSchema4,
-  JSONSchema4ObjectSchema,
-} from '@typescript-eslint/utils/json-schema';
+import type { JSONSchema4 } from '@typescript-eslint/utils/json-schema';
 import type { Token, Tokens, TokensList } from 'marked';
 import type * as mdast from 'mdast';
 
@@ -315,9 +312,7 @@ describe('Validating rule docs', () => {
       ) {
         const objectSchemaPropertyKeys = schema
           .filter((schemaItem: JSONSchema4) => schemaItem.type === 'object')
-          .flatMap((schemaItem: JSONSchema4ObjectSchema) =>
-            Object.keys(schemaItem.properties as object),
-          );
+          .flatMap(schemaItem => Object.keys(schemaItem.properties as object));
 
         return objectSchemaPropertyKeys;
       }

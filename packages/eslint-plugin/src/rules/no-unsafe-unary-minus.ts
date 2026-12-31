@@ -1,6 +1,8 @@
 import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
+import type * as NativeNoUnsafeUnaryMinus from './native/no-unsafe-unary-minus';
+
 import * as util from '../util';
 import { defineRuleListener } from '../util';
 
@@ -24,6 +26,7 @@ export default util.createRule<Options, MessageIds>({
   },
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
   defaultOptions: [],
+
   create(context) {
     return defineRuleListener({
       UnaryExpression(node): void {
@@ -41,13 +44,17 @@ export default util.createRule<Options, MessageIds>({
             .unionConstituents(argType)
             .some(
               type =>
-                !tsutils.isTypeFlagSet(
-                  type,
-                  ts.TypeFlags.Any |
-                    ts.TypeFlags.Never |
-                    ts.TypeFlags.BigIntLike |
-                    ts.TypeFlags.NumberLike,
-                ),
+                !tsutils
+                  .intersectionConstituents(type)
+                  .some(part =>
+                    tsutils.isTypeFlagSet(
+                      part,
+                      ts.TypeFlags.Any |
+                        ts.TypeFlags.Never |
+                        ts.TypeFlags.BigIntLike |
+                        ts.TypeFlags.NumberLike,
+                    ),
+                  ),
             )
         ) {
           context.report({
@@ -58,5 +65,13 @@ export default util.createRule<Options, MessageIds>({
         }
       },
     });
+  },
+
+  EXPERIMENTAL_createNative: createDefault => {
+    const native =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when a native backend is in use
+      require('./native/no-unsafe-unary-minus') as typeof NativeNoUnsafeUnaryMinus;
+
+    return native.createNative(createDefault);
   },
 });

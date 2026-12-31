@@ -542,5 +542,22 @@ foo\`\${arg}\`;
         },
       ],
     },
+    {
+      code: `
+declare function foo(a: number, b: Set<string>): void;
+declare const args: [number, Set<any>];
+foo(...args);
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { receiver: '`Set<string>`', sender: 'of type `Set<any>`' },
+          endColumn: 12,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeTupleSpread',
+        },
+      ],
+    },
   ],
 });

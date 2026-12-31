@@ -3,7 +3,7 @@ import { ESLintUtils } from '@typescript-eslint/utils';
 import { createRule, defineRuleListener } from '../util';
 import { analyzeClassMemberUsage } from '../util/class-scope-analyzer/classScopeAnalyzer';
 
-type Options = [];
+export type Options = [];
 export type MessageIds = 'unusedPrivateClassMember';
 
 export default createRule<Options, MessageIds>({

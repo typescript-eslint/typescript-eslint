@@ -9,7 +9,7 @@ import type { ImportAttribute } from '../../special/ImportAttribute/spec';
 import type { NamedExportDeclarations } from '../../unions/ExportDeclaration';
 import type { ExportKind } from '../ExportAndImportKind';
 
-interface ExportNamedDeclarationBase extends BaseNode {
+export interface ExportNamedDeclarationBase extends BaseNode {
   type: AST_NODE_TYPES.ExportNamedDeclaration;
   /**
    * The assertions declared for the export.
