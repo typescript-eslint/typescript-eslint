@@ -13,13 +13,13 @@ describe(getContextualType, () => {
     const { init } = (ast.body[0] as TSESTree.VariableDeclaration)
       .declarations[0];
     const [property] = (init as TSESTree.ObjectExpression).properties;
-    const { initializer } = services.esTreeNodeToTSNodeMap.get(
+    const { name } = services.esTreeNodeToTSNodeMap.get(
       property,
     ) as ts.PropertyAssignment;
 
     const type = getContextualType(
       services.program.getTypeChecker(),
-      initializer,
+      name as ts.Expression,
     );
 
     expect(type?.flags).toBe(ts.TypeFlags.String);

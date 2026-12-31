@@ -32,6 +32,14 @@ foo([{ a: 1 as any }]);
     },
     {
       code: `
+declare function foo(arg: { a: { b: number } }): void;
+declare const x: { b: any };
+foo({ ['a']: x });
+      `,
+      options: [{ checkNestedProperties: true }],
+    },
+    {
+      code: `
 declare function foo(arg: ReadonlyMap<string, number>): void;
 foo(new Map());
       `,
@@ -677,6 +685,32 @@ function bar<T extends Set<{ a: any }>>(x: T) {
           },
           endColumn: 8,
           endLine: 4,
+          line: 4,
+          messageId: 'unsafeNestedArgument',
+        },
+      ],
+      options: [{ checkNestedProperties: true }],
+    },
+    {
+      code: `
+declare function foo(arg: { a: { b: number } }): void;
+declare const x: { b: any };
+foo({
+  get a() {
+    return x;
+  },
+});
+      `,
+      errors: [
+        {
+          column: 5,
+          data: {
+            path: 'a.b',
+            receiver: '`{ a: { b: number; }; }`',
+            sender: '`{ readonly a: { b: any; }; }`',
+          },
+          endColumn: 2,
+          endLine: 8,
           line: 4,
           messageId: 'unsafeNestedArgument',
         },

@@ -200,6 +200,11 @@ function compareTypes(
   }
 
   if (receiver.isUnion()) {
+    // comparing every member is slow, and assigning to the same type is safe
+    if (receiver.types.includes(type)) {
+      return false;
+    }
+
     const accepting = receiver.types.filter(member =>
       isAssignableTo(type, member, checker),
     );
@@ -352,6 +357,7 @@ const containsAnyCache = new WeakMap<ts.Type, boolean>();
 function containsAny(root: ts.Type, checker: ts.TypeChecker): boolean {
   const ancestors: ts.Type[] = [];
   const visited = new Set<ts.Type>();
+  let cutShort = false as boolean;
   const visit = (type: ts.Type): boolean => {
     if (isTypeAnyType(type)) {
       return true;
@@ -361,6 +367,7 @@ function containsAny(root: ts.Type, checker: ts.TypeChecker): boolean {
       return cached ?? false;
     }
     if (isDeeplyNestedType(type, ancestors)) {
+      cutShort = true;
       return false;
     }
     visited.add(type);
@@ -374,8 +381,11 @@ function containsAny(root: ts.Type, checker: ts.TypeChecker): boolean {
     containsAnyCache.set(root, true);
     return true;
   }
-  for (const type of visited) {
-    containsAnyCache.set(type, false);
+  // there could still be an `any` past where the walk stopped
+  if (!cutShort) {
+    for (const type of visited) {
+      containsAnyCache.set(type, false);
+    }
   }
   return false;
 }
@@ -430,13 +440,20 @@ function isWrittenInLiteral(
   property: ts.Symbol,
   literals: TSESTree.ObjectExpression[],
 ): boolean {
-  const parent = property.valueDeclaration?.parent;
-  return (
-    parent != null &&
-    ts.isObjectLiteralExpression(parent) &&
-    literals.some(
-      ({ range }) => range[0] === parent.getStart() && range[1] === parent.end,
+  const declaration = property.valueDeclaration;
+  if (
+    !declaration ||
+    // the rules don't check what getters return
+    !(
+      ts.isPropertyAssignment(declaration) ||
+      ts.isShorthandPropertyAssignment(declaration)
     )
+  ) {
+    return false;
+  }
+  const { parent } = declaration;
+  return literals.some(
+    ({ range }) => range[0] === parent.getStart() && range[1] === parent.end,
   );
 }
 

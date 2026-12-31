@@ -25,8 +25,9 @@ export function getContextualType(
   } else if (ts.isJsxExpression(parent)) {
     return checker.getContextualType(parent);
   } else if (
-    ts.isPropertyAssignment(parent) ||
-    ts.isShorthandPropertyAssignment(parent)
+    (ts.isPropertyAssignment(parent) ||
+      ts.isShorthandPropertyAssignment(parent)) &&
+    node === parent.name
   ) {
     return checker.getContextualType(node);
   } else if (

@@ -299,7 +299,14 @@ export default createRule<Options, MessageIds>({
       const receiverTsNode = services.esTreeNodeToTSNodeMap.get(receiverNode);
       const receiverType =
         comparisonType === ComparisonType.Contextual
-          ? (getContextualType(checker, receiverTsNode as ts.Expression) ??
+          ? ((isKnownComputedKey(receiverNode)
+              ? // a computed key has no contextual type, but its value does
+                checker.getContextualType(
+                  services.esTreeNodeToTSNodeMap.get(
+                    senderNode,
+                  ) as ts.Expression,
+                )
+              : getContextualType(checker, receiverTsNode as ts.Expression)) ??
             services.getTypeAtLocation(receiverNode))
           : services.getTypeAtLocation(receiverNode);
       const senderType = services.getTypeAtLocation(senderNode);
@@ -356,6 +363,19 @@ export default createRule<Options, MessageIds>({
         data: { ...createData(sender, receiver), path },
       });
       return true;
+    }
+
+    // `{ [key]: value }` with a `string` key only adds an index signature, which
+    // is checked together with the whole object
+    function isKnownComputedKey(node: TSESTree.Node): boolean {
+      if (
+        node.parent?.type !== AST_NODE_TYPES.Property ||
+        !node.parent.computed
+      ) {
+        return false;
+      }
+      const type = services.getTypeAtLocation(node);
+      return tsutils.isLiteralType(type) || tsutils.isUniqueESSymbolType(type);
     }
 
     function getComparisonType(

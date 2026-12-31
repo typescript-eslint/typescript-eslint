@@ -1,4 +1,5 @@
 import type { TSESTree } from '@typescript-eslint/types';
+import type * as ts from 'typescript';
 
 import { isUnsafeAssignment } from '../src/index.js';
 import { parseCodeForEslint } from './test-utils/custom-matchers/custom-matchers.js';
@@ -221,6 +222,7 @@ describe(isUnsafeAssignment, () => {
       ['Expanding<string>', 'Expanding<any>', 'value'],
       // index signatures
       ['Record<number, string>', 'Record<number, any>', '[number]'],
+      ['Record<string, string>', 'Record<string, any>', '[string]'],
       ['Record<number, string>', 'Record<string, any>', '[number]'],
       ['Record<number, string>', '{ 0: any; }', '["0"]'],
       ['{ a?: string | undefined; }', 'Record<string, any>', 'a'],
@@ -320,6 +322,32 @@ describe(isUnsafeAssignment, () => {
         checkNestedProperties: true,
         declarationIndex: 2,
       });
+    });
+
+    it('unsafe: a type that an earlier check stopped before', () => {
+      const { ast, services } = parseCodeForEslint(`
+        interface A1 { x: A2[] }
+        interface A2 { x: A3[] }
+        interface A3 { x: A4[] }
+        interface A4 { x: A5[] }
+        interface A5 { x: A6[] }
+        interface A6 { x: { v: any }[] }
+        function foo(a1: A1, a6: A6, first: object, second: { x: { v: string }[] }) {}
+      `);
+      const [a1, a6, first, second] = (
+        ast.body[6] as TSESTree.FunctionDeclaration
+      ).params.map(param => services.getTypeAtLocation(param));
+      const check = (sender: ts.Type, receiver: ts.Type) =>
+        isUnsafeAssignment(
+          sender,
+          receiver,
+          services.program.getTypeChecker(),
+          null,
+          { checkNestedProperties: true },
+        );
+
+      expect(check(a1, first)).toBe(false);
+      expect(check(a6, second)).toMatchObject({ path: 'x[number].v' });
     });
 
     it('safe: a nested any when the option is off', () => {

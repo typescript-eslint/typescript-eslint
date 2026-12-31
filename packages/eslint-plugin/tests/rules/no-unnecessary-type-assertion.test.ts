@@ -1509,30 +1509,18 @@ type S<T> = (x: S<[T]>) => void;
 declare const r: R<string>;
 r as S<string>;
     `,
+    `
+type Item = { id: string; name: string } | { id?: undefined; draft: true };
+declare const id: string | undefined;
+const item: Item = { id: id!, name: 'a' };
+    `,
+    `
+declare const id: string | undefined;
+const options = { id: id! } satisfies { id?: string };
+options.id.length;
+    `,
   ],
-
   invalid: [
-    {
-      code: `
-declare function foo(arg: { a: string | undefined }): void;
-declare const x: string | undefined;
-foo({ a: x! });
-      `,
-      errors: [
-        {
-          column: 10,
-          endColumn: 12,
-          endLine: 4,
-          line: 4,
-          messageId: 'contextuallyUnnecessary',
-        },
-      ],
-      output: `
-declare function foo(arg: { a: string | undefined }): void;
-declare const x: string | undefined;
-foo({ a: x });
-      `,
-    },
     {
       code: `
 interface A {

@@ -25,6 +25,16 @@ const y: { a: unknown } = x;
       `,
       options: [{ checkNestedProperties: true }],
     },
+    // reported by no-unsafe-argument instead
+    {
+      code: `
+declare function foo(arg: Record<string, { b: number }>): void;
+declare const x: { b: any };
+declare const key: string;
+foo({ [key]: x });
+      `,
+      options: [{ checkNestedProperties: true }],
+    },
     'const x = 1;',
     'const x: number = 1;',
     `
@@ -1086,6 +1096,28 @@ function foo<T extends { a: any }>(x?: T) {
           endColumn: 41,
           endLine: 3,
           line: 3,
+          messageId: 'unsafeNestedAssignment',
+        },
+      ],
+      options: [{ checkNestedProperties: true }],
+    },
+    {
+      code: `
+declare function foo(arg: { a: { b: number } }): void;
+declare const x: { b: any };
+foo({ ['a']: x });
+      `,
+      errors: [
+        {
+          column: 7,
+          data: {
+            path: 'b',
+            receiver: '`{ b: number; }`',
+            sender: '`{ b: any; }`',
+          },
+          endColumn: 15,
+          endLine: 4,
+          line: 4,
           messageId: 'unsafeNestedAssignment',
         },
       ],
