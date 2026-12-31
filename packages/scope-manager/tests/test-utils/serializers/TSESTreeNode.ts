@@ -39,7 +39,7 @@ export const serializer: NewPlugin = {
     SEEN_NODES.set(node, id);
     return `${node.type}$${id}`;
   },
-  test(val): boolean {
+  test(val: unknown): boolean {
     return !!(
       val &&
       typeof val === 'object' &&
