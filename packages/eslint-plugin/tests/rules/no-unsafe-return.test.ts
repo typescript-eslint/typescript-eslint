@@ -239,6 +239,13 @@ class Foo {
 export {};
       `,
     },
+    `
+type Nest<T> = Nest<Set<T>>[];
+declare const x: Nest<string>;
+function foo(): Nest<unknown> {
+  return x;
+}
+    `,
   ],
   invalid: [
     {

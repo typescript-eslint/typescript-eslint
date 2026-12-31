@@ -758,10 +758,15 @@ export class Referencer extends Visitor {
   }
 
   protected TSModuleDeclaration(node: TSESTree.TSModuleDeclaration): void {
-    if (node.id.type === AST_NODE_TYPES.Identifier && node.kind !== 'global') {
+    let id: TSESTree.EntityName | TSESTree.StringLiteral = node.id;
+    while (id.type === AST_NODE_TYPES.TSQualifiedName) {
+      id = id.left;
+    }
+
+    if (id.type === AST_NODE_TYPES.Identifier && node.kind !== 'global') {
       this.currentScope().defineIdentifier(
-        node.id,
-        new TSModuleNameDefinition(node.id, node),
+        id,
+        new TSModuleNameDefinition(id, node),
       );
     }
 

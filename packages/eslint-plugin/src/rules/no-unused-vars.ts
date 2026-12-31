@@ -1308,11 +1308,21 @@ export default createRule<Options, MessageIds>({
         case AST_NODE_TYPES.FunctionDeclaration:
         case AST_NODE_TYPES.TSDeclareFunction:
         case AST_NODE_TYPES.TSEnumDeclaration:
-        case AST_NODE_TYPES.TSModuleDeclaration:
           if (node.id?.type === AST_NODE_TYPES.Identifier) {
             identifiers.push(node.id);
           }
           break;
+
+        case AST_NODE_TYPES.TSModuleDeclaration: {
+          let id: TSESTree.EntityName | TSESTree.StringLiteral = node.id;
+          while (id.type === AST_NODE_TYPES.TSQualifiedName) {
+            id = id.left;
+          }
+          if (id.type === AST_NODE_TYPES.Identifier) {
+            identifiers.push(id);
+          }
+          break;
+        }
 
         case AST_NODE_TYPES.VariableDeclaration:
           for (const declaration of node.declarations) {

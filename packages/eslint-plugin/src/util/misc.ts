@@ -26,7 +26,7 @@ export function isDefinitionFile(fileName: string): boolean {
     }
   }
 
-  return /\.d\.(ts|cts|mts|.*\.ts)$/.test(lowerFileName);
+  return /\.d\.[^/\\]*\.ts$/.test(lowerFileName);
 }
 
 /**

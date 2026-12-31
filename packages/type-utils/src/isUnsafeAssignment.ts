@@ -4,6 +4,7 @@ import { AST_NODE_TYPES, ESLintUtils } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
+import { isDeeplyNestedType } from './isDeeplyNestedType';
 import { isTypeAnyType, isTypeUnknownType } from './predicates';
 import { getTypeOfPropertyOfType } from './propertyTypes';
 import { requiresQuoting } from './requiresQuoting';
@@ -27,9 +28,6 @@ export interface IsUnsafeAssignmentOptions {
    */
   checkNestedProperties?: boolean | undefined;
 }
-
-/** How often the same declaration can nest inside itself. */
-const MAX_SELF_NESTING = 5;
 
 interface WalkState {
   /** The sender types being compared, from the outermost to the innermost. */
@@ -107,6 +105,12 @@ function isUnsafeAssignmentWorker(
     return false;
   }
 
+  // has to come before `visited`, so a type that's skipped here is still checked
+  // when it shows up again higher up
+  if (isDeeplyNestedType(type, state.ancestors)) {
+    return false;
+  }
+
   let results = state.visited.get(type);
   if (!results) {
     results = new Map();
@@ -120,13 +124,6 @@ function isUnsafeAssignmentWorker(
 
   // a pair that is reached again while it's being compared adds nothing new
   results.set(receiver, false);
-  if (
-    state.checkNestedProperties &&
-    isDeeplyNestedType(type, state.ancestors)
-  ) {
-    return false;
-  }
-
   state.ancestors.push(type);
   const result = compareTypes(type, receiver, checker, senderNode, state);
   state.ancestors.pop();
@@ -401,51 +398,6 @@ function getNestedTypes(type: ts.Type, checker: ts.TypeChecker): ts.Type[] {
     ),
     ...checker.getIndexInfosOfType(type).map(({ type }) => type),
   ];
-}
-
-/**
- * Whether the same declaration keeps nesting inside itself. Types such as
- * `type Nest<T> = Nest<Set<T>>[]` have a new type at every level, so without
- * this the walk would never stop.
- *
- * This is a simpler version of TypeScript's own `isDeeplyNestedType`.
- */
-function isDeeplyNestedType(type: ts.Type, ancestors: ts.Type[]): boolean {
-  return tsutils.intersectionConstituents(type).some(constituent => {
-    const identity = getRecursionIdentity(constituent);
-    let count = 0;
-    let lastId = 0;
-    for (const ancestor of ancestors) {
-      if (
-        tsutils
-          .intersectionConstituents(ancestor)
-          .some(member => getRecursionIdentity(member) === identity)
-      ) {
-        const { id } = ancestor as { id: number } & ts.Type;
-        // types are numbered as they're created, so `Set<Set<Set<string>>>` counts
-        // down as it's written from the inside out, and an expanding type counts up
-        if (id >= lastId) {
-          count += 1;
-        }
-        lastId = id;
-      }
-    }
-    return count >= MAX_SELF_NESTING;
-  });
-}
-
-function getRecursionIdentity(type: ts.Type): object {
-  if (!tsutils.isObjectType(type)) {
-    return type;
-  }
-  const { node, symbol, target } = type as {
-    /** Only set for type references that TypeScript resolves lazily. */
-    node?: ts.Node;
-    symbol?: ts.Symbol;
-    /** Tuples don't have a symbol, but share this per shape. */
-    target?: ts.Type;
-  };
-  return node ?? symbol ?? target ?? type;
 }
 
 /**
