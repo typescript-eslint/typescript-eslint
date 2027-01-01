@@ -1,4 +1,6 @@
+import * as parser from '@typescript-eslint/parser';
 import { noFormat, RuleTester } from '@typescript-eslint/rule-tester';
+import { TSESLint } from '@typescript-eslint/utils';
 import * as path from 'node:path';
 
 import rule from '../../../src/rules/no-unused-vars';
@@ -1459,6 +1461,13 @@ export namespace Three {
   }
 
   export type Foo<T> = T.Foo<T>;
+}
+    `,
+    `
+try {
+  run();
+} catch {
+  recover();
 }
     `,
   ],
@@ -4040,5 +4049,381 @@ export type Foo<T> = string;
         },
       ],
     },
+    {
+      code: `
+try {
+  run();
+} catch (error: unknown) {
+  recover();
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { action: 'defined', additional: '', varName: 'error' },
+          endColumn: 15,
+          endLine: 4,
+          line: 4,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'error' },
+              messageId: 'removeUnusedVar',
+              output: `
+try {
+  run();
+} catch {
+  recover();
+}
+      `,
+            },
+          ],
+        },
+      ],
+      options: [{ enableAutofixRemoval: { imports: true } }],
+      output: null,
+    },
+    {
+      code: noFormat`
+try {
+  run();
+} catch /* before */ (error) /* after */ {
+  // Handler comment.
+  recover();
+}
+      `,
+      errors: [
+        {
+          column: 23,
+          data: { action: 'defined', additional: '', varName: 'error' },
+          endColumn: 28,
+          endLine: 4,
+          line: 4,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'error' },
+              messageId: 'removeUnusedVar',
+              output: `
+try {
+  run();
+} catch /* before */ /* after */ {
+  // Handler comment.
+  recover();
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: noFormat`
+try {
+  run();
+} catch (
+  error
+) {
+  recover();
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { action: 'defined', additional: '', varName: 'error' },
+          endColumn: 8,
+          endLine: 5,
+          line: 5,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'error' },
+              messageId: 'removeUnusedVar',
+              output: `
+try {
+  run();
+} catch {
+  recover();
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: noFormat`
+try{run()}catch(error){recover()}
+      `,
+      errors: [
+        {
+          column: 17,
+          data: { action: 'defined', additional: '', varName: 'error' },
+          endColumn: 22,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'error' },
+              messageId: 'removeUnusedVar',
+              output: `
+try{run()}catch{recover()}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+try {
+  run();
+} catch (/* keep this */ error) {
+  recover();
+}
+      `,
+      errors: [
+        {
+          column: 26,
+          data: { action: 'defined', additional: '', varName: 'error' },
+          endColumn: 31,
+          endLine: 4,
+          line: 4,
+          messageId: 'unusedVar',
+          suggestions: [],
+        },
+      ],
+    },
+    {
+      code: `
+try {
+  run();
+} catch ({ message }) {
+  recover();
+}
+      `,
+      errors: [
+        {
+          column: 12,
+          data: { action: 'defined', additional: '', varName: 'message' },
+          endColumn: 19,
+          endLine: 4,
+          line: 4,
+          messageId: 'unusedVar',
+          suggestions: [],
+        },
+      ],
+    },
+    {
+      code: `
+try {
+  run();
+} catch ([error]) {
+  recover();
+}
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { action: 'defined', additional: '', varName: 'error' },
+          endColumn: 16,
+          endLine: 4,
+          line: 4,
+          messageId: 'unusedVar',
+          suggestions: [],
+        },
+      ],
+    },
+    {
+      code: `
+try {
+  run();
+} catch (error) {
+  error = null;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: {
+            action: 'assigned a value',
+            additional: '',
+            varName: 'error',
+          },
+          endColumn: 8,
+          endLine: 5,
+          line: 5,
+          messageId: 'unusedVar',
+          suggestions: [],
+        },
+      ],
+    },
+    {
+      code: `
+var error;
+try {
+  run();
+} catch (error) {
+  var error;
+}
+consume(error);
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { action: 'defined', additional: '', varName: 'error' },
+          endColumn: 15,
+          endLine: 5,
+          line: 5,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'error' },
+              messageId: 'removeUnusedVar',
+              output: `
+var error;
+try {
+  run();
+} catch {
+  var error;
+}
+consume(error);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+var error;
+try {
+  run();
+} catch (error) {
+  var error = 2;
+}
+consume(error);
+      `,
+      errors: [
+        {
+          column: 7,
+          data: {
+            action: 'assigned a value',
+            additional: '',
+            varName: 'error',
+          },
+          endColumn: 12,
+          endLine: 6,
+          line: 6,
+          messageId: 'unusedVar',
+          suggestions: [],
+        },
+      ],
+    },
+    {
+      code: `
+try {
+  run();
+} catch (error) {
+  consume(eval('error'));
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { action: 'defined', additional: '', varName: 'error' },
+          endColumn: 15,
+          endLine: 4,
+          line: 4,
+          messageId: 'unusedVar',
+          suggestions: [],
+        },
+      ],
+    },
+    {
+      code: `
+try {
+  run();
+} catch (error) {
+  consume(() => eval!('error'));
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { action: 'defined', additional: '', varName: 'error' },
+          endColumn: 15,
+          endLine: 4,
+          line: 4,
+          messageId: 'unusedVar',
+          suggestions: [],
+        },
+      ],
+    },
+    {
+      code: `
+try {
+  run();
+} catch (error) {
+  consume(eval?.('error'));
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { action: 'defined', additional: '', varName: 'error' },
+          endColumn: 15,
+          endLine: 4,
+          line: 4,
+          messageId: 'unusedVar',
+          suggestions: [],
+        },
+      ],
+    },
+    {
+      code: `
+try {
+  run();
+} catch (error) {
+  consume((0, eval)('error'));
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          data: { action: 'defined', additional: '', varName: 'error' },
+          endColumn: 15,
+          endLine: 4,
+          line: 4,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'error' },
+              messageId: 'removeUnusedVar',
+              output: `
+try {
+  run();
+} catch {
+  consume((0, eval)('error'));
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
   ],
+});
+
+it('reports an unused catch binding without a suggestion in ES2018', () => {
+  const linter = new TSESLint.Linter({});
+  const messages = linter.verify('try {} catch (error) {}', {
+    languageOptions: { ecmaVersion: 2018, parser },
+    plugins: { '@typescript-eslint': { rules: { 'no-unused-vars': rule } } },
+    rules: { '@typescript-eslint/no-unused-vars': 'error' },
+  });
+
+  expect(messages).toMatchObject([{ messageId: 'unusedVar' }]);
+  expect(messages[0].suggestions).toBeUndefined();
 });

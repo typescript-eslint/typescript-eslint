@@ -302,6 +302,7 @@ export default createRule<Options, MessageIds>({
       boolean
     >();
     const reportedUnusedVariables = new Set<ScopeVariable>();
+    const catchClausesWithEval = new WeakSet<TSESTree.CatchClause>();
     function areAllSpecifiersUnused(decl: TSESTree.ImportDeclaration): boolean {
       return context.sourceCode.getDeclaredVariables(decl).every(variable => {
         return reportedUnusedVariables.has(variable);
@@ -368,10 +369,13 @@ export default createRule<Options, MessageIds>({
               // is side-effect free!
               return {};
 
-            case VariableType.CatchClause:
-              // TODO(bradzacher) -- this would be really easy to implement and
-              // is side-effect free!
-              return {};
+            case VariableType.CatchClause: {
+              const fix =
+                unusedVar.references.length === 0
+                  ? getCatchBindingFix(def.node)
+                  : undefined;
+              return fix ? { fix } : {};
+            }
 
             case VariableType.ClassName:
               // This would be easy to implement -- but classes can have
@@ -471,6 +475,51 @@ export default createRule<Options, MessageIds>({
         node: id,
       });
     };
+
+    function getCatchBindingFix(
+      node: TSESTree.CatchClause,
+    ): TSESLint.ReportFixFunction | undefined {
+      const { body, param } = node;
+      if (
+        param?.type !== AST_NODE_TYPES.Identifier ||
+        catchClausesWithEval.has(node)
+      ) {
+        return undefined;
+      }
+
+      const { ecmaVersion } = context.languageOptions;
+      // Optional catch bindings were introduced in ES2019.
+      if (typeof ecmaVersion === 'number' && ecmaVersion < 2019) {
+        return undefined;
+      }
+
+      const { sourceCode } = context;
+      const openingParen = nullThrows(
+        sourceCode.getTokenBefore(param),
+        NullThrowsReasons.MissingToken('(', 'catch binding'),
+      );
+      const closingParen = nullThrows(
+        sourceCode.getTokenBefore(body),
+        NullThrowsReasons.MissingToken(')', 'catch binding'),
+      );
+      if (sourceCode.commentsExistBetween(openingParen, closingParen)) {
+        return undefined;
+      }
+
+      const before = sourceCode.getTokenBefore(openingParen, {
+        includeComments: true,
+      });
+      const after = sourceCode.getTokenAfter(closingParen, {
+        includeComments: true,
+      });
+      const start =
+        before?.loc.end.line === openingParen.loc.start.line &&
+        after &&
+        closingParen.range[1] < after.range[0]
+          ? before.range[1]
+          : openingParen.range[0];
+      return fixer => fixer.removeRange([start, closingParen.range[1]]);
+    }
 
     const options = ((): TranslatedOptions => {
       const options: TranslatedOptions = {
@@ -1133,6 +1182,32 @@ export default createRule<Options, MessageIds>({
     }
 
     return defineRuleListener({
+      CallExpression(node): void {
+        let { callee } = node;
+        // TypeScript erases these wrappers without making the call indirect.
+        while (
+          callee.type === AST_NODE_TYPES.TSAsExpression ||
+          callee.type === AST_NODE_TYPES.TSInstantiationExpression ||
+          callee.type === AST_NODE_TYPES.TSNonNullExpression ||
+          callee.type === AST_NODE_TYPES.TSSatisfiesExpression ||
+          callee.type === AST_NODE_TYPES.TSTypeAssertion
+        ) {
+          callee = callee.expression;
+        }
+        if (
+          callee.type === AST_NODE_TYPES.Identifier &&
+          callee.name === 'eval'
+        ) {
+          // A direct eval can access a binding without a static reference.
+          // TypeScript can also emit a direct call for optional eval.
+          for (const ancestor of context.sourceCode.getAncestors(node)) {
+            if (ancestor.type === AST_NODE_TYPES.CatchClause) {
+              catchClausesWithEval.add(ancestor);
+            }
+          }
+        }
+      },
+
       // top-level declaration file handling
       [ambientDeclarationSelector(AST_NODE_TYPES.Program)](
         node: DeclarationSelectorNode,
