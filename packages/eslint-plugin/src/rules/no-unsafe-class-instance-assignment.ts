@@ -139,7 +139,10 @@ export default createRule({
         sourceProperties.has(property.escapedName),
       );
       if (sharedProperties.length === 0) {
-        return classProperties.length === 0;
+        return (
+          classProperties.length === 0 ||
+          (sourceProperties.size === 0 && hasIndexedAccessTemplate(source))
+        );
       }
 
       return sharedProperties.every(classProperty => {
@@ -158,15 +161,7 @@ export default createRule({
 
     // Mapping over `Extract<keyof T, string>` drops the property declarations.
     function hasIndexedAccessTemplate(type: ts.Type): boolean {
-      return !!type
-        .getSymbol()
-        ?.getDeclarations()
-        ?.some(
-          declaration =>
-            ts.isMappedTypeNode(declaration) &&
-            !!declaration.type &&
-            containsIndexedAccess(declaration.type),
-        );
+      return !!type.getSymbol()?.getDeclarations()?.some(containsIndexedAccess);
     }
 
     function containsIndexedAccess(node: ts.Node): boolean {

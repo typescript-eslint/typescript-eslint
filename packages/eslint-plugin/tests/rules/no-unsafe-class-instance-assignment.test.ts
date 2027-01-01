@@ -661,6 +661,42 @@ class Empty {}
 declare const mapped: { [K in keyof { x: number }]: number };
 const empty: Empty = mapped;
     `,
+    `
+class Point {
+  x = 0;
+}
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+declare const mapped: Mutable<Point & { x: 1 }>;
+const point: Point = mapped;
+    `,
+    `
+class Point {
+  x = 0;
+}
+class Point3 extends Point {
+  override x = 1;
+}
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+declare const mapped: Mutable<Point3>;
+const point: Point = mapped;
+    `,
+    `
+class Options {
+  label?: string;
+  size?: number;
+}
+function update<K extends keyof Options>(patch: { [P in K]: Options[P] }) {
+  const options: Options = patch;
+}
+    `,
+    `
+class Options {
+  label?: string;
+}
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+declare const mapped: Mutable<{}>;
+const options: Options = mapped;
+    `,
   ],
   invalid: [
     {
@@ -2621,8 +2657,7 @@ const point: Point = mapped;
 class Point {
   x = 0;
 }
-type Data = Record<'x', number>;
-declare const mapped: Data;
+declare const mapped: Record<'x', number>;
 const point: Point = mapped;
       `,
       errors: [
@@ -2630,8 +2665,8 @@ const point: Point = mapped;
           column: 22,
           data: { type: 'Point' },
           endColumn: 28,
-          endLine: 7,
-          line: 7,
+          endLine: 6,
+          line: 6,
           messageId: 'nonInstance',
         },
       ],
@@ -2686,11 +2721,55 @@ const second: Second = mapped;
     },
     {
       code: `
+namespace Values {
+  export const x = 0;
+}
+class Point {
+  x = 0;
+}
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+declare const mapped: Mutable<typeof Values>;
+const point: Point = mapped;
+      `,
+      errors: [
+        {
+          column: 22,
+          data: { type: 'Point' },
+          endColumn: 28,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class Options {
+  label?: string;
+  title?: string;
+}
+function update<K extends keyof Options>(patch: { [P in K]: string }) {
+  const options: Options = patch;
+}
+      `,
+      errors: [
+        {
+          column: 28,
+          data: { type: 'Options' },
+          endColumn: 33,
+          endLine: 7,
+          line: 7,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
 class Options {
   label?: string;
 }
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
-declare const mapped: Mutable<{}>;
+declare const mapped: Mutable<{ size: number }> & { label?: string };
 const options: Options = mapped;
       `,
       errors: [
