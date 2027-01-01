@@ -57,6 +57,10 @@ class Foo {
     'function foo([x, ...y] = [1]) {}',
     // this is not checked, because there's no annotation to compare it with
     'const x = new Set<any>();',
+    // only the destructured properties are checked
+    'const { y } = { x: 1, y: 1 } as { x: any; y: number };',
+    // the destructured property comes from an index signature
+    'const { x } = {} as Record<string, number>;',
     'const x = { y: 1 };',
     noFormat`const x = { y(){} };`,
     'const x: { y: number } = { y: 1 };',
@@ -103,6 +107,11 @@ const foo: Foo = { bar };
 type Nest<T> = Nest<Set<T>>[];
 declare const x: Nest<string>;
 export const y = x;
+    `,
+    `
+type Nest<T> = Nest<Set<T>>[];
+declare const x: Nest<string>;
+const y: Nest<unknown> = x;
     `,
   ],
   invalid: [
@@ -640,6 +649,40 @@ const x = [...([] as any[])];
           column: 9,
           data: { sender: '`any`' },
           endColumn: 10,
+          endLine: 1,
+          line: 1,
+          messageId: 'unsafeObjectPattern',
+        },
+      ],
+    },
+    {
+      code: 'const { a, b, c } = {} as { a: any; b: number; c: any; d: any };',
+      errors: [
+        {
+          column: 9,
+          data: { sender: '`any`' },
+          endColumn: 10,
+          endLine: 1,
+          line: 1,
+          messageId: 'unsafeObjectPattern',
+        },
+        {
+          column: 15,
+          data: { sender: '`any`' },
+          endColumn: 16,
+          endLine: 1,
+          line: 1,
+          messageId: 'unsafeObjectPattern',
+        },
+      ],
+    },
+    {
+      code: "const { 'x-y': z } = {} as { 'x-y': any };",
+      errors: [
+        {
+          column: 16,
+          data: { sender: '`any`' },
+          endColumn: 17,
           endLine: 1,
           line: 1,
           messageId: 'unsafeObjectPattern',

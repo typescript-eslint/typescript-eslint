@@ -116,6 +116,12 @@ foo\`\${1 as any}\`;
 declare function foo(...args: any): void;
 foo(1 as any);
     `,
+    `
+type Nest<T> = Nest<Set<T>>[];
+declare const x: Nest<string>;
+declare function foo(arg: Nest<unknown>): void;
+foo(x);
+    `,
   ],
   invalid: [
     {

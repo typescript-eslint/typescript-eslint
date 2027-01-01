@@ -549,7 +549,7 @@ class ClassScope {
 
   public getTypeToClassRelation(type: ts.Type): TypeToClassRelation {
     if (type.isIntersection()) {
-      let result: TypeToClassRelation = TypeToClassRelation.None;
+      let result = TypeToClassRelation.None;
       for (const subType of type.types) {
         const subTypeResult = this.getTypeToClassRelation(subType);
         switch (subTypeResult) {

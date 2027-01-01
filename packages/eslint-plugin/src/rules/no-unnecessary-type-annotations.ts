@@ -11,13 +11,16 @@ import {
   defineRuleListener,
   forEachChildESTree,
   getParserServices,
+  getStaticMemberAccessValue,
   isRestParameterDeclaration,
   skipChainExpression,
 } from '../util';
 import { createCircularInferenceChecker } from './no-unnecessary-type-annotations-utils/createCircularInferenceChecker';
 
 export type MessageIds =
-  'unnecessaryParameterTypeAnnotation' | 'unnecessaryTypeAnnotation';
+  | 'unnecessaryDefaultValueTypeAnnotation'
+  | 'unnecessaryParameterTypeAnnotation'
+  | 'unnecessaryTypeAnnotation';
 
 type FunctionExpression =
   TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression;
@@ -46,6 +49,8 @@ export default createRule<[], MessageIds>({
     },
     fixable: 'code',
     messages: {
+      unnecessaryDefaultValueTypeAnnotation:
+        "This type annotation is unnecessary because it is the same as the type TypeScript infers from the parameter's default value.",
       unnecessaryParameterTypeAnnotation:
         'This type annotation is unnecessary because it is the same as the type TypeScript infers from how the function is used.',
       unnecessaryTypeAnnotation:
@@ -60,6 +65,8 @@ export default createRule<[], MessageIds>({
     const services = getParserServices(context);
     const checker = services.program.getTypeChecker();
     const isInferenceCircular = createCircularInferenceChecker(sourceCode);
+    let cachedMemberAccesses:
+      Map<unknown, TSESTree.MemberExpression[]> | undefined;
 
     function getSignatures(node: CallLike): readonly ts.Signature[] {
       const calleeType = checker.getNonNullableType(
@@ -79,21 +86,141 @@ export default createRule<[], MessageIds>({
         .getAncestors(node)
         .some(
           ancestor =>
-            (ASTUtils.isFunction(ancestor) ||
+            ((ASTUtils.isFunction(ancestor) ||
               ancestor.type === AST_NODE_TYPES.ClassDeclaration ||
               ancestor.type === AST_NODE_TYPES.ClassExpression) &&
-            ancestor.typeParameters,
+              ancestor.typeParameters) ||
+            (isFunctionExpression(ancestor) && isContextuallyGeneric(ancestor)),
         );
+    }
+
+    /**
+     * Whether a function gets type parameters from where it's used, such as when
+     * it's passed as a generic callback.
+     */
+    function isContextuallyGeneric(node: FunctionExpression): boolean {
+      if (node.parent.type === AST_NODE_TYPES.Property) {
+        // TypeScript only gives methods their contextual type parameters when it
+        // checks the whole object.
+        services.getTypeAtLocation(node.parent.parent);
+      }
+      return services
+        .getTypeAtLocation(node)
+        .getCallSignatures()
+        .some(hasTypeParameters);
     }
 
     function getInferredType(
       init: TSESTree.Expression,
-      kind: TSESTree.VariableDeclaration['kind'],
+      isMutable: boolean,
     ): ts.Type {
       const type = services.getTypeAtLocation(init);
-      return (kind === 'let' || kind === 'var') && isLiteralSyntax(init)
+      return isMutable && (isLiteralSyntax(init) || isEnumMember(init))
         ? checker.getBaseTypeOfLiteralType(type)
         : type;
+    }
+
+    function isEnumMember(node: TSESTree.Expression): boolean {
+      const symbol =
+        node.type === AST_NODE_TYPES.MemberExpression &&
+        services.getSymbolAtLocation(node.property);
+      return (
+        !!symbol && tsutils.isSymbolFlagSet(symbol, ts.SymbolFlags.EnumMember)
+      );
+    }
+
+    /**
+     * Gets the type of a variable's or parameter's annotation if TypeScript
+     * would infer the same type from its value.
+     */
+    function getTypeInferredFromValue(
+      target: TSESTree.BindingName,
+      annotation: TSESTree.TypeNode,
+      value: TSESTree.Expression,
+      isMutable: boolean,
+    ): ts.Type | undefined {
+      const type = getPossiblyUnnecessaryType(annotation);
+      return type &&
+        isIndependentOfAnnotation(value, type) &&
+        getInferredType(value, isMutable) === type &&
+        (checker.getBaseTypeOfLiteralType(type) === type ||
+          getDeclaredType(value) === type) &&
+        !hasDefaultAffectingType(target)
+        ? type
+        : undefined;
+    }
+
+    /**
+     * Whether a pattern has a default that would change the type of what it's
+     * the default of. TypeScript adds defaults' types to the types of what they
+     * are for, but only if the pattern has no annotation:
+     *
+     * ```ts
+     * declare const options: { size?: number };
+     * declare const fallback: any;
+     * const { size = fallback }: { size?: number } = options; // number
+     * const { size = fallback } = options; // any
+     * ```
+     */
+    function hasDefaultAffectingType(pattern: TSESTree.BindingName): boolean {
+      return !!forEachChildESTree(
+        pattern,
+        node =>
+          node.type === AST_NODE_TYPES.AssignmentPattern &&
+          !isAlreadyIncluded(
+            services.getTypeAtLocation(node.right),
+            services.getTypeAtLocation(node.left),
+          ),
+      );
+    }
+
+    /**
+     * Whether a union of both types would definitely be the same as the second,
+     * without being simplified in any way.
+     */
+    function isAlreadyIncluded(added: ts.Type, type: ts.Type): boolean {
+      if (tsutils.isTypeFlagSet(type, ts.TypeFlags.Any)) {
+        return true;
+      }
+      if (tsutils.isTypeFlagSet(type, ts.TypeFlags.Unknown)) {
+        return !tsutils.isTypeFlagSet(added, ts.TypeFlags.Any);
+      }
+      const parts = tsutils.unionConstituents(type);
+      const nonNullableParts = parts.filter(
+        part =>
+          !tsutils.isTypeFlagSet(
+            part,
+            ts.TypeFlags.Null | ts.TypeFlags.Undefined,
+          ),
+      );
+      return (
+        (nonNullableParts.length <= 1 || nonNullableParts.every(isPrimitive)) &&
+        tsutils
+          .unionConstituents(added)
+          .every(
+            part =>
+              parts.includes(part) ||
+              parts.includes(checker.getBaseTypeOfLiteralType(part)) ||
+              tsutils.isTypeFlagSet(part, ts.TypeFlags.Never) ||
+              (isEmptyArray(part) &&
+                nonNullableParts.some(other => checker.isArrayType(other))),
+          )
+      );
+    }
+
+    /**
+     * Whether a type is `never[]`, which is the type of `[]` when TypeScript
+     * doesn't implicitly infer `any[]` for it.
+     */
+    function isEmptyArray(type: ts.Type): boolean {
+      return (
+        checker.isArrayType(type) &&
+        checker
+          .getTypeArguments(type)
+          .every(argument =>
+            tsutils.isTypeFlagSet(argument, ts.TypeFlags.Never),
+          )
+      );
     }
 
     /**
@@ -164,6 +291,15 @@ export default createRule<[], MessageIds>({
         case AST_NODE_TYPES.CallExpression:
         case AST_NODE_TYPES.NewExpression:
         case AST_NODE_TYPES.TaggedTemplateExpression:
+          // Immediately invoked functions' return values are expected to be of
+          // the annotation's type too.
+          if (
+            node.type === AST_NODE_TYPES.CallExpression &&
+            ASTUtils.isFunction(node.callee) &&
+            !node.callee.returnType
+          ) {
+            return false;
+          }
           return (
             node.typeArguments != null ||
             !getSignatures(node).some(hasTypeParameters)
@@ -303,9 +439,9 @@ export default createRule<[], MessageIds>({
      * whose variable is required for control flow.
      */
     function isUsedForControlFlow(
-      identifier: TSESTree.Identifier | TSESTree.JSXIdentifier,
+      reference: TSESTree.Expression | TSESTree.JSXIdentifier,
     ): boolean {
-      const access = getOutermostAccess(identifier);
+      const access = getOutermostAccess(reference);
       const { parent } = access;
       if (parent.type === AST_NODE_TYPES.ForOfStatement) {
         return (
@@ -319,7 +455,7 @@ export default createRule<[], MessageIds>({
         );
       }
 
-      let node: TSESTree.Node = identifier;
+      let node: TSESTree.Node = reference;
       while (node.parent && !ASTUtils.isFunction(node)) {
         if (node.parent.type === AST_NODE_TYPES.ExpressionStatement) {
           const call = skipChainExpression(node);
@@ -336,6 +472,54 @@ export default createRule<[], MessageIds>({
         node = node.parent;
       }
       return false;
+    }
+
+    /**
+     * Whether a class property declared by a constructor parameter is used for
+     * control flow, such as `this.api.assert.isOk(value)`.
+     */
+    function isPropertyUsedForControlFlow({ name }: ScopeVariable): boolean {
+      cachedMemberAccesses ??= collectMemberAccesses();
+      return !!cachedMemberAccesses.get(name)?.some(isUsedForControlFlow);
+    }
+
+    function collectMemberAccesses(): Map<
+      unknown,
+      TSESTree.MemberExpression[]
+    > {
+      const accesses = new Map<unknown, TSESTree.MemberExpression[]>();
+      forEachChildESTree(sourceCode.ast, node => {
+        if (node.type === AST_NODE_TYPES.MemberExpression) {
+          const name = getStaticMemberAccessValue(node, context);
+          const existing = accesses.get(name);
+          if (existing) {
+            existing.push(node);
+          } else {
+            accesses.set(name, [node]);
+          }
+        }
+        return undefined;
+      });
+      return accesses;
+    }
+
+    /**
+     * Whether a function might get its parameters' types from where it's used,
+     * which TypeScript prefers over their default values.
+     */
+    function mightBeContextuallyTyped(node: TSESTree.FunctionLike): boolean {
+      if (!isFunctionExpression(node)) {
+        return false;
+      }
+      const { parent } = node;
+      return (
+        // Immediately invoked functions get their parameters' types from the arguments.
+        (parent.type === AST_NODE_TYPES.CallExpression &&
+          parent.callee === node) ||
+        services.getContextualType(
+          parent.type === AST_NODE_TYPES.Property ? parent.parent : node,
+        ) != null
+      );
     }
 
     function report(
@@ -441,6 +625,48 @@ export default createRule<[], MessageIds>({
     }
 
     return defineRuleListener({
+      ':matches(:function, TSParameterProperty) > AssignmentPattern'(
+        node: TSESTree.AssignmentPattern & { left: TSESTree.BindingName },
+      ): void {
+        const { left, parent, right } = node;
+        const isProperty = parent.type === AST_NODE_TYPES.TSParameterProperty;
+        const functionNode = isProperty ? parent.parent : parent;
+        if (
+          !left.typeAnnotation ||
+          !ASTUtils.isFunction(functionNode) ||
+          (services.isolatedDeclarations && !isLocal(functionNode)) ||
+          (services.emitDecoratorMetadata && isDecorated(functionNode)) ||
+          mightBeContextuallyTyped(functionNode)
+        ) {
+          return;
+        }
+
+        const type = getTypeInferredFromValue(
+          left,
+          left.typeAnnotation.typeAnnotation,
+          right,
+          true,
+        );
+        if (!type) {
+          return;
+        }
+
+        const variables = sourceCode
+          .getDeclaredVariables(functionNode)
+          .filter(variable =>
+            variable.identifiers.some(identifier =>
+              isNodeInside(identifier, left),
+            ),
+          );
+        if (
+          !isRequiredForControlFlow(type, variables) &&
+          !(isProperty && variables.some(isPropertyUsedForControlFlow)) &&
+          !isInferenceCircular(node, variables, right)
+        ) {
+          report(left.typeAnnotation, 'unnecessaryDefaultValueTypeAnnotation');
+        }
+      },
+
       'ArrowFunctionExpression, FunctionExpression'(
         node: FunctionExpression,
       ): void {
@@ -471,6 +697,7 @@ export default createRule<[], MessageIds>({
               signature =>
                 signature && getParameterType(signature, index) === type,
             ) &&
+            !hasDefaultAffectingType(parameter) &&
             !isRequiredForControlFlow(
               type,
               sourceCode.getDeclaredVariables(node),
@@ -496,20 +723,20 @@ export default createRule<[], MessageIds>({
           return;
         }
 
-        const type = getPossiblyUnnecessaryType(typeAnnotation.typeAnnotation);
-        if (
-          !type ||
-          !isIndependentOfAnnotation(init, type) ||
-          getInferredType(init, node.parent.kind) !== type ||
-          (checker.getBaseTypeOfLiteralType(type) !== type &&
-            getDeclaredType(init) !== type)
-        ) {
+        const isMutable =
+          node.parent.kind === 'let' || node.parent.kind === 'var';
+        const type = getTypeInferredFromValue(
+          node.id,
+          typeAnnotation.typeAnnotation,
+          init,
+          isMutable,
+        );
+        if (!type) {
           return;
         }
 
         if (
-          node.parent.kind !== 'let' &&
-          node.parent.kind !== 'var' &&
+          !isMutable &&
           canNarrow(init, type) &&
           variables
             .flatMap(variable => variable.references)
@@ -520,7 +747,7 @@ export default createRule<[], MessageIds>({
 
         if (
           !isRequiredForControlFlow(type, variables) &&
-          !isInferenceCircular(node, init)
+          !isInferenceCircular(node, variables, init)
         ) {
           report(typeAnnotation, 'unnecessaryTypeAnnotation');
         }
@@ -577,8 +804,29 @@ function getOutermostAccess(
     : node;
 }
 
+/**
+ * Whether TypeScript might emit metadata for a function's parameters' types,
+ * which it gets from their annotations with `emitDecoratorMetadata`.
+ */
+function isDecorated(node: TSESTree.FunctionLike): boolean {
+  const { parent } = node;
+  return (
+    node.params.some(parameter => parameter.decorators.length) ||
+    (parent.type === AST_NODE_TYPES.MethodDefinition &&
+      (parent.kind === 'constructor' ? parent.parent.parent : parent).decorators
+        .length > 0)
+  );
+}
+
 function hasTypeParameters(signature: ts.Signature): boolean {
   return !!signature.getTypeParameters()?.length;
+}
+
+function isFunctionExpression(node: TSESTree.Node): node is FunctionExpression {
+  return (
+    node.type === AST_NODE_TYPES.ArrowFunctionExpression ||
+    node.type === AST_NODE_TYPES.FunctionExpression
+  );
 }
 
 function isLiteralSyntax(node: TSESTree.Expression): boolean {
@@ -587,6 +835,21 @@ function isLiteralSyntax(node: TSESTree.Expression): boolean {
     node.type === AST_NODE_TYPES.TemplateLiteral ||
     (node.type === AST_NODE_TYPES.UnaryExpression && node.operator !== 'typeof')
   );
+}
+
+/**
+ * Whether a function is inside a block and isn't returned from it, so it can't
+ * be part of an exported type without being mentioned by name.
+ */
+function isLocal(node: TSESTree.FunctionLike): boolean {
+  let current: TSESTree.Node | undefined = node.parent;
+  while (current && current.type !== AST_NODE_TYPES.BlockStatement) {
+    if (current.type === AST_NODE_TYPES.ReturnStatement) {
+      return false;
+    }
+    current = current.parent;
+  }
+  return !!current;
 }
 
 function isMissingAnnotation(parameter: TSESTree.Parameter): boolean {
@@ -642,10 +905,27 @@ function isNarrowingPosition(
   }
 }
 
+function isNodeInside(node: TSESTree.Node, container: TSESTree.Node): boolean {
+  return (
+    node.range[0] >= container.range[0] && node.range[1] <= container.range[1]
+  );
+}
+
 function isPossiblyBoolean(type: ts.Type): boolean {
   return tsutils
     .unionConstituents(type)
     .some(part => tsutils.isTypeFlagSet(part, ts.TypeFlags.BooleanLike));
+}
+
+function isPrimitive(type: ts.Type): boolean {
+  return tsutils.isTypeFlagSet(
+    type,
+    ts.TypeFlags.StringLike |
+      ts.TypeFlags.NumberLike |
+      ts.TypeFlags.BigIntLike |
+      ts.TypeFlags.BooleanLike |
+      ts.TypeFlags.ESSymbolLike,
+  );
 }
 
 function isSingleParameter(
