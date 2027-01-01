@@ -155,6 +155,7 @@ function getConditionalBranchTypes(
       );
 }
 
+/** @deprecated Use `isPropertyReadonlyInType` from `ts-api-utils` instead. */
 export function isPropertyReadonlyInType(
   type: ts.Type,
   property: ts.Symbol,
@@ -287,7 +288,13 @@ function isTypeReadonlyObject(
         }
       }
 
-      if (isPropertyReadonlyInType(type, property, checker)) {
+      if (
+        tsutils.isPropertyReadonlyInType(
+          type,
+          property.getEscapedName(),
+          checker,
+        )
+      ) {
         continue;
       }
 
