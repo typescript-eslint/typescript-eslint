@@ -1,5 +1,6 @@
 /* eslint-disable perfectionist/sort-objects */
 import type { TSESLint } from '@typescript-eslint/utils';
+import type { AnyRuleCreateFunction } from '@typescript-eslint/utils/ts-eslint';
 
 import * as parser from '@typescript-eslint/parser';
 import { AST_NODE_TYPES, ESLintUtils } from '@typescript-eslint/utils';
@@ -45,6 +46,39 @@ const rule = ESLintUtils.RuleCreator.withoutDocs({
       });
     },
   }),
+});
+
+const cwdRule = ESLintUtils.RuleCreator.withoutDocs({
+  meta: {
+    docs: {
+      description: 'reports when the cwd is not the current working directory',
+    },
+    messages: {
+      unexpectedCwd: 'Expected cwd to be the current working directory',
+    },
+    schema: [],
+    type: 'problem',
+  },
+  create(context) {
+    return {
+      Program(node): void {
+        if (context.cwd !== process.cwd()) {
+          context.report({ messageId: 'unexpectedCwd', node });
+        }
+      },
+    };
+  },
+});
+
+const cwdFunctionRule: AnyRuleCreateFunction = context => ({
+  Program(node): void {
+    if (context.cwd !== process.cwd()) {
+      context.report({
+        messageId: 'unexpectedCwd',
+        node,
+      });
+    }
+  },
 });
 
 const typeAwareRule = ESLintUtils.RuleCreator.withoutDocs({
@@ -190,6 +224,60 @@ describe('rule tester filename', () => {
       },
     ],
     valid: [],
+  });
+});
+
+describe('rule tester cwd', () => {
+  new RuleTester().run(
+    'uses process.cwd for function-style rules',
+    cwdFunctionRule as never,
+    {
+      invalid: [],
+      valid: [
+        {
+          code: '_',
+          filename: '/an-absolute-path/foo.js',
+        },
+      ],
+    },
+  );
+
+  new RuleTester().run(
+    'uses process.cwd for absolute and parent filenames',
+    cwdRule,
+    {
+      invalid: [],
+      valid: [
+        {
+          code: '_',
+          filename: '/an-absolute-path/foo.js',
+        },
+        {
+          code: '_',
+          filename: '../foo.js',
+        },
+        {
+          code: '_',
+          filename: 'foo.js',
+        },
+      ],
+    },
+  );
+
+  new RuleTester({
+    languageOptions: {
+      parserOptions: {
+        tsconfigRootDir: '/some/path/that/totally/exists/',
+      },
+    },
+  }).run('uses process.cwd with tsconfigRootDir', cwdRule, {
+    invalid: [],
+    valid: [
+      {
+        code: '_',
+        filename: 'foo.js',
+      },
+    ],
   });
 });
 
