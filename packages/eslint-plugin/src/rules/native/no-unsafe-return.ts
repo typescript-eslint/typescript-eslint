@@ -3,7 +3,7 @@ import type { TSESTree, ESLintUtils } from '@typescript-eslint/utils';
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import { EXPERIMENTAL_getNativeParserServices } from '@typescript-eslint/utils/native';
 
-import type { MessageIds } from '../no-unsafe-return';
+import type { MessageIds, Options } from '../no-unsafe-return';
 
 import { deferListenersByType } from './utils/deferListenersByType';
 import { getTypeArguments } from './utils/getTypeArguments';
@@ -11,7 +11,10 @@ import { isGlobalPromise } from './utils/globalReferences';
 import { mayBeThenable } from './utils/mayBeThenable';
 import { mayContainAny } from './utils/mayContainAny';
 
-export type Create = ESLintUtils.RuleCreateAndOptions<[], MessageIds>['create'];
+export type Create = ESLintUtils.RuleCreateAndOptions<
+  Options,
+  MessageIds
+>['create'];
 
 /**
  * The native implementation of `no-unsafe-return`.
@@ -22,6 +25,11 @@ export type Create = ESLintUtils.RuleCreateAndOptions<[], MessageIds>['create'];
  */
 export function createNative(createDefault: Create): Create {
   return (context, options) => {
+    // `mayContainAny` doesn't look inside object types, so let the rule check.
+    if (options[0].checkNestedProperties) {
+      return createDefault(context, options);
+    }
+
     const services = EXPERIMENTAL_getNativeParserServices(context);
     const { checker } = services.native;
 

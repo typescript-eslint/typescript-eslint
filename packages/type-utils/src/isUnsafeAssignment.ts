@@ -1,15 +1,40 @@
 import type { TSESTree } from '@typescript-eslint/utils';
-import type * as ts from 'typescript';
 
-import { AST_NODE_TYPES } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, ESLintUtils } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
+import * as ts from 'typescript';
 
 import { isDeeplyNestedType } from './isDeeplyNestedType';
 import { isTypeAnyType, isTypeUnknownType } from './predicates';
+import { getTypeOfPropertyOfType } from './propertyTypes';
+import { requiresQuoting } from './requiresQuoting';
 
 export interface UnsafeAssignment {
+  /**
+   * Where the unsafe `any` sits inside the sender, e.g. `bar.a`.
+   * Only set when the `any` is nested in a property or index signature.
+   * Type arguments are shown by name, e.g. `<T>.a` for a `Set<{ a: any }>`.
+   */
+  path?: string;
   receiver: ts.Type;
   sender: ts.Type;
+}
+
+export interface IsUnsafeAssignmentOptions {
+  /**
+   * Whether to also look for `any` nested in the properties and index
+   * signatures of object types.
+   * @default false
+   */
+  checkNestedProperties?: boolean | undefined;
+}
+
+interface WalkState {
+  /** The sender types being compared, from the outermost to the innermost. */
+  ancestors: ts.Type[];
+  checkNestedProperties: boolean;
+  literals: TSESTree.ObjectExpression[];
+  visited: Map<ts.Type, Map<ts.Type, false | string[]>>;
 }
 
 /**
@@ -17,6 +42,10 @@ export interface UnsafeAssignment {
  *
  * This also checks generic positions to ensure there's no unsafe sub-assignments.
  * Note: in the case of generic positions, it makes the assumption that the two types are the same.
+ *
+ * With `checkNestedProperties`, it also walks the properties and index signatures of
+ * object types, so `{ a: any }` assigned to `{ a: number }` is reported.
+ * Signatures aren't compared.
  *
  * @example See tests for examples
  *
@@ -27,15 +56,22 @@ export function isUnsafeAssignment(
   receiver: ts.Type,
   checker: ts.TypeChecker,
   senderNode: TSESTree.Node | null,
+  { checkNestedProperties = false }: IsUnsafeAssignmentOptions = {},
 ): false | UnsafeAssignment {
-  return isUnsafeAssignmentWorker(
-    type,
-    receiver,
-    checker,
-    senderNode,
-    new Map(),
-    [],
-  );
+  const path = isUnsafeAssignmentWorker(type, receiver, checker, senderNode, {
+    ancestors: [],
+    checkNestedProperties,
+    literals: checkNestedProperties ? getObjectLiterals(senderNode) : [],
+    visited: new Map(),
+  });
+
+  if (!path) {
+    return false;
+  }
+
+  return path.length > 0
+    ? { path: path.join('').replace(/^\./, ''), receiver, sender: type }
+    : { receiver, sender: type };
 }
 
 function isUnsafeAssignmentWorker(
@@ -43,9 +79,8 @@ function isUnsafeAssignmentWorker(
   receiver: ts.Type,
   checker: ts.TypeChecker,
   senderNode: TSESTree.Node | null,
-  visited: Map<ts.Type, Set<ts.Type>>,
-  ancestors: readonly ts.Type[],
-): false | UnsafeAssignment {
+  state: WalkState,
+): false | string[] {
   if (isTypeAnyType(type)) {
     // Allow assignment of any ==> unknown.
     if (isTypeUnknownType(receiver)) {
@@ -53,60 +88,74 @@ function isUnsafeAssignmentWorker(
     }
 
     if (!isTypeAnyType(receiver)) {
-      return { receiver, sender: type };
+      return [];
     }
+  }
+
+  if (
+    type === receiver ||
+    isTypeAnyType(receiver) ||
+    isTypeUnknownType(receiver)
+  ) {
+    return false;
+  }
+
+  // comparing large unions is slow, and there's nothing to find without an `any`
+  if (state.checkNestedProperties && !containsAny(type, checker)) {
+    return false;
   }
 
   // has to come before `visited`, so a type that's skipped here is still checked
   // when it shows up again higher up
-  if (isDeeplyNestedType(type, ancestors)) {
+  if (isDeeplyNestedType(type, state.ancestors)) {
     return false;
   }
 
-  const typeAlreadyVisited = visited.get(type);
-
-  if (typeAlreadyVisited) {
-    if (typeAlreadyVisited.has(receiver)) {
-      return false;
-    }
-    typeAlreadyVisited.add(receiver);
-  } else {
-    visited.set(type, new Set([receiver]));
+  let results = state.visited.get(type);
+  if (!results) {
+    results = new Map();
+    state.visited.set(type, results);
   }
 
-  if (tsutils.isTypeReference(type) && tsutils.isTypeReference(receiver)) {
-    // TODO - figure out how to handle cases like this,
-    // where the types are assignable, but not the same type
-    /*
-    function foo(): ReadonlySet<number> { return new Set<any>(); }
+  const previous = results.get(receiver);
+  if (previous != null) {
+    return previous;
+  }
 
-    // and
+  // a pair that is reached again while it's being compared adds nothing new
+  results.set(receiver, false);
+  state.ancestors.push(type);
+  const result = compareTypes(type, receiver, checker, senderNode, state);
+  state.ancestors.pop();
+  results.set(receiver, result);
+  return result;
+}
 
-    type Test<T> = { prop: T }
-    type Test2 = { prop: string }
-    declare const a: Test<any>;
-    const b: Test2 = a;
-    */
+function compareTypes(
+  type: ts.Type,
+  receiver: ts.Type,
+  checker: ts.TypeChecker,
+  senderNode: TSESTree.Node | null,
+  state: WalkState,
+): false | string[] {
+  if (
+    senderNode?.type === AST_NODE_TYPES.NewExpression &&
+    senderNode.callee.type === AST_NODE_TYPES.Identifier &&
+    senderNode.callee.name === 'Map' &&
+    senderNode.arguments.length === 0 &&
+    senderNode.typeArguments == null
+  ) {
+    // special case to handle `new Map()`
+    // unfortunately Map's default empty constructor is typed to return `Map<any, any>` :(
+    // https://github.com/typescript-eslint/typescript-eslint/issues/2109#issuecomment-634144396
+    return false;
+  }
 
-    if (type.target !== receiver.target) {
-      // if the type references are different, assume safe, as we won't know how to compare the two types
-      // the generic positions might not be equivalent for both types
-      return false;
-    }
-
-    if (
-      senderNode?.type === AST_NODE_TYPES.NewExpression &&
-      senderNode.callee.type === AST_NODE_TYPES.Identifier &&
-      senderNode.callee.name === 'Map' &&
-      senderNode.arguments.length === 0 &&
-      senderNode.typeArguments == null
-    ) {
-      // special case to handle `new Map()`
-      // unfortunately Map's default empty constructor is typed to return `Map<any, any>` :(
-      // https://github.com/typescript-eslint/typescript-eslint/issues/2109#issuecomment-634144396
-      return false;
-    }
-
+  if (
+    tsutils.isTypeReference(type) &&
+    tsutils.isTypeReference(receiver) &&
+    type.target === receiver.target
+  ) {
     const typeArguments = type.typeArguments ?? [];
     const receiverTypeArguments = receiver.typeArguments ?? [];
 
@@ -119,16 +168,345 @@ function isUnsafeAssignmentWorker(
         receiverArg,
         checker,
         senderNode,
-        visited,
-        [...ancestors, type],
+        state,
       );
       if (unsafe) {
-        return { receiver, sender: type };
+        // an `any` that is itself a type argument already shows in the type
+        return unsafe.length > 0
+          ? [formatTypeArgument(type, type.target, i, checker), ...unsafe]
+          : [];
       }
     }
 
     return false;
   }
 
+  if (!state.checkNestedProperties) {
+    return false;
+  }
+
+  const compare = (sender: ts.Type, target: ts.Type): false | string[] =>
+    // `Readonly<T>` has a `T['a']` where `T` has its constraint's type
+    !tsutils.unionConstituents(target).some(tsutils.isIndexedAccessType) &&
+    isUnsafeAssignmentWorker(sender, target, checker, null, state);
+
+  if (tsutils.isTypeParameter(type)) {
+    const constraint = checker.getBaseConstraintOfType(type);
+    return constraint != null && compare(constraint, receiver);
+  }
+
+  if (type.isUnion()) {
+    return findUnsafe(type.types, member => compare(member, receiver));
+  }
+
+  if (receiver.isUnion()) {
+    // comparing every member is slow, and assigning to the same type is safe
+    if (receiver.types.includes(type)) {
+      return false;
+    }
+
+    const accepting = receiver.types.filter(member =>
+      isAssignableTo(type, member, checker),
+    );
+    if (accepting.length === 0) {
+      // TypeScript splits the sender on its discriminant when no single member accepts it
+      return findUnsafe(
+        receiver.types.filter(member =>
+          haveOverlappingProperties(type, member, checker),
+        ),
+        member => compare(type, member),
+      );
+    }
+
+    // `{ a: any }` is fine for `{ a: number } | { a: any }`
+    const results = accepting.map(member => compare(type, member));
+    return results.every(result => result !== false) && results[0];
+  }
+
+  return (
+    isStructuredType(receiver) &&
+    compareMembers(type, receiver, checker, state.literals, compare)
+  );
+}
+
+function findUnsafe(
+  types: ts.Type[],
+  check: (type: ts.Type) => false | string[],
+): false | string[] {
+  for (const type of types) {
+    const unsafe = check(type);
+    if (unsafe) {
+      return unsafe;
+    }
+  }
   return false;
+}
+
+function compareMembers(
+  sender: ts.Type,
+  receiver: ts.Type,
+  checker: ts.TypeChecker,
+  literals: TSESTree.ObjectExpression[],
+  compare: (sender: ts.Type, receiver: ts.Type) => false | string[],
+): false | string[] {
+  const senderProperties = getPropertiesByName(sender, checker);
+  const receiverProperties = getPropertiesByName(receiver, checker);
+
+  for (const [name, property] of [...receiverProperties, ...senderProperties]) {
+    const senderProperty = senderProperties.get(name);
+    if (senderProperty && isWrittenInLiteral(senderProperty, literals)) {
+      continue;
+    }
+
+    const senderType = getMemberType(sender, senderProperty, property, checker);
+    const receiverType = getMemberType(
+      receiver,
+      receiverProperties.get(name),
+      property,
+      checker,
+    );
+    const unsafe =
+      senderType && receiverType && compare(senderType, receiverType);
+    if (unsafe) {
+      return [formatProperty(property), ...unsafe];
+    }
+  }
+
+  const senderString = sender.getStringIndexType();
+  for (const [key, senderType, receiverType] of [
+    ['string', senderString, receiver.getStringIndexType()],
+    // a string index signature also applies to number keys
+    [
+      'number',
+      sender.getNumberIndexType() ?? senderString,
+      receiver.getNumberIndexType(),
+    ],
+  ] as const) {
+    const unsafe =
+      senderType && receiverType && compare(senderType, receiverType);
+    if (unsafe) {
+      return [`[${key}]`, ...unsafe];
+    }
+  }
+
+  return false;
+}
+
+function getPropertiesByName(
+  type: ts.Type,
+  checker: ts.TypeChecker,
+): Map<ts.__String, ts.Symbol> {
+  return new Map(
+    checker
+      .getPropertiesOfType(type)
+      // the `prototype` of a generic class has `any` for its type parameters
+      .filter(
+        property =>
+          !tsutils.isSymbolFlagSet(property, ts.SymbolFlags.Prototype),
+      )
+      .map(property => [property.escapedName, property]),
+  );
+}
+
+function getMemberType(
+  type: ts.Type,
+  ownProperty: ts.Symbol | undefined,
+  property: ts.Symbol,
+  checker: ts.TypeChecker,
+): ts.Type | undefined {
+  if (ownProperty) {
+    return checker.getTypeOfSymbol(ownProperty);
+  }
+  if (isSymbolKeyed(property)) {
+    return undefined;
+  }
+  const isNumeric = String(Number(property.name)) === property.name;
+  return (
+    (isNumeric ? type.getNumberIndexType() : undefined) ??
+    type.getStringIndexType()
+  );
+}
+
+/**
+ * Whether the sender could be the given member of a union once TypeScript has
+ * split it on its discriminants, e.g. `{ ok: boolean; value: any }` for
+ * `{ ok: true; value: string }`.
+ */
+function haveOverlappingProperties(
+  sender: ts.Type,
+  member: ts.Type,
+  checker: ts.TypeChecker,
+): boolean {
+  return checker.getPropertiesOfType(member).every(property => {
+    const senderType = getTypeOfPropertyOfType(checker, sender, property);
+    const memberType = checker.getTypeOfSymbol(property);
+    return (
+      !senderType ||
+      isAssignableTo(senderType, memberType, checker) ||
+      isAssignableTo(memberType, senderType, checker)
+    );
+  });
+}
+
+const containsAnyCache = new WeakMap<ts.Type, boolean>();
+
+/**
+ * Whether there's an `any` anywhere in the type that the walk could reach.
+ * This visits each type once, instead of once per receiver it's compared to.
+ */
+function containsAny(root: ts.Type, checker: ts.TypeChecker): boolean {
+  const ancestors: ts.Type[] = [];
+  const visited = new Set<ts.Type>();
+  let cutShort = false as boolean;
+  const visit = (type: ts.Type): boolean => {
+    if (isTypeAnyType(type)) {
+      return true;
+    }
+    const cached = containsAnyCache.get(type);
+    if (cached != null || visited.has(type)) {
+      return cached ?? false;
+    }
+    if (isDeeplyNestedType(type, ancestors)) {
+      cutShort = true;
+      return false;
+    }
+    visited.add(type);
+    ancestors.push(type);
+    const result = getNestedTypes(type, checker).some(visit);
+    ancestors.pop();
+    return result;
+  };
+
+  if (visit(root)) {
+    containsAnyCache.set(root, true);
+    return true;
+  }
+  // there could still be an `any` past where the walk stopped
+  if (!cutShort) {
+    for (const type of visited) {
+      containsAnyCache.set(type, false);
+    }
+  }
+  return false;
+}
+
+function getNestedTypes(type: ts.Type, checker: ts.TypeChecker): ts.Type[] {
+  if (tsutils.isTypeParameter(type)) {
+    const constraint = checker.getBaseConstraintOfType(type);
+    return constraint ? [constraint] : [];
+  }
+  if (type.isUnion()) {
+    return type.types;
+  }
+  if (!isStructuredType(type)) {
+    return [];
+  }
+  return [
+    ...(tsutils.isTypeReference(type) ? checker.getTypeArguments(type) : []),
+    ...[...getPropertiesByName(type, checker).values()].map(property =>
+      checker.getTypeOfSymbol(property),
+    ),
+    ...checker.getIndexInfosOfType(type).map(({ type }) => type),
+  ];
+}
+
+/**
+ * Finds the object literals that make up the sender's value. The rules already
+ * check what's written in them, so reporting it here would duplicate that.
+ */
+function getObjectLiterals(
+  node: TSESTree.Node | null,
+): TSESTree.ObjectExpression[] {
+  switch (node?.type) {
+    case AST_NODE_TYPES.ArrayExpression:
+      return node.elements.flatMap(getObjectLiterals);
+    case AST_NODE_TYPES.ConditionalExpression:
+      return [node.consequent, node.alternate].flatMap(getObjectLiterals);
+    case AST_NODE_TYPES.LogicalExpression:
+      return [node.left, node.right].flatMap(getObjectLiterals);
+    case AST_NODE_TYPES.ObjectExpression:
+      return [node];
+    case AST_NODE_TYPES.TSAsExpression:
+    case AST_NODE_TYPES.TSNonNullExpression:
+    case AST_NODE_TYPES.TSSatisfiesExpression:
+    case AST_NODE_TYPES.TSTypeAssertion:
+      return getObjectLiterals(node.expression);
+    default:
+      return [];
+  }
+}
+
+function isWrittenInLiteral(
+  property: ts.Symbol,
+  literals: TSESTree.ObjectExpression[],
+): boolean {
+  const declaration = property.valueDeclaration;
+  if (
+    !declaration ||
+    // the rules don't check what getters return
+    !(
+      ts.isPropertyAssignment(declaration) ||
+      ts.isShorthandPropertyAssignment(declaration)
+    )
+  ) {
+    return false;
+  }
+  const { parent } = declaration;
+  return literals.some(
+    ({ range }) => range[0] === parent.getStart() && range[1] === parent.end,
+  );
+}
+
+function isAssignableTo(
+  source: ts.Type,
+  target: ts.Type,
+  checker: ts.TypeChecker,
+): boolean {
+  try {
+    // widened so an object literal doesn't fail the excess property check
+    return checker.isTypeAssignableTo(checker.getWidenedType(source), target);
+  } catch {
+    // TypeScript can overflow the stack on recursive types
+    // https://github.com/microsoft/TypeScript/issues/62933
+    return false;
+  }
+}
+
+function isStructuredType(type: ts.Type): boolean {
+  return (
+    tsutils.isTypeFlagSet(type, ts.TypeFlags.Object) || type.isIntersection()
+  );
+}
+
+// symbols and private names have internal names like `__@iterator@123`
+function isSymbolKeyed(property: ts.Symbol): boolean {
+  return /^__[#@]/.test(property.name);
+}
+
+function formatTypeArgument(
+  type: ts.Type,
+  target: ts.GenericType,
+  index: number,
+  checker: ts.TypeChecker,
+): string {
+  if (checker.isArrayType(type)) {
+    return '[number]';
+  }
+  if (checker.isTupleType(type)) {
+    return `[${index}]`;
+  }
+  const typeParameter = ESLintUtils.nullThrows(
+    target.typeParameters?.[index],
+    'Expected type argument to have a type parameter.',
+  );
+  return `<${typeParameter.symbol.name}>`;
+}
+
+function formatProperty(property: ts.Symbol): string {
+  if (isSymbolKeyed(property)) {
+    return `[${property.name.split('@')[1]}]`;
+  }
+  return requiresQuoting(property.name)
+    ? `[${JSON.stringify(property.name)}]`
+    : `.${property.name}`;
 }

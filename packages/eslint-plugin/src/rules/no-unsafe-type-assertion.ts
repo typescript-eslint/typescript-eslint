@@ -12,7 +12,22 @@ import {
   defineRuleListener,
 } from '../util';
 
-export default createRule({
+export type Options = [
+  {
+    checkNestedProperties?: boolean;
+  },
+];
+
+export type MessageIds =
+  | 'unsafeOfAnyTypeAssertion'
+  | 'unsafeOfNestedAnyTypeAssertion'
+  | 'unsafeToAnyTypeAssertion'
+  | 'unsafeToNestedAnyTypeAssertion'
+  | 'unsafeToUnconstrainedTypeAssertion'
+  | 'unsafeTypeAssertion'
+  | 'unsafeTypeAssertionAssignableToConstraint';
+
+export default createRule<Options, MessageIds>({
   name: 'no-unsafe-type-assertion',
   meta: {
     type: 'problem',
@@ -23,8 +38,12 @@ export default createRule({
     messages: {
       unsafeOfAnyTypeAssertion:
         'Unsafe assertion from {{type}} detected: consider using type guards or a safer assertion.',
+      unsafeOfNestedAnyTypeAssertion:
+        'Unsafe assertion from a type with a nested {{type}} at `{{path}}` detected: consider using type guards or a safer assertion.',
       unsafeToAnyTypeAssertion:
         'Unsafe assertion to {{type}} detected: consider using a more specific type to ensure safety.',
+      unsafeToNestedAnyTypeAssertion:
+        'Unsafe assertion to a type with a nested {{type}} at `{{path}}` detected: consider using a more specific type to ensure safety.',
       unsafeToUnconstrainedTypeAssertion:
         "Unsafe type assertion: '{{type}}' could be instantiated with an arbitrary type which could be unrelated to the original type.",
       unsafeTypeAssertion:
@@ -32,11 +51,27 @@ export default createRule({
       unsafeTypeAssertionAssignableToConstraint:
         "Unsafe type assertion: the original type is assignable to the constraint of type '{{type}}', but '{{type}}' could be instantiated with a different subtype of its constraint.",
     },
-    schema: [],
+    schema: [
+      {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          checkNestedProperties: {
+            type: 'boolean',
+            description:
+              'Whether to also check for `any` nested in the properties and index signatures of object types.',
+          },
+        },
+      },
+    ],
   },
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
-  defaultOptions: [],
-  create(context) {
+  defaultOptions: [
+    {
+      checkNestedProperties: false,
+    },
+  ],
+  create(context, [{ checkNestedProperties }]) {
     const services = getParserServices(context);
     const checker = services.program.getTypeChecker();
 
@@ -79,14 +114,18 @@ export default createRule({
         assertedType,
         checker,
         node.expression,
+        { checkNestedProperties },
       );
 
       if (unsafeExpressionAny) {
         context.report({
           node,
-          messageId: 'unsafeOfAnyTypeAssertion',
+          messageId: unsafeExpressionAny.path
+            ? 'unsafeOfNestedAnyTypeAssertion'
+            : 'unsafeOfAnyTypeAssertion',
           data: {
             type: getAnyTypeName(unsafeExpressionAny.sender),
+            path: unsafeExpressionAny.path,
           },
         });
 
@@ -98,14 +137,18 @@ export default createRule({
         expressionType,
         checker,
         node.typeAnnotation,
+        { checkNestedProperties },
       );
 
       if (unsafeAssertedAny) {
         context.report({
           node,
-          messageId: 'unsafeToAnyTypeAssertion',
+          messageId: unsafeAssertedAny.path
+            ? 'unsafeToNestedAnyTypeAssertion'
+            : 'unsafeToAnyTypeAssertion',
           data: {
             type: getAnyTypeName(unsafeAssertedAny.sender),
+            path: unsafeAssertedAny.path,
           },
         });
 

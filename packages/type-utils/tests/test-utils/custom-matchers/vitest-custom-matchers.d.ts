@@ -38,6 +38,8 @@ interface TypesOptions {
   receiverStr: string;
   declarationIndex?: number;
   passSenderNode?: boolean;
+  pathStr?: string | undefined;
+  checkNestedProperties?: boolean;
 }
 
 interface ContainsAllTypesByNameOptions {
@@ -47,6 +49,7 @@ interface ContainsAllTypesByNameOptions {
 }
 
 interface SafeAssignmentOptions {
+  checkNestedProperties?: boolean;
   declarationIndex?: number;
   passSenderNode?: boolean;
 }

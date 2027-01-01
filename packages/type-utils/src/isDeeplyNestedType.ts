@@ -18,21 +18,27 @@ export function isDeeplyNestedType(
   type: ts.Type,
   ancestors: readonly ts.Type[],
 ): boolean {
-  const identity = getRecursionIdentity(type);
-  let count = 0;
-  let lastId = 0;
-  for (const ancestor of ancestors) {
-    if (getRecursionIdentity(ancestor) === identity) {
-      const { id } = ancestor as { id: number } & ts.Type;
-      // types are numbered as they're created, so `Set<Set<Set<string>>>` counts
-      // down as it's written from the inside out, and an expanding type counts up
-      if (id >= lastId) {
-        count += 1;
+  return tsutils.intersectionConstituents(type).some(constituent => {
+    const identity = getRecursionIdentity(constituent);
+    let count = 0;
+    let lastId = 0;
+    for (const ancestor of ancestors) {
+      if (
+        tsutils
+          .intersectionConstituents(ancestor)
+          .some(member => getRecursionIdentity(member) === identity)
+      ) {
+        const { id } = ancestor as { id: number } & ts.Type;
+        // types are numbered as they're created, so `Set<Set<Set<string>>>` counts
+        // down as it's written from the inside out, and an expanding type counts up
+        if (id >= lastId) {
+          count += 1;
+        }
+        lastId = id;
       }
-      lastId = id;
     }
-  }
-  return count >= MAX_SELF_NESTING;
+    return count >= MAX_SELF_NESTING;
+  });
 }
 
 function getRecursionIdentity(type: ts.Type): object {

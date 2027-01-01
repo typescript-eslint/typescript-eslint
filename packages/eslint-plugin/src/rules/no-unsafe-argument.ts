@@ -17,9 +17,20 @@ import {
 } from '../util';
 
 export type MessageIds =
-  'unsafeArgument' | 'unsafeArraySpread' | 'unsafeSpread' | 'unsafeTupleSpread';
+  | 'unsafeArgument'
+  | 'unsafeArraySpread'
+  | 'unsafeNestedArgument'
+  | 'unsafeNestedTupleSpread'
+  | 'unsafeSpread'
+  | 'unsafeTupleSpread';
 
-export default createRule<[], MessageIds>({
+export type Options = [
+  {
+    checkNestedProperties?: boolean;
+  },
+];
+
+export default createRule<Options, MessageIds>({
   name: 'no-unsafe-argument',
   meta: {
     type: 'problem',
@@ -32,16 +43,35 @@ export default createRule<[], MessageIds>({
       unsafeArgument:
         'Unsafe argument of type {{sender}} assigned to a parameter of type {{receiver}}.',
       unsafeArraySpread: 'Unsafe spread of an {{sender}} array type.',
+      unsafeNestedArgument:
+        'Unsafe argument of type {{sender}} assigned to a parameter of type {{receiver}}. The `any` comes from `{{path}}`.',
+      unsafeNestedTupleSpread:
+        'Unsafe spread of a tuple type. The argument is {{sender}} and is assigned to a parameter of type {{receiver}}. The `any` comes from `{{path}}`.',
       unsafeSpread: 'Unsafe spread of an {{sender}} type.',
       unsafeTupleSpread:
         'Unsafe spread of a tuple type. The argument is {{sender}} and is assigned to a parameter of type {{receiver}}.',
     },
-    schema: [],
+    schema: [
+      {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          checkNestedProperties: {
+            type: 'boolean',
+            description:
+              'Whether to also check for `any` nested in the properties and index signatures of object types.',
+          },
+        },
+      },
+    ],
   },
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
-  defaultOptions: [],
-
-  create(context) {
+  defaultOptions: [
+    {
+      checkNestedProperties: false,
+    },
+  ],
+  create(context, [{ checkNestedProperties }]) {
     const services = getParserServices(context);
     const checker = services.program.getTypeChecker();
 
@@ -135,12 +165,16 @@ export default createRule<[], MessageIds>({
                   // we can't pass the individual tuple members in here as this will most likely be a spread variable
                   // not a spread array
                   null,
+                  { checkNestedProperties },
                 );
                 if (result) {
                   context.report({
                     node: argument,
-                    messageId: 'unsafeTupleSpread',
+                    messageId: result.path
+                      ? 'unsafeNestedTupleSpread'
+                      : 'unsafeTupleSpread',
                     data: {
+                      path: result.path,
                       receiver: describeType(parameterType),
                       sender: describeTypeForTuple(tupleType),
                     },
@@ -174,12 +208,16 @@ export default createRule<[], MessageIds>({
               parameterType,
               checker,
               argument,
+              { checkNestedProperties },
             );
             if (result) {
               context.report({
                 node: argument,
-                messageId: 'unsafeArgument',
+                messageId: result.path
+                  ? 'unsafeNestedArgument'
+                  : 'unsafeArgument',
                 data: {
+                  path: result.path,
                   receiver: describeType(parameterType),
                   sender: describeType(argumentType),
                 },

@@ -110,10 +110,51 @@ function foo2(): unknown[] {
 }
 ```
 
+## Options
+
+### `checkNestedProperties`
+
+{/* insert option description */}
+Function and method return types aren't compared, and generator functions aren't checked.
+
+Examples of code for this rule with `{ checkNestedProperties: true }`:
+
+<Tabs>
+<TabItem value="❌ Incorrect">
+
+```ts option='{ "checkNestedProperties": true }'
+declare const withAnyValue: { value: any };
+
+function foo(): { value: string } {
+  return withAnyValue;
+}
+```
+
+</TabItem>
+<TabItem value="✅ Correct">
+
+```ts option='{ "checkNestedProperties": true }'
+declare const withStringValue: { value: string };
+
+function foo(): { value: string } {
+  return withStringValue;
+}
+```
+
+</TabItem>
+</Tabs>
+
+:::caution
+Some libraries type values with a nested `any` on purpose.
+For example, React's `JSX.Element` extends `ReactElement<any, any>`, so returning JSX from a function typed as returning `ReactNode` is reported.
+:::
+
 ## Limitations
 
-`@typescript-eslint/no-unsafe-return` only checks for unsafely returning `any`, `any[]`, and (specifically in `async` functions) `Promise<any>`.
-It will not detect `any` in type parameters for generic constructs.
+`@typescript-eslint/no-unsafe-return` by default only checks for unsafely returning `any`, `any[]`, and (specifically in `async` functions) `Promise<any>`.
+The [`checkNestedProperties`](#checknestedproperties) option also checks for `any` nested in the returned value's properties, except in generator functions.
+
+Neither will detect `any` in type parameters for generic constructs when the function doesn't have a return type to compare to.
 
 ```ts
 function createUnsafeMap() {

@@ -1396,3 +1396,79 @@ function stringToNarrower<T extends string>(x: T) {
     ],
   });
 });
+
+describe('nested any assertions', () => {
+  ruleTester.run('no-unsafe-type-assertion', rule, {
+    assertionOptions: {
+      requireData: true,
+    },
+    valid: [
+      // nested `any` is only checked with `checkNestedProperties`
+      `
+declare const a: { b: any };
+a as { b: number };
+      `,
+      {
+        code: `
+declare const a: { b: any };
+a as { b: unknown };
+        `,
+        options: [{ checkNestedProperties: true }],
+      },
+      // same crash as #11824, through a union member
+      {
+        code: `
+type A<T extends string> = T extends \`\${infer F}\${infer R}\`
+  ? \`\${F}b\${A<R>}\`
+  : '';
+
+type B<T extends string> = T extends \`\${infer F}\${infer R}\`
+  ? \`\${F}b\${B<R>}\`
+  : '';
+
+function foo<T extends string>(source: { v: A<T> }) {
+  source as { v: B<T> } | null;
+}
+        `,
+        dependencyConstraints: { typescript: '5.5' },
+        options: [{ checkNestedProperties: true }],
+      },
+    ],
+    invalid: [
+      {
+        code: `
+declare const a: { b: any };
+a as { b: number };
+        `,
+        errors: [
+          {
+            column: 1,
+            data: { path: 'b', type: '`any`' },
+            endColumn: 19,
+            endLine: 3,
+            line: 3,
+            messageId: 'unsafeOfNestedAnyTypeAssertion',
+          },
+        ],
+        options: [{ checkNestedProperties: true }],
+      },
+      {
+        code: `
+declare const a: { b: number };
+a as { b: any };
+        `,
+        errors: [
+          {
+            column: 1,
+            data: { path: 'b', type: '`any`' },
+            endColumn: 16,
+            endLine: 3,
+            line: 3,
+            messageId: 'unsafeToNestedAnyTypeAssertion',
+          },
+        ],
+        options: [{ checkNestedProperties: true }],
+      },
+    ],
+  });
+});

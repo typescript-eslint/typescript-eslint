@@ -30,6 +30,12 @@ const enum ComparisonType {
   Contextual,
 }
 
+export type Options = [
+  {
+    checkNestedProperties?: boolean;
+  },
+];
+
 export type MessageIds =
   | 'anyAssignment'
   | 'anyAssignmentThis'
@@ -37,9 +43,10 @@ export type MessageIds =
   | 'unsafeArrayPatternFromTuple'
   | 'unsafeArraySpread'
   | 'unsafeAssignment'
+  | 'unsafeNestedAssignment'
   | 'unsafeObjectPattern';
 
-export default createRule<[], MessageIds>({
+export default createRule<Options, MessageIds>({
   name: 'no-unsafe-assignment',
   meta: {
     type: 'problem',
@@ -62,15 +69,32 @@ export default createRule<[], MessageIds>({
       unsafeArraySpread: 'Unsafe spread of an {{sender}} value in an array.',
       unsafeAssignment:
         'Unsafe assignment of type {{sender}} to a variable of type {{receiver}}.',
+      unsafeNestedAssignment:
+        'Unsafe assignment of type {{sender}} to a variable of type {{receiver}}. The `any` comes from `{{path}}`.',
       unsafeObjectPattern:
         'Unsafe object destructuring of a property with an {{sender}} value.',
     },
-    schema: [],
+    schema: [
+      {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          checkNestedProperties: {
+            type: 'boolean',
+            description:
+              'Whether to also check for `any` nested in the properties and index signatures of object types.',
+          },
+        },
+      },
+    ],
   },
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8, see #12842
-  defaultOptions: [],
-
-  create(context) {
+  defaultOptions: [
+    {
+      checkNestedProperties: false,
+    },
+  ],
+  create(context, [{ checkNestedProperties }]) {
     const services = getParserServices(context);
     const checker = services.program.getTypeChecker();
     const compilerOptions = services.program.getCompilerOptions();
@@ -275,7 +299,14 @@ export default createRule<[], MessageIds>({
       const receiverTsNode = services.esTreeNodeToTSNodeMap.get(receiverNode);
       const receiverType =
         comparisonType === ComparisonType.Contextual
-          ? (getContextualType(checker, receiverTsNode as ts.Expression) ??
+          ? ((isKnownComputedKey(receiverNode)
+              ? // a computed key has no contextual type, but its value does
+                checker.getContextualType(
+                  services.esTreeNodeToTSNodeMap.get(
+                    senderNode,
+                  ) as ts.Expression,
+                )
+              : getContextualType(checker, receiverTsNode as ts.Expression)) ??
             services.getTypeAtLocation(receiverNode))
           : services.getTypeAtLocation(receiverNode);
       const senderType = services.getTypeAtLocation(senderNode);
@@ -319,18 +350,32 @@ export default createRule<[], MessageIds>({
         receiverType,
         checker,
         senderNode,
+        { checkNestedProperties },
       );
       if (!result) {
         return false;
       }
 
-      const { receiver, sender } = result;
+      const { path, receiver, sender } = result;
       context.report({
         node: reportingNode,
-        messageId: 'unsafeAssignment',
-        data: createData(sender, receiver),
+        messageId: path ? 'unsafeNestedAssignment' : 'unsafeAssignment',
+        data: { ...createData(sender, receiver), path },
       });
       return true;
+    }
+
+    // `{ [key]: value }` with a `string` key only adds an index signature, which
+    // is checked together with the whole object
+    function isKnownComputedKey(node: TSESTree.Node): boolean {
+      if (
+        node.parent?.type !== AST_NODE_TYPES.Property ||
+        !node.parent.computed
+      ) {
+        return false;
+      }
+      const type = services.getTypeAtLocation(node);
+      return tsutils.isLiteralType(type) || tsutils.isUniqueESSymbolType(type);
     }
 
     function getComparisonType(

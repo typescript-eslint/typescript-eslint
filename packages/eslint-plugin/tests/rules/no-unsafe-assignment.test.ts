@@ -13,6 +13,28 @@ ruleTester.run('no-unsafe-assignment', rule, {
     requireData: true,
   },
   valid: [
+    // nested `any` is only checked with `checkNestedProperties`
+    `
+declare const x: { a: any };
+const y: { a: number } = x;
+    `,
+    {
+      code: `
+declare const x: { a: any };
+const y: { a: unknown } = x;
+      `,
+      options: [{ checkNestedProperties: true }],
+    },
+    // reported by no-unsafe-argument instead
+    {
+      code: `
+declare function foo(arg: Record<string, { b: number }>): void;
+declare const x: { b: any };
+declare const key: string;
+foo({ [key]: x });
+      `,
+      options: [{ checkNestedProperties: true }],
+    },
     'const x = 1;',
     'const x: number = 1;',
     `
@@ -973,6 +995,133 @@ const foo: Foo = { bar };
           messageId: 'anyAssignment',
         },
       ],
+    },
+    {
+      code: `
+declare function foo(arg: { 'x-y': Set<string> }): void;
+declare const x: Set<any>;
+foo({ 'x-y': x });
+      `,
+      errors: [
+        {
+          column: 7,
+          data: { receiver: '`Set<string>`', sender: '`Set<any>`' },
+          endColumn: 15,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+declare function foo(arg: { 'x-y': { a: number } }): void;
+declare const x: { a: any };
+foo({ 'x-y': x });
+      `,
+      errors: [
+        {
+          column: 7,
+          data: {
+            path: 'a',
+            receiver: '`{ a: number; }`',
+            sender: '`{ a: any; }`',
+          },
+          endColumn: 15,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeNestedAssignment',
+        },
+      ],
+      options: [{ checkNestedProperties: true }],
+    },
+    {
+      code: `
+declare const x: { a: any };
+const y: { a: number } = x;
+      `,
+      errors: [
+        {
+          column: 7,
+          data: {
+            path: 'a',
+            receiver: '`{ a: number; }`',
+            sender: '`{ a: any; }`',
+          },
+          endColumn: 27,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeNestedAssignment',
+        },
+      ],
+      options: [{ checkNestedProperties: true }],
+    },
+    {
+      code: `
+type Foo = { bar: { a: number } };
+type Inner = { a: any };
+declare const bar: Inner;
+const foo: Foo = { bar };
+      `,
+      errors: [
+        {
+          column: 20,
+          data: {
+            path: 'a',
+            receiver: '`{ a: number; }`',
+            sender: '`Inner`',
+          },
+          endColumn: 23,
+          endLine: 5,
+          line: 5,
+          messageId: 'unsafeNestedAssignment',
+        },
+      ],
+      options: [{ checkNestedProperties: true }],
+    },
+    {
+      code: `
+function foo<T extends { a: any }>(x?: T) {
+  const y: { a: number } | undefined = x;
+}
+      `,
+      errors: [
+        {
+          column: 9,
+          data: {
+            path: 'a',
+            receiver: '`{ a: number; } | undefined`',
+            sender: '`T | undefined`',
+          },
+          endColumn: 41,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeNestedAssignment',
+        },
+      ],
+      options: [{ checkNestedProperties: true }],
+    },
+    {
+      code: `
+declare function foo(arg: { a: { b: number } }): void;
+declare const x: { b: any };
+foo({ ['a']: x });
+      `,
+      errors: [
+        {
+          column: 7,
+          data: {
+            path: 'b',
+            receiver: '`{ b: number; }`',
+            sender: '`{ b: any; }`',
+          },
+          endColumn: 15,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeNestedAssignment',
+        },
+      ],
+      options: [{ checkNestedProperties: true }],
     },
   ],
 });

@@ -1509,6 +1509,20 @@ type S<T> = (x: S<[T]>) => void;
 declare const r: R<string>;
 r as S<string>;
     `,
+    `
+type Item = { id: string; name: string } | { id?: undefined; draft: true };
+declare const id: string | undefined;
+const item: Item = { id: id!, name: 'a' };
+    `,
+    {
+      code: `
+declare const id: string | undefined;
+const options = { id: id! } satisfies { id?: string };
+options.id.length;
+      `,
+      // `satisfies` requires TS 4.9
+      dependencyConstraints: { typescript: '4.9' },
+    },
   ],
 
   invalid: [
