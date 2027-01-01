@@ -96,6 +96,26 @@ type MappedType = {
 </TabItem>
 </Tabs>
 
+## FAQs
+
+### What are the differences between `Record` and index signatures?
+
+For arbitrary string keys, there is no difference in the types they produce: `Record<string, unknown>` and `{ [key: string]: unknown }` are assignable to each other.
+The differences are in what else each form can express:
+
+| Feature                 | `Record`    | Index signature | Explanation                                                                                                           |
+| ----------------------- | ----------- | --------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Arbitrary string keys   | ✅          | ✅              | `Record<string, V>` and `{ [key: string]: V }` describe the same type.                                                |
+| Specific literal keys   | ✅          |                 | `Record<'a' \| 'b', V>` requires both keys. Index signatures can't use literal types as keys (TypeScript error 1337). |
+| Named key               |             | ✅              | An index signature's key can be given a descriptive name, such as `[userId: string]: User`.                           |
+| Alongside other members | Intersected | Allowed         | Index signatures may be declared next to named properties in one `interface` or object type.                          |
+
+In the default `'record'` mode, this rule only reports an index signature that is the sole member of its type.
+Types that mix an index signature with named properties are not reported.
+
+We recommend choosing one style for index-only object types and using it throughout a codebase.
+The benefits of remaining consistent almost always outweigh the benefits of either style.
+
 ## When Not To Use It
 
 This rule is purely a stylistic rule for maintaining consistency in your project.
