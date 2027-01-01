@@ -47,6 +47,22 @@ export default createRule({
         : undefined;
     }
 
+    // Each `import * as` of an `export =` class can get its own clone of the
+    // class type, so compare the declarations the type originates from.
+    function isSameTarget(a: ts.Type, b: ts.Type): boolean {
+      if (a === b) {
+        return true;
+      }
+
+      const aDeclarations = a.getSymbol()?.getDeclarations();
+      const bDeclarations = b.getSymbol()?.getDeclarations();
+      return (
+        !!aDeclarations &&
+        !!bDeclarations &&
+        aDeclarations.some(declaration => bDeclarations.includes(declaration))
+      );
+    }
+
     function getNominalClass(type: ts.Type): ts.Type | undefined {
       let found: ts.Type | undefined;
 
@@ -99,19 +115,23 @@ export default createRule({
 
     function isInstanceOf(source: ts.Type, classType: ts.Type): boolean {
       const classTarget = getClassTarget(classType);
+      if (!classTarget) {
+        return false;
+      }
 
-      return tsutils
-        .intersectionConstituents(source)
-        .some(
-          part =>
-            (tsutils.isObjectType(part) &&
-              tsutils.isObjectFlagSet(part, ts.ObjectFlags.Mapped)) ||
-            matchesTypeOrBaseType(
-              services,
-              type => getClassTarget(type) === classTarget,
-              part,
-            ),
-        );
+      return tsutils.intersectionConstituents(source).some(
+        part =>
+          (tsutils.isObjectType(part) &&
+            tsutils.isObjectFlagSet(part, ts.ObjectFlags.Mapped)) ||
+          matchesTypeOrBaseType(
+            services,
+            type => {
+              const target = getClassTarget(type);
+              return target != null && isSameTarget(target, classTarget);
+            },
+            part,
+          ),
+      );
     }
 
     function findFirstViolation<T>(
@@ -233,7 +253,7 @@ export default createRule({
       if (
         tsutils.isTypeReference(resolvedSource) &&
         tsutils.isTypeReference(resolvedTarget) &&
-        resolvedSource.target === resolvedTarget.target
+        isSameTarget(resolvedSource.target, resolvedTarget.target)
       ) {
         const sourceArguments = checker.getTypeArguments(resolvedSource);
         return findFirstViolation(
