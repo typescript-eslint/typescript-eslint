@@ -506,25 +506,42 @@ function getTypeArguments(checker: ts.TypeChecker, type: ts.Type) {
   return tsutils.isTypeReference(type) ? checker.getTypeArguments(type) : [];
 }
 
-const genericTypes = new WeakMap<ts.Type, boolean>();
+const maximumDepth = 5;
 
-function isGenericType(checker: ts.TypeChecker, type: ts.Type): boolean {
-  let generic = genericTypes.get(type);
-  if (generic == null) {
-    genericTypes.set(type, false);
-    generic =
-      tsutils.isTypeFlagSet(type, ts.TypeFlags.Instantiable) ||
-      [
-        ...(tsutils.isUnionOrIntersectionType(type) ? type.types : []),
-        ...(type.aliasTypeArguments ?? []),
-        ...getTypeArguments(checker, type),
-      ].some(part => isGenericType(checker, part));
-    genericTypes.set(type, generic);
+// The depth a result was computed at matters: a type first seen near the
+// maximum depth isn't fully looked through.
+const genericTypes = new WeakMap<
+  ts.Type,
+  { depth: number; generic: boolean }
+>();
+
+// Types such as `type Nest<T> = T | Nest<T[]>[]` have a new type at every
+// level, so checking for already visited types isn't enough to stop.
+function isGenericType(
+  checker: ts.TypeChecker,
+  type: ts.Type,
+  depth = 0,
+): boolean {
+  if (depth > maximumDepth) {
+    return false;
   }
+
+  const cached = genericTypes.get(type);
+  if (cached != null && (cached.generic || cached.depth <= depth)) {
+    return cached.generic;
+  }
+
+  genericTypes.set(type, { depth, generic: false });
+  const generic =
+    tsutils.isTypeFlagSet(type, ts.TypeFlags.Instantiable) ||
+    [
+      ...(tsutils.isUnionOrIntersectionType(type) ? type.types : []),
+      ...(type.aliasTypeArguments ?? []),
+      ...getTypeArguments(checker, type),
+    ].some(part => isGenericType(checker, part, depth + 1));
+  genericTypes.set(type, { depth, generic });
   return generic;
 }
-
-const maximumDepth = 5;
 
 const topLevelMismatches = new WeakMap<ts.Type, WeakMap<ts.Type, boolean>>();
 
@@ -700,34 +717,38 @@ function getMappedKeyConstraintTypes(
 // [Fruit, Set<Vegetable>] -> 'Fruit', 'Vegetable'
 function describeEnumTypes(checker: ts.TypeChecker, types: readonly ts.Type[]) {
   const enumNames = new Set<string>();
-  const visited = new Set<ts.Type>();
+  // The shallowest depth each type was visited at.
+  const visited = new Map<ts.Type, number>();
 
-  function visit(type: ts.Type) {
+  function visit(type: ts.Type, depth: number) {
     const constrainedType = getConstraintType(checker, type);
-    if (visited.has(constrainedType)) {
+    if (
+      depth > maximumDepth ||
+      (visited.get(constrainedType) ?? Infinity) <= depth
+    ) {
       return;
     }
-    visited.add(constrainedType);
+    visited.set(constrainedType, depth);
 
     for (const enumType of getEnumTypes(checker, constrainedType)) {
       enumNames.add(checker.typeToString(enumType));
     }
 
     for (const typeArgument of getTypeArguments(checker, constrainedType)) {
-      visit(typeArgument);
+      visit(typeArgument, depth + 1);
     }
 
     const elementType = constrainedType.getNumberIndexType();
     if (elementType) {
-      visit(elementType);
+      visit(elementType, depth + 1);
     }
 
     for (const property of constrainedType.getProperties()) {
-      visit(checker.getTypeOfSymbol(property));
+      visit(checker.getTypeOfSymbol(property), depth + 1);
     }
   }
 
-  types.forEach(visit);
+  types.forEach(type => visit(type, 0));
 
   return [...enumNames]
     .sort()

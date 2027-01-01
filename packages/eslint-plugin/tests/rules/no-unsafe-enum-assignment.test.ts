@@ -1352,6 +1352,15 @@ declare const wrapper: Wrapper<0>;
 
 const widened: Wrapper<0 | 1> = wrapper;
     `,
+    `
+type Nest<T> = T | Nest<T[]>[];
+export const names: Nest<string> = [['Ada']];
+    `,
+    `
+type Nest<T> = T | Nest<T[]>[];
+declare const names: Nest<string>;
+export const copy: Nest<string | number> = names;
+    `,
   ],
   invalid: [
     {
@@ -4256,6 +4265,29 @@ const fruitConfig: { a: { b: { c: { d: { fruit: Fruit } } } } } = config;
           endColumn: 73,
           endLine: 8,
           line: 8,
+          messageId: 'unsafeEnumAssignment',
+        },
+      ],
+    },
+    {
+      code: `
+enum Fruit {
+  Apple,
+}
+interface Nest<T> {
+  value: T;
+  next: Nest<T[]>;
+}
+
+export const fruit: Nest<Fruit> = { ...({} as { value: number }) };
+      `,
+      errors: [
+        {
+          column: 37,
+          data: { enumNames: "'Fruit'" },
+          endColumn: 65,
+          endLine: 10,
+          line: 10,
           messageId: 'unsafeEnumAssignment',
         },
       ],
