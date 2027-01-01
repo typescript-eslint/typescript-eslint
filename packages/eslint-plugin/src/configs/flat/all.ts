@@ -106,6 +106,7 @@ export default (
       '@typescript-eslint/no-unnecessary-condition': 'error',
       '@typescript-eslint/no-unnecessary-parameter-property-assignment':
         'error',
+      '@typescript-eslint/no-unnecessary-primitive-constructors': 'error',
       '@typescript-eslint/no-unnecessary-qualifier': 'error',
       '@typescript-eslint/no-unnecessary-template-expression': 'error',
       '@typescript-eslint/no-unnecessary-type-annotations': 'error',

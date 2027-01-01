@@ -1,0 +1,38 @@
+Incorrect
+
+const text = String(123);
+             ~~~~~~~~~~~ This `String()` call always returns `'123'`.
+const amount = Number('123');
+               ~~~~~~~~~~~~~ This `Number()` call always returns `123`.
+const enabled = Boolean('always truthy');
+                ~~~~~~~~~~~~~~~~~~~~~~~~ This `Boolean()` call always returns `true`.
+const disabled = Boolean(0);
+                 ~~~~~~~~~~ This `Boolean()` call always returns `false`.
+
+interface User {
+  name: string;
+}
+
+declare const user: User;
+const hasUser = Boolean(user);
+                ~~~~~~~~~~~~~ This `Boolean()` call always returns `true`.
+
+Correct
+
+const text = '123';
+const amount = 123;
+const enabled = true;
+const disabled = false;
+
+interface User {
+  name: string;
+}
+
+declare const user: User | undefined;
+const hasUser = Boolean(user);
+
+declare const count: number;
+const countText = String(count);
+
+declare const input: string;
+const inputNumber = Number(input);

@@ -92,6 +92,8 @@ const rules = lazyRules({
   'no-unnecessary-condition': () => require('./no-unnecessary-condition'),
   'no-unnecessary-parameter-property-assignment': () =>
     require('./no-unnecessary-parameter-property-assignment'),
+  'no-unnecessary-primitive-constructors': () =>
+    require('./no-unnecessary-primitive-constructors'),
   'no-unnecessary-qualifier': () => require('./no-unnecessary-qualifier'),
   'no-unnecessary-template-expression': () =>
     require('./no-unnecessary-template-expression'),

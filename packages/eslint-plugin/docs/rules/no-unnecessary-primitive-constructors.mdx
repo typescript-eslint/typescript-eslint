@@ -1,0 +1,91 @@
+---
+description: 'Disallow calling `Boolean()`, `Number()`, and `String()` when the result is always the same value.'
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+> 🛑 This file is source code, not the primary documentation location! 🛑
+>
+> See **https://typescript-eslint.io/rules/no-unnecessary-primitive-constructors/** for documentation.
+
+`Boolean()`, `Number()`, and `String()` convert a value to a boolean, a number, or a string.
+Converting a value written directly in the code, such as `String(123)`, always gives the same result, so writing that result is simpler.
+The same happens with `Boolean()` when the type of its argument is always truthy or always falsy.
+
+This rule reports:
+
+- `Boolean()`, `Number()`, and `String()` calls whose argument is a literal value
+- `Boolean()` calls whose argument has a type that is always truthy or always falsy
+
+## Examples
+
+<Tabs>
+<TabItem value="❌ Incorrect">
+
+```ts
+const text = String(123);
+const amount = Number('123');
+const enabled = Boolean('always truthy');
+const disabled = Boolean(0);
+
+interface User {
+  name: string;
+}
+
+declare const user: User;
+const hasUser = Boolean(user);
+```
+
+</TabItem>
+<TabItem value="✅ Correct">
+
+```ts
+const text = '123';
+const amount = 123;
+const enabled = true;
+const disabled = false;
+
+interface User {
+  name: string;
+}
+
+declare const user: User | undefined;
+const hasUser = Boolean(user);
+
+declare const count: number;
+const countText = String(count);
+
+declare const input: string;
+const inputNumber = Number(input);
+```
+
+</TabItem>
+</Tabs>
+
+## Limitations
+
+`Number()` and `String()` calls are only reported when their argument is a literal value.
+Variables are not reported, even if their type is a single value:
+
+```ts
+const port = 3000;
+const portText = String(port);
+```
+
+`Number()` calls that return `NaN`, such as `Number('abc')`, are not reported.
+
+Calls whose argument already has the target type, such as `String('abc')`, are reported by [`no-unnecessary-type-conversion`](./no-unnecessary-type-conversion.mdx) instead.
+
+If `strictNullChecks` is not enabled, only literal values are reported, because types don't show whether a value can be `null` or `undefined`.
+
+## When Not To Use It
+
+If you don't mind calls that always return the same value, then you will not need this rule.
+If your project has types that are not accurate, this rule might report `Boolean()` calls that you actually need.
+
+## Related To
+
+- [`no-base-to-string`](./no-base-to-string.mdx)
+- [`no-unnecessary-condition`](./no-unnecessary-condition.mdx)
+- [`no-unnecessary-type-conversion`](./no-unnecessary-type-conversion.mdx)
