@@ -166,6 +166,8 @@ describe('parser', () => {
 
   it.for([
     ['esnext.full', ScriptTarget.ESNext],
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- TS 7.1's `ScriptTarget.ES2026`, which TS 6's enum doesn't have
+    ['es2026.full', 13 as ScriptTarget],
     ['es2025.full', ScriptTarget.ES2025],
     ['es2024.full', ScriptTarget.ES2024],
     ['es2023.full', ScriptTarget.ES2023],
@@ -215,7 +217,7 @@ describe('parser', () => {
 
   it.for([
     ['lib', '5.9'],
-    [`es${new Date().getFullYear() - 1}.full`, '6.0'],
+    ['es2025.full', '6.0'],
   ] as const)(
     'calls analyze() with `lib: [%s]` as the default when TS version is %s',
     ([lib, tsVersion], { expect }) => {

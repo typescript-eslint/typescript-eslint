@@ -24,6 +24,8 @@ describe(misc.isDefinitionFile, () => {
     ['app.tsx'],
     ['styles.css.ts'],
     ['vite.config.ts'],
+    ['/users/a.d.smith/index.ts'],
+    ['C:\\users\\a.d.smith\\index.ts'],
   ] as const)(
     'returns false for non definition file: %s',
     ([filename], { expect }) => {

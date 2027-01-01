@@ -716,7 +716,7 @@ export namespace Foo {
 }
     `,
     `
-namespace foo.bar {
+export namespace foo.bar {
   export interface User {
     name: string;
   }
@@ -867,6 +867,24 @@ export type Test<U> = U extends (arg: {
   ? I
   : never;
     `,
+    // https://github.com/typescript-eslint/typescript-eslint/issues/6253
+    `
+export type Test<T> = T extends (T extends unknown ? infer R : never)
+  ? R
+  : never;
+    `,
+    `
+export type Test<T> = T extends (T extends {} ? NonNullable<infer R> : infer R)
+  ? { [P in keyof R]: R[P] }
+  : never;
+    `,
+    `
+export type Test<T> = T extends (
+  [infer A] extends [string] ? (arg: infer B) => void : never
+)
+  ? [A, B]
+  : never;
+    `,
     // https://github.com/typescript-eslint/typescript-eslint/issues/2455
     {
       code: `
@@ -976,6 +994,19 @@ class Bar<T> {
 }
 new Bar();
     `,
+    `
+export declare namespace Foo {
+  namespace A.B.C {}
+}
+    `,
+    {
+      code: `
+declare namespace A.B {
+  interface Foo {}
+}
+      `,
+      filename: 'foo.d.ts',
+    },
     {
       code: `
 declare namespace A {
@@ -2019,6 +2050,27 @@ export class Bar implements baz.test {}
       `,
             },
           ],
+        },
+      ],
+    },
+    {
+      code: `
+namespace A.B {
+  export const x = 1;
+}
+      `,
+      errors: [
+        {
+          column: 11,
+          data: {
+            action: 'defined',
+            additional: '',
+            varName: 'A',
+          },
+          endColumn: 12,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedVar',
         },
       ],
     },

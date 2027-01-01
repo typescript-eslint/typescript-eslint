@@ -72,7 +72,7 @@ export type JSONSchema4 =
   | JSONSchema4RefSchema
   | JSONSchema4StringSchema;
 
-interface JSONSchema4Base {
+export interface JSONSchema4Base {
   /**
    * Reusable definitions that can be referenced via `$ref`
    */

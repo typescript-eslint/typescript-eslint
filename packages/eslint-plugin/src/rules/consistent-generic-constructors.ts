@@ -56,7 +56,7 @@ export default createRule<Options, MessageIds>({
       'VariableDeclarator,PropertyDefinition,AccessorProperty,:matches(FunctionDeclaration,FunctionExpression) > AssignmentPattern'(
         node:
           | TSESTree.AccessorProperty
-          | TSESTree.AssignmentPattern
+          | (TSESTree.AssignmentPattern & { left: TSESTree.BindingName })
           | TSESTree.PropertyDefinition
           | TSESTree.VariableDeclarator,
       ): void {
@@ -78,6 +78,7 @@ export default createRule<Options, MessageIds>({
               return [node.left, node.right];
             default:
               throw new Error(
+                // eslint-disable-next-line @typescript-eslint/no-unsafe-never -- Reports a node type that the types don't account for
                 `Unhandled node type: ${(node as { type: string }).type}`,
               );
           }

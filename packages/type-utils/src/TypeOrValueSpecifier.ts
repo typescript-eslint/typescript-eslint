@@ -1,8 +1,8 @@
 import type { TSESTree } from '@typescript-eslint/types';
-import type * as ts from 'typescript';
 
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 import * as tsutils from 'ts-api-utils';
+import * as ts from 'typescript';
 
 import { patternMatches } from './typeOrValueSpecifiers/patternMatches';
 import { specifierNameMatches } from './typeOrValueSpecifiers/specifierNameMatches';
@@ -15,6 +15,11 @@ import { typeDeclaredInPackageDeclarationFile } from './typeOrValueSpecifiers/ty
  */
 export interface FileSpecifier {
   from: 'file';
+
+  /**
+   * Whether to also match types that extend a matched type.
+   */
+  includeDerived?: boolean;
 
   /**
    * Type or value name(s) to match on, as exact strings or regex literal strings such as `"/^Foo/u"`.
@@ -35,6 +40,11 @@ export interface LibSpecifier {
   from: 'lib';
 
   /**
+   * Whether to also match types that extend a matched type.
+   */
+  includeDerived?: boolean;
+
+  /**
    * Type or value name(s) to match on, as exact strings or regex literal strings such as `"/^Foo/u"`.
    */
   name: string | string[];
@@ -46,6 +56,11 @@ export interface LibSpecifier {
  */
 export interface PackageSpecifier {
   from: 'package';
+
+  /**
+   * Whether to also match types that extend a matched type.
+   */
+  includeDerived?: boolean;
 
   /**
    * Type or value name(s) to match on, as exact strings or regex literal strings such as `"/^Foo/u"`.
@@ -78,6 +93,9 @@ const schema = {
             enum: ['file'],
             type: 'string',
           },
+          includeDerived: {
+            type: 'boolean',
+          },
           name: {
             oneOf: [
               {
@@ -107,6 +125,9 @@ const schema = {
             enum: ['lib'],
             type: 'string',
           },
+          includeDerived: {
+            type: 'boolean',
+          },
           name: {
             oneOf: [
               {
@@ -132,6 +153,9 @@ const schema = {
           from: {
             enum: ['package'],
             type: 'string',
+          },
+          includeDerived: {
+            type: 'boolean',
           },
           name: {
             oneOf: [
@@ -164,13 +188,37 @@ const schema = {
 // `isolatedDeclarations`, we had to remove `satisfies ...`, which makes all
 // the arrays `readonly`.
 // This type makes them mutable again, to keep the original type and comply with `JSONSchema4`.
-type MutableArraysRecursive<T> = T extends readonly unknown[]
+export type MutableArraysRecursive<T> = T extends readonly unknown[]
   ? { -readonly [Key in keyof T]: MutableArraysRecursive<T[Key]> }
   : { [Key in keyof T]: MutableArraysRecursive<T[Key]> };
 
-export const typeOrValueSpecifiersSchema = schema as MutableArraysRecursive<
-  typeof schema
->;
+export type TypeOrValueSpecifiersSchema = MutableArraysRecursive<typeof schema>;
+
+export const typeOrValueSpecifiersSchema =
+  schema as TypeOrValueSpecifiersSchema;
+
+function getBaseTypes(type: ts.Type, program: ts.Program): ts.Type[] {
+  if (tsutils.isTypeParameter(type)) {
+    const constraint = type.getConstraint();
+    return constraint ? [constraint] : [];
+  }
+
+  const symbol = type.getSymbol();
+  if (
+    symbol &&
+    tsutils.isSymbolFlagSet(
+      symbol,
+      ts.SymbolFlags.Class | ts.SymbolFlags.Interface,
+    )
+  ) {
+    const checker = program.getTypeChecker();
+    return checker.getBaseTypes(
+      checker.getDeclaredTypeOfSymbol(symbol) as ts.InterfaceType,
+    );
+  }
+
+  return [];
+}
 
 export function typeMatchesSpecifier(
   type: ts.Type,
@@ -195,6 +243,7 @@ export function typeMatchesSpecifier(
       specifier,
       type.getSymbol() ?? type.aliasSymbol,
       program,
+      type.aliasSymbol,
     );
   })();
 
@@ -209,6 +258,12 @@ export function typeMatchesSpecifier(
       .some(part => typeMatchesSpecifier(part, specifier, program))
   ) {
     return true;
+  }
+
+  if (typeof specifier !== 'string' && specifier.includeDerived) {
+    return getBaseTypes(type, program).some(baseType =>
+      typeMatchesSpecifier(baseType, specifier, program),
+    );
   }
 
   return false;
@@ -264,7 +319,7 @@ export function valueMatchesSpecifier(
     );
     return typeDeclaredInPackageDeclarationFile(
       specifier.package,
-      symbol,
+      [symbol, type.aliasSymbol],
       declarations,
       declarationFiles,
       program,

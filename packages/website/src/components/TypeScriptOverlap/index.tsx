@@ -1,11 +1,13 @@
 import Admonition from '@theme/Admonition';
 import React from 'react';
 
+export interface TypeScriptOverlapProps {
+  strict?: string;
+}
+
 export default function TypeScriptOverlap({
   strict,
-}: {
-  strict?: string;
-}): React.JSX.Element {
+}: TypeScriptOverlapProps): React.JSX.Element {
   return (
     <div>
       <Admonition type="danger">

@@ -510,6 +510,25 @@ export type * from './consistent-type-exports/type-only-exports';
       `,
     },
     {
+      code: `
+/// <reference path="./consistent-type-exports/ambient.d.ts" />
+export * from 'ambient-module';
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 32,
+          endLine: 3,
+          line: 3,
+          messageId: 'typeOverValue',
+        },
+      ],
+      output: `
+/// <reference path="./consistent-type-exports/ambient.d.ts" />
+export type * from 'ambient-module';
+      `,
+    },
+    {
       code: noFormat`
         /* comment 1 */ export
           /* comment 2 */ *

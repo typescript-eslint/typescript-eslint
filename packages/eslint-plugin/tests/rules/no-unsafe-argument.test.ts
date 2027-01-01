@@ -116,6 +116,12 @@ foo\`\${1 as any}\`;
 declare function foo(...args: any): void;
 foo(1 as any);
     `,
+    `
+type Nest<T> = Nest<Set<T>>[];
+declare const x: Nest<string>;
+declare function foo(arg: Nest<unknown>): void;
+foo(x);
+    `,
   ],
   invalid: [
     {
@@ -539,6 +545,23 @@ foo\`\${arg}\`;
           endLine: 5,
           line: 5,
           messageId: 'unsafeArgument',
+        },
+      ],
+    },
+    {
+      code: `
+declare function foo(a: number, b: Set<string>): void;
+declare const args: [number, Set<any>];
+foo(...args);
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { receiver: '`Set<string>`', sender: 'of type `Set<any>`' },
+          endColumn: 12,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeTupleSpread',
         },
       ],
     },

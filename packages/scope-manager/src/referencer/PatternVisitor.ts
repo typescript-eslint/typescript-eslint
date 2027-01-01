@@ -6,13 +6,15 @@ import type { VisitorOptions } from './VisitorBase';
 
 import { VisitorBase } from './VisitorBase';
 
+export interface PatternVisitorInfo {
+  assignments: (TSESTree.AssignmentExpression | TSESTree.AssignmentPattern)[];
+  rest: boolean;
+  topLevel: boolean;
+}
+
 export type PatternVisitorCallback = (
   pattern: TSESTree.Identifier,
-  info: {
-    assignments: (TSESTree.AssignmentExpression | TSESTree.AssignmentPattern)[];
-    rest: boolean;
-    topLevel: boolean;
-  },
+  info: PatternVisitorInfo,
 ) => void;
 
 export type PatternVisitorOptions = VisitorOptions;

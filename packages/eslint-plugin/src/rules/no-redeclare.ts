@@ -109,10 +109,13 @@ export default createRule<Options, MessageIds>({
       }
 
       const identifiers = variable.identifiers
-        .map(id => ({
-          identifier: id,
-          parent: id.parent,
-        }))
+        .map(id => {
+          let { parent } = id;
+          while (parent.type === AST_NODE_TYPES.TSQualifiedName) {
+            parent = parent.parent;
+          }
+          return { identifier: id, parent };
+        })
         // ignore function declarations because TS will treat them as an overload
         .filter(
           ({ parent }) => parent.type !== AST_NODE_TYPES.TSDeclareFunction,

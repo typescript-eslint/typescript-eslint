@@ -206,6 +206,13 @@ class Foo {
 export {};
       `,
     },
+    `
+type Nest<T> = Nest<Set<T>>[];
+declare const x: Nest<string>;
+function foo(): Nest<unknown> {
+  return x;
+}
+    `,
   ],
   invalid: [
     {
@@ -854,6 +861,24 @@ async function foo() {
           endColumn: 16,
           endLine: 8,
           line: 8,
+          messageId: 'unsafeReturn',
+        },
+      ],
+    },
+    {
+      code: `
+declare const p: Promise<{ then(cb: (value: any) => void): void }>;
+async function foo() {
+  return p;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { type: '`Promise<any>`' },
+          endColumn: 12,
+          endLine: 4,
+          line: 4,
           messageId: 'unsafeReturn',
         },
       ],

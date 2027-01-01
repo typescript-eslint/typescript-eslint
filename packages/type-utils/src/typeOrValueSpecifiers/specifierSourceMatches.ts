@@ -14,6 +14,7 @@ export function specifierSourceMatches(
   specifier: FileSpecifier | LibSpecifier | PackageSpecifier,
   symbol: ts.Symbol | undefined,
   program: ts.Program,
+  aliasSymbol?: ts.Symbol,
 ): boolean {
   const declarations = symbol?.getDeclarations() ?? [];
   const declarationFiles = declarations.map(declaration =>
@@ -27,7 +28,7 @@ export function specifierSourceMatches(
     case 'package':
       return typeDeclaredInPackageDeclarationFile(
         specifier.package,
-        symbol,
+        [symbol, aliasSymbol],
         declarations,
         declarationFiles,
         program,

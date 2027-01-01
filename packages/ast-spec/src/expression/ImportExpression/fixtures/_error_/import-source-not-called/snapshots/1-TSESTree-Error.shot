@@ -1,0 +1,7 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`AST Fixtures > expression > ImportExpression > _error_ > import-source-not-called > TSESTree - Error`]
+TSError
+> 1 | import.source;
+    | ^^^^^^^^^^^^^ 'import.source' is only valid when called. Use 'import.source()' instead.
+  2 |

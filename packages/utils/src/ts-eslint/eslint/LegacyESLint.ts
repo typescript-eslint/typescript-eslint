@@ -36,8 +36,10 @@ class MissingLegacyESLint {
   }
 }
 
+export type LegacyESLintConstructor = typeof LegacyESLintBase;
+
 const LegacyESLintClass = (useAtYourOwnRisk.LegacyESLint ??
-  MissingLegacyESLint) as typeof LegacyESLintBase;
+  MissingLegacyESLint) as LegacyESLintConstructor;
 /**
  * The ESLint class is the primary class to use in Node.js applications.
  * This class depends on the Node.js fs module and the file system, so you cannot use it in browsers.
