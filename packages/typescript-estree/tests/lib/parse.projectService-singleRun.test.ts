@@ -89,6 +89,27 @@ describe('parseAndGenerateServices with projectService in single-run mode', () =
     },
   );
 
+  it('reuses the referenced project outside tsconfigRootDir', () => {
+    const options = {
+      tsconfigRootDir: path.join(fixturesDir, 'simpleProject'),
+    };
+    const local = parse('overlappingProjects', 'test/local.ts', options);
+    const colocated = parse(
+      'overlappingProjects',
+      'colocated.test.ts',
+      options,
+    );
+
+    expect(local.services.program).toBeDefined();
+    expect(colocated.services.program).toBe(local.services.program);
+  });
+
+  it('uses the project service when an ancestor jsconfig.json has references', () => {
+    parse('jsconfigReferences', 'lib/file.ts');
+
+    expect(useProgramFromProjectService).toHaveBeenCalledOnce();
+  });
+
   it('checks ancestors only as far as the current tsconfigRootDir', () => {
     parse('overlappingProjects/test', 'local.ts');
     expect(useProgramFromProjectService).not.toHaveBeenCalled();

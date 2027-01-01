@@ -83,27 +83,16 @@ function hasReferences(configFile: string): boolean {
 }
 
 function isInSolution(directory: string, rootDir: string): boolean {
-  const relative = path.relative(rootDir, directory);
-  const outsideRoot =
-    path.isAbsolute(relative) ||
-    relative === '..' ||
-    relative.startsWith(`..${path.sep}`);
+  const parent = path.dirname(directory);
 
   // An ancestor solution can reference this project through another project.
-  for (;;) {
-    if (
-      hasReferences(path.join(directory, 'tsconfig.json')) ||
-      hasReferences(path.join(directory, 'jsconfig.json'))
-    ) {
-      return true;
-    }
-
-    if (outsideRoot || directory.length <= rootDir.length) {
-      return false;
-    }
-
-    directory = path.dirname(directory);
-  }
+  return (
+    hasReferences(path.join(directory, 'tsconfig.json')) ||
+    hasReferences(path.join(directory, 'jsconfig.json')) ||
+    (directory.length > rootDir.length &&
+      directory !== parent &&
+      isInSolution(parent, rootDir))
+  );
 }
 
 /**
