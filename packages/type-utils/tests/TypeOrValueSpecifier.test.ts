@@ -1238,6 +1238,21 @@ describe('TypeOrValueSpecifier', () => {
         },
         'items',
       ],
+      [
+        'class Model { static create(): void {} }; class User extends Model {}; type Test = typeof User;',
+        { from: 'file', name: 'Model', properties: ['create'] },
+        'create',
+      ],
+      [
+        'abstract class Model<T> { static create(): void {} }; class User extends Model<string> {}; class Admin extends User {}; type Test = typeof Admin;',
+        { from: 'file', name: 'Model', properties: ['create'] },
+        'create',
+      ],
+      [
+        'type Test = number;',
+        { from: 'lib', name: 'Number', properties: ['toFixed'] },
+        'toFixed',
+      ],
     ] as const satisfies [string, TypeOrValueSpecifier, string][])(
       'matches a matching property specifier: %s\n\t%s (%s)',
       ([code, typeOrValueSpecifier, propertyName], { expect }) => {
@@ -1276,6 +1291,16 @@ describe('TypeOrValueSpecifier', () => {
         'class Base { prop = 1 }; class Sub extends Base { static prop = 2 }; type Test = typeof Sub;',
         { from: 'file', name: 'Base', properties: ['prop'] },
         'prop',
+      ],
+      [
+        'declare const Base: { new (): { a: number }; create(): void }; class Sub extends Base {}; type Test = typeof Sub;',
+        { from: 'file', name: 'Other', properties: ['create'] },
+        'create',
+      ],
+      [
+        'type Test = number;',
+        { from: 'lib', name: 'BigInt', properties: ['toFixed'] },
+        'toFixed',
       ],
       [
         'type Constructor<T = object> = new (...args: unknown[]) => T; function Mixin<T extends I>(Base: Constructor<T>) { class Mixed extends Base {} return Mixed; } class Impl { foo = 1; } interface I extends InstanceType<ReturnType<typeof Mixin<Impl>>> { foo: number; } type Test = I;',

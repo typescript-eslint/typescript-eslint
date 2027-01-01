@@ -12,7 +12,6 @@ import {
   getParserServices,
   hasMatchingPropertySpecifier,
   isTypeLiteralType,
-  matchesSpecifierOrBaseType,
   nullThrows,
   objectMatchesSomePropertySpecifier,
   typeOrValueSpecifiersSchema,
@@ -298,7 +297,12 @@ export default createRule<Options, MessageIds>({
             ownerType,
             true,
           )
-        : matchesSpecifierOrBaseType(services, allow, propertyName, ownerType);
+        : typeMatchesSomeSpecifier(
+            ownerType,
+            allow,
+            services.program,
+            propertyName,
+          );
     }
 
     function getPropertyDeprecation(

@@ -1069,6 +1069,63 @@ task?.done;
         },
       ],
     },
+    {
+      code: `
+class Model {
+  static async create() {}
+  async save() {}
+}
+class User extends Model {}
+
+new User().save();
+Model.create();
+User.create();
+      `,
+      options: [
+        {
+          allowForKnownSafeCalls: [
+            { from: 'file', name: 'Model', properties: ['create', 'save'] },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+const api = {
+  runner: {
+    async run() {},
+  },
+};
+const { runner } = api;
+runner.run();
+api.runner.run();
+      `,
+      options: [
+        {
+          allowForKnownSafeCalls: [
+            { from: 'file', name: 'runner', properties: ['run'] },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const it: {
+  (): Promise<void>;
+  skip(): Promise<void>;
+};
+it();
+it.skip();
+      `,
+      options: [
+        {
+          allowForKnownSafeCalls: [
+            { from: 'file', name: 'it' },
+            { from: 'file', name: 'it', properties: ['skip'] },
+          ],
+        },
+      ],
+    },
   ],
 
   invalid: [
@@ -6432,6 +6489,56 @@ await task.other;
         {
           allowForKnownSafePromises: [
             { from: 'file', name: 'Task', properties: ['done'] },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+class Foo {
+  #runner = { async run() {} };
+  async m() {
+    this.#runner.run();
+  }
+}
+      `,
+      errors: [
+        {
+          column: 5,
+          endColumn: 24,
+          endLine: 5,
+          line: 5,
+          messageId: 'floatingVoid',
+          suggestions: [
+            {
+              messageId: 'floatingFixVoid',
+              output: `
+class Foo {
+  #runner = { async run() {} };
+  async m() {
+    void this.#runner.run();
+  }
+}
+      `,
+            },
+            {
+              messageId: 'floatingFixAwait',
+              output: `
+class Foo {
+  #runner = { async run() {} };
+  async m() {
+    await this.#runner.run();
+  }
+}
+      `,
+            },
+          ],
+        },
+      ],
+      options: [
+        {
+          allowForKnownSafeCalls: [
+            { from: 'file', name: 'runner', properties: ['run'] },
           ],
         },
       ],

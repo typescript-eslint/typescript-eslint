@@ -60,52 +60,6 @@ function getMemberExpressionPropertyName(
     : undefined;
 }
 
-export function matchesSpecifierOrBaseType(
-  services: ParserServicesWithTypeInformation,
-  specifiers: TypeOrValueSpecifier[] | undefined,
-  propertyName: string,
-  type: ts.Type,
-): boolean {
-  if (!hasMatchingPropertySpecifier(specifiers, propertyName)) {
-    return false;
-  }
-
-  const checker = services.program.getTypeChecker();
-
-  function matchesType(currentType: ts.Type): boolean {
-    const resolvedType =
-      checker.getBaseConstraintOfType(currentType) ?? currentType;
-
-    if (resolvedType.isUnion()) {
-      return resolvedType.types.every(matchesType);
-    }
-
-    if (
-      typeMatchesSomeSpecifier(
-        resolvedType,
-        specifiers,
-        services.program,
-        propertyName,
-      )
-    ) {
-      return true;
-    }
-
-    const apparentType = checker.getApparentType(resolvedType);
-    return (
-      apparentType !== resolvedType &&
-      typeMatchesSomeSpecifier(
-        apparentType,
-        specifiers,
-        services.program,
-        propertyName,
-      )
-    );
-  }
-
-  return matchesType(type);
-}
-
 export function objectMatchesSomePropertySpecifier(
   objectNode: TSESTree.Node,
   propertyName: string,
@@ -136,14 +90,18 @@ export function objectMatchesSomePropertySpecifier(
   const objectType = isNullable ? checker.getNonNullableType(rawType) : rawType;
 
   return (
-    matchesSpecifierOrBaseType(
-      services,
-      specifiers,
-      propertyName,
+    typeMatchesSomeSpecifier(
       objectType,
+      specifiers,
+      services.program,
+      propertyName,
     ) ||
     valueMatchesSomeSpecifier(
-      unwrappedObject,
+      unwrappedObject.type === AST_NODE_TYPES.MemberExpression &&
+        !unwrappedObject.computed &&
+        unwrappedObject.property.type === AST_NODE_TYPES.Identifier
+        ? unwrappedObject.property
+        : unwrappedObject,
       specifiers,
       services.program,
       objectType,

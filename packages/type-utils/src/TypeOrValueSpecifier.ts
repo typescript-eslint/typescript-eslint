@@ -238,6 +238,7 @@ function getBaseTypes(type: ts.Type, program: ts.Program): ts.Type[] {
   }
 
   if (tsutils.isObjectType(type)) {
+    const checker = program.getTypeChecker();
     const target = tsutils.isTypeReference(type) ? type.target : type;
     if (
       tsutils.isObjectFlagSet(
@@ -245,7 +246,21 @@ function getBaseTypes(type: ts.Type, program: ts.Program): ts.Type[] {
         ts.ObjectFlags.Class | ts.ObjectFlags.Interface,
       )
     ) {
-      return program.getTypeChecker().getBaseTypes(target as ts.InterfaceType);
+      return checker.getBaseTypes(target as ts.InterfaceType);
+    }
+
+    const symbol = target.getSymbol();
+    if (symbol && tsutils.isSymbolFlagSet(symbol, ts.SymbolFlags.Class)) {
+      const instanceType = checker.getDeclaredTypeOfSymbol(
+        symbol,
+      ) as ts.InterfaceType;
+      return checker.getBaseTypes(instanceType).flatMap(baseType => {
+        const baseSymbol = baseType.getSymbol();
+        return baseSymbol &&
+          tsutils.isSymbolFlagSet(baseSymbol, ts.SymbolFlags.Class)
+          ? [checker.getTypeOfSymbol(baseSymbol)]
+          : [];
+      });
     }
   }
 
@@ -271,8 +286,23 @@ function typeMatchesSpecifierHelper(
     );
   }
 
-  if (propertyName != null && type.getProperty(propertyName) == null) {
-    return false;
+  if (propertyName != null) {
+    const apparentType = program.getTypeChecker().getApparentType(type);
+    if (
+      apparentType !== type &&
+      typeMatchesSpecifierHelper(
+        apparentType,
+        specifier,
+        program,
+        propertyName,
+        seenTypes,
+      )
+    ) {
+      return true;
+    }
+    if (type.getProperty(propertyName) == null) {
+      return false;
+    }
   }
 
   const wholeTypeMatches = ((): boolean => {
