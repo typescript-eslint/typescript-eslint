@@ -21,6 +21,17 @@ describe(inferSingleRun, () => {
     expect(actual).toBe(false);
   });
 
+  it.for([{ project: false }, { project: [] as string[] }])(
+    'returns false when options.project is $project',
+    ({ project }, { expect }) => {
+      vi.stubEnv('TSESTREE_SINGLE_RUN', 'true');
+
+      const actual = inferSingleRun({ project });
+
+      expect(actual).toBe(false);
+    },
+  );
+
   it('returns false when options.programs is defined', () => {
     const actual = inferSingleRun({ programs: [], project: true });
 

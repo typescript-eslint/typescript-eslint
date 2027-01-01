@@ -266,6 +266,64 @@ describe('semanticInfo - singleRun', () => {
     },
   );
 
+  describe.runIf(process.env.TYPESCRIPT_ESLINT_PROJECT_SERVICE !== 'true')(
+    'without type information',
+    () => {
+      it.for([
+        { project: false },
+        { project: [] as string[] },
+        { project: 'nonexistent-*.json' },
+      ])(
+        'should not create a program when parsing a file twice with project: $project',
+        ({ project }, { expect }) => {
+          vi.stubEnv('TSESTREE_SINGLE_RUN', 'true');
+
+          const optionsWithoutProject = { ...options, project };
+
+          const first = parseAndGenerateServices(code, optionsWithoutProject);
+          const second = parseAndGenerateServices(code, optionsWithoutProject);
+
+          expect(first.services.program).toBeNull();
+          expect(second.services.program).toBeNull();
+        },
+      );
+
+      it('should not use an isolated program when a file is parsed with project: false and then with a real project', () => {
+        vi.stubEnv('TSESTREE_SINGLE_RUN', 'true');
+
+        parseAndGenerateServices(code, { ...options, project: false });
+        const result = parseAndGenerateServices(code, options);
+
+        expect(result.services.program).toStrictEqual(mockProgram);
+      });
+
+      it('should not use an isolated program when a file is parsed with an unmatched project glob and then with a real project', () => {
+        vi.stubEnv('TSESTREE_SINGLE_RUN', 'true');
+
+        parseAndGenerateServices(code, {
+          ...options,
+          project: 'nonexistent-*.json',
+        });
+        const result = parseAndGenerateServices(code, options);
+
+        expect(result.services.program).toStrictEqual(mockProgram);
+      });
+
+      it('should not create a program when a file is parsed twice with a real project and then with an unmatched project glob', () => {
+        vi.stubEnv('TSESTREE_SINGLE_RUN', 'true');
+
+        parseAndGenerateServices(code, options);
+        parseAndGenerateServices(code, options);
+        const result = parseAndGenerateServices(code, {
+          ...options,
+          project: 'nonexistent-*.json',
+        });
+
+        expect(result.services.program).toBeNull();
+      });
+    },
+  );
+
   it('should not trigger createIsolatedProgram fallback when projectService is used with multiple parseAndGenerateServices calls', () => {
     /**
      * Single run mode to enable the fallback condition check
