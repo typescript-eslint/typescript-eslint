@@ -2882,6 +2882,16 @@ try {
           endColumn: 13,
           endLine: 3,
           line: 3,
+          suggestions: [
+            {
+              data: { varName: 'err' },
+              messageId: 'removeUnusedVar',
+              output: `
+try {
+} catch {}
+      `,
+            },
+          ],
         },
       ],
     },
@@ -2897,6 +2907,16 @@ try {
           endColumn: 13,
           endLine: 3,
           line: 3,
+          suggestions: [
+            {
+              data: { varName: 'err' },
+              messageId: 'removeUnusedVar',
+              output: `
+try {
+} catch {}
+      `,
+            },
+          ],
         },
       ],
       options: [{ caughtErrors: 'all' }],
@@ -2916,6 +2936,16 @@ try {
           endColumn: 13,
           endLine: 3,
           line: 3,
+          suggestions: [
+            {
+              data: { varName: 'err' },
+              messageId: 'removeUnusedVar',
+              output: `
+try {
+} catch {}
+      `,
+            },
+          ],
         },
       ],
       options: [{ caughtErrors: 'all', caughtErrorsIgnorePattern: '^ignore' }],
@@ -2932,6 +2962,16 @@ try {
           endColumn: 13,
           endLine: 3,
           line: 3,
+          suggestions: [
+            {
+              data: { varName: 'err' },
+              messageId: 'removeUnusedVar',
+              output: `
+try {
+} catch {}
+      `,
+            },
+          ],
         },
       ],
       options: [{ caughtErrors: 'all', varsIgnorePattern: '^err' }],
@@ -2948,6 +2988,16 @@ try {
           endColumn: 13,
           endLine: 3,
           line: 3,
+          suggestions: [
+            {
+              data: { varName: 'err' },
+              messageId: 'removeUnusedVar',
+              output: `
+try {
+} catch {}
+      `,
+            },
+          ],
         },
       ],
       options: [{ caughtErrors: 'all', varsIgnorePattern: '^.' }],
@@ -2971,6 +3021,18 @@ try {
           endColumn: 13,
           endLine: 5,
           line: 5,
+          suggestions: [
+            {
+              data: { varName: 'err' },
+              messageId: 'removeUnusedVar',
+              output: `
+try {
+} catch (ignoreErr) {}
+try {
+} catch {}
+      `,
+            },
+          ],
         },
       ],
       options: [{ caughtErrors: 'all', caughtErrorsIgnorePattern: '^ignore' }],
@@ -2995,6 +3057,18 @@ try {
           endColumn: 15,
           endLine: 3,
           line: 3,
+          suggestions: [
+            {
+              data: { varName: 'error' },
+              messageId: 'removeUnusedVar',
+              output: `
+try {
+} catch {}
+try {
+} catch (err) {}
+      `,
+            },
+          ],
         },
         {
           ...definedError(
@@ -3005,6 +3079,18 @@ try {
           endColumn: 13,
           endLine: 5,
           line: 5,
+          suggestions: [
+            {
+              data: { varName: 'err' },
+              messageId: 'removeUnusedVar',
+              output: `
+try {
+} catch (error) {}
+try {
+} catch {}
+      `,
+            },
+          ],
         },
       ],
       options: [{ caughtErrors: 'all', caughtErrorsIgnorePattern: '^ignore' }],
@@ -3024,6 +3110,16 @@ try {
           endColumn: 13,
           endLine: 3,
           line: 3,
+          suggestions: [
+            {
+              data: { varName: 'err' },
+              messageId: 'removeUnusedVar',
+              output: `
+try {
+} catch {}
+      `,
+            },
+          ],
         },
       ],
       options: [{ args: 'all', caughtErrors: 'all', vars: 'all' }],
@@ -3042,6 +3138,16 @@ try {
           endColumn: 13,
           endLine: 3,
           line: 3,
+          suggestions: [
+            {
+              data: { varName: 'err' },
+              messageId: 'removeUnusedVar',
+              output: `
+try {
+} catch {}
+      `,
+            },
+          ],
         },
       ],
       options: [
