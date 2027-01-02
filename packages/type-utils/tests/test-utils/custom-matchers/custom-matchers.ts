@@ -61,6 +61,8 @@ chai.use((chai, utils) => {
     }
   }
 
+  // https://github.com/DefinitelyTyped/DefinitelyTyped/pull/76319
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-callback
   chai.Assertion.addMethod(parserServices.name, parserServices);
 
   chai.assert.isParserServices = (services, errorMessage) => {
@@ -137,6 +139,7 @@ function getTypes(
   };
 }
 
+/* eslint-disable @typescript-eslint/no-unsafe-callback */
 expect.extend({
   toBeReadOnly(
     code: string,
@@ -360,3 +363,4 @@ expect.extend({
     };
   },
 });
+/* eslint-enable @typescript-eslint/no-unsafe-callback */

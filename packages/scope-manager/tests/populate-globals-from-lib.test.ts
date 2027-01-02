@@ -30,7 +30,7 @@ function pruneSnapshot(value: unknown): unknown {
 
   if (Array.isArray(value)) {
     const prunedItems = value
-      .map(item => pruneSnapshot(item))
+      .map((item: unknown) => pruneSnapshot(item))
       .filter(item => item != null);
 
     return prunedItems.length === 0 ? undefined : prunedItems;

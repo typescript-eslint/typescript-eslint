@@ -3,6 +3,7 @@ import type { SnapshotSerializer } from 'vitest';
 import { TSError } from '@typescript-eslint/typescript-estree';
 
 export const serializer: SnapshotSerializer = {
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-callback
   serialize(val: TSError, config, indentation, depth, refs, printer) {
     const format = (value: unknown): string =>
       printer(value, config, indentation, depth + 1, refs);

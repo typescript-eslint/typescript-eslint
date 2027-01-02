@@ -10,7 +10,7 @@ import {
   getParserServices,
   getStaticMemberAccessValue,
   isParenlessArrowFunction,
-  isRestParameterDeclaration,
+  isRestParameterSymbol,
   nullThrows,
   defineRuleListener,
 } from '../util';
@@ -31,10 +31,21 @@ export default createRule<[], MessageIds>({
   name: 'use-unknown-in-catch-callback-variable',
   meta: {
     type: 'suggestion',
+    deprecated: {
+      deprecatedSince: '8.77.0',
+      replacedBy: [
+        {
+          rule: {
+            name: '@typescript-eslint/no-unsafe-callback',
+            url: 'https://typescript-eslint.io/rules/no-unsafe-callback/',
+          },
+        },
+      ],
+      url: 'https://github.com/typescript-eslint/typescript-eslint/issues/4300',
+    },
     docs: {
       description:
         'Enforce typing arguments in Promise rejection callbacks as `unknown`',
-      recommended: 'strict',
       requiresTypeChecking: true,
     },
     hasSuggestions: true,
@@ -80,8 +91,7 @@ export default createRule<[], MessageIds>({
 
           let firstParamType = checker.getTypeOfSymbol(firstParam);
 
-          const decl = firstParam.valueDeclaration;
-          if (decl != null && isRestParameterDeclaration(decl)) {
+          if (isRestParameterSymbol(firstParam)) {
             if (checker.isArrayType(firstParamType)) {
               firstParamType = checker.getTypeArguments(firstParamType)[0];
             } else if (checker.isTupleType(firstParamType)) {

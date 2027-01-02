@@ -44,6 +44,7 @@ import { freezeDeeply } from './utils/freezeDeeply';
 import { getRuleOptionsSchema } from './utils/getRuleOptionsSchema';
 import { hasOwnProperty } from './utils/hasOwnProperty';
 import { getPlaceholderMatcher, interpolate } from './utils/interpolate';
+import { isReadonlyArray } from './utils/isReadonlyArray';
 import { omitCustomConfigProperties } from './utils/omitCustomConfigProperties';
 import { isSerializable } from './utils/serialization';
 import * as SourceCodeFixer from './utils/SourceCodeFixer';
@@ -1237,7 +1238,7 @@ export class RuleTester extends TestFramework {
                   // eslint-disable-next-line @typescript-eslint/restrict-template-expressions
                   `Error should have ${error.suggestions} suggestions. Instead found ${messageSuggestions.length} suggestions`,
                 );
-              } else if (Array.isArray(error.suggestions)) {
+              } else if (isReadonlyArray(error.suggestions)) {
                 assert.strictEqual(
                   messageSuggestions.length,
                   error.suggestions.length,

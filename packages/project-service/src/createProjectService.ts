@@ -128,7 +128,10 @@ export function createProjectService({
   // (this "goes nuclear on TypeScript")
   const system: ts.server.ServerHost = {
     ...tsserver.sys,
+    // ServerHost types timer IDs as any; it only passes back IDs from its own setImmediate and setTimeout
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-callback
     clearImmediate,
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-callback
     clearTimeout,
     setImmediate,
     setTimeout,

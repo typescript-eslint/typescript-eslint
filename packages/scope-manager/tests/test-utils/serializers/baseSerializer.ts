@@ -21,6 +21,7 @@ export function createSerializer<Constructor extends ConstructorSignature>(
 
   return {
     serialize(
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-callback
       thing: { $id?: number } & Record<string, unknown>,
       config,
       indentation,
@@ -76,7 +77,7 @@ export function createSerializer<Constructor extends ConstructorSignature>(
       const out = outputLines.join('\n');
       return out;
     },
-    test(val): boolean {
+    test(val: unknown): boolean {
       return val instanceof type;
     },
   };

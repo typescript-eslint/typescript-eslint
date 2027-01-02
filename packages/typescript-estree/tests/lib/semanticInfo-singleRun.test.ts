@@ -58,10 +58,10 @@ vi.mock(
     return {
       ...actual,
       createProgramFromConfigFile: vi.fn(
-        (configFile): MockProgramWithConfigFile => {
+        (configFile: unknown): MockProgramWithConfigFile => {
           return {
             // So we can differentiate our mock return values based on which tsconfig this is
-            __FROM_CONFIG_FILE__: configFile,
+            __FROM_CONFIG_FILE__: String(configFile),
             ...mockProgram,
           };
         },

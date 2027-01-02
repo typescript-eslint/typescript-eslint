@@ -1,4 +1,3 @@
-import type { JSONSchema4 } from '@typescript-eslint/utils/json-schema';
 import type { Token, Tokens, TokensList } from 'marked';
 import type * as mdast from 'mdast';
 
@@ -19,6 +18,10 @@ import { areOptionsValid } from './areOptionsValid.js';
 import { getFixturesRootDir } from './RuleTester.js';
 
 const docsRoot = path.join(import.meta.dirname, '..', 'docs', 'rules');
+
+// Array.isArray narrows to any[], which loses the schema's element type.
+const isReadonlyArray: (arg: unknown) => arg is readonly unknown[] =
+  Array.isArray;
 
 const FIXTURES_DIR = getFixturesRootDir();
 
@@ -306,12 +309,12 @@ describe('Validating rule docs', () => {
     const getObjectSchemaPropertyKeys = (): string[] => {
       if (
         !rulesWithComplexOptions.has(ruleName) &&
-        Array.isArray(schema) &&
+        isReadonlyArray(schema) &&
         doesNotExtendBaseRule &&
         !rulesWithComplexOptionHeadings.has(ruleName)
       ) {
         const objectSchemaPropertyKeys = schema
-          .filter((schemaItem: JSONSchema4) => schemaItem.type === 'object')
+          .filter(schemaItem => schemaItem.type === 'object')
           .flatMap(schemaItem => Object.keys(schemaItem.properties as object));
 
         return objectSchemaPropertyKeys;
@@ -350,8 +353,10 @@ describe('Validating rule docs', () => {
 
         expect(htmlTokens).toContainEqual(
           expect.objectContaining({
-            raw: expect.toSatisfy((raw: string) =>
-              rawTabs.some(rawTab => raw.includes(rawTab)),
+            raw: expect.toSatisfy(
+              (raw: unknown) =>
+                typeof raw === 'string' &&
+                rawTabs.some(rawTab => raw.includes(rawTab)),
             ),
           }),
         );

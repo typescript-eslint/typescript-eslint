@@ -31,7 +31,7 @@ export function createConfig(filename: string): ParserOptions {
  */
 export function getRaw(ast: TSESTree.Program): TSESTree.Program {
   return JSON.parse(
-    JSON.stringify(ast, (key, value) => {
+    JSON.stringify(ast, (key, value: unknown) => {
       if ((key === 'start' || key === 'end') && typeof value === 'number') {
         return undefined;
       }

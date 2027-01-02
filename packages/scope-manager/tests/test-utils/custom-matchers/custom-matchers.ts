@@ -43,6 +43,8 @@ chai.use((chai, utils) => {
     }
   }
 
+  // https://github.com/DefinitelyTyped/DefinitelyTyped/pull/76319
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-callback
   chai.Assertion.addMethod(scopeOfType.name, scopeOfType);
 
   chai.assert.isScopeOfType = (scope, expectedScopeType, errorMessage) => {
@@ -96,6 +98,8 @@ chai.use((chai, utils) => {
     }
   }
 
+  // https://github.com/DefinitelyTyped/DefinitelyTyped/pull/76319
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-callback
   chai.Assertion.addMethod(definitionOfType.name, definitionOfType);
 
   chai.assert.isDefinitionOfType = (
@@ -154,6 +158,8 @@ chai.use((chai, utils) => {
     }
   }
 
+  // https://github.com/DefinitelyTyped/DefinitelyTyped/pull/76319
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-callback
   chai.Assertion.addMethod(nodeOfType.name, nodeOfType);
 
   chai.assert.isNodeOfType = (node, expectedNodeType, errorMessage) => {
@@ -180,6 +186,7 @@ const DEFAULT_PARSER_OPTIONS = {
   range: true,
 } as const satisfies TSESTreeOptions;
 
+/* eslint-disable @typescript-eslint/no-unsafe-callback */
 expect.extend({
   toHaveDeclaredVariables(
     code: string,
@@ -270,3 +277,4 @@ expect.extend({
     };
   },
 });
+/* eslint-enable @typescript-eslint/no-unsafe-callback */

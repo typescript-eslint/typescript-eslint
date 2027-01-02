@@ -20,8 +20,8 @@ export function interpolate(
   const matcher = getPlaceholderMatcher();
 
   // Substitution content for any {{ }} markers.
-  return text.replace(matcher, (fullMatch, termWithWhitespace: string) => {
-    const term = termWithWhitespace.trim();
+  return text.replace(matcher, (fullMatch, termWithWhitespace: unknown) => {
+    const term = String(termWithWhitespace).trim();
 
     if (term in data) {
       return String(data[term]);

@@ -46,7 +46,8 @@ export const isSameAstNode = (
         return false;
       }
       return !actualNode.some(
-        (nodeEle, index) => !isSameAstNode(nodeEle, expectedNode[index]),
+        (nodeEle: unknown, index) =>
+          !isSameAstNode(nodeEle, expectedNode[index]),
       );
     }
     const actualNodeKeys = Object.keys(actualNode).filter(

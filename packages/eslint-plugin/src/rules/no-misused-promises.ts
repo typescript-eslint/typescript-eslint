@@ -14,7 +14,7 @@ import {
   isArrayMethodCallWithPredicate,
   isFunction,
   isPromiseLike,
-  isRestParameterDeclaration,
+  isRestParameterSymbol,
   defineRuleListener,
 } from '../util';
 import { parseFinallyCall } from '../util/promiseUtils';
@@ -1016,7 +1016,6 @@ function voidFunctionArguments(
       : subType.getConstructSignatures();
     for (const signature of signatures) {
       for (const [index, parameter] of signature.parameters.entries()) {
-        const decl = parameter.valueDeclaration;
         let type = checker.getTypeOfSymbolAtLocation(
           parameter,
           node.expression,
@@ -1024,7 +1023,7 @@ function voidFunctionArguments(
 
         // If this is a array 'rest' parameter, check all of the argument indices
         // from the current argument to the end.
-        if (decl && isRestParameterDeclaration(decl)) {
+        if (isRestParameterSymbol(parameter)) {
           if (checker.isArrayType(type)) {
             // Unwrap 'Array<MaybeVoidFunction>' to 'MaybeVoidFunction',
             // so that we'll handle it in the same way as a non-rest
