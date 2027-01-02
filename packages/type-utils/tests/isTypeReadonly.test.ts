@@ -1,8 +1,34 @@
+import type { TSESTree } from '@typescript-eslint/utils';
+
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
 import type { ReadonlynessOptions } from '../src/index.js';
 
-import { isTypeReadonly } from '../src/index.js';
+import { isPropertyReadonlyInType, isTypeReadonly } from '../src/index.js';
+import { parseCodeForEslint } from './test-utils/custom-matchers/custom-matchers.js';
+
+/* eslint-disable @typescript-eslint/no-deprecated -- still publicly exported */
+describe(isPropertyReadonlyInType, () => {
+  it.for([
+    ['type Test = { readonly value: string };', true],
+    ['type Test = Readonly<{ value: string }>;', true],
+    ['type Test = { value: string };', false],
+  ] as const)('%s returns %s', ([code, expected]) => {
+    const { ast, services } = parseCodeForEslint(code);
+    const declaration = ast.body[0] as TSESTree.TSTypeAliasDeclaration;
+    const type = services.getTypeAtLocation(declaration.id);
+    const [property] = type.getProperties();
+
+    expect(
+      isPropertyReadonlyInType(
+        type,
+        property,
+        services.program.getTypeChecker(),
+      ),
+    ).toBe(expected);
+  });
+});
+/* eslint-enable @typescript-eslint/no-deprecated */
 
 describe(isTypeReadonly, () => {
   describe(AST_NODE_TYPES.TSTypeAliasDeclaration, () => {

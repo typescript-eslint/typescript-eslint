@@ -271,7 +271,9 @@ async function getPnpmWorkspaceContent({
     { encoding: 'utf-8' },
   );
 
-  const parsed = yaml.parse(pnpmWorkspace) as Record<string, unknown>;
+  const parsed = yaml.parse(pnpmWorkspace) as Record<string, unknown> & {
+    minimumReleaseAgeExclude?: string[];
+  };
 
   delete parsed.packages;
 
@@ -279,7 +281,11 @@ async function getPnpmWorkspaceContent({
 
   // the ts7 fixture installs typescript releases newer than the root
   // minimumReleaseAge allows; `@typescript/*` covers TS 7's native binaries
-  parsed.minimumReleaseAgeExclude = ['typescript', '@typescript/*'];
+  parsed.minimumReleaseAgeExclude = [
+    ...(parsed.minimumReleaseAgeExclude ?? []),
+    'typescript',
+    '@typescript/*',
+  ];
 
   return yaml.stringify(parsed);
 }

@@ -9,7 +9,6 @@ import {
   createRule,
   getParserServices,
   isFunctionOrFunctionType,
-  isPropertyReadonlyInType,
   isTypeAnyType,
   isTypeBigIntLiteralType,
   isTypeLiteralType,
@@ -295,7 +294,7 @@ function isPropertyReadonly(
       );
     }
   }
-  return isPropertyReadonlyInType(type, prop, checker);
+  return tsutils.isPropertyReadonlyInType(type, prop.getEscapedName(), checker);
 }
 
 const disallowedDifferingFlags: ts.TypeFlags =

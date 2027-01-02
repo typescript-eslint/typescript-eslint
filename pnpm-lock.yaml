@@ -516,8 +516,8 @@ importers:
         specifier: ^1.4.0
         version: 1.4.0
       ts-api-utils:
-        specifier: ^2.5.0
-        version: 2.5.0(@typescript/typescript6@6.0.2)
+        specifier: ^2.5.1
+        version: 2.5.1(@typescript/typescript6@6.0.2)
     devDependencies:
       '@types/json-schema':
         specifier: ^7.0.15
@@ -837,8 +837,8 @@ importers:
         specifier: ^4.4.3
         version: 4.4.3(supports-color@8.1.1)
       ts-api-utils:
-        specifier: ^2.5.0
-        version: 2.5.0(@typescript/typescript6@6.0.2)
+        specifier: ^2.5.1
+        version: 2.5.1(@typescript/typescript6@6.0.2)
     devDependencies:
       '@types/babel__code-frame':
         specifier: 'catalog:'
@@ -947,8 +947,8 @@ importers:
         specifier: ^0.2.15
         version: 0.2.17
       ts-api-utils:
-        specifier: ^2.5.0
-        version: 2.5.0(@typescript/typescript6@6.0.2)
+        specifier: ^2.5.1
+        version: 2.5.1(@typescript/typescript6@6.0.2)
     devDependencies:
       '@typescript/native':
         specifier: 'catalog:'
@@ -10050,8 +10050,8 @@ packages:
   trough@2.2.0:
     resolution: {integrity: sha512-tmMpK00BjZiUyVyvrBK7knerNgmgvcV/KLVyuma/SC+TQN167GrMRciANTz09+k3zW8L8t60jWO1GpfkZdjTaw==}
 
-  ts-api-utils@2.5.0:
-    resolution: {integrity: sha512-OJ/ibxhPlqrMM0UiNHJ/0CKQkoKF243/AEmplt3qpRgkW8VG7IfOS41h7V8TjITqdByHzrjcS/2si+y4lIh8NA==}
+  ts-api-utils@2.5.1:
+    resolution: {integrity: sha512-wscL7l0oyUINhMEGswuaB2APas0nnSyUDSNvesxqTYr4LApo+6f3Q7dMsDKfvKrvBb0SqBqugccb+uJYvnBESA==}
     engines: {node: '>=18.12'}
     peerDependencies:
       typescript: '>=4.8.4'
@@ -15123,7 +15123,7 @@ snapshots:
       minimatch: 10.2.6
       semver: 7.8.0
       tinyglobby: 0.2.17
-      ts-api-utils: 2.5.0(@typescript/typescript6@6.0.2)
+      ts-api-utils: 2.5.1(@typescript/typescript6@6.0.2)
       typescript: '@typescript/typescript6@6.0.2'
     transitivePeerDependencies:
       - supports-color
@@ -21434,7 +21434,7 @@ snapshots:
 
   trough@2.2.0: {}
 
-  ts-api-utils@2.5.0(@typescript/typescript6@6.0.2):
+  ts-api-utils@2.5.1(@typescript/typescript6@6.0.2):
     dependencies:
       typescript: '@typescript/typescript6@6.0.2'
 

@@ -3,10 +3,7 @@ packages:
 
 minimumReleaseAge: 10080 # 7 days in minutes, matches renovate
 minimumReleaseAgeExclude:
-  - typescript@7.1.2
-  - '@typescript/typescript-*@7.1.2'
-  - tsrs@7.1.0
-  - '@tsrs/*@7.1.0'
+  - ts-api-utils@2.5.1
 blockExoticSubdeps: true
 
 allowBuilds:

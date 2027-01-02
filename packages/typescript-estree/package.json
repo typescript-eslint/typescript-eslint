@@ -62,7 +62,7 @@
     "minimatch": "^11.0.1",
     "semver": "^7.7.3",
     "tinyglobby": "^0.2.15",
-    "ts-api-utils": "^2.5.0"
+    "ts-api-utils": "^2.5.1"
   },
   "devDependencies": {
     "@typescript/native": "catalog:",

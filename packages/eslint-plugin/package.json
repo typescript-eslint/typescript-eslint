@@ -66,7 +66,7 @@
     "@typescript-eslint/visitor-keys": "workspace:*",
     "ignore": "^7.0.5",
     "natural-compare": "^1.4.0",
-    "ts-api-utils": "^2.5.0"
+    "ts-api-utils": "^2.5.1"
   },
   "devDependencies": {
     "@types/json-schema": "^7.0.15",

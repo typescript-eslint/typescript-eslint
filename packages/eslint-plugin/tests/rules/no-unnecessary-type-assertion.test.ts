@@ -1514,6 +1514,30 @@ r as S<string>;
   invalid: [
     {
       code: `
+declare const source: { a: number };
+const value = { ...source } as const;
+export const readonly = value as { readonly a: number };
+      `,
+      dependencyConstraints: {
+        typescript: '5.0',
+      },
+      errors: [
+        {
+          column: 25,
+          endColumn: 56,
+          endLine: 4,
+          line: 4,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+declare const source: { a: number };
+const value = { ...source } as const;
+export const readonly = value;
+      `,
+    },
+    {
+      code: `
 interface A {
   a: string;
 }

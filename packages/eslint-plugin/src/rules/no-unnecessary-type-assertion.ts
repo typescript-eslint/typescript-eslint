@@ -21,7 +21,6 @@ import {
   getParserServices,
   getStaticMemberAccessValue,
   isNullableType,
-  isPropertyReadonlyInType,
   isRestParameterDeclaration,
   isStartOfArrowFunctionBodyNeedingParentheses,
   isStartOfExpressionStatementNeedingParentheses,
@@ -675,15 +674,13 @@ export default createRule<Options, MessageIds>({
       if (uncastProps.length !== castProps.length) {
         return false;
       }
-      const castPropsByName = new Map(
-        castProps.map(p => [p.getEscapedName(), p]),
-      );
+      const castPropNames = new Set(castProps.map(p => p.getEscapedName()));
       return uncastProps.every(prop => {
-        const castProp = castPropsByName.get(prop.getEscapedName());
+        const name = prop.getEscapedName();
         return (
-          castProp != null &&
-          isPropertyReadonlyInType(uncast, prop, checker) ===
-            isPropertyReadonlyInType(cast, castProp, checker)
+          castPropNames.has(name) &&
+          tsutils.isPropertyReadonlyInType(uncast, name, checker) ===
+            tsutils.isPropertyReadonlyInType(cast, name, checker)
         );
       });
     }
