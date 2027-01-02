@@ -1176,19 +1176,25 @@ function getContextualMethodTypes(
     return [];
   }
 
-  const keyType = ts.isNumericLiteral(name)
-    ? checker.getNumberType()
-    : checker.getStringType();
+  // Like in TS, names such as `'1'` are numeric, but names such as `'01'` are not.
+  const keyType =
+    String(Number(name.text)) === name.text
+      ? checker.getNumberType()
+      : checker.getStringType();
   return indexInfos.flatMap(infos =>
     getApplicableIndexInfos(checker, infos, keyType).map(({ type }) => type),
   );
 }
 
 function isPatternKeyType(keyType: ts.Type): boolean {
-  return tsutils.isTypeFlagSet(
-    keyType,
-    ts.TypeFlags.TemplateLiteral | ts.TypeFlags.StringMapping,
-  );
+  return tsutils
+    .intersectionConstituents(keyType)
+    .some(type =>
+      tsutils.isTypeFlagSet(
+        type,
+        ts.TypeFlags.TemplateLiteral | ts.TypeFlags.StringMapping,
+      ),
+    );
 }
 
 /**

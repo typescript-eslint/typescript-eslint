@@ -1415,6 +1415,31 @@ class Derived implements Base {
 }
     `,
     `
+const handlers: {
+  [key: string]: () => void;
+  [key: number]: () => Promise<void>;
+} = {
+  async '1'() {},
+};
+    `,
+    `
+const handlers: {
+  [key: string]: () => void;
+  [key: number]: () => Promise<void>;
+} = {
+  async NaN() {},
+};
+    `,
+    `
+type AsyncHandlerName = \`on\${string}\` & \`\${string}Async\`;
+const handlers: {
+  [key: string]: () => void;
+  [key: AsyncHandlerName]: () => Promise<void>;
+} = {
+  async onClickAsync() {},
+};
+    `,
+    `
 const handlers: Record<string, () => Promise<void>> = {
   async run() {},
 };
@@ -4202,6 +4227,41 @@ const handlers: Record<string, () => void> = {
           endColumn: 23,
           endLine: 3,
           line: 3,
+          messageId: 'voidReturnProperty',
+        },
+      ],
+    },
+    {
+      code: `
+const handlers: Record<number, () => void> = {
+  async '1'() {},
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 12,
+          endLine: 3,
+          line: 3,
+          messageId: 'voidReturnProperty',
+        },
+      ],
+    },
+    {
+      code: `
+const handlers: {
+  [key: string]: () => void;
+  [key: number]: () => Promise<void>;
+} = {
+  async '01'() {},
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 13,
+          endLine: 6,
+          line: 6,
           messageId: 'voidReturnProperty',
         },
       ],
