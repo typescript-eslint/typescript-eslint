@@ -6,6 +6,7 @@ import * as ts from 'typescript';
 
 import { patternMatches } from './typeOrValueSpecifiers/patternMatches';
 import { specifierNameMatches } from './typeOrValueSpecifiers/specifierNameMatches';
+import { specifierPropertyMatches } from './typeOrValueSpecifiers/specifierPropertyMatches';
 import { specifierSourceMatches } from './typeOrValueSpecifiers/specifierSourceMatches';
 import { typeDeclaredInPackageDeclarationFile } from './typeOrValueSpecifiers/typeDeclaredInPackageDeclarationFile';
 
@@ -30,6 +31,9 @@ export interface FileSpecifier {
    * A specific file the types or values must be declared in.
    */
   path?: string;
+
+  /** Property names to match on the matched type or value. */
+  properties?: string[];
 }
 
 /**
@@ -48,6 +52,9 @@ export interface LibSpecifier {
    * Type or value name(s) to match on, as exact strings or regex literal strings such as `"/^Foo/u"`.
    */
   name: string | string[];
+
+  /** Property names to match on the matched type or value. */
+  properties?: string[];
 }
 
 /**
@@ -71,6 +78,9 @@ export interface PackageSpecifier {
    * Package name the type or value must be declared in, or a regex literal string tested against package names.
    */
   package: string;
+
+  /** Property names to match on the matched type or value. */
+  properties?: string[];
 }
 
 /**
@@ -114,6 +124,14 @@ const schema = {
           path: {
             type: 'string',
           },
+          properties: {
+            items: {
+              type: 'string',
+            },
+            minItems: 1,
+            type: 'array',
+            uniqueItems: true,
+          },
         },
         required: ['from', 'name'],
         type: 'object',
@@ -142,6 +160,14 @@ const schema = {
                 uniqueItems: true,
               },
             ],
+          },
+          properties: {
+            items: {
+              type: 'string',
+            },
+            minItems: 1,
+            type: 'array',
+            uniqueItems: true,
           },
         },
         required: ['from', 'name'],
@@ -175,6 +201,14 @@ const schema = {
           package: {
             type: 'string',
           },
+          properties: {
+            items: {
+              type: 'string',
+            },
+            minItems: 1,
+            type: 'array',
+            uniqueItems: true,
+          },
         },
         required: ['from', 'name', 'package'],
         type: 'object',
@@ -203,30 +237,72 @@ function getBaseTypes(type: ts.Type, program: ts.Program): ts.Type[] {
     return constraint ? [constraint] : [];
   }
 
-  const symbol = type.getSymbol();
-  if (
-    symbol &&
-    tsutils.isSymbolFlagSet(
-      symbol,
-      ts.SymbolFlags.Class | ts.SymbolFlags.Interface,
-    )
-  ) {
+  if (tsutils.isObjectType(type)) {
     const checker = program.getTypeChecker();
-    return checker.getBaseTypes(
-      checker.getDeclaredTypeOfSymbol(symbol) as ts.InterfaceType,
-    );
+    const target = tsutils.isTypeReference(type) ? type.target : type;
+    if (
+      tsutils.isObjectFlagSet(
+        target,
+        ts.ObjectFlags.Class | ts.ObjectFlags.Interface,
+      )
+    ) {
+      return checker.getBaseTypes(target as ts.InterfaceType);
+    }
+
+    const symbol = target.getSymbol();
+    if (symbol && tsutils.isSymbolFlagSet(symbol, ts.SymbolFlags.Class)) {
+      const instanceType = checker.getDeclaredTypeOfSymbol(
+        symbol,
+      ) as ts.InterfaceType;
+      return checker.getBaseTypes(instanceType).flatMap(baseType => {
+        const baseSymbol = baseType.getSymbol();
+        return baseSymbol &&
+          tsutils.isSymbolFlagSet(baseSymbol, ts.SymbolFlags.Class)
+          ? [checker.getTypeOfSymbol(baseSymbol)]
+          : [];
+      });
+    }
   }
 
   return [];
 }
 
-export function typeMatchesSpecifier(
+function typeMatchesSpecifierHelper(
   type: ts.Type,
   specifier: TypeOrValueSpecifier,
   program: ts.Program,
+  propertyName: string | undefined,
+  seenTypes?: Set<ts.Type>,
 ): boolean {
   if (tsutils.isUnionType(type)) {
-    return type.types.every(t => typeMatchesSpecifier(t, specifier, program));
+    return type.types.every(t =>
+      typeMatchesSpecifierHelper(
+        t,
+        specifier,
+        program,
+        propertyName,
+        seenTypes,
+      ),
+    );
+  }
+
+  if (propertyName != null) {
+    const apparentType = program.getTypeChecker().getApparentType(type);
+    if (
+      apparentType !== type &&
+      typeMatchesSpecifierHelper(
+        apparentType,
+        specifier,
+        program,
+        propertyName,
+        seenTypes,
+      )
+    ) {
+      return true;
+    }
+    if (type.getProperty(propertyName) == null) {
+      return false;
+    }
   }
 
   const wholeTypeMatches = ((): boolean => {
@@ -255,26 +331,67 @@ export function typeMatchesSpecifier(
     tsutils.isIntersectionType(type) &&
     tsutils
       .intersectionConstituents(type)
-      .some(part => typeMatchesSpecifier(part, specifier, program))
+      .some(part =>
+        typeMatchesSpecifierHelper(
+          part,
+          specifier,
+          program,
+          propertyName,
+          seenTypes,
+        ),
+      )
   ) {
     return true;
   }
 
-  if (typeof specifier !== 'string' && specifier.includeDerived) {
-    return getBaseTypes(type, program).some(baseType =>
-      typeMatchesSpecifier(baseType, specifier, program),
-    );
+  const includeDerived =
+    typeof specifier !== 'string' && Boolean(specifier.includeDerived);
+  if (propertyName != null || includeDerived) {
+    const baseTypes = getBaseTypes(type, program);
+    if (baseTypes.length > 0 && !seenTypes?.has(type)) {
+      const nextSeen = seenTypes ?? new Set<ts.Type>();
+      nextSeen.add(type);
+      const matched = baseTypes.some(baseType =>
+        typeMatchesSpecifierHelper(
+          baseType,
+          specifier,
+          program,
+          includeDerived ? undefined : propertyName,
+          nextSeen,
+        ),
+      );
+      if (matched) {
+        nextSeen.delete(type);
+      }
+      return matched;
+    }
   }
 
   return false;
+}
+
+export function typeMatchesSpecifier(
+  type: ts.Type,
+  specifier: TypeOrValueSpecifier,
+  program: ts.Program,
+  propertyName?: string,
+): boolean {
+  if (!specifierPropertyMatches(specifier, propertyName)) {
+    return false;
+  }
+
+  return typeMatchesSpecifierHelper(type, specifier, program, propertyName);
 }
 
 export const typeMatchesSomeSpecifier = (
   type: ts.Type,
   specifiers: TypeOrValueSpecifier[] = [],
   program: ts.Program,
+  propertyName?: string,
 ): boolean =>
-  specifiers.some(specifier => typeMatchesSpecifier(type, specifier, program));
+  specifiers.some(specifier =>
+    typeMatchesSpecifier(type, specifier, program, propertyName),
+  );
 
 const getStaticName = (node: TSESTree.Node): string | undefined => {
   if (
@@ -297,7 +414,12 @@ export function valueMatchesSpecifier(
   specifier: TypeOrValueSpecifier,
   program: ts.Program,
   type: ts.Type,
+  propertyName?: string,
 ): boolean {
+  if (!specifierPropertyMatches(specifier, propertyName)) {
+    return false;
+  }
+
   const staticName = getStaticName(node);
   if (!staticName) {
     return false;
@@ -334,7 +456,8 @@ export const valueMatchesSomeSpecifier = (
   specifiers: TypeOrValueSpecifier[] = [],
   program: ts.Program,
   type: ts.Type,
+  propertyName?: string,
 ): boolean =>
   specifiers.some(specifier =>
-    valueMatchesSpecifier(node, specifier, program, type),
+    valueMatchesSpecifier(node, specifier, program, type, propertyName),
   );

@@ -12,6 +12,7 @@ import type * as NativeRestrictTemplateExpressions from './native/restrict-templ
 
 import {
   createRule,
+  defineRuleListener,
   getConstrainedTypeAtLocation,
   getParserServices,
   getTypeName,
@@ -19,7 +20,7 @@ import {
   isTypeFlagSet,
   isTypeNeverType,
   matchesTypeOrBaseType,
-  defineRuleListener,
+  memberExpressionMatchesSomeSpecifier,
 } from '../util';
 
 type OptionTester = (
@@ -142,6 +143,18 @@ export default createRule<Options, MessageId>({
         }
 
         for (const expression of node.expressions) {
+          if (
+            memberExpressionMatchesSomeSpecifier(
+              expression,
+              allow,
+              context,
+              services,
+              { allowNullable: options.allowNullish },
+            )
+          ) {
+            continue;
+          }
+
           const expressionType = getConstrainedTypeAtLocation(
             services,
             expression,

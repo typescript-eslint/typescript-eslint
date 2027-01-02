@@ -39,6 +39,14 @@
                 },
                 "path": {
                   "type": "string"
+                },
+                "properties": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "type": "array",
+                  "uniqueItems": true
                 }
               },
               "required": ["from", "name"],
@@ -68,6 +76,14 @@
                       "uniqueItems": true
                     }
                   ]
+                },
+                "properties": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "type": "array",
+                  "uniqueItems": true
                 }
               },
               "required": ["from", "name"],
@@ -100,6 +116,14 @@
                 },
                 "package": {
                   "type": "string"
+                },
+                "properties": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "type": "array",
+                  "uniqueItems": true
                 }
               },
               "required": ["from", "name", "package"],
@@ -154,17 +178,20 @@ type Options = [
           includeDerived?: boolean;
           name: string | string[];
           path?: string;
+          properties?: string[];
         }
       | {
           from: 'lib';
           includeDerived?: boolean;
           name: string | string[];
+          properties?: string[];
         }
       | {
           from: 'package';
           includeDerived?: boolean;
           name: string | string[];
           package: string;
+          properties?: string[];
         }
       | string
     )[];
