@@ -7,9 +7,18 @@ import * as ts from 'typescript';
 import {
   createRule,
   getParserServices,
+  isSymbolFromDefaultLibrary,
   matchesTypeOrBaseType,
   defineRuleListener,
 } from '../util';
+
+const BUILTIN_MAPPED_TYPES = new Set([
+  'Omit',
+  'Partial',
+  'Pick',
+  'Readonly',
+  'Required',
+]);
 
 export default createRule({
   name: 'no-unsafe-class-instance-assignment',
@@ -65,7 +74,10 @@ export default createRule({
     }
 
     function resolveConstraint(type: ts.Type): ts.Type | undefined {
-      return tsutils.isTypeFlagSet(type, ts.TypeFlags.Instantiable)
+      return tsutils.isTypeFlagSet(
+        type,
+        ts.TypeFlags.Instantiable | ts.TypeFlags.Intersection,
+      )
         ? checker.getBaseConstraintOfType(type)
         : type;
     }
@@ -97,20 +109,106 @@ export default createRule({
       );
     }
 
-    function isInstanceOf(source: ts.Type, classType: ts.Type): boolean {
+    function isMappedFromClass(source: ts.Type, classType: ts.Type): boolean {
+      const originalType = getBuiltinMappedTypeArgument(source);
+
+      return originalType
+        ? !findViolation(originalType, classType, true)
+        : hasPropertiesFromClass(source, classType);
+    }
+
+    function getBuiltinMappedTypeArgument(type: ts.Type): ts.Type | undefined {
+      return type.aliasSymbol &&
+        BUILTIN_MAPPED_TYPES.has(type.aliasSymbol.getName()) &&
+        isSymbolFromDefaultLibrary(services.program, type.aliasSymbol)
+        ? type.aliasTypeArguments?.[0]
+        : undefined;
+    }
+
+    function hasPropertiesFromClass(
+      source: ts.Type,
+      classType: ts.Type,
+    ): boolean {
+      const classProperties = checker.getPropertiesOfType(classType);
+      const sourceProperties = new Map(
+        checker
+          .getPropertiesOfType(source)
+          .map(property => [property.escapedName, property]),
+      );
+      const sharedProperties = classProperties.filter(property =>
+        sourceProperties.has(property.escapedName),
+      );
+      if (sharedProperties.length === 0) {
+        return (
+          classProperties.length === 0 ||
+          (sourceProperties.size === 0 && hasIndexedAccessTemplate(source))
+        );
+      }
+
+      return sharedProperties.every(classProperty => {
+        const declarations = sourceProperties
+          .get(classProperty.escapedName)
+          ?.getDeclarations();
+        return declarations
+          ? declarations.some(
+              declaration =>
+                classProperty.getDeclarations()?.includes(declaration) ||
+                isDeclaredInSubtype(declaration, classType),
+            )
+          : hasIndexedAccessTemplate(source);
+      });
+    }
+
+    // Mapping over `Extract<keyof T, string>` drops the property declarations.
+    function hasIndexedAccessTemplate(type: ts.Type): boolean {
+      return !!type.getSymbol()?.getDeclarations()?.some(containsIndexedAccess);
+    }
+
+    function containsIndexedAccess(node: ts.Node): boolean {
+      return (
+        ts.isIndexedAccessTypeNode(node) ||
+        !!ts.forEachChild(node, containsIndexedAccess)
+      );
+    }
+
+    function isDeclaredInSubtype(
+      declaration: ts.Declaration,
+      classType: ts.Type,
+    ): boolean {
+      const container = ts.isParameter(declaration)
+        ? declaration.parent.parent
+        : declaration.parent;
+
+      const symbol = checker.getTypeAtLocation(container).getSymbol();
+
+      return (
+        !!symbol &&
+        extendsClass(checker.getDeclaredTypeOfSymbol(symbol), classType)
+      );
+    }
+
+    function extendsClass(type: ts.Type, classType: ts.Type): boolean {
       const classTarget = getClassTarget(classType);
 
+      return matchesTypeOrBaseType(
+        services,
+        candidate => getClassTarget(candidate) === classTarget,
+        type,
+      );
+    }
+
+    function isInstanceOf(source: ts.Type, classType: ts.Type): boolean {
       return tsutils
         .intersectionConstituents(source)
         .some(
           part =>
             (tsutils.isObjectType(part) &&
-              tsutils.isObjectFlagSet(part, ts.ObjectFlags.Mapped)) ||
-            matchesTypeOrBaseType(
-              services,
-              type => getClassTarget(type) === classTarget,
-              part,
-            ),
+              tsutils.isObjectFlagSet(
+                part,
+                ts.ObjectFlags.Mapped | ts.ObjectFlags.ReverseMapped,
+              ) &&
+              isMappedFromClass(part, classType)) ||
+            extendsClass(part, classType),
         );
     }
 

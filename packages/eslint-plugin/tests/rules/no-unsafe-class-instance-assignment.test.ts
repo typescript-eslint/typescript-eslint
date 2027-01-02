@@ -582,6 +582,121 @@ type Target = (Target | Point)[];
 declare const source: Source;
 const target: Target = source;
     `,
+    `
+class Point {
+  x = 0;
+}
+class Point3 extends Point {}
+declare const mapped: Readonly<Point3>;
+const point: Point = mapped;
+    `,
+    `
+class Point {
+  x = 0;
+}
+declare const mapped: Pick<any, 'x'>;
+const point: Point = mapped;
+    `,
+    `
+export {};
+class Point {
+  x = 0;
+}
+type Readonly<T> = { [K in keyof Point]: Point[K] };
+declare const mapped: Readonly<{ y: number }>;
+const point: Point = mapped;
+    `,
+    `
+class Point {
+  x = 0;
+}
+declare function freeze<T>(value: Readonly<T>): Readonly<T>;
+const point: Point = freeze(new Point());
+    `,
+    `
+class Point {
+  x = 0;
+}
+function copy<T extends Point>(value: T & { y: number }) {
+  const point: Point = value;
+}
+    `,
+    `
+class Base {
+  id = '';
+}
+class Point extends Base {
+  x = 0;
+  toString() {
+    return 'point';
+  }
+}
+type PointData = Pick<Point, 'id' | 'x'>;
+declare const mapped: PointData;
+const point: Point = mapped;
+    `,
+    `
+class Point {
+  x = 0;
+}
+const Point3 = class extends Point {
+  constructor(public override x: number) {
+    super();
+  }
+};
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+declare const mapped: Mutable<InstanceType<typeof Point3>>;
+const point: Point = mapped;
+    `,
+    `
+class Point {
+  x = 0;
+}
+type Data<T> = { [K in Extract<keyof T, string>]: NonNullable<T[K]> };
+declare const mapped: Data<Point>;
+const point: Point = mapped;
+    `,
+    `
+class Empty {}
+declare const mapped: { [K in keyof { x: number }]: number };
+const empty: Empty = mapped;
+    `,
+    `
+class Point {
+  x = 0;
+}
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+declare const mapped: Mutable<Point & { x: 1 }>;
+const point: Point = mapped;
+    `,
+    `
+class Point {
+  x = 0;
+}
+class Point3 extends Point {
+  override x = 1;
+}
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+declare const mapped: Mutable<Point3>;
+const point: Point = mapped;
+    `,
+    `
+class Options {
+  label?: string;
+  size?: number;
+}
+function update<K extends keyof Options>(patch: { [P in K]: Options[P] }) {
+  const options: Options = patch;
+}
+    `,
+    `
+class Options {
+  label?: string;
+}
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+declare const mapped: Mutable<{}>;
+const options: Options = mapped;
+    `,
   ],
   invalid: [
     {
@@ -2514,6 +2629,156 @@ const target: Target = source;
           endColumn: 30,
           endLine: 11,
           line: 11,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class Point {
+  x = 0;
+}
+declare const mapped: Readonly<{ x: number }>;
+const point: Point = mapped;
+      `,
+      errors: [
+        {
+          column: 22,
+          data: { type: 'Point' },
+          endColumn: 28,
+          endLine: 6,
+          line: 6,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class Point {
+  x = 0;
+}
+declare const mapped: Record<'x', number>;
+const point: Point = mapped;
+      `,
+      errors: [
+        {
+          column: 22,
+          data: { type: 'Point' },
+          endColumn: 28,
+          endLine: 6,
+          line: 6,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class Base {
+  id = '';
+}
+class First extends Base {
+  tag = '';
+}
+class Second extends Base {
+  tag = '';
+}
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+declare const mapped: Mutable<First>;
+const second: Second = mapped;
+      `,
+      errors: [
+        {
+          column: 24,
+          data: { type: 'Second' },
+          endColumn: 30,
+          endLine: 13,
+          line: 13,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class Base {
+  id?: string;
+}
+class First extends Base {}
+class Second extends Base {}
+type Nested<T> = Readonly<Required<Partial<Omit<Pick<T, keyof T>, 'x'>>>>;
+declare const mapped: Nested<First>;
+const second: Second = mapped;
+      `,
+      errors: [
+        {
+          column: 24,
+          data: { type: 'Second' },
+          endColumn: 30,
+          endLine: 9,
+          line: 9,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+namespace Values {
+  export const x = 0;
+}
+class Point {
+  x = 0;
+}
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+declare const mapped: Mutable<typeof Values>;
+const point: Point = mapped;
+      `,
+      errors: [
+        {
+          column: 22,
+          data: { type: 'Point' },
+          endColumn: 28,
+          endLine: 10,
+          line: 10,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class Options {
+  label?: string;
+  title?: string;
+}
+function update<K extends keyof Options>(patch: { [P in K]: string }) {
+  const options: Options = patch;
+}
+      `,
+      errors: [
+        {
+          column: 28,
+          data: { type: 'Options' },
+          endColumn: 33,
+          endLine: 7,
+          line: 7,
+          messageId: 'nonInstance',
+        },
+      ],
+    },
+    {
+      code: `
+class Options {
+  label?: string;
+}
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+declare const mapped: Mutable<{ size: number }> & { label?: string };
+const options: Options = mapped;
+      `,
+      errors: [
+        {
+          column: 26,
+          data: { type: 'Options' },
+          endColumn: 32,
+          endLine: 7,
+          line: 7,
           messageId: 'nonInstance',
         },
       ],
