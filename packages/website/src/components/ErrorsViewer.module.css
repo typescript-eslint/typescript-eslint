@@ -25,6 +25,19 @@
   margin: 0.5rem 0 0.5rem 1.5rem;
 }
 
+.fixPreview {
+  margin-top: 0.5rem;
+}
+
+.fixPreview summary {
+  cursor: pointer;
+  font-weight: var(--ifm-font-weight-bold);
+}
+
+.fixPreview[open] summary {
+  margin-bottom: 0.5rem;
+}
+
 .errorPre {
   background: transparent;
   margin: 0;

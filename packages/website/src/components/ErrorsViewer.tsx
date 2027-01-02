@@ -1,12 +1,13 @@
 import type Monaco from 'monaco-editor';
 
 import Link from '@docusaurus/Link';
+import CodeBlock from '@theme/CodeBlock';
 import IconExternalLink from '@theme/Icon/ExternalLink';
 import clsx from 'clsx';
 import React, { useEffect, useState } from 'react';
 
 import type { AlertBlockProps } from './layout/AlertBlock';
-import type { ErrorGroup, ErrorItem } from './types';
+import type { ErrorFix, ErrorGroup, ErrorItem } from './types';
 
 import styles from './ErrorsViewer.module.css';
 import AlertBlock from './layout/AlertBlock';
@@ -32,6 +33,11 @@ export interface FixButtonProps {
   readonly disabled: boolean;
   readonly fix: () => void;
   readonly setIsLocked: (value: boolean) => void;
+}
+
+interface FixPreviewProps {
+  readonly label: string;
+  readonly preview: ErrorFix['preview'];
 }
 
 function severityClass(
@@ -65,6 +71,31 @@ function FixButton(props: FixButtonProps): React.JSX.Element {
   );
 }
 
+function FixPreview({ label, preview }: FixPreviewProps): React.JSX.Element {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <details
+      className={styles.fixPreview}
+      onToggle={event => setIsOpen(event.currentTarget.open)}
+    >
+      <summary>{label}</summary>
+      {isOpen && (
+        <CodeBlock language={preview.language}>
+          {[
+            '// Removed lines start',
+            preview.before,
+            '// Removed lines end',
+            '// Added lines start',
+            preview.after,
+            '// Added lines end',
+          ].join('\n')}
+        </CodeBlock>
+      )}
+    </details>
+  );
+}
+
 function ErrorBlock({
   isLocked,
   item,
@@ -87,21 +118,24 @@ function ErrorBlock({
           </FixButton>
         )}
       </div>
+      {item.fixer && (
+        <FixPreview label="Preview fix" preview={item.fixer.preview} />
+      )}
       {item.suggestions && item.suggestions.length > 0 && (
         <div>
           {item.suggestions.map((fixer, index) => (
-            <div
-              className={clsx(styles.fixerContainer, styles.fixer)}
-              key={index}
-            >
-              <span>&gt; {fixer.message}</span>
-              <FixButton
-                disabled={isLocked}
-                fix={fixer.fix}
-                setIsLocked={setIsLocked}
-              >
-                apply suggestion
-              </FixButton>
+            <div className={styles.fixer} key={index}>
+              <div className={styles.fixerContainer}>
+                <span>&gt; {fixer.message}</span>
+                <FixButton
+                  disabled={isLocked}
+                  fix={fixer.fix}
+                  setIsLocked={setIsLocked}
+                >
+                  apply suggestion
+                </FixButton>
+              </div>
+              <FixPreview label="Preview suggestion" preview={fixer.preview} />
             </div>
           ))}
         </div>
