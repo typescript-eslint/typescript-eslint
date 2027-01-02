@@ -8,7 +8,22 @@ import type {
 } from '@typescript-eslint/types';
 import type * as ts from 'typescript';
 
+import type {
+  AssignmentOperatorToText,
+  BinaryOperatorToText,
+  PunctuatorTokenToText,
+} from './token-to-text';
 import type { TSESTree, TSESTreeToTSNode, TSNode, TSToken } from './ts-estree';
+
+// fills in the types that the types package can't import from typescript
+declare module '@typescript-eslint/types' {
+  interface TypeScriptTypes {
+    AssignmentOperatorToText: AssignmentOperatorToText;
+    BinaryOperatorToText: BinaryOperatorToText;
+    Program: ts.Program;
+    PunctuatorTokenToText: PunctuatorTokenToText;
+  }
+}
 
 //////////////////////////////////////////////////////////
 // MAKE SURE THIS IS KEPT IN SYNC WITH THE WEBSITE DOCS //

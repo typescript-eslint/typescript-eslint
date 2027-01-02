@@ -122,10 +122,20 @@ export function typescriptIntegrationTest(
     ]);
 
     if (result.status === 'rejected') {
+      const { stderr, stdout } = result.reason as {
+        stderr: string;
+        stdout: string;
+      };
+
+      // tsc reports type errors on stdout, so empty stdout means it didn't run
+      if (!stdout) {
+        throw new Error(`tsc did not run:\n${stderr}`);
+      }
+
       // this looks weird - but it means that we can show the stdout (the errors)
       // in the test output when typescript fails which helps with debugging
       assertOutput(
-        (result.reason as { stdout: string }).stdout.replace(
+        stdout.replace(
           // on macos the tmp path might be shown by TS with `/private/`, but
           // the tmp util does not include that prefix folder
           new RegExp(`(/private)?${testFolder}`),

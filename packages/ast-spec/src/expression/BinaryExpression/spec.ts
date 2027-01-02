@@ -2,10 +2,9 @@ import type { AST_NODE_TYPES } from '../../ast-node-types';
 import type { BaseNode } from '../../base/BaseNode';
 import type { PrivateIdentifier } from '../../special/PrivateIdentifier/spec';
 import type { Expression } from '../../unions/Expression';
-import type { ValueOf } from '../../utils';
-import type { BinaryOperatorToText } from './BinaryOperatorToText';
+import type { BinaryOperator } from './BinaryOperator';
 
-export * from './BinaryOperatorToText';
+export * from './BinaryOperator';
 
 export interface PrivateInExpression extends BaseNode {
   type: AST_NODE_TYPES.BinaryExpression;
@@ -17,7 +16,7 @@ export interface PrivateInExpression extends BaseNode {
 export interface SymmetricBinaryExpression extends BaseNode {
   type: AST_NODE_TYPES.BinaryExpression;
   left: Expression;
-  operator: ValueOf<BinaryOperatorToText>;
+  operator: BinaryOperator;
   right: Expression;
 }
 

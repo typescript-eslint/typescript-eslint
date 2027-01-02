@@ -1,6 +1,5 @@
-import type { Program } from 'typescript';
-
 import type { Lib } from './lib';
+import type { TypeScriptProgram } from './typescript-types';
 
 export type DebugLevel =
   boolean | ('eslint' | 'typescript' | 'typescript-eslint')[];
@@ -136,7 +135,7 @@ export interface ParserOptions {
   // scope-manager specific
   jsxPragma?: string | null;
   lib?: Lib[];
-  programs?: Program[] | null;
+  programs?: TypeScriptProgram[] | null;
   project?: boolean | string | string[] | null;
   projectFolderIgnoreList?: string[];
   projectService?: boolean | ProjectServiceOptions;

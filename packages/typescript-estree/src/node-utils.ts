@@ -1,5 +1,10 @@
 import * as ts from 'typescript';
 
+import type {
+  AssignmentOperatorToText,
+  BinaryOperatorToText,
+  PunctuatorTokenToText,
+} from './token-to-text';
 import type { TSESTree } from './ts-estree';
 
 import { getModifiers } from './getModifiers';
@@ -22,7 +27,7 @@ const LOGICAL_OPERATORS: ReadonlySet<LogicalOperatorKind> = new Set([
 ]);
 
 export interface TokenToText
-  extends TSESTree.PunctuatorTokenToText, TSESTree.BinaryOperatorToText {
+  extends PunctuatorTokenToText, BinaryOperatorToText {
   [SyntaxKind.ImportKeyword]: 'import';
   [SyntaxKind.KeyOfKeyword]: 'keyof';
   [SyntaxKind.NewKeyword]: 'new';
@@ -30,7 +35,7 @@ export interface TokenToText
   [SyntaxKind.UniqueKeyword]: 'unique';
 }
 
-export type AssignmentOperatorKind = keyof TSESTree.AssignmentOperatorToText;
+export type AssignmentOperatorKind = keyof AssignmentOperatorToText;
 const ASSIGNMENT_OPERATORS: ReadonlySet<AssignmentOperatorKind> = new Set([
   ts.SyntaxKind.AmpersandAmpersandEqualsToken,
   ts.SyntaxKind.AmpersandEqualsToken,
@@ -50,7 +55,7 @@ const ASSIGNMENT_OPERATORS: ReadonlySet<AssignmentOperatorKind> = new Set([
   ts.SyntaxKind.SlashEqualsToken,
 ]);
 
-export type BinaryOperatorKind = keyof TSESTree.BinaryOperatorToText;
+export type BinaryOperatorKind = keyof BinaryOperatorToText;
 const BINARY_OPERATORS: ReadonlySet<BinaryOperatorKind> = new Set([
   SyntaxKind.AmpersandAmpersandToken,
   SyntaxKind.AmpersandToken,
