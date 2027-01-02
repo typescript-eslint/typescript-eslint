@@ -59,6 +59,65 @@ describe('parseAndGenerateServices with projectService in single-run mode', () =
     expect(useProgramFromProjectService).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['colocated.test.ts', 'test/local.ts'],
+    ['test/local.ts', 'colocated.test.ts'],
+  ])('reuses the referenced test project for %s and %s', (first, second) => {
+    const firstProgram = parse('overlappingProjects', first).services.program;
+    const secondProgram = parse('overlappingProjects', second).services.program;
+
+    expect(firstProgram?.getCompilerOptions().configFilePath).toMatch(
+      /\/overlappingProjects\/test\/tsconfig\.json$/,
+    );
+    expect(secondProgram).toBe(firstProgram);
+  });
+
+  it.each([
+    ['apps/web/index.ts', 'packages/lib/index.ts'],
+    ['packages/lib/index.ts', 'apps/web/index.ts'],
+  ])(
+    'shares the indirectly referenced source when parsing %s before %s',
+    (first, second) => {
+      const fixture = 'indirectProjectReferences';
+      const library = path.join(fixturesDir, fixture, 'packages/lib/index.ts');
+      const firstProgram = parse(fixture, first).services.program;
+      const secondProgram = parse(fixture, second).services.program;
+
+      const sourceFile = firstProgram?.getSourceFile(library);
+      expect(sourceFile).toBeDefined();
+      expect(secondProgram?.getSourceFile(library)).toBe(sourceFile);
+    },
+  );
+
+  it('reuses the referenced project outside tsconfigRootDir', () => {
+    const options = {
+      tsconfigRootDir: path.join(fixturesDir, 'simpleProject'),
+    };
+    const local = parse('overlappingProjects', 'test/local.ts', options);
+    const colocated = parse(
+      'overlappingProjects',
+      'colocated.test.ts',
+      options,
+    );
+
+    expect(local.services.program).toBeDefined();
+    expect(colocated.services.program).toBe(local.services.program);
+  });
+
+  it('uses the project service when an ancestor jsconfig.json has references', () => {
+    parse('jsconfigReferences', 'lib/file.ts');
+
+    expect(useProgramFromProjectService).toHaveBeenCalledOnce();
+  });
+
+  it('checks ancestors only as far as the current tsconfigRootDir', () => {
+    parse('overlappingProjects/test', 'local.ts');
+    expect(useProgramFromProjectService).not.toHaveBeenCalled();
+
+    parse('overlappingProjects', 'test/local.ts');
+    expect(useProgramFromProjectService).toHaveBeenCalledOnce();
+  });
+
   it('prefers a nearer jsconfig.json over a farther tsconfig.json', () => {
     const { services } = parse('jsconfigProject', 'sub/file.js');
 
