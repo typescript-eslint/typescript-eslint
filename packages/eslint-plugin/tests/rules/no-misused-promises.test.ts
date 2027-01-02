@@ -1414,6 +1414,66 @@ class Derived implements Base {
   [key: \`on\${string}Async\`]: () => Promise<void>;
 }
     `,
+    `
+const handlers: {
+  [key: string]: () => void;
+  [key: number]: () => Promise<void>;
+} = {
+  async '1'() {},
+};
+    `,
+    `
+const handlers: {
+  [key: string]: () => void;
+  [key: number]: () => Promise<void>;
+} = {
+  async NaN() {},
+};
+    `,
+    `
+type AsyncHandlerName = \`on\${string}\` & \`\${string}Async\`;
+const handlers: {
+  [key: string]: () => void;
+  [key: AsyncHandlerName]: () => Promise<void>;
+} = {
+  async onClickAsync() {},
+};
+    `,
+    `
+const handlers: Record<string, () => Promise<void>> = {
+  async run() {},
+};
+    `,
+    `
+const handlers: {
+  [key: string]: () => void;
+  [key: \`async\${string}\`]: () => Promise<void>;
+} = {
+  async asyncRun() {},
+};
+    `,
+    `
+const handlers: {
+  [key: string]: () => void;
+  'on-click'(): Promise<void>;
+} = {
+  async 'on-click'() {},
+};
+    `,
+    `
+const handlers:
+  Record<string, () => void> | Record<string, () => Promise<void>> = {
+  async run() {},
+};
+    `,
+    {
+      code: `
+const handlers: Record<string, () => void> = {
+  async run() {},
+};
+      `,
+      options: [{ checksVoidReturn: { properties: false } }],
+    },
   ],
 
   invalid: [
@@ -4102,6 +4162,107 @@ const f: () => void = g;
           endLine: 3,
           line: 3,
           messageId: 'voidReturnVariable',
+        },
+      ],
+    },
+    {
+      code: `
+const handlers: Record<string, () => void> = {
+  async run() {},
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 12,
+          endLine: 3,
+          line: 3,
+          messageId: 'voidReturnProperty',
+        },
+      ],
+    },
+    {
+      code: `
+const handlers: Record<number, () => void> = {
+  async 1() {},
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 10,
+          endLine: 3,
+          line: 3,
+          messageId: 'voidReturnProperty',
+        },
+      ],
+    },
+    {
+      code: `
+const handlers: { 'on-click'(): void } = {
+  async 'on-click'() {},
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 19,
+          endLine: 3,
+          line: 3,
+          messageId: 'voidReturnProperty',
+        },
+      ],
+    },
+    {
+      code: `
+const handlers: Record<string, () => void> = {
+  run(): Promise<void> {
+    return Promise.resolve();
+  },
+};
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 23,
+          endLine: 3,
+          line: 3,
+          messageId: 'voidReturnProperty',
+        },
+      ],
+    },
+    {
+      code: `
+const handlers: Record<number, () => void> = {
+  async '1'() {},
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 12,
+          endLine: 3,
+          line: 3,
+          messageId: 'voidReturnProperty',
+        },
+      ],
+    },
+    {
+      code: `
+const handlers: {
+  [key: string]: () => void;
+  [key: number]: () => Promise<void>;
+} = {
+  async '01'() {},
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 13,
+          endLine: 6,
+          line: 6,
+          messageId: 'voidReturnProperty',
         },
       ],
     },

@@ -585,20 +585,20 @@ export default createRule<Options, MessageId>({
         if (objType == null) {
           return;
         }
-        const propertySymbol = tsutils
-          .unionConstituents(objType)
-          .map(t => checker.getPropertyOfType(t, tsNode.name.getText()))
-          .find(p => p);
-        if (propertySymbol == null) {
-          return;
-        }
-
-        const contextualType = checker.getTypeOfSymbolAtLocation(
-          propertySymbol,
+        const contextualTypes = getContextualMethodTypes(
+          checker,
+          objType,
           tsNode.name,
         );
 
-        if (isVoidReturningFunctionType(checker, tsNode.name, contextualType)) {
+        if (
+          contextualTypes.some(type =>
+            isVoidReturningFunctionType(checker, tsNode.name, type),
+          ) &&
+          !contextualTypes.some(type =>
+            isThenableReturningFunctionType(checker, tsNode.name, type),
+          )
+        ) {
           const functionNode = node.value as TSESTree.FunctionExpression;
 
           if (functionNode.returnType) {
@@ -1150,6 +1150,51 @@ function returnsThenable(checker: ts.TypeChecker, node: ts.Node): boolean {
   return tsutils
     .unionConstituents(type)
     .some(t => anySignatureIsThenableType(checker, node, t));
+}
+
+/**
+ * @returns The types `objType` expects for a method called `name`: the type of the property
+ * with that name if there is one, or else the types of the index signatures that apply.
+ */
+function getContextualMethodTypes(
+  checker: ts.TypeChecker,
+  objType: ts.Type,
+  name: Exclude<ts.PropertyName, ts.ComputedPropertyName>,
+): ts.Type[] {
+  const objTypes = tsutils.unionConstituents(objType);
+  const propertySymbol = objTypes
+    .map(type => checker.getPropertyOfType(type, name.text))
+    .find(symbol => symbol != null);
+  if (propertySymbol != null) {
+    return [checker.getTypeOfSymbolAtLocation(propertySymbol, name)];
+  }
+
+  const indexInfos = objTypes.map(type => checker.getIndexInfosOfType(type));
+  // Older supported TS versions can't create the literal type of `name`, which is needed
+  // to tell whether pattern index signatures such as `on${string}` apply to it.
+  if (indexInfos.flat().some(({ keyType }) => isPatternKeyType(keyType))) {
+    return [];
+  }
+
+  // Like in TS, names such as `'1'` are numeric, but names such as `'01'` are not.
+  const keyType =
+    String(Number(name.text)) === name.text
+      ? checker.getNumberType()
+      : checker.getStringType();
+  return indexInfos.flatMap(infos =>
+    getApplicableIndexInfos(checker, infos, keyType).map(({ type }) => type),
+  );
+}
+
+function isPatternKeyType(keyType: ts.Type): boolean {
+  return tsutils
+    .intersectionConstituents(keyType)
+    .some(type =>
+      tsutils.isTypeFlagSet(
+        type,
+        ts.TypeFlags.TemplateLiteral | ts.TypeFlags.StringMapping,
+      ),
+    );
 }
 
 /**
