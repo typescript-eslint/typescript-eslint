@@ -669,7 +669,29 @@ export default createRule<Options, MessageIds>({
       });
     }
 
-    function hasSameProperties(uncast: ts.Type, cast: ts.Type): boolean {
+    // Nested extra optionals stay mutually assignable; `T | undefined` exposes
+    // no properties until nullability is stripped.
+    function hasSameProperties(
+      uncast: ts.Type,
+      cast: ts.Type,
+      seen = new WeakMap<ts.Type, WeakSet<ts.Type>>(),
+    ): boolean {
+      uncast = checker.getNonNullableType(uncast);
+      cast = checker.getNonNullableType(cast);
+      if (uncast === cast) {
+        return true;
+      }
+
+      const seenCasts = seen.get(uncast);
+      if (seenCasts?.has(cast)) {
+        return true;
+      }
+      if (seenCasts) {
+        seenCasts.add(cast);
+      } else {
+        seen.set(uncast, new WeakSet([cast]));
+      }
+
       const uncastProps = uncast.getProperties();
       const castProps = cast.getProperties();
       if (uncastProps.length !== castProps.length) {
@@ -678,14 +700,26 @@ export default createRule<Options, MessageIds>({
       const castPropsByName = new Map(
         castProps.map(p => [p.getEscapedName(), p]),
       );
-      return uncastProps.every(prop => {
+      const matchingProperties: [ts.Symbol, ts.Symbol][] = [];
+      for (const prop of uncastProps) {
         const castProp = castPropsByName.get(prop.getEscapedName());
-        return (
-          castProp != null &&
-          isPropertyReadonlyInType(uncast, prop, checker) ===
+        if (
+          castProp == null ||
+          isPropertyReadonlyInType(uncast, prop, checker) !==
             isPropertyReadonlyInType(cast, castProp, checker)
-        );
-      });
+        ) {
+          return false;
+        }
+        matchingProperties.push([prop, castProp]);
+      }
+
+      return matchingProperties.every(([uncastProp, castProp]) =>
+        hasSameProperties(
+          checker.getTypeOfSymbol(uncastProp),
+          checker.getTypeOfSymbol(castProp),
+          seen,
+        ),
+      );
     }
 
     function haveSameTypeArguments(uncast: ts.Type, cast: ts.Type): boolean {
