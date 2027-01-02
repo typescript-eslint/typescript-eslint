@@ -5,7 +5,7 @@ import type { ConfigModel } from '../types';
 import type { PlaygroundSystem } from './types';
 
 import { debounce } from '../lib/debounce';
-import { getPathRegExp } from './utils';
+import { getCodeFileName, getPathRegExp } from './utils';
 
 export function createFileSystem(
   config: Pick<ConfigModel, 'code' | 'eslintrc' | 'fileType' | 'tsconfig'>,
@@ -15,7 +15,7 @@ export function createFileSystem(
   files.set(`/.eslintrc`, config.eslintrc);
   files.set(`/tsconfig.json`, config.tsconfig);
   if (config.code !== '') {
-    files.set(`/input${config.fileType}`, config.code);
+    files.set(getCodeFileName(config.fileType), config.code);
   }
 
   const fileWatcherCallbacks = new Map<RegExp, Set<ts.FileWatcherCallback>>();

@@ -1,7 +1,14 @@
 import type { TSESLint } from '@typescript-eslint/utils';
 import type Monaco from 'monaco-editor';
 
-import type { ErrorGroup } from '../types';
+import type { ConfigFileType, ErrorGroup } from '../types';
+
+export const codeFilePatterns = ['/file.*', '/react.*'];
+
+export function getCodeFileName(extension: ConfigFileType = '.ts'): string {
+  const name = extension === '.tsx' || extension === '.jsx' ? 'react' : 'file';
+  return `/${name}${extension}`;
+}
 
 export interface LintCodeAction {
   code?: string | null;

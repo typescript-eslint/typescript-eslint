@@ -12,6 +12,7 @@ import type {
 } from './types';
 
 import { defaultParseSettings } from './config';
+import { getCodeFileName } from './utils';
 
 export type PlaygroundParser = {
   updateConfig: (compilerOptions: ts.CompilerOptions) => void;
@@ -43,7 +44,7 @@ export function createParser(
       text: string,
       options: ParserOptions = {},
     ): Parser.ParseResult => {
-      const filePath = options.filePath ?? '/input.ts';
+      const filePath = options.filePath ?? getCodeFileName();
 
       // if text is empty use empty line to avoid error
       const code = text || '\n';
