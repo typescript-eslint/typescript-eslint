@@ -1279,6 +1279,129 @@ export default createRule<Options, MessageId>({
       checkNode(node.test);
     }
 
+    function isUnnecessaryTypeGuard(
+      typeOfArgument: ts.Type,
+      typeGuardType: ts.Type,
+    ): boolean {
+      // Skip `any` — it is assignable to everything, producing
+      // false positives for meaningful runtime type guards.
+      return (
+        !tsutils.isTypeFlagSet(
+          typeOfArgument,
+          ts.TypeFlags.Any | ts.TypeFlags.Unknown,
+        ) &&
+        checker.isTypeAssignableTo(typeOfArgument, typeGuardType) &&
+        // Only flag if the types are mutually assignable (i.e. equivalent,
+        // like Narrower ↔ Wider with optional props) or the predicate type
+        // is a union that the argument is a strict subtype of.  This avoids
+        // false positives with structural subtypes whose extra members are
+        // all optional in the *predicate* type (e.g. custom MappedType
+        // interfaces extending ts.Type).
+        (checker.isTypeAssignableTo(typeGuardType, typeOfArgument) ||
+          typeGuardType.isUnion())
+      );
+    }
+
+    function getIdentifierTypePredicate(type: ts.Type):
+      | {
+          predicateType: ts.Type;
+          signature: ts.Signature;
+        }
+      | undefined {
+      for (const signature of tsutils.getCallSignaturesOfType(type)) {
+        const predicate = checker.getTypePredicateOfSignature(signature);
+        if (
+          predicate?.type != null &&
+          predicate.kind === ts.TypePredicateKind.Identifier &&
+          predicate.parameterIndex === 0
+        ) {
+          return { predicateType: predicate.type, signature };
+        }
+      }
+
+      return undefined;
+    }
+
+    function getCallbackPredicateType(
+      signature: ts.Signature,
+      predicateType: ts.Type,
+      elementType: ts.Type,
+    ): ts.Type {
+      if (
+        !tsutils.isTypeParameter(predicateType) ||
+        !signature.typeParameters?.includes(predicateType)
+      ) {
+        return predicateType;
+      }
+
+      const parameter = signature.getParameters()[0];
+      const parameterType = checker.getTypeOfSymbol(parameter);
+      const parameterParts = tsutils.unionConstituents(parameterType);
+      if (
+        !parameterParts.includes(predicateType) ||
+        !parameterParts.every(
+          part => part === predicateType || isNullishType(part),
+        )
+      ) {
+        return predicateType;
+      }
+
+      const acceptedNullishFlags = parameterParts.reduce(
+        (flags, part) => flags | (part.flags & nullishFlag),
+        0,
+      );
+      const elementNullishFlags = tsutils
+        .unionConstituents(elementType)
+        .reduce((flags, part) => flags | (part.flags & nullishFlag), 0);
+
+      if ((elementNullishFlags & ~acceptedNullishFlags) !== 0) {
+        return predicateType;
+      }
+
+      return checker.getNonNullableType(elementType);
+    }
+
+    // `every` / `filter` / `find` / `findLast` instantiate generic guards on
+    // the contextual signature. The other predicate methods do not.
+    function getUnnecessaryCallbackTypeGuard(
+      callback: TSESTree.Expression,
+    ): { elementType: ts.Type; predicateType: ts.Type } | undefined {
+      const declaredPredicate = getIdentifierTypePredicate(
+        getConstrainedTypeAtLocation(services, callback),
+      );
+      if (declaredPredicate == null) {
+        return undefined;
+      }
+
+      const contextualType = services.getContextualType(callback);
+      const contextualPredicate =
+        contextualType == null
+          ? undefined
+          : getIdentifierTypePredicate(contextualType);
+      const elementParameter =
+        contextualType == null
+          ? undefined
+          : tsutils
+              .getCallSignaturesOfType(contextualType)
+              .at(0)
+              ?.getParameters()
+              .at(0);
+      if (elementParameter == null) {
+        return undefined;
+      }
+
+      return {
+        elementType: checker.getTypeOfSymbol(elementParameter),
+        predicateType:
+          contextualPredicate?.predicateType ??
+          getCallbackPredicateType(
+            declaredPredicate.signature,
+            declaredPredicate.predicateType,
+            checker.getTypeOfSymbol(elementParameter),
+          ),
+      };
+    }
+
     function checkCallExpression(node: TSESTree.CallExpression): void {
       if (checkTypePredicates) {
         const truthinessAssertedArgument = findTruthinessAssertedArgument(
@@ -1299,27 +1422,10 @@ export default createRule<Options, MessageId>({
             typeGuardAssertedArgument.argument,
           );
           if (
-            // Skip `any` — it is assignable to everything, producing
-            // false positives for meaningful runtime type guards.
-            !tsutils.isTypeFlagSet(
-              typeOfArgument,
-              ts.TypeFlags.Any | ts.TypeFlags.Unknown,
-            ) &&
-            checker.isTypeAssignableTo(
+            isUnnecessaryTypeGuard(
               typeOfArgument,
               typeGuardAssertedArgument.type,
-            ) &&
-            // Only flag if the types are mutually assignable (i.e. equivalent,
-            // like Narrower ↔ Wider with optional props) or the predicate type
-            // is a union that the argument is a strict subtype of.  This avoids
-            // false positives with structural subtypes whose extra members are
-            // all optional in the *predicate* type (e.g. custom MappedType
-            // interfaces extending ts.Type).
-            (checker.isTypeAssignableTo(
-              typeGuardAssertedArgument.type,
-              typeOfArgument,
-            ) ||
-              typeGuardAssertedArgument.type.isUnion())
+            )
           ) {
             context.report({
               node: typeGuardAssertedArgument.argument,
@@ -1378,6 +1484,28 @@ export default createRule<Options, MessageId>({
           // Potential enhancement: could use code-path analysis to check
           //   any function with a single return statement
           // (Value to complexity ratio is dubious however)
+        } else if (
+          checkTypePredicates &&
+          callback.type !== AST_NODE_TYPES.SpreadElement
+        ) {
+          const typeGuard = getUnnecessaryCallbackTypeGuard(callback);
+          if (typeGuard != null) {
+            if (
+              isUnnecessaryTypeGuard(
+                typeGuard.elementType,
+                typeGuard.predicateType,
+              )
+            ) {
+              context.report({
+                node: callback,
+                messageId: 'typeGuardAlreadyIsType',
+                data: {
+                  typeGuardOrAssertionFunction: 'type guard',
+                },
+              });
+            }
+            return;
+          }
         }
         // Otherwise just do type analysis on the function as a whole.
         const returnTypes = tsutils
