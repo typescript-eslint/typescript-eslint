@@ -6,22 +6,28 @@ type MorePossibleValues = string | ((number & any) | (string | void));
                                                                ~~~~ void is not valid as a constituent in a union type
 
 function logSomething(thing: void) {}
-                             ~~~~ void is only valid as a return type or generic type argument.
-function printArg<T = void>(arg: T) {}
-
-logAndReturn<void>(undefined);
-             ~~~~ void is only valid as a return type or generic type argument.
+                             ~~~~ void is only valid as a return type or a type argument.
+function printArg<T = void>(arg: T, label: string) {}
+                      ~~~~ void is only valid for a type parameter that is used in a return type, an array or tuple type, or as the type of a last required parameter.
 
 interface Interface {
   lambda: () => void;
   prop: void;
-        ~~~~ void is only valid as a return type or generic type argument.
+        ~~~~ void is only valid as a return type or a type argument.
 }
 
 class MyClass {
   private readonly propName: void;
-                             ~~~~ void is only valid as a return type or generic type argument.
+                             ~~~~ void is only valid as a return type or a type argument.
 }
+
+type Container<T> = { value: T };
+type VoidContainer = Container<void>;
+                               ~~~~ void is only valid for a type parameter that is used in a return type, an array or tuple type, or as the type of a last required parameter.
+
+declare function log<T>(value: T, label: string): string;
+log<void>(undefined, 'label');
+    ~~~~ void is only valid for a type parameter that is used in a return type, an array or tuple type, or as the type of a last required parameter.
 
 Correct
 
@@ -35,42 +41,70 @@ async function promiseMeSomething(): Promise<void> {}
 
 type stillVoid = void | never;
 
-Options: { "allowInGenericTypeArguments": false }
+type Callback<T> = () => T;
+type VoidCallback = Callback<void>;
 
+declare function logAndReturn<T>(value: T): T;
 logAndReturn<void>(undefined);
-             ~~~~ void is only valid as a return type.
 
-let voidPromise: Promise<void> = new Promise<void>(() => {});
-                         ~~~~ void is only valid as a return type.
-                                             ~~~~ void is only valid as a return type.
-let voidMap: Map<string, void> = new Map<string, void>();
-                         ~~~~ void is only valid as a return type.
-                                                 ~~~~ void is only valid as a return type.
+declare function resolve<T>(value: T, options?: { delay: number }): void;
+resolve<void>(undefined);
 
-Options: { "allowInGenericTypeArguments": ["Ex.Mx.Tx"] }
+type Results = void[];
 
-logAndReturn<void>(undefined);
-             ~~~~ void is only valid as a return type or generic type argument.
+Incorrect
+Options: {"allow":[{"from":"file","name":"Mutation"}]}
 
-type NotAllowedVoid1 = Mx.Tx<void>;
-                             ~~~~ Mx.Tx may not have void as a type argument.
-type NotAllowedVoid2 = Tx<void>;
-                          ~~~~ Tx may not have void as a type argument.
-type NotAllowedVoid3 = Promise<void>;
-                               ~~~~ Promise may not have void as a type argument.
+interface Query<TVariables> {
+  fetch(variables: TVariables, options: { retries: number }): Promise<string>;
+}
 
-Options: { "allowInGenericTypeArguments": ["Ex.Mx.Tx"] }
+type VoidQuery = Query<void>;
+                       ~~~~ void is only valid for a type parameter that is used in a return type, an array or tuple type, or as the type of a last required parameter.
 
-type AllowedVoid = Ex.Mx.Tx<void>;
-type AllowedVoidUnion = void | Ex.Mx.Tx<void>;
+Correct
+Options: {"allow":[{"from":"file","name":"Mutation"}]}
 
-Options: { "allowAsThisParameter": false }
+interface Mutation<TVariables> {
+  mutate(variables: TVariables, options: { retries: number }): Promise<string>;
+}
+
+type VoidMutation = Mutation<void>;
+
+type MyMutation<TVariables> = Mutation<TVariables>;
+type VoidMyMutation = MyMutation<void>;
+
+Incorrect
+Options: { "allowAsThisParameter": true }
+
+function doThing(thing: void) {}
+                        ~~~~ void is only valid as a return type, a type argument, or the type of a `this` parameter.
+
+type Handler<T> = (value: T, label: string) => string;
+type VoidHandler = Handler<void>;
+                           ~~~~ void is only valid for a type parameter that is used in a return type, an array or tuple type, or as the type of a last required parameter or a `this` parameter.
+
+Correct
+Options: { "allowAsThisParameter": true }
 
 function doThing(this: void) {}
-                       ~~~~ void is only valid as a return type or generic type argument.
+
 class Example {
   static helper(this: void) {}
-                      ~~~~ void is only valid as a return type or generic type argument.
   callback(this: void) {}
-                 ~~~~ void is only valid as a return type or generic type argument.
 }
+
+type Handler<T> = (this: T) => string;
+type VoidHandler = Handler<void>;
+
+Incorrect
+Options: { "allowInGenericTypeArguments": ["Promise"] }
+
+type Callback<T> = () => T;
+type VoidCallback = Callback<void>;
+                             ~~~~ Callback may not have void as a type argument.
+
+Correct
+Options: { "allowInGenericTypeArguments": ["Promise"] }
+
+async function run(): Promise<void> {}

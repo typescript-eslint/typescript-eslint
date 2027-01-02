@@ -72,7 +72,7 @@ export function arraysAreEqual<T>(
 
 /** Returns the first non-`undefined` result. */
 export function findFirstResult<T, U>(
-  inputs: T[],
+  inputs: readonly T[],
   getResult: (t: T) => U | undefined,
 ): U | undefined {
   for (const element of inputs) {
@@ -199,7 +199,7 @@ export function formatWordList(words: string[]): string {
  * @returns Returns the index of the element if it finds it or -1 otherwise.
  */
 export function findLastIndex<T>(
-  members: T[],
+  members: readonly T[],
   predicate: (member: T) => boolean | null | undefined,
 ): number {
   let idx = members.length - 1;
