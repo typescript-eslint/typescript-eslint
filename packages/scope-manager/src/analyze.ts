@@ -47,7 +47,8 @@ export interface AnalyzeOptions {
 
   /**
    * The lib used by the project.
-   * This automatically defines a type variable for any types provided by the configured TS libs.
+   * This automatically defines variables for any globals from the configured TS libs
+   * whose names are referenced or declared in the file.
    * Defaults to ['esnext'].
    *
    * https://www.typescriptlang.org/tsconfig#lib
